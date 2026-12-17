@@ -1,0 +1,132 @@
+---
+import studies from '../../data/case-studies.json';
+import workItems from '../../data/v2-work.json';
+import testimonials from '../../data/testimonials.json';
+import V2Layout from '../../v2/V2Layout.astro';
+import Nav from '../../v2/Nav.astro';
+import Footer from '../../v2/Footer.astro';
+import ContactWindow from '../../v2/ContactWindow.astro';
+import '../../v2/case.css';
+
+export function getStaticPaths() {
+  return studies.map((study) => ({
+    params: { slug: study.slug },
+    props: { study },
+  }));
+}
+
+const { study } = Astro.props;
+const work = workItems.find((item) => item.id === study.slug);
+if (!work || !work.link) {
+  throw new Error(`Missing v2-work entry for ${study.slug}`);
+}
+
+const testimonial = study.quote
+  ? testimonials.find((entry) => entry.company === study.quote.company) ?? null
+  : null;
+if (study.quote && !testimonial) {
+  throw new Error(`Missing testimonial for ${study.quote.company}`);
+}
+
+const nextProjects = study.next.map((nextSlug) => {
+  const target = studies.find((entry) => entry.slug === nextSlug);
+  if (!target) throw new Error(`Missing next case study ${nextSlug}`);
+  return { slug: target.slug, name: target.h1 };
+});
+
+const isDesktopOs = study.media.kind === 'desktop';
+const isBootLink = work.link.href.startsWith('/os/');
+---
+
+<V2Layout
+  title={study.title}
+  description={study.description}
+  creativeWork={{
+    name: study.h1,
+    description: study.description,
+    url: study.projectUrl,
+  }}
+>
+  <Nav subpage />
+  <main
+    class:list={['cs', isDesktopOs ? 'cs--desktop' : 'cs--full']}
+    style={!isDesktopOs ? `--case-accent: ${work.accent}` : undefined}
+  >
+    <article class="cs-split">
+      <header class="cs-head">
+        <h1 class="cs-title">{study.h1}</h1>
+        <ul class="cs-facts">
+          <li class="cs-fact-years">{study.facts[0]}</li>
+          <li class="cs-fact-role">{study.facts[1]}</li>
+          <li class="cs-fact-stack">{study.facts[2]}</li>
+        </ul>
+        <p class="cs-lead">{study.lead}</p>
+        {isBootLink ? (
+          <a class="v2-start cs-boot" href={work.link.href} data-boot>
+            <img src="/os/ui/start-flag.svg" alt="" width="20" height="20" />
+            {work.link.label}
+          </a>
+        ) : (
+          <a class="v2-button cs-link" href={work.link.href}>{work.link.label}</a>
+        )}
+      </header>
+
+      <div class:list={['cs-stage', isDesktopOs && 'cs-stage--sky']}>
+        {isDesktopOs ? (
+          <div class="cs-sticky">
+            <div class="cs-window">
+              <img
+                class="cs-shot"
+                src={study.media.src}
+                alt={study.h1}
+                width={study.media.width}
+                height={study.media.height}
+                decoding="async"
+              />
+            </div>
+          </div>
+        ) : (
+          <div class="cs-window">
+            <img
+              class="cs-shot"
+              src={study.media.src}
+              alt={study.h1}
+              width={study.media.width}
+              height={study.media.height}
+              decoding="async"
+            />
+          </div>
+        )}
+      </div>
+
+      <div class="cs-body">
+        {study.sections.map((section) => (
+          <section class="cs-section">
+            <h2>{section.heading}</h2>
+            <p>{section.body}</p>
+          </section>
+        ))}
+
+        {study.quote && testimonial && (
+          <section class="cs-section cs-section--quote">
+            <h2>{study.quote.heading}</h2>
+            <blockquote class="cs-quote">
+              <p>{testimonial.feedback}</p>
+              <cite>{testimonial.name}, {testimonial.company}</cite>
+            </blockquote>
+          </section>
+        )}
+      </div>
+    </article>
+
+    <nav class="cs-next">
+      {nextProjects.map((project) => (
+        <a class="cs-next-link" href={`/work/${project.slug}/`}>
+          <span class="cs-next-name">{project.name}</span>
+        </a>
+      ))}
+    </nav>
+  </main>
+  <Footer />
+  <ContactWindow />
+</V2Layout>

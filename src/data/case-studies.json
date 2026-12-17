@@ -1,0 +1,121 @@
+[
+  {
+    "slug": "welcom-inn",
+    "title": "Welcom-Inn website, a case study | Dominik Machowiak",
+    "description": "How I designed and built the website for Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
+    "h1": "Welcom-Inn",
+    "facts": ["2023–2024", "Web developer", "HTML, CSS, JavaScript"],
+    "lead": "Designed and built the site a property management company uses to advertise its homes and services.",
+    "projectUrl": "https://welcom-inn.co.uk/",
+    "media": {
+      "kind": "full",
+      "src": "/v2-media/welcom-inn-full.jpg",
+      "width": 1280,
+      "height": 4544
+    },
+    "sections": [
+      {
+        "heading": "Two kinds of visitor",
+        "body": "Some people want their property managed. Others want somewhere to stay in Belfast. The home page gives each group its own button, and the menu repeats the same choice."
+      },
+      {
+        "heading": "For owners",
+        "body": "One page explains how it works in four steps, then covers the services, the cleaning standard and the pricing."
+      },
+      {
+        "heading": "For guests",
+        "body": "Three properties, each with a photo gallery and an enquiry button, plus links to book on Booking.com, Hostelworld, Airbnb and VRBO."
+      },
+      {
+        "heading": "The 2026 refresh",
+        "body": "I came back in 2026 to refresh the site. It is still plain HTML, CSS and JavaScript, with no framework."
+      },
+      {
+        "heading": "Details",
+        "body": "The FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP. Analytics only start after a visitor accepts cookies."
+      }
+    ],
+    "quote": {
+      "heading": "What the client said",
+      "company": "Welcom-Inn"
+    },
+    "next": ["rubicall", "dominikos"]
+  },
+  {
+    "slug": "rubicall",
+    "title": "Rubicall website, a case study | Dominik Machowiak",
+    "description": "How I designed and built a website for Rubicall, a cleaning company in Belfast, and extended it when they moved into Airbnb management.",
+    "h1": "Rubicall",
+    "facts": ["2022–2023", "Front-end web developer", "HTML, CSS, JavaScript"],
+    "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
+    "projectUrl": "https://www.rubicall.co.uk/",
+    "media": {
+      "kind": "full",
+      "src": "/v2-media/rubicall-full.jpg",
+      "width": 1280,
+      "height": 4264
+    },
+    "sections": [
+      {
+        "heading": "Cleaning",
+        "body": "The cleaning page explains the process in four steps and lists four services: regular cleaning, deep cleaning, carpet cleaning and laundry."
+      },
+      {
+        "heading": "Airbnb management",
+        "body": "The management page takes an owner through five steps, from the first message to getting the property ready for the next guests."
+      },
+      {
+        "heading": "Who it is for",
+        "body": "The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30 minute drive from Belfast city centre."
+      },
+      {
+        "heading": "Questions and contact",
+        "body": "Sixteen answers, split into property management and cleaning. People can get in touch by form, phone, email, WhatsApp or Facebook."
+      }
+    ],
+    "quote": {
+      "heading": "What the client said",
+      "company": "Rubicall"
+    },
+    "next": ["dominikos", "welcom-inn"]
+  },
+  {
+    "slug": "dominikos",
+    "title": "DominikOS, a desktop in the browser | Dominik Machowiak",
+    "description": "DominikOS is my portfolio as a Windows-style desktop in the browser, with apps, card games, a messenger and Frostbyte, a 2D game I built.",
+    "h1": "DominikOS",
+    "facts": ["2026", "Personal project", "TypeScript, React, Canvas"],
+    "lead": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
+    "projectUrl": "https://dominikmachowiak.com/os/",
+    "media": {
+      "kind": "desktop",
+      "src": "/v2-media/dominikos.webp",
+      "width": 2160,
+      "height": 1350
+    },
+    "sections": [
+      {
+        "heading": "My portfolio, as files",
+        "body": "My CV, experience, projects and testimonials are icons and folders on the desktop. Each one opens in its own window."
+      },
+      {
+        "heading": "Apps",
+        "body": "Paint, a notepad, a browser called DM Explorer and Skajp, a messenger."
+      },
+      {
+        "heading": "Games",
+        "body": "Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Dev District and Frostbyte are 2D games of their own."
+      },
+      {
+        "heading": "On a phone",
+        "body": "DominikOS has a separate mobile layout, so it also runs on a phone."
+      },
+      {
+        "heading": "How it is built",
+        "body": "React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library."
+      }
+    ],
+    "quote": null,
+    "next": ["welcom-inn", "rubicall"]
+  }
+]

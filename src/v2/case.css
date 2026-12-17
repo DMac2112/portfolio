@@ -1,0 +1,336 @@
+.cs-nav-work {
+  padding: 6px 10px;
+  margin-inline: -10px;
+  border-radius: 4px;
+  transition: background-color .2s, color .2s;
+}
+
+.cs-nav-work:is(:hover, :focus-visible) {
+  background-color: var(--landing);
+  color: #FFFBF5;
+}
+
+.cs {
+  padding-top: var(--nav-offset);
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.cs-split {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.cs-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  min-width: 0;
+  padding: clamp(28px, 6vw, 52px) clamp(16px, 4vw, 40px) clamp(28px, 5vw, 40px);
+}
+
+.cs-title {
+  margin: 0;
+  font-size: clamp(2.85rem, 9.5vw, 5.25rem);
+  font-weight: 750;
+  line-height: .86;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.cs-facts {
+  list-style: none;
+  margin: 0;
+  padding: 14px 0 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 14rem) minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  font-size: .95rem;
+}
+
+.cs-fact-years {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+
+.cs-fact-role {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.cs-fact-stack {
+  color: var(--secondary);
+}
+
+.cs-lead {
+  margin: 0;
+  max-width: 50ch;
+  font-size: clamp(1.0625rem, 1rem + .4vw, 1.3125rem);
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.cs-link,
+.cs-boot {
+  min-height: 44px;
+}
+
+html:not([data-theme='carbon']) .cs-boot {
+  background-color: #247B24;
+  color: #FFFFFF;
+}
+
+html .cs-boot {
+  transition: background-color .2s, color .2s, box-shadow .2s;
+}
+
+html .cs-boot:is(:hover, :focus-visible) {
+  background-color: #2A852A;
+  color: #FFFBF5;
+  box-shadow: inset 0 0 0 2px #2A852A;
+}
+
+.cs-stage {
+  min-width: 0;
+  padding: clamp(16px, 4vw, 32px) clamp(16px, 4vw, 40px);
+  background-color: var(--case-accent);
+}
+
+.cs-stage--sky {
+  background: linear-gradient(180deg, #2f71cd 0%, #5c9de6 45%, #a8d4f5 78%, #d3ecfc 100%);
+}
+
+.cs-window {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.cs-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.cs--desktop .cs-shot {
+  object-position: left top;
+}
+
+.cs-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(32px, 6vw, 48px);
+  padding: clamp(36px, 7vw, 64px) clamp(16px, 4vw, 40px);
+}
+
+.cs-section {
+  max-width: 56ch;
+}
+
+.cs-section h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.2rem, 1.05rem + .35vw, 1.55rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+  color: var(--ink);
+}
+
+.cs-section p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: clamp(1rem, .95rem + .2vw, 1.15rem);
+  line-height: 1.55;
+}
+
+.cs-section--quote {
+  max-width: 44ch;
+}
+
+.cs-quote {
+  margin: 0;
+}
+
+.cs-quote p {
+  margin: 0;
+  max-width: 38ch;
+  color: var(--ink);
+  font-size: clamp(1.25rem, 1.05rem + .7vw, 1.75rem);
+  font-weight: 450;
+  line-height: 1.32;
+}
+
+.cs-quote cite {
+  display: block;
+  margin-top: 14px;
+  font-size: .95rem;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--secondary);
+}
+
+.cs-next {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.cs-next-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: clamp(14px, 2vw, 24px) clamp(16px, 4vw, 40px);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.cs-next-link:focus-visible {
+  outline-offset: -3px;
+}
+
+.cs-next-name {
+  font-size: clamp(2.25rem, 5vw, 4.75rem);
+  font-weight: 750;
+  line-height: .9;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  opacity: .46;
+  transition: opacity .25s;
+}
+
+html:not([data-theme='carbon']) .cs-next-name {
+  opacity: .62;
+}
+
+.cs-next-link:is(:hover, :focus-visible) .cs-next-name {
+  opacity: 1;
+}
+
+@media (max-width: 680px) {
+  .cs-facts {
+    grid-template-columns: 10.5ch minmax(0, 1fr);
+    gap: 4px 16px;
+  }
+
+  .cs-fact-stack {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 1000px) {
+  .cs-split {
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .cs-head {
+    grid-column: 1;
+    grid-row: 1;
+    gap: clamp(20px, 1.8vw, 28px);
+    padding: clamp(44px, 4.5vw, 80px) clamp(28px, 3.5vw, 64px) 0 clamp(16px, 4vw, 40px);
+  }
+
+  .cs-title {
+    font-size: clamp(3.25rem, 6vw, 8.25rem);
+  }
+
+  .cs-body {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 clamp(28px, 3.5vw, 64px) clamp(56px, 5.5vw, 104px) clamp(16px, 4vw, 40px);
+  }
+
+  .cs-stage {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .cs--full .cs-body {
+    justify-content: space-between;
+    gap: 40px;
+  }
+
+  .cs--full .cs-body::before {
+    content: '';
+    display: block;
+    height: 0;
+  }
+
+  .cs--full .cs-stage {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(40px, 4vw, 72px) clamp(24px, 4vw, 72px);
+  }
+
+  .cs--full .cs-window {
+    aspect-ratio: auto;
+    overflow: visible;
+    width: min(100%, 1280px);
+  }
+
+  .cs--full .cs-shot {
+    height: auto;
+    object-fit: initial;
+    border-radius: 6px;
+  }
+
+  .cs--desktop .cs-body {
+    padding-top: clamp(40px, 4.5vw, 68px);
+    gap: clamp(40px, 4.5vw, 68px);
+  }
+
+  .cs--desktop .cs-stage {
+    padding: 0;
+  }
+
+  .cs--desktop .cs-sticky {
+    position: sticky;
+    top: var(--nav-offset);
+    min-height: calc(100svh - var(--nav-offset));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(28px, 3.5vw, 64px);
+  }
+
+  .cs--desktop .cs-window {
+    aspect-ratio: auto;
+    width: min(100%, 1320px);
+  }
+
+  .cs--desktop .cs-shot {
+    height: auto;
+    object-fit: initial;
+  }
+}
+
+/* On wide screens the client's page is drawn near full size, so the text beside it grows with it. */
+@media (min-width: 1800px) {
+  .cs-facts { font-size: 1.25rem; grid-template-columns: 11ch minmax(0, 18rem) minmax(0, 1fr); }
+  .cs-lead { font-size: 1.875rem; }
+  .cs-link, .cs-boot { font-size: 1.25rem; }
+  .cs-section h2 { font-size: 2rem; margin-bottom: 14px; }
+  .cs-section p { font-size: 1.5rem; }
+  .cs-quote p { font-size: 2.375rem; }
+  .cs-quote cite { font-size: 1.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-nav-work,
+  .cs-boot,
+  .cs-next-name {
+    transition: none !important;
+  }
+}

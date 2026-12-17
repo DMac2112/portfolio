@@ -3,11 +3,19 @@ interface Props {
   title: string;
   description: string;
   ogImage?: string;
+  creativeWork?: {
+    name: string;
+    description: string;
+    url: string;
+  };
 }
 
-const { title, description, ogImage = '/og-image.png' } = Astro.props;
+const { title, description, ogImage = '/og-image.png', creativeWork } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const pathname = Astro.url.pathname.endsWith('/') || /\.[a-z0-9]+$/i.test(Astro.url.pathname)
+  ? Astro.url.pathname
+  : `${Astro.url.pathname}/`;
+const canonical = new URL(pathname, Astro.site);
 const ogImageAbs = new URL(ogImage, Astro.site);
 
 // Entity signals: Person + WebSite + ProfilePage consolidated in one @graph.
@@ -51,13 +59,55 @@ const jsonLd = {
       inLanguage: 'en',
       publisher: { '@id': 'https://dominikmachowiak.com/#person' },
     },
-    {
-      '@type': 'ProfilePage',
-      '@id': canonical.href + '#page',
-      url: canonical.href,
-      isPartOf: { '@id': 'https://dominikmachowiak.com/#website' },
-      mainEntity: { '@id': 'https://dominikmachowiak.com/#person' },
-    },
+    ...(creativeWork
+      ? [
+          {
+            '@type': 'WebPage',
+            '@id': canonical.href + '#page',
+            url: canonical.href,
+            name: title,
+            description,
+            isPartOf: { '@id': 'https://dominikmachowiak.com/#website' },
+            breadcrumb: { '@id': canonical.href + '#breadcrumb' },
+            mainEntity: { '@id': canonical.href + '#work' },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            '@id': canonical.href + '#breadcrumb',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: 'Dominik Machowiak',
+                item: 'https://dominikmachowiak.com/',
+              },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: creativeWork.name,
+                item: canonical.href,
+              },
+            ],
+          },
+          {
+            '@type': 'CreativeWork',
+            '@id': canonical.href + '#work',
+            name: creativeWork.name,
+            description: creativeWork.description,
+            creator: { '@id': 'https://dominikmachowiak.com/#person' },
+            url: creativeWork.url,
+            mainEntityOfPage: { '@id': canonical.href + '#page' },
+          },
+        ]
+      : [
+          {
+            '@type': 'ProfilePage',
+            '@id': canonical.href + '#page',
+            url: canonical.href,
+            isPartOf: { '@id': 'https://dominikmachowiak.com/#website' },
+            mainEntity: { '@id': 'https://dominikmachowiak.com/#person' },
+          },
+        ]),
   ],
 };
 ---
@@ -70,7 +120,7 @@ const jsonLd = {
 
     <slot />
 
-    <meta property="og:type" content="profile" />
+    <meta property="og:type" content={creativeWork ? 'article' : 'profile'} />
     <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
