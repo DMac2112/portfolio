@@ -64,14 +64,14 @@ const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)
   </div>
   </div>
   <span class="v2-sr ws-live" aria-live="polite"></span>
-  <ol class="v2-sr">{slides.map((slide) => <li>{slide.year}. {slide.title}. {slide.role}. {slide.summary}. Built with {slide.stack}. {slide.quote?.text} {slide.quote?.name} {slide.quote?.company} {slide.link?.label}</li>)}</ol>
+  <ol class="v2-sr">{slides.map((slide) => <li>{slide.year}. {slide.title}. {slide.role}. {slide.summary} Built with {slide.stack}. {slide.quote?.text} {slide.quote?.name} {slide.quote?.company} {slide.link?.label}</li>)}</ol>
   <script type="application/json" id="v2-slides" set:html={JSON.stringify(slides).replace(/</g, '\\u003c')}></script>
 </section>
 
 <section id="experience" class="ws-experience" aria-label="Experience and credentials">
+    <h2 class="v2-section-title">Experience</h2>
     <div class="ws-cv">
       <div class="ws-jobs">
-        <h3>Experience</h3>
         <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span><strong>{job.org}</strong><span>{job.role}</span></li>)}</ul>
       </div>
       <div class="ws-cv-links">

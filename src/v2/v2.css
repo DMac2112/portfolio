@@ -101,8 +101,8 @@ a { color: inherit; }
 .ws-thumb:focus-visible { outline-offset: -3px; }
 .ws-track { width: min(100%, 780px); margin: 0; height: 2px; overflow: hidden; background: var(--line); }
 .ws-progress { display: block; height: 100%; background: var(--ink); transition: transform .25s, width .25s; }
+.v2-section-title { margin: 0; font-family: inherit; font-size: clamp(2.25rem, 10vw, 3rem); font-weight: 750; text-transform: uppercase; letter-spacing: -.04em; line-height: .9; }
 .ws-cv { display: grid; gap: 20px; margin-bottom: 28px; }
-.ws-jobs h3 { margin: 0 0 10px; font-size: 1rem; font-weight: 650; }
 .ws-jobs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ws-jobs li { display: grid; grid-template-columns: 11ch minmax(0, 13rem) minmax(0, 1fr); gap: 16px; align-items: baseline; }
 .ws-job-years { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--secondary); }
@@ -140,6 +140,8 @@ a { color: inherit; }
 .fin-tray { display: flex; align-items: center; padding: 0 14px; border-left: 1px solid #0B5FC0; background: #0F8AEE; color: white; }
 .fin-clock { white-space: nowrap; font-size: .85rem; }
 .v2-footer { display: flex; gap: 12px 28px; flex-wrap: wrap; align-items: center; padding: 40px clamp(16px, 4vw, 40px); }
+.v2-footer :is(a, button) { text-decoration: underline; text-underline-offset: 3px; transition: opacity .2s; }
+.v2-footer :is(a, button):is(:hover, :focus-visible) { opacity: .7; }
 .cw { width: min(440px, calc(100vw - 32px)); max-height: min(90vh, 800px); padding: 0; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--snow); color: var(--ink); overflow: auto; }
 .cw::backdrop { background: #0E1A4480; }
 .cw-bar { height: 40px; display: flex; justify-content: space-between; align-items: center; padding-left: 16px; background: var(--boot); color: var(--white); font-weight: 650; }
@@ -176,15 +178,16 @@ html[data-theme='carbon'] .cw { border-color: var(--line); background: #191817; 
 html[data-theme='carbon'] .cw-form input, html[data-theme='carbon'] .cw-form textarea { border-color: var(--line); background: #0D0C0C; }
 html[data-theme='carbon'] .cw-form button { background: var(--boot); }
 html[data-theme='carbon'] .cw::backdrop { background: #000A; }
-@media (min-width: 900px) {
-  .ws-experience { grid-template-columns: var(--stage-w, minmax(0, 2fr)) minmax(0, 1fr); column-gap: 24px; }
-  .ws-cv { display: contents; }
-  .ws-jobs { grid-column: 1; grid-row: 1 / 3; }
-  .ws-creds { grid-column: 2; grid-row: 1; }
-  .ws-cv-links { grid-column: 2; grid-row: 2; }
-}
 .ws-experience { padding: clamp(40px, 8svh, 80px) clamp(16px, 4vw, 40px); display: grid; gap: 28px; border-top: 1px solid var(--line); scroll-margin-top: var(--nav-offset); }
 .ws-experience .ws-creds { flex-direction: column; align-items: flex-start; }
+@media (min-width: 900px) {
+  .ws-experience { grid-template-columns: var(--stage-w, minmax(0, 2fr)) minmax(0, 1fr); column-gap: 24px; }
+  .ws-experience > .v2-section-title { grid-column: 1 / -1; grid-row: 1; }
+  .ws-cv { display: contents; }
+  .ws-jobs { grid-column: 1; grid-row: 2 / 4; }
+  .ws-creds { grid-column: 2; grid-row: 2; }
+  .ws-cv-links { grid-column: 2; grid-row: 3; }
+}
 #work { scroll-margin-top: var(--nav-offset); }
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
   :root { --nav-offset: 92px; }
@@ -192,9 +195,13 @@ html[data-theme='carbon'] .cw::backdrop { background: #000A; }
   .ws-content { padding-top: calc(var(--nav-offset) + 24px); }
 }
 html[data-theme='carbon'] .v2-start { background: var(--snow); color: var(--ink); box-shadow: inset 0 0 0 2px var(--start); }
-html[data-theme='carbon'] .fin-start { background: var(--snow); color: var(--ink); border-left: 0; text-shadow: none; }
+html[data-theme='carbon'] .fin-start { background: var(--snow); color: var(--ink); border-left: 0; box-shadow: inset 0 0 0 2px var(--start); text-shadow: none; }
 html[data-theme='carbon'] .fin-tray, html[data-theme='carbon'] .fin-titlebar { background: #1740C9; }
 html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html[data-theme='carbon'] .tr-outro strong { background: var(--snow); color: var(--ink); }
+@media (max-width: 767px) {
+  .v2-finale { min-height: 64svh; }
+  .fin-desktop { gap: 16px; padding: 20px clamp(16px, 4vw, 40px) 24px; }
+}
 @media (max-width: 700px) {
   .v2-coder .pixel-sprite { height: 26px; width: auto; }
   .v2-nav-links { gap: 12px; }
@@ -388,6 +395,7 @@ html:not(.v2-sweep) .v2-nav-links :is(a[href='#work'], .v2-nav-contact):is(:hove
     --stage-w: min(calc(var(--open-h) * 1.6), calc((100vw - 80px) * .58));
     --stage-height: calc(var(--stage-w) / 1.6);
   }
+  .v2-section-title { font-size: var(--name-size); }
   #work { display: flex; flex-direction: column; height: auto; min-height: 100svh; justify-content: flex-start; padding-top: 0; }
   #work .ws-content {
     /* The block runs from 20px under the nav to 90% of the screen height. The open project's frame is sized from
