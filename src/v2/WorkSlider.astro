@@ -40,6 +40,7 @@ const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)
       </blockquote>
       <div class="ws-actions">
         <a class:list={['ws-link', 'v2-button']} data-project={first.id} href={first.link?.href ?? '#work'} hidden={!first.link} data-boot={first.link?.href?.startsWith('/os/') ? '' : undefined}>{first.link?.label}</a>
+        <a class:list={['ws-link', 'v2-button']} data-case data-project={first.id} href={`/work/${first.id}/`}>Case study</a>
         <button type="button" class="ws-ask" data-contact-open hidden={!first.quote}>Message me about a website</button>
       </div>
       </div>

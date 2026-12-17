@@ -4,16 +4,29 @@ import './v2.css';
 import SeoHead from '../components/SeoHead.astro';
 import { loadContent } from '../lib/content';
 
+interface Props {
+  title?: string;
+  description?: string;
+  creativeWork?: {
+    name: string;
+    description: string;
+    url: string;
+  };
+}
+
 const { site } = loadContent();
-const title = site.meta.title;
-const description = site.meta.description;
+const {
+  title = site.meta.title,
+  description = site.meta.description,
+  creativeWork,
+} = Astro.props;
 ---
 <!doctype html>
 <html lang="en" data-theme="carbon">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <SeoHead title={title} description={description} />
+    <SeoHead title={title} description={description} creativeWork={creativeWork} />
     <meta name="theme-color" content="#3D22A8" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/os/ui/start-flag.svg" type="image/svg+xml" />
@@ -29,6 +42,6 @@ const description = site.meta.description;
   </head>
   <body>
     <slot />
-    <script>import './v2.ts';</script>
+    <script>import './shell.ts';</script>
   </body>
 </html>

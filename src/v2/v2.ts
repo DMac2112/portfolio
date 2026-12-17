@@ -3,6 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Flip } from 'gsap/Flip';
 import Lenis from 'lenis';
 import { createTrailer } from './trailer';
+import { bootColors as colors, positionStrip, shuffle, sizeCanvas } from './shell';
 
 type Slide = {
   id: string; year: string; title: string; role: string; summary: string; stack: string;
@@ -33,13 +34,6 @@ const nav = document.querySelector<HTMLElement>('.v2-nav')!;
 const runner = document.querySelector<HTMLElement>('.v2-runner')!;
 const runnerSprite = runner.querySelector<SVGSVGElement>('.pixel-run')!;
 const coder = nav.querySelector<HTMLElement>('.v2-coder')!;
-gsap.matchMedia().add('(prefers-reduced-motion: reduce)', () => {
-  const strip = nav.querySelector<HTMLElement>('.sk-wrap')!;
-  const group = strip.querySelector<HTMLElement>('.sk')!;
-  strip.classList.add('v2-sr');
-  group.tabIndex = -1;
-  return () => { strip.classList.remove('v2-sr'); group.tabIndex = 0; };
-});
 // Keep the actual heading above every section throughout the hand-off.
 const nameSlot = document.createElement('div');
 nameSlot.className = 'v2-name-slot';
@@ -70,18 +64,6 @@ const workTop = () => fPin ? fPin.start + 56 : document.querySelector<HTMLElemen
 const setScroll = (y: number) => {
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
   else window.scrollTo({ top: y, behavior: 'instant' });
-};
-const positionStrip = () => {
-  const strip = nav.querySelector<HTMLElement>('.sk-wrap')!;
-  if (innerWidth < 900 || reduced) {
-    strip.style.removeProperty('left');
-    strip.style.removeProperty('width');
-    return;
-  }
-  const left = brand.getBoundingClientRect().right;
-  const gap = coder.getBoundingClientRect().left - left;
-  strip.style.left = `${left + gap * .15}px`;
-  strip.style.width = `${gap * .7}px`;
 };
 const renderDock = () => {
   const p = dockState.progress;
@@ -311,27 +293,12 @@ let swapping = false;
 let swapVersion = 0;
 let bgIndex = 0;
 let activeImage: HTMLImageElement | null = null;
-const colors = ['#1740C9', '#9CC8F4', '#0E1A44', '#F2F5F9'];
 
 function setText(selector: string, value: string) {
   work.querySelector<HTMLElement>(selector)!.textContent = value;
 }
 function show(selector: string, visible: boolean) {
   work.querySelector<HTMLElement>(selector)!.hidden = !visible;
-}
-function sizeCanvas(canvas: HTMLCanvasElement) {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = devicePixelRatio || 1;
-  canvas.width = Math.round(rect.width * dpr);
-  canvas.height = Math.round(rect.height * dpr);
-  canvas.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-function shuffle<T>(items: T[]): T[] {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
 }
 function cells(canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
@@ -398,7 +365,7 @@ function swapContent(slide: Slide, next: number) {
   show('.ws-quote', !!slide.quote);
   setText('.ws-quote p', slide.quote ? `“${slide.quote.text}”` : '');
   setText('.ws-quote cite', slide.quote ? `${slide.quote.name}, ${slide.quote.company}` : '');
-  const link = work.querySelector<HTMLAnchorElement>('.ws-link')!;
+  const link = work.querySelector<HTMLAnchorElement>('.ws-link:not([data-case])')!;
   link.dataset.project = slide.id;
   link.hidden = !slide.link;
   if (slide.link) {
@@ -408,6 +375,11 @@ function swapContent(slide: Slide, next: number) {
     link.classList.add('v2-button');
     if (slide.link.href.startsWith('/os/')) link.dataset.boot = '';
     else delete link.dataset.boot;
+  }
+  const caseLink = work.querySelector<HTMLAnchorElement>('.ws-link[data-case]');
+  if (caseLink) {
+    caseLink.dataset.project = slide.id;
+    caseLink.href = `/work/${slide.id}/`;
   }
   if (fPin) gsap.killTweensOf(bgImages);
   const incoming = bgImages[1 - bgIndex];
@@ -669,84 +641,3 @@ if (!reduced && matchMedia('(pointer: fine)').matches && getComputedStyle(trail)
     if (!running) { running = true; requestAnimationFrame(draw); }
   });
 }
-
-const dialog = document.querySelector<HTMLDialogElement>('.cw')!;
-document.querySelectorAll<HTMLElement>('[data-contact-open]').forEach((button) => {
-  button.addEventListener('click', () => {
-    dialog.showModal();
-    if (!reduced) gsap.fromTo(dialog, { scale: .96, opacity: 0 }, { scale: 1, opacity: 1, duration: .16 });
-  });
-});
-dialog.querySelector<HTMLButtonElement>('.cw-close')!.addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', (event) => {
-  if (event.target === dialog) dialog.close();
-});
-dialog.querySelector<HTMLButtonElement>('.cw-copy')!.addEventListener('click', async (event) => {
-  const button = event.currentTarget as HTMLButtonElement;
-  await navigator.clipboard.writeText('contact@dominikmachowiak.com');
-  button.textContent = 'Copied';
-  setTimeout(() => { button.textContent = 'Copy email'; }, 2000);
-});
-dialog.querySelector<HTMLFormElement>('form')!.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget as HTMLFormElement;
-  if (!form.reportValidity()) return;
-  const fields = new FormData(form);
-  const feedback = dialog.querySelector<HTMLElement>('.cw-feedback')!;
-  const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
-  feedback.textContent = 'Sending...';
-  submit.disabled = true;
-  try {
-    const response = await fetch('https://formsubmit.co/ajax/contact@dominikmachowiak.com', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        name: fields.get('name'), email: fields.get('email'), message: fields.get('message'),
-        _subject: `Portfolio message from ${fields.get('name')}`, _template: 'table', _captcha: 'false',
-        _honey: fields.get('_honey') ?? ''
-      })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || String(data.success) !== 'true') throw new Error(data.message ?? 'Send failed');
-    feedback.textContent = "Sent. I'll reply within a couple of days.";
-    form.reset();
-  } catch {
-    feedback.textContent = "That didn't send. Email me at contact@dominikmachowiak.com instead.";
-  } finally {
-    submit.disabled = false;
-  }
-});
-
-function boot(href: string) {
-  if (reduced) { location.href = href; return; }
-  const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:100;pointer-events:none';
-  document.body.append(canvas);
-  sizeCanvas(canvas);
-  const tiles: { x: number; y: number; color: string }[] = [];
-  for (let y = 0; y < innerHeight; y += 24) for (let x = 0; x < innerWidth; x += 24) {
-    tiles.push({ x, y, color: colors[Math.floor(Math.random() * colors.length)] });
-  }
-  shuffle(tiles);
-  const context = canvas.getContext('2d')!;
-  const start = performance.now();
-  let drawn = 0;
-  const tick = (now: number) => {
-    const count = Math.min(tiles.length, Math.floor((now - start) / 700 * tiles.length));
-    for (let i = drawn; i < count; i++) {
-      const tile = tiles[i];
-      context.fillStyle = tile.color;
-      context.fillRect(tile.x, tile.y, 24, 24);
-    }
-    drawn = count;
-    if (count < tiles.length) requestAnimationFrame(tick);
-    else location.href = href;
-  };
-  requestAnimationFrame(tick);
-}
-document.addEventListener('click', (event) => {
-  const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-boot]');
-  if (!link) return;
-  event.preventDefault();
-  boot(link.href);
-});
