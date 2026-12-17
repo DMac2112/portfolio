@@ -1,16 +1,17 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Flip } from 'gsap/Flip';
 import Lenis from 'lenis';
 import { createTrailer } from './trailer';
 
 type Slide = {
   id: string; year: string; title: string; role: string; summary: string; stack: string;
-  image: string | null; placeholder: string | null; media?: string; accent?: string; scroll?: string;
+  image: string | null; media?: string; accent?: string; scroll?: string;
   quote: { text: string; name: string; company: string } | null;
-  quotePlaceholder: string | null; link: { label: string; href: string } | null;
+  link: { label: string; href: string } | null;
 };
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, Flip);
 const desktopMotion = matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches;
 const navOffset = () => innerWidth < 900 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 92 : 56;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,7 +51,7 @@ const measureName = () => {
   const sprite = avatar.getBoundingClientRect();
   name.before(nameSlot);
   nameSlot.style.height = `${rect.height}px`;
-  document.body.append(name);
+  document.querySelector('main')!.append(name);
   Object.assign(name.style, {
     position: 'fixed', left: `${rect.left}px`, top: `${rect.top + scrollY}px`,
     width: `${rect.width}px`, margin: '0', zIndex: '60', pointerEvents: 'none',
@@ -63,7 +64,9 @@ brand.style.color = 'transparent';
 let docked = scrollY > 2;
 let transitioning = false;
 const dockState = { progress: docked ? 1 : 0 };
-const workTop = () => document.querySelector<HTMLElement>('#work')!.getBoundingClientRect().top + scrollY;
+let fPin: ScrollTrigger | undefined;
+let syncFLayout = () => {};
+const workTop = () => fPin ? fPin.start + 56 : document.querySelector<HTMLElement>('#work')!.getBoundingClientRect().top + scrollY;
 const setScroll = (y: number) => {
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
   else window.scrollTo({ top: y, behavior: 'instant' });
@@ -188,7 +191,6 @@ const thumbs = [...work.querySelectorAll<HTMLButtonElement>('.ws-thumb')];
 const frame = work.querySelector<HTMLElement>('.ws-frame')!;
 const dissolve = work.querySelector<HTMLCanvasElement>('.ws-dissolve')!;
 const frameImage = work.querySelector<HTMLImageElement>('.ws-image')!;
-const placeholder = work.querySelector<HTMLElement>('.ws-placeholder')!;
 const browserPreview = work.querySelector<HTMLElement>('.ws-browser')!;
 const pageViewport = work.querySelector<HTMLElement>('.ws-page')!;
 const pageCaptures = new Map<string, HTMLImageElement>();
@@ -243,66 +245,42 @@ document.addEventListener('visibilitychange', syncPagePlayback);
 motionPreference.addEventListener('change', animatePage);
 new ResizeObserver(animatePage).observe(pageViewport);
 let autoplayFraction = 1;
+let fScrollProgress = 0;
 function updateProgress() {
   const active = thumbs.find(thumb => thumb.getAttribute('aria-current') === 'true')!;
   const progress = work.querySelector<HTMLElement>('.ws-progress')!;
   const track = work.querySelector<HTMLElement>('.ws-track')!;
   const activeRect = active.getBoundingClientRect();
   const railRect = rail.getBoundingClientRect();
-  // TEMP: remove once Dominik picks a layout
-  const layout = matchMedia('(min-width: 1000px)').matches ? document.documentElement.dataset.layout : '';
-  const typeLayout = layout === 'e' || layout === 'f';
+  const typeLayout = matchMedia('(min-width: 1000px)').matches;
+  const step = thumbs.findIndex(thumb => thumb === active);
+  const position = fScrollProgress * (slides.length - 1);
+  const start = Math.max(0, step - .5);
+  const end = Math.min(slides.length - 1, step + .5);
+  const fraction = fPin ? gsap.utils.clamp(0, 1, (position - start) / (end - start)) : autoplayFraction;
   const container = track.offsetParent as HTMLElement;
   const containerRect = container.getBoundingClientRect();
   track.style.left = typeLayout ? `${activeRect.left - containerRect.left}px` : '';
   track.style.width = typeLayout ? `${activeRect.width}px` : '';
   if (typeLayout) {
-    track.style.top = `${activeRect.bottom - containerRect.top - 2}px`;
-    progress.style.width = `${autoplayFraction * 100}%`;
+    track.style.top = `${fPin ? active.offsetTop + active.offsetHeight - 2 : activeRect.bottom - containerRect.top - 2}px`;
+    progress.style.width = `${fraction * 100}%`;
     progress.style.transform = 'none';
     return;
   }
   const vertical = getComputedStyle(rail).flexDirection === 'column';
   track.style.top = vertical ? `${activeRect.bottom - railRect.top - 2}px` : '';
-  progress.style.width = `${activeRect.width * autoplayFraction}px`;
+  progress.style.width = `${activeRect.width * fraction}px`;
   progress.style.transform = `translateX(${activeRect.left - railRect.left}px)`;
 
 }
 rail.addEventListener('scroll', updateProgress, { passive: true });
 new ResizeObserver(updateProgress).observe(rail);
-// TEMP: remove once Dominik picks a layout (F has no rail box to observe).
+// On desktop the rail is display: contents, so it has no box to observe.
 new ResizeObserver(updateProgress).observe(work.querySelector<HTMLElement>('.ws-content')!);
 addEventListener('resize', updateProgress);
 document.fonts.ready.then(updateProgress);
 updateProgress();
-
-// TEMP: remove once Dominik picks a layout
-const layoutButtons = [...work.querySelectorAll<HTMLButtonElement>('[data-layout-choice]')];
-function selectLayout(button: HTMLButtonElement, save = true) {
-  document.documentElement.dataset.layout = button.dataset.layoutChoice;
-  layoutButtons.forEach(item => {
-    item.setAttribute('aria-checked', String(item === button));
-    item.tabIndex = item === button ? 0 : -1;
-  });
-  if (save) { try { localStorage.setItem('v2-layout2', button.dataset.layoutChoice!); } catch {} }
-  updateProgress();
-}
-layoutButtons.forEach((button, i) => {
-  button.addEventListener('click', () => selectLayout(button));
-  button.addEventListener('keydown', event => {
-    let next = i;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (i + 1) % layoutButtons.length;
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (i + layoutButtons.length - 1) % layoutButtons.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = layoutButtons.length - 1;
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-    selectLayout(layoutButtons[next]);
-    layoutButtons[next].focus();
-  });
-});
-selectLayout(layoutButtons.find(button => button.dataset.layoutChoice === document.documentElement.dataset.layout) ?? layoutButtons.find(button => button.dataset.layoutChoice === 'd')!, false);
 
 const trailerRoot = work.querySelector<HTMLElement>('.tr')!;
 const trailer = createTrailer(trailerRoot);
@@ -330,6 +308,7 @@ const live = work.querySelector<HTMLElement>('.ws-live')!;
 let index = 0;
 syncTrailer();
 let swapping = false;
+let swapVersion = 0;
 let bgIndex = 0;
 let activeImage: HTMLImageElement | null = null;
 const colors = ['#1740C9', '#9CC8F4', '#0E1A44', '#F2F5F9'];
@@ -374,7 +353,9 @@ function paintCells(items: ReturnType<typeof cells>, count: number) {
 function animateCells(items: ReturnType<typeof cells>, covering: boolean) {
   return new Promise<void>((resolve) => {
     const start = performance.now();
+    const version = swapVersion;
     const tick = (now: number) => {
+      if (version !== swapVersion) { resolve(); return; }
       const progress = Math.min(1, (now - start) / 240);
       paintCells(items, Math.round(items.length * (covering ? progress : 1 - progress)));
       if (progress < 1) requestAnimationFrame(tick);
@@ -398,7 +379,7 @@ function rollTitle(title: string) {
 }
 function swapContent(slide: Slide, next: number) {
   setText('.ws-count', `${next + 1} of ${slides.length}`);
-  if (reduced) {
+  if (reduced || fPin) {
     setText('.ws-title-line', slide.title);
     work.querySelector('.ws-title')!.setAttribute('aria-label', slide.title);
   } else rollTitle(slide.title);
@@ -409,20 +390,14 @@ function swapContent(slide: Slide, next: number) {
   trailerRoot.hidden = !hasTrailer;
   showPage(slide);
   frameImage.hidden = hasTrailer || !!slide.scroll || !slide.image;
-  placeholder.hidden = hasTrailer || !!slide.scroll || !!slide.image;
   if (slide.image) {
     frameImage.src = slide.image;
     frameImage.alt = `${slide.title} project preview`;
   }
-  placeholder.querySelector('span')!.textContent = slide.placeholder ?? '';
-  show('.ws-image-todo', !!slide.image && !!slide.placeholder);
-  setText('.ws-image-todo', `To replace: ${slide.placeholder ?? ''}`);
   show('.ws-ask', !!slide.quote);
   show('.ws-quote', !!slide.quote);
   setText('.ws-quote p', slide.quote ? `“${slide.quote.text}”` : '');
   setText('.ws-quote cite', slide.quote ? `${slide.quote.name}, ${slide.quote.company}` : '');
-  show('.ws-quote-todo', !!slide.quotePlaceholder);
-  setText('.ws-quote-todo', slide.quotePlaceholder ?? '');
   const link = work.querySelector<HTMLAnchorElement>('.ws-link')!;
   link.dataset.project = slide.id;
   link.hidden = !slide.link;
@@ -434,13 +409,14 @@ function swapContent(slide: Slide, next: number) {
     if (slide.link.href.startsWith('/os/')) link.dataset.boot = '';
     else delete link.dataset.boot;
   }
+  if (fPin) gsap.killTweensOf(bgImages);
   const incoming = bgImages[1 - bgIndex];
   const outgoing = bgImages[bgIndex];
   incoming.hidden = !slide.image;
   if (slide.image) incoming.src = slide.image;
   gsap.set(incoming, { opacity: 0 });
-  gsap.to(incoming, { opacity: slide.image ? 1 : 0, duration: reduced ? 0 : .6 });
-  gsap.to(outgoing, { opacity: 0, duration: reduced ? 0 : .6, onComplete: () => { outgoing.hidden = true; } });
+  gsap.to(incoming, { opacity: slide.image ? 1 : 0, duration: reduced || fPin ? 0 : .6 });
+  gsap.to(outgoing, { opacity: 0, duration: reduced || fPin ? 0 : .6, onComplete: () => { outgoing.hidden = true; } });
   bgIndex = 1 - bgIndex;
   if (activeImage) activeImage.src = slide.image ?? '';
   thumbs.forEach((thumb, i) => {
@@ -448,20 +424,43 @@ function swapContent(slide: Slide, next: number) {
     else thumb.removeAttribute('aria-current');
   });
   updateProgress();
-  thumbs[next].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  if (!fPin) thumbs[next].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   live.textContent = `Slide ${next + 1} of ${slides.length}: ${slide.title}`;
-  if (!reduced) gsap.fromTo('.ws-summary, .ws-quote', { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: .35 });
+  if (!reduced && !fPin) gsap.fromTo('.ws-summary, .ws-quote', { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: .35 });
 }
-async function goTo(next: number) {
+async function goTo(next: number, fromScroll = false) {
   next = (next + slides.length) % slides.length;
+  if (fPin) {
+    if (!fromScroll) {
+      const destination = fPin.start + next / (slides.length - 1) * (fPin.end - fPin.start);
+      fPin.getTween(true)?.kill?.(); // the snap tween slot holds 0 when no snap is running
+      if (lenis) lenis.scrollTo(destination);
+      else window.scrollTo({ top: destination, behavior: 'smooth' });
+      return;
+    }
+    if (next === index) return;
+    clearFAnimation();
+    const state = Flip.getState([...thumbs, work.querySelector('.ws-track')!]);
+    index = next;
+    swapContent(slides[next], next);
+    syncTrailer();
+    fFlip = Flip.from(state, { duration: .55, ease: 'power3.inOut', onComplete: clearFRows, onInterrupt: clearFRows });
+    fReveal = gsap.timeline({ onComplete: clearFReveal, onInterrupt: clearFReveal })
+      .fromTo([frame, fDetails], { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', duration: .55, ease: 'power3.inOut' }, 0)
+      .fromTo(fDetails, { y: 12 }, { y: 0, duration: .55, ease: 'power3.inOut' }, 0);
+    return;
+  }
   if (swapping || next === index) return;
   swapping = true;
+  const version = ++swapVersion;
   if (!reduced) {
     sizeCanvas(dissolve);
     const order = cells(dissolve);
     await animateCells(order, true);
+    if (version !== swapVersion) return;
     swapContent(slides[next], next);
     await animateCells(order, false);
+    if (version !== swapVersion) return;
   } else swapContent(slides[next], next);
   index = next;
   autoplayElapsed = 0;
@@ -493,7 +492,6 @@ if (matchMedia('(pointer: fine)').matches) {
   }, true);
 }
 thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => { if (!dragged) void goTo(i); }));
-// TEMP: remove once Dominik picks a layout
 const nameHover = matchMedia('(min-width: 1000px) and (pointer: fine)');
 thumbs.forEach((thumb, i) => {
   let restTimer: ReturnType<typeof setTimeout>;
@@ -501,7 +499,7 @@ thumbs.forEach((thumb, i) => {
   thumb.addEventListener('pointerenter', () => {
     cancelRest();
     restTimer = setTimeout(() => {
-      if (nameHover.matches && ['e', 'f'].includes(document.documentElement.dataset.layout ?? '') && thumb.matches(':hover')) void goTo(i);
+      if (nameHover.matches && thumb.matches(':hover')) void goTo(i);
     }, 150);
   });
   thumb.addEventListener('pointerleave', cancelRest);
@@ -521,7 +519,7 @@ let autoplayRequest = 0;
 let autoplayVisible = false;
 const autoplayDesktop = matchMedia('(min-width: 1000px)');
 function autoplayAllowed() {
-  return autoplayDesktop.matches && !motionPreference.matches && autoplayVisible && !document.hidden
+  return !fPin && autoplayDesktop.matches && !motionPreference.matches && autoplayVisible && !document.hidden
     && !work.matches(':hover') && !work.contains(document.activeElement);
 }
 function autoplayTick(now: number) {
@@ -555,6 +553,76 @@ new IntersectionObserver(([entry]) => {
   autoplayVisible = entry.isIntersecting;
   syncAutoplay();
 }, { threshold: .5 }).observe(work);
+
+// Desktop pins the project index and opens the row selected by scroll progress.
+const fDetails = work.querySelector<HTMLElement>('.ws-details')!;
+const fTrack = work.querySelector<HTMLElement>('.ws-track')!;
+let fFlip: gsap.core.Timeline | undefined;
+let fReveal: gsap.core.Timeline | undefined;
+const clearFRows = () => {
+  gsap.set([...thumbs, fTrack], { clearProps: 'transform,transformOrigin,opacity,width,height,minWidth,minHeight,maxWidth,maxHeight' });
+  updateProgress();
+};
+const clearFReveal = () => gsap.set([frame, fDetails], { clearProps: 'clipPath,transform,opacity' });
+function clearFAnimation() {
+  fFlip?.kill();
+  fReveal?.kill();
+  fFlip = fReveal = undefined;
+  clearFRows();
+  clearFReveal();
+}
+function followFScroll(trigger: ScrollTrigger) {
+  fScrollProgress = trigger.progress;
+  if (fPin) void goTo(Math.round(trigger.progress * (slides.length - 1)), true);
+  updateProgress();
+}
+syncFLayout = () => {
+  const enabled = autoplayDesktop.matches && !motionPreference.matches && slides.length > 1;
+  if (enabled === !!fPin) return;
+  const previousY = scrollY;
+  const previousPin = fPin;
+  const interruptedSwap = swapping;
+  const belowWork = previousY >= work.getBoundingClientRect().bottom + previousY - 56;
+  const removedDistance = previousPin ? gsap.utils.clamp(0, previousPin.end - previousPin.start, previousY - previousPin.start) : 0;
+  clearFAnimation();
+  ++swapVersion;
+  swapping = false;
+  dissolve.getContext('2d')!.clearRect(0, 0, dissolve.width, dissolve.height);
+  gsap.killTweensOf(work.querySelectorAll('.ws-summary, .ws-quote, .ws-char'));
+  gsap.set(work.querySelectorAll('.ws-summary, .ws-quote, .ws-char'), { clearProps: 'transform,opacity' });
+  if (previousPin) {
+    previousPin.getTween(true)?.kill?.();
+    previousPin.kill();
+    fPin = undefined;
+  }
+  if (enabled) {
+    fPin = ScrollTrigger.create({
+      trigger: work, start: 'top 56px',
+      end: () => `+=${(slides.length - 1) * .8 * innerHeight}`,
+      pin: true, pinSpacing: true, anticipatePin: 1, invalidateOnRefresh: true,
+      snap: { snapTo: 1 / (slides.length - 1), duration: { min: .25, max: .6 }, delay: .12, ease: 'power2.inOut' },
+      onUpdate: followFScroll,
+      onRefresh: followFScroll,
+    });
+  }
+  ScrollTrigger.refresh();
+  // Preserve the visible section when inserting/removing the pin's extra scroll space.
+  const addedDistance = fPin && belowWork ? fPin.end - fPin.start : 0;
+  lenis?.resize();
+  setScroll(previousY - removedDistance + addedDistance);
+  ScrollTrigger.update();
+  if (fPin) {
+    if (interruptedSwap) swapContent(slides[index], index);
+    followFScroll(fPin);
+  }
+  autoplayElapsed = 0;
+  autoplayFraction = autoplayDesktop.matches && !motionPreference.matches ? 0 : 1;
+  syncAutoplay();
+  updateProgress();
+};
+autoplayDesktop.addEventListener('change', syncFLayout);
+motionPreference.addEventListener('change', syncFLayout);
+syncFLayout();
 
 if (!reduced && matchMedia('(pointer: fine)').matches && getComputedStyle(trail).display !== 'none') {
   type Cell = { x: number; y: number; born: number };

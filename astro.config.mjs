@@ -5,6 +5,8 @@ import sitemap from '@astrojs/sitemap';
 // component frontmatter, so the deployed site is plain crawlable HTML.
 export default defineConfig({
   site: 'https://dominikmachowiak.com',
+  // Static meta-refresh page at /v2/ for old links.
+  redirects: { '/v2': '/' },
   integrations: [
     sitemap({
       // /os/ and /game1/ are prebuilt apps vendored into public/ —
@@ -13,6 +15,9 @@ export default defineConfig({
         'https://dominikmachowiak.com/os/',
         'https://dominikmachowiak.com/game1/',
       ],
+      // Keep noindex / redirect pages out of the sitemap (/v2/ is noindex
+      // today and a redirect after the swap; /classic/ is noindex after it).
+      filter: (page) => !/\/(v2|classic)\/?$/.test(page),
     }),
   ],
 });

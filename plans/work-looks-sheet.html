@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work looks: pick one</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: #161616; color: #f2f2f2; font: 15px/1.4 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p.lead { margin: 0 0 24px; color: #bbb; }
+  .look { display: grid; grid-template-columns: 56px minmax(0, 1fr) 180px; gap: 16px; align-items: start; padding: 20px 0; border-top: 1px solid #333; }
+  .letter { font-size: 44px; font-weight: 800; line-height: 1; }
+  .look h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .look img { width: 100%; height: auto; display: block; border: 1px solid #333; border-radius: 6px; }
+  .default { color: #9be29b; font-weight: 400; }
+  @media (max-width: 700px) { .look { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Work section: pick one look</h1>
+<p class="lead">Each look is shown at desktop (1440 wide) and phone (375 wide). Phones use the same tab layout in every look. Screenshots taken from the local build on 28 Nov.</p>
+
+<section class="look"><div class="letter">A</div><div><h2>Big title on top, preview on the left, text on the right, project names under the preview.</h2><img src="work-looks/a-1440.png" alt="Look A at 1440 wide"></div><img src="work-looks/a-375.png" alt="Look A at 375 wide"></section>
+
+<section class="look"><div class="letter">C</div><div><h2>Preview on the left; title, text and the project list stacked on the right.</h2><img src="work-looks/c-1440.png" alt="Look C at 1440 wide"></div><img src="work-looks/c-375.png" alt="Look C at 375 wide"></section>
+
+<section class="look"><div class="letter">D</div><div><h2>"Disney" look: the site preview fills the width, with a text box over its corner. <span class="default">(current default)</span></h2><img src="work-looks/d-1440.png" alt="Look D at 1440 wide"></div><img src="work-looks/d-375.png" alt="Look D at 375 wide"></section>
+
+<section class="look"><div class="letter">E</div><div><h2>Huge project names as the menu on the left, preview on the right.</h2><img src="work-looks/e-1440.png" alt="Look E at 1440 wide"></div><img src="work-looks/e-375.png" alt="Look E at 375 wide"></section>
+
+<section class="look"><div class="letter">F</div><div><h2>Project names as rows; the active one opens up. Scrolling steps to the next project with an animation (round 9, not live yet).</h2><img src="work-looks/f-1440.png" alt="Look F at 1440 wide"></div><img src="work-looks/f-375.png" alt="Look F at 375 wide"></section>
+</body>
+</html>

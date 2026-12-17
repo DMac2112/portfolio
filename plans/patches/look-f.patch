@@ -1,0 +1,13 @@
+diff --git a/src/v2/V2Layout.astro b/src/v2/V2Layout.astro
+index 1a07c9f..d761b36 100644
+--- a/src/v2/V2Layout.astro
++++ b/src/v2/V2Layout.astro
+@@ -17,7 +17,7 @@ import './v2.css';
+       let savedLayout;
+       try { savedLayout = localStorage.getItem('v2-layout2'); } catch {}
+       const layout = params.get('layout') ?? savedLayout;
+-      document.documentElement.dataset.layout = ['a', 'c', 'd', 'e', 'f'].includes(layout) ? layout : 'd';
++      document.documentElement.dataset.layout = ['a', 'c', 'd', 'e', 'f'].includes(layout) ? layout : 'f';
+       if ('registerProperty' in CSS) document.documentElement.classList.add('v2-sweep');
+     </script>
+     <title>Dominik Machowiak (v2 preview)</title>
