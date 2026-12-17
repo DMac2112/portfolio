@@ -1,26 +1,31 @@
 ---
 import '@fontsource-variable/host-grotesk';
 import './v2.css';
+import SeoHead from '../components/SeoHead.astro';
+import { loadContent } from '../lib/content';
+
+const { site } = loadContent();
+const title = site.meta.title;
+const description = site.meta.description;
 ---
 <!doctype html>
 <html lang="en" data-theme="carbon">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
+    <SeoHead title={title} description={description} />
     <meta name="theme-color" content="#3D22A8" />
-    <!-- Carbon (dark) is the trial default; /v2/?theme=light shows the original light look for comparison. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/os/ui/start-flag.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
     <script is:inline>
       const params = new URLSearchParams(location.search);
       if (params.get('theme') === 'light') document.documentElement.removeAttribute('data-theme');
-      // TEMP: remove once Dominik picks a layout
-      let savedLayout;
-      try { savedLayout = localStorage.getItem('v2-layout2'); } catch {}
-      const layout = params.get('layout') ?? savedLayout;
-      document.documentElement.dataset.layout = ['a', 'c', 'd', 'e', 'f'].includes(layout) ? layout : 'd';
       if ('registerProperty' in CSS) document.documentElement.classList.add('v2-sweep');
     </script>
-    <title>Dominik Machowiak (v2 preview)</title>
+    <title>{title}</title>
   </head>
   <body>
     <slot />

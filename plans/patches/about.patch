@@ -1,0 +1,56 @@
+diff --git a/src/pages/v2.astro b/src/pages/v2.astro
+index c07db3b..cdc1ad2 100644
+--- a/src/pages/v2.astro
++++ b/src/pages/v2.astro
+@@ -4,6 +4,7 @@ import V2Layout from '../v2/V2Layout.astro';
+ import Nav from '../v2/Nav.astro';
+ import PixelSprite from '../v2/PixelSprite.astro';
+ import Landing from '../v2/Landing.astro';
++import About from '../v2/About.astro';
+ import WorkSlider from '../v2/WorkSlider.astro';
+ import OsFinale from '../v2/OsFinale.astro';
+ import ContactWindow from '../v2/ContactWindow.astro';
+@@ -22,6 +23,7 @@ const work = slides.map((slide) => {
+   <main>
+     <Landing />
+     <WorkSlider slides={work} />
++    <About />
+     <OsFinale />
+   </main>
+   <Footer />
+diff --git a/src/v2/About.astro b/src/v2/About.astro
+new file mode 100644
+index 0000000..14413cc
+--- /dev/null
++++ b/src/v2/About.astro
+@@ -0,0 +1,30 @@
++---
++import about from '../data/about.json';
++---
++<section id="about" class="about" aria-labelledby="about-title">
++  <div class="about-inner">
++    <h2 id="about-title" class="ws-title about-title">About</h2>
++    <div class="about-list">
++      {about.map((entry) => (
++        <article class="about-entry">
++          <h3>{entry.title}</h3>
++          <p>{entry.description}</p>
++        </article>
++      ))}
++    </div>
++  </div>
++</section>
++
++<style>
++  .about { background: var(--snow); color: var(--ink); scroll-margin-top: var(--nav-offset); }
++  .about-inner { max-width: 1280px; margin: 0 auto; padding: clamp(56px, 12svh, 128px) clamp(16px, 4vw, 40px); }
++  .about-title { margin: 0 0 clamp(28px, 6vw, 72px); }
++  .about-list { display: grid; }
++  .about-entry { display: grid; gap: 10px; padding: 24px 0; border-top: 1px solid var(--line); }
++  .about-entry:last-child { border-bottom: 1px solid var(--line); }
++  .about-entry h3 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
++  .about-entry p { margin: 0; max-width: 62ch; color: var(--secondary); }
++  @media (min-width: 900px) {
++    .about-entry { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 48px; padding: 32px 0; }
++  }
++</style>
