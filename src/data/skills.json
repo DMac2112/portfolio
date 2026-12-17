@@ -8,7 +8,7 @@
   { "name": "AI chats", "image": "skill-ai-chats.svg", "bgColor": "#edf2f8" },
   { "name": "Vue", "image": "skill-vue.svg", "bgColor": "#edf2f8" },
   { "name": "React", "image": "skill-react.svg", "bgColor": "#edf2f8" },
-  { "name": "Javascript", "image": "skill-javascript.png", "bgColor": "#edf2f8" },
+  { "name": "JavaScript", "image": "skill-javascript.png", "bgColor": "#edf2f8" },
   { "name": "HTML", "image": "skill-html.png", "bgColor": "#edf2f8" },
   { "name": "CSS", "image": "skill-css.png", "bgColor": "#edf2f8" },
   { "name": "SQL", "image": "skill-sql.svg", "bgColor": "#edf2f8" },
