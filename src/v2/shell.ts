@@ -119,10 +119,15 @@ if (dialog) {
   });
 }
 
+let booting = false;
+
 function boot(href: string) {
+  if (booting) return;
+  booting = true;
   if (reducedMotion.matches) { location.href = href; return; }
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:100;pointer-events:none';
+  canvas.dataset.bootMosaic = '';
   document.body.append(canvas);
   sizeCanvas(canvas);
   const tiles: { x: number; y: number; color: string }[] = [];
@@ -149,7 +154,13 @@ function boot(href: string) {
 
 document.addEventListener('click', (event) => {
   const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-boot]');
-  if (!link) return;
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   boot(link.href);
+});
+
+addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  document.querySelectorAll('canvas[data-boot-mosaic]').forEach((canvas) => canvas.remove());
+  booting = false;
 });

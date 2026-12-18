@@ -65,7 +65,7 @@ const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)
   </div>
   </div>
   <span class="v2-sr ws-live" aria-live="polite"></span>
-  <ol class="v2-sr">{slides.map((slide) => <li>{slide.year}. {slide.title}. {slide.role}. {slide.summary} Built with {slide.stack}. {slide.quote?.text} {slide.quote?.name} {slide.quote?.company} {slide.link?.label}</li>)}</ol>
+  <ol class="v2-sr">{slides.map((slide) => <li>{slide.year}. {slide.title}. {slide.role}. {slide.summary} Built with {slide.stack}. {slide.quote?.text} {slide.quote?.name} {slide.quote?.company} {slide.link && <a href={slide.link.href} tabindex="-1">{slide.link.label}</a>} <a href={`/work/${slide.id}/`} tabindex="-1">Case study: {slide.title}</a></li>)}</ol>
   <script type="application/json" id="v2-slides" set:html={JSON.stringify(slides).replace(/</g, '\\u003c')}></script>
 </section>
 
