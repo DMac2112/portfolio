@@ -141,7 +141,7 @@ document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((anchor) =>
     const target = document.getElementById(id);
     if (!target) return;
     event.preventDefault();
-    const destination = id === 'top' ? 0 : target.getBoundingClientRect().top + scrollY - navOffset();
+    const destination = id === 'top' ? 0 : id === 'work' ? workTop() - navOffset() : target.getBoundingClientRect().top + scrollY - navOffset();
     if (id === 'top' && docked) dock(false);
     else if (!docked && id !== 'top') dock(true, destination);
     else if (lenis) lenis.scrollTo(destination);

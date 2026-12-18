@@ -11,13 +11,13 @@ LINK [OWN]: Visit welcom-inn.co.uk
 H2: Two kinds of visitor
 Some people want their property managed. Others want somewhere to stay in Belfast. The home page gives each group its own button, and the menu repeats the same choice.
 H2: For owners
-One page explains how it works in four steps, then covers the services, the cleaning standard and the pricing.
+I gave owners one page: how it works in four steps, then the services, the cleaning standard and the pricing.
 H2: For guests
-Three properties, each with a photo gallery and an enquiry button, plus links to book on Booking.com, Hostelworld, Airbnb and VRBO.
+Each of the three properties has a photo gallery, an enquiry button and links to the sites where it can be booked: Booking.com, Hostelworld, Airbnb or VRBO.
 H2: The 2026 refresh
 I came back in 2026 to refresh the site. It is still plain HTML, CSS and JavaScript, with no framework.
 H2: Details
-The FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP. Analytics only start after a visitor accepts cookies.
+I made the FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP, and analytics only start after a visitor accepts cookies.
 H2: What the client said
 QUOTE [OWN, full text of Agnieszka, Welcom-Inn, testimonials.json]
 
@@ -31,11 +31,11 @@ LINK [OWN]: Visit rubicall.co.uk
 H2: Cleaning
 The cleaning page explains the process in four steps and lists four services: regular cleaning, deep cleaning, carpet cleaning and laundry.
 H2: Airbnb management
-The management page takes an owner through five steps, from the first message to getting the property ready for the next guests.
+When they moved into Airbnb management, I added a page that takes an owner through five steps, from the first message to getting the property ready for the next guests.
 H2: Who it is for
-The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30 minute drive from Belfast city centre.
+The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30-minute drive from Belfast city centre.
 H2: Questions and contact
-Sixteen answers, split into property management and cleaning. People can get in touch by form, phone, email, WhatsApp or Facebook.
+The FAQ has sixteen answers, split into property management and cleaning. People can reach Rubicall by form, phone, email, WhatsApp or Facebook.
 H2: What the client said
 QUOTE [OWN, full text of Barbara, Rubicall, testimonials.json]
 
@@ -47,15 +47,15 @@ FACTS: 2026 | Personal project | TypeScript, React, Canvas
 LEAD [OWN]: A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.
 LINK [OWN]: Boot DominikOS
 H2: My portfolio, as files
-My CV, experience, projects and testimonials are icons and folders on the desktop. Each one opens in its own window.
+My CV, About me, experience and projects are icons and folders on the desktop, and the testimonials are in the Start menu. Each one opens in its own window.
 H2: Apps
-Paint, a notepad, a browser called DM Explorer and Skajp, a messenger.
+I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp.
 H2: Games
-Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Dev District and Frostbyte are 2D games of their own.
+The games are Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Dev District and Frostbyte are 2D games of their own.
 H2: On a phone
-DominikOS has a separate mobile layout, so it also runs on a phone.
+I built a separate mobile layout, so DominikOS also runs on a phone.
 H2: How it is built
-React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library.
+I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every desktop app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library.
 
 ## Shared
 Next-project links use the project names only. Contact uses the existing "Contact" button and window.

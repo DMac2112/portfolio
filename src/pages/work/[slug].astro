@@ -78,10 +78,11 @@ const isBootLink = work.link.href.startsWith('/os/');
               <img
                 class="cs-shot"
                 src={study.media.src}
-                alt={study.h1}
+                alt={study.media.alt}
                 width={study.media.width}
                 height={study.media.height}
                 decoding="async"
+                fetchpriority="high"
               />
             </div>
           </div>
@@ -90,10 +91,13 @@ const isBootLink = work.link.href.startsWith('/os/');
             <img
               class="cs-shot"
               src={study.media.src}
-              alt={study.h1}
+              alt={study.media.alt}
               width={study.media.width}
               height={study.media.height}
+              srcset={study.media.srcset}
+              sizes="(min-width: 1000px) min(1280px, 52vw), calc(100vw - 32px)"
               decoding="async"
+              fetchpriority="high"
             />
           </div>
         )}
@@ -119,7 +123,7 @@ const isBootLink = work.link.href.startsWith('/os/');
       </div>
     </article>
 
-    <nav class="cs-next">
+    <nav class="cs-next" aria-label="More projects">
       {nextProjects.map((project) => (
         <a class="cs-next-link" href={`/work/${project.slug}/`}>
           <span class="cs-next-name">{project.name}</span>
@@ -130,3 +134,14 @@ const isBootLink = work.link.href.startsWith('/os/');
   <Footer />
   <ContactWindow />
 </V2Layout>
+
+<script>
+  // The notes column scrolls with the page until its last line is in view, then stays while the client's page keeps going.
+  const notes = document.querySelector<HTMLElement>('.cs--full .cs-body');
+  const nav = document.querySelector<HTMLElement>('.v2-nav');
+  if (notes) {
+    const place = () => notes.style.setProperty('--cs-stick', `${Math.min(nav?.offsetHeight ?? 0, innerHeight - notes.offsetHeight)}px`);
+    new ResizeObserver(place).observe(notes);
+    addEventListener('resize', place);
+  }
+</script>

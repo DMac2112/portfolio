@@ -4,14 +4,20 @@
     "title": "Welcom-Inn website, a case study | Dominik Machowiak",
     "description": "How I designed and built the website for Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
     "h1": "Welcom-Inn",
-    "facts": ["2023–2024", "Web developer", "HTML, CSS, JavaScript"],
+    "facts": [
+      "2023–2024",
+      "Web developer",
+      "HTML, CSS, JavaScript"
+    ],
     "lead": "Designed and built the site a property management company uses to advertise its homes and services.",
     "projectUrl": "https://welcom-inn.co.uk/",
     "media": {
       "kind": "full",
       "src": "/v2-media/welcom-inn-full.jpg",
       "width": 1280,
-      "height": 4544
+      "height": 4544,
+      "alt": "The Welcom-Inn home page, from top to bottom",
+      "srcset": "/v2-media/welcom-inn-full-640.webp 640w, /v2-media/welcom-inn-full-960.webp 960w, /v2-media/welcom-inn-full-1280.webp 1280w"
     },
     "sections": [
       {
@@ -20,11 +26,11 @@
       },
       {
         "heading": "For owners",
-        "body": "One page explains how it works in four steps, then covers the services, the cleaning standard and the pricing."
+        "body": "I gave owners one page: how it works in four steps, then the services, the cleaning standard and the pricing."
       },
       {
         "heading": "For guests",
-        "body": "Three properties, each with a photo gallery and an enquiry button, plus links to book on Booking.com, Hostelworld, Airbnb and VRBO."
+        "body": "Each of the three properties has a photo gallery, an enquiry button and links to the sites where it can be booked: Booking.com, Hostelworld, Airbnb or VRBO."
       },
       {
         "heading": "The 2026 refresh",
@@ -32,28 +38,37 @@
       },
       {
         "heading": "Details",
-        "body": "The FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP. Analytics only start after a visitor accepts cookies."
+        "body": "I made the FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP, and analytics only start after a visitor accepts cookies."
       }
     ],
     "quote": {
       "heading": "What the client said",
       "company": "Welcom-Inn"
     },
-    "next": ["rubicall", "dominikos"]
+    "next": [
+      "rubicall",
+      "dominikos"
+    ]
   },
   {
     "slug": "rubicall",
     "title": "Rubicall website, a case study | Dominik Machowiak",
     "description": "How I designed and built a website for Rubicall, a cleaning company in Belfast, and extended it when they moved into Airbnb management.",
     "h1": "Rubicall",
-    "facts": ["2022–2023", "Front-end web developer", "HTML, CSS, JavaScript"],
+    "facts": [
+      "2022–2023",
+      "Front-end web developer",
+      "HTML, CSS, JavaScript"
+    ],
     "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
     "projectUrl": "https://www.rubicall.co.uk/",
     "media": {
       "kind": "full",
       "src": "/v2-media/rubicall-full.jpg",
       "width": 1280,
-      "height": 4264
+      "height": 4264,
+      "alt": "The Rubicall home page, from top to bottom",
+      "srcset": "/v2-media/rubicall-full-640.webp 640w, /v2-media/rubicall-full-960.webp 960w, /v2-media/rubicall-full-1280.webp 1280w"
     },
     "sections": [
       {
@@ -62,60 +77,71 @@
       },
       {
         "heading": "Airbnb management",
-        "body": "The management page takes an owner through five steps, from the first message to getting the property ready for the next guests."
+        "body": "When they moved into Airbnb management, I added a page that takes an owner through five steps, from the first message to getting the property ready for the next guests."
       },
       {
         "heading": "Who it is for",
-        "body": "The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30 minute drive from Belfast city centre."
+        "body": "The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30-minute drive from Belfast city centre."
       },
       {
         "heading": "Questions and contact",
-        "body": "Sixteen answers, split into property management and cleaning. People can get in touch by form, phone, email, WhatsApp or Facebook."
+        "body": "The FAQ has sixteen answers, split into property management and cleaning. People can reach Rubicall by form, phone, email, WhatsApp or Facebook."
       }
     ],
     "quote": {
       "heading": "What the client said",
       "company": "Rubicall"
     },
-    "next": ["dominikos", "welcom-inn"]
+    "next": [
+      "dominikos",
+      "welcom-inn"
+    ]
   },
   {
     "slug": "dominikos",
     "title": "DominikOS, a desktop in the browser | Dominik Machowiak",
     "description": "DominikOS is my portfolio as a Windows-style desktop in the browser, with apps, card games, a messenger and Frostbyte, a 2D game I built.",
     "h1": "DominikOS",
-    "facts": ["2026", "Personal project", "TypeScript, React, Canvas"],
+    "facts": [
+      "2026",
+      "Personal project",
+      "TypeScript, React, Canvas"
+    ],
     "lead": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
     "projectUrl": "https://dominikmachowiak.com/os/",
     "media": {
       "kind": "desktop",
       "src": "/v2-media/dominikos.webp",
       "width": 2160,
-      "height": 1350
+      "height": 1350,
+      "alt": "The DominikOS desktop with Space Pinball open"
     },
     "sections": [
       {
         "heading": "My portfolio, as files",
-        "body": "My CV, experience, projects and testimonials are icons and folders on the desktop. Each one opens in its own window."
+        "body": "My CV, About me, experience and projects are icons and folders on the desktop, and the testimonials are in the Start menu. Each one opens in its own window."
       },
       {
         "heading": "Apps",
-        "body": "Paint, a notepad, a browser called DM Explorer and Skajp, a messenger."
+        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp."
       },
       {
         "heading": "Games",
-        "body": "Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Dev District and Frostbyte are 2D games of their own."
+        "body": "The games are Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Dev District and Frostbyte are 2D games of their own."
       },
       {
         "heading": "On a phone",
-        "body": "DominikOS has a separate mobile layout, so it also runs on a phone."
+        "body": "I built a separate mobile layout, so DominikOS also runs on a phone."
       },
       {
         "heading": "How it is built",
-        "body": "React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library."
+        "body": "I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every desktop app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library."
       }
     ],
     "quote": null,
-    "next": ["welcom-inn", "rubicall"]
+    "next": [
+      "welcom-inn",
+      "rubicall"
+    ]
   }
 ]
