@@ -378,7 +378,6 @@ function swapContent(slide: Slide, next: number) {
   }
   const caseLink = work.querySelector<HTMLAnchorElement>('.ws-link[data-case]');
   if (caseLink) {
-    caseLink.dataset.project = slide.id;
     caseLink.href = `/work/${slide.id}/`;
   }
   if (fPin) gsap.killTweensOf(bgImages);

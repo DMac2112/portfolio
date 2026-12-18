@@ -230,6 +230,17 @@ html:not([data-theme='carbon']) .cs-next-name {
   }
 }
 
+@media (min-width: 1000px) and (max-width: 1179px) {
+  .cs-facts {
+    grid-template-columns: 10.5ch minmax(0, 1fr);
+    gap: 4px 16px;
+  }
+
+  .cs-fact-stack {
+    grid-column: 2;
+  }
+}
+
 @media (min-width: 1000px) {
   .cs-split {
     display: grid;
