@@ -7,6 +7,7 @@ import { loadContent } from '../lib/content';
 interface Props {
   title?: string;
   description?: string;
+  ogImage?: string;
   creativeWork?: {
     name: string;
     description: string;
@@ -19,6 +20,7 @@ const {
   title = site.meta.title,
   description = site.meta.description,
   creativeWork,
+  ogImage,
 } = Astro.props;
 ---
 <!doctype html>
@@ -26,7 +28,7 @@ const {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <SeoHead title={title} description={description} creativeWork={creativeWork} />
+    <SeoHead title={title} description={description} ogImage={ogImage} creativeWork={creativeWork} />
     <meta name="theme-color" content="#3D22A8" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/os/ui/start-flag.svg" type="image/svg+xml" />
