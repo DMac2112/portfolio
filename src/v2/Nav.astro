@@ -9,12 +9,12 @@ interface Props {
 const { subpage = false } = Astro.props;
 ---
 <nav class:list={['v2-nav', subpage && 'is-solid']} aria-label="Main navigation">
-  <a class="v2-brand" href={subpage ? '/' : '#top'} aria-label={subpage ? 'Dominik Machowiak' : 'Dominik Machowiak, back to top'}><span>DOMINIK</span> <span>MACHOWIAK</span></a>
+  <a class="v2-brand" translate="no" href={subpage ? '/' : '#top'} aria-label={subpage ? 'Dominik Machowiak' : 'Dominik Machowiak, back to top'}><span>DOMINIK</span> <span>MACHOWIAK</span></a>
   <SkillStrip />
   <div class="v2-nav-links">
     <span class="v2-coder" aria-hidden="true"><PixelSprite sprite="sit" size="36px" /></span>
     <a class={subpage ? 'cs-nav-work' : undefined} href={subpage ? '/#work' : '#work'}>Work</a>
     <button type="button" class="v2-nav-contact" data-contact-open>Contact</button>
-    <a class="v2-start v2-nav-boot" href="/os/?boot=chooser" data-boot><img src="/os/ui/start-flag.svg" alt="" width="18" height="18" /><span class="v2-nav-boot-full">Boot DominikOS</span><span class="v2-nav-boot-short">Boot OS</span></a>
+    <a class="v2-start v2-nav-boot" href="/os/?boot=chooser" data-boot><img src="/os/ui/start-flag.svg" alt="" width="18" height="18" /><span class="v2-nav-boot-full">Boot DominikOS</span><span class="v2-nav-boot-short" translate="no">Boot OS</span></a>
   </div>
 </nav>

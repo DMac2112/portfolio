@@ -46,7 +46,7 @@ const variants = [
                   <li class="exp-work" tabindex="0" aria-describedby={tipId}>
                     <h3 class="bold-text">{work.name}</h3>
                     {work.year && <p class="p-text exp-year">{work.year}</p>}
-                    <p class="p-text">{work.company}</p>
+                    {work.company && <p class="p-text">{work.company}</p>}
                     <span class="exp-tooltip" role="tooltip" id={tipId}>{work.desc}</span>
                   </li>
                 );
@@ -151,6 +151,7 @@ const variants = [
     z-index: 10;
     max-width: 40ch;
     background-color: var(--white-color);
+    border: 1px solid var(--lightGray-color);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     border-radius: 5px;
     padding: 0.8rem;
@@ -169,7 +170,8 @@ const variants = [
     visibility: visible;
   }
 
-  @media screen and (min-width: 1200px) {
+  /* Beside the entry only where it fits: on narrower screens it ran off the right edge. */
+  @media screen and (min-width: 2200px) {
     .exp-tooltip {
       left: 105%;
       top: 50%;

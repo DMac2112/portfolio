@@ -47,7 +47,7 @@ const rightCircles = [pythonIcon, csharpIcon];
     </h1>
     <p class="hero-sub">
       <CopyText
-        current="I build fast, polished web experiences — from custom front-ends to large-scale marketing automation at my day job."
+        current="I build fast, polished web experiences — from custom front-ends to large-scale marketing automation."
       />
     </p>
     <div class="hero-ctas">
@@ -70,7 +70,7 @@ const rightCircles = [pythonIcon, csharpIcon];
   </div>
 </header>
 <div class="hero-facts">
-  {[employment, education].map(item => <div class="hero-fact"><p>{item.name}</p><p>{item.company} · {item.year}</p></div>)}
+  {[employment, education].map(item => <div class="hero-fact"><p>{item.name}</p><p>{[item.company, item.year].filter(Boolean).join(' · ')}</p></div>)}
   <div class="hero-fact"><p>{certifications[0].name}</p><p>{certifications[1].name}</p></div>
 </div>
 

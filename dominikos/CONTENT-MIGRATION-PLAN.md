@@ -22,7 +22,7 @@ by the rework, dead content) and `contact` (7 visitor submissions = PII, not por
 
 ## §2 Cleanups baked into the JSON (previously done at runtime in `sanity.ts`)
 - Trimmed `"Education   "` → `"Education"`.
-- Ordered Employment newest-first (Day job → Welcom-Inn → Rubicall → Hawthorne); Employment group before Education.
+- Ordered Employment newest-first (Marketing Cloud job → Welcom-Inn → Rubicall → Hawthorne); Employment group before Education.
 - Dropped the `"blank"` placeholder links on MERN, and redundant `codeLink`s equal to `projectLink`.
 - Dropped `"All"` from stored work `tags` (it's the show-everything filter button, not a real tag — still listed in `site.json.sections.workFilters`).
 - Normalised testimonial quotes (removed inconsistent wrapping quote marks — one was missing its closing quote).

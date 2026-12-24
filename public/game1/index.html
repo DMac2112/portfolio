@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1f2233" />
   <title>Dominik Machowiak — Play my portfolio (Game 1)</title>
-  <meta name="description" content="Explore Dominik Machowiak's developer portfolio as a playable 2D game. Walk his career timeline from the Open University to Day job." />
+  <meta name="description" content="Explore Dominik Machowiak's developer portfolio as a playable 2D game. Walk his career timeline from the Open University to Salesforce Marketing Cloud." />
   <link rel="icon" href="/dominik.png" />
   <style>
     :root { --bg:#1f2233; --ink:#f4f4f8; --accent:#ffcf6b; --panel:#0d0e15; }
@@ -16,7 +16,7 @@
 
     /* ---- HUD ---- */
     .hud { position:fixed; z-index:5; pointer-events:none; }
-    #titlebar { top:0; left:0; right:0; padding:10px 14px; display:flex; gap:12px; align-items:center;
+    #titlebar { top:0; left:0; right:0; padding:10px 14px; display:flex; gap:12px; align-items:flex-start;
       background:linear-gradient(#1f2233ee, #1f223300); }
     #titlebar .name { font-weight:800; letter-spacing:.3px; font-size:15px; }
     #titlebar .game-badge { font-size:10px; font-weight:800; letter-spacing:.5px; color:#0d0e15;
@@ -29,7 +29,7 @@
 
     #hud-progress { top:54px; right:12px; font-size:12px; font-weight:700; color:#0d0e15;
       background:var(--accent); padding:5px 11px; border-radius:999px; box-shadow:0 2px 8px #0006; }
-    #hud-progress.complete { background:#86bc25; color:#0b1a00; }
+    #hud-progress.complete { background:#5fbf6a; color:#0b1a00; }
 
     #hud-hint { left:50%; bottom:14px; transform:translateX(-50%); font-size:12.5px; opacity:.7;
       text-align:center; max-width:92vw; transition:opacity .4s; }
@@ -75,7 +75,7 @@
   <div id="titlebar" class="hud">
     <div>
       <div class="name">Dominik Machowiak <span class="game-badge">GAME 1</span></div>
-      <div class="role">Front-end Developer · Salesforce Marketing Cloud Developer @ Day job</div>
+      <div class="role">Front-end Developer · Salesforce Marketing Cloud Developer</div>
     </div>
     <div class="spacer"></div>
     <a id="back-link" href="../">← Classic site</a>

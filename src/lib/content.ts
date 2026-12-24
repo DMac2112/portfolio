@@ -14,7 +14,7 @@ import testimonialsData from '../data/testimonials.json';
 export interface AboutItem { title: string; description: string; image: string; }
 export interface WorkItem { title: string; description: string; projectLink?: string; tags: string[]; image: string; }
 export interface Skill { name: string; image: string; bgColor?: string; }
-export interface WorkExperience { name: string; company: string; year?: string; desc: string; }
+export interface WorkExperience { name: string; company?: string; year?: string; desc: string; }
 export interface ExperienceGroup { type: string; works: WorkExperience[]; }
 export interface Testimonial { name: string; company: string; feedback: string; image: string; }
 

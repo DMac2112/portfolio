@@ -36,6 +36,6 @@ Proof: fresh copies of the fixed repo rebuilt. The sitemap has only /, /game1/, 
 
 ## Proposals (wording only, not applied)
 - Title now: "Dominik Machowiak | Salesforce Marketing Cloud & Front-End Developer". Fine, about 70 characters.
-- Description now: "Dominik Machowiak — Salesforce Marketing Cloud Developer at my day job and front-end developer. See my projects, or boot DominikOS: my portfolio as an interactive desktop with a 2D game." About 185 characters, so Google cuts it near 155. Proposal: "Salesforce Marketing Cloud Developer at my day job and front-end developer. Browse my projects or boot DominikOS, my portfolio as an interactive desktop."
+- Description now: "Dominik Machowiak — Salesforce Marketing Cloud Developer and front-end developer. See my projects, or boot DominikOS: my portfolio as an interactive desktop with a 2D game." About 185 characters, so Google cuts it near 155. Proposal: "Salesforce Marketing Cloud Developer and front-end developer. Browse my projects or boot DominikOS, my portfolio as an interactive desktop."
 - Add the GitHub/other profile URLs to `sameAs` only when you confirm them. None exist in src/data besides LinkedIn.
 - New 1200x630 social card (DominikOS screenshot, name, role). Then set `twitter:card` to `summary_large_image` and remove the TODO in SeoHead.

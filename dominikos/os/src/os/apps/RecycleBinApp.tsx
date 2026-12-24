@@ -32,10 +32,11 @@ export default function RecycleBinApp(_props: AppProps) {
     ] });
   };
   const activation = (id: string) => ({
-    onDoubleClick: (e: React.MouseEvent<HTMLButtonElement>) => open(id, e.currentTarget),
+    onDoubleClick: input === 'touch' ? undefined : (e: React.MouseEvent<HTMLButtonElement>) => open(id, e.currentTarget),
     onClick: input === 'touch' ? (e: React.MouseEvent<HTMLButtonElement>) => open(id, e.currentTarget) : undefined,
     onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === 'Enter') open(id, e.currentTarget);
+      // On touch the click above already covers Enter.
+      if (e.key === 'Enter' && input !== 'touch') open(id, e.currentTarget);
     },
     onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => itemMenu(e, id),
   });

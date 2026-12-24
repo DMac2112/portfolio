@@ -1,5 +1,6 @@
 ---
 import '@fontsource-variable/host-grotesk';
+import fontUrl from '@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2?url';
 import './v2.css';
 import SeoHead from '../components/SeoHead.astro';
 import { loadContent } from '../lib/content';
@@ -27,9 +28,10 @@ const {
 <html lang="en" data-theme="carbon">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <SeoHead title={title} description={description} ogImage={ogImage} creativeWork={creativeWork} />
     <meta name="theme-color" content="#3D22A8" />
+    <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/os/ui/start-flag.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

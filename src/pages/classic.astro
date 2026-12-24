@@ -46,6 +46,67 @@ const description = site.meta.description;
 
 <script>
   // ---- All page interactivity: vanilla JS, no framework.
+  // 0) Turned and turned back: same as keepPlaceOnTurn in v2/shell.ts. Copied, because a shared file would cost the home page a request.
+  if (matchMedia('(pointer: coarse)').matches) {
+    const root = document.documentElement;
+    let width = root.clientWidth;
+    let y = scrollY;
+    let turnedAt = 0;
+    /** The spot before the first turn, and where the page came to rest after the last one. */
+    let left: { width: number; y: number; rest: number } | undefined;
+    addEventListener('scroll', () => {
+      if (root.clientWidth !== width) return;
+      y = scrollY;
+      // Just after a turn it is the browser that scrolls, not the visitor.
+      if (left && performance.now() - turnedAt < 500) left.rest = y;
+    }, { passive: true });
+    addEventListener('resize', () => {
+      if (root.clientWidth === width) return;
+      if (!left || Math.abs(y - left.rest) > 2) left = { width, y, rest: y };
+      width = root.clientWidth;
+      turnedAt = performance.now();
+      if (left.width === width) scrollTo({ top: left.y, behavior: 'instant' });
+      y = left.rest = scrollY;
+    });
+  }
+
+  // On a computer: zooming the page or resizing the window keeps the line being read (keepLineOnZoom in v2/shell.ts).
+  if (matchMedia('(pointer: fine)').matches) {
+    const root = document.documentElement;
+    let width = root.clientWidth;
+    let line: Element | undefined;
+    /** Where on the screen that line is (0 top, 1 bottom), and where the page came to rest after the last change. */
+    let at = 0;
+    let rest = -9;
+    let timer = 0;
+    const note = () => {
+      timer = 0;
+      line = undefined;
+      if (scrollY < 2 || root.clientWidth !== width) return;
+      let best = Infinity;
+      for (const el of document.querySelectorAll('main :is(h1, h2, h3, p, li, dt, dd)')) {
+        const { top, height } = el.getBoundingClientRect();
+        const off = Math.abs(top / innerHeight - 0.3);
+        if (height && off < best) [best, line, at] = [off, el, top / innerHeight];
+      }
+    };
+    addEventListener('scroll', () => {
+      if (root.clientWidth !== width || Math.abs(scrollY - rest) <= 2) return;
+      rest = -9;
+      clearTimeout(timer);
+      // Text that scrolls into view slides up for 0.6 s first.
+      timer = window.setTimeout(note, 700);
+    }, { passive: true });
+    addEventListener('resize', () => {
+      if (root.clientWidth === width) return;
+      width = root.clientWidth;
+      // Still scrolling: no line has been noted for this place yet.
+      if (timer || !line) return;
+      scrollBy({ top: line.getBoundingClientRect().top - at * innerHeight, behavior: 'instant' });
+      rest = scrollY;
+    });
+    note();
+  }
 
   // 1) Mobile nav
   const toggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');

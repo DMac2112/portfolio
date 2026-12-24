@@ -37,7 +37,8 @@ function syncReducedStrip() {
 
 export function positionStrip() {
   if (!nav || !brand || !coder || !strip) return;
-  if (innerWidth < 900 || reducedMotion.matches) {
+  const sideways = innerHeight <= 500 && innerWidth >= 640;
+  if ((innerWidth < 900 && !sideways) || reducedMotion.matches) {
     strip.style.removeProperty('left');
     strip.style.removeProperty('width');
     return;
@@ -54,18 +55,113 @@ reducedMotion.addEventListener('change', () => {
   positionStrip();
 });
 
+/**
+ * Turning a phone and turning it back returns to the same line. Browsers alone lose it near the
+ * page end, where the turned page is too short to reach the spot.
+ */
+function keepPlaceOnTurn() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  const root = document.documentElement;
+  let width = root.clientWidth;
+  let y = scrollY;
+  let turnedAt = 0;
+  /** The spot before the first turn, and where the page came to rest after the last one. */
+  let left: { width: number; y: number; rest: number } | undefined;
+  addEventListener('scroll', () => {
+    if (root.clientWidth !== width) return;
+    y = scrollY;
+    // Just after a turn it is the browser that scrolls, not the visitor.
+    if (left && performance.now() - turnedAt < 500) left.rest = y;
+  }, { passive: true });
+  addEventListener('resize', () => {
+    if (root.clientWidth === width) return;
+    if (!left || Math.abs(y - left.rest) > 2) left = { width, y, rest: y };
+    width = root.clientWidth;
+    turnedAt = performance.now();
+    if (left.width === width) scrollTo({ top: left.y, behavior: 'instant' });
+    y = left.rest = scrollY;
+  });
+}
+
+/** On a computer: zooming the page or resizing the window keeps the line being read where it is on the screen. */
+function keepLineOnZoom() {
+  if (!matchMedia('(pointer: fine)').matches) return;
+  const root = document.documentElement;
+  let width = root.clientWidth;
+  let line: Element | undefined;
+  /** How far into that text or picture (0 top, 1 bottom), where on the screen that point is, and where the page came to rest after the last change. */
+  let into = 0;
+  let at = 0;
+  let rest = -9;
+  let timer = 0;
+  const note = () => {
+    timer = 0;
+    line = undefined;
+    if (scrollY < 2 || root.clientWidth !== width) return;
+    let best = Infinity;
+    // The text beside a long screenshot is pinned to the screen, so there the screenshot tells the place.
+    for (const el of document.querySelectorAll('main :is(h1, h2, h3, p, li, dt, dd, .cs-shot):not(.cs-sticky *, .cs--full .cs-body *)')) {
+      const { top, height } = el.getBoundingClientRect();
+      if (!height) continue;
+      const part = Math.min(1, Math.max(0, (innerHeight * 0.3 - top) / height));
+      const spot = (top + part * height) / innerHeight;
+      const off = Math.abs(spot - 0.3);
+      if (off < best) [best, line, into, at] = [off, el, part, spot];
+    }
+  };
+  addEventListener('scroll', () => {
+    if (root.clientWidth !== width || Math.abs(scrollY - rest) <= 2) return;
+    rest = -9;
+    clearTimeout(timer);
+    timer = window.setTimeout(note, 120);
+  }, { passive: true });
+  addEventListener('resize', () => {
+    if (root.clientWidth === width) return;
+    width = root.clientWidth;
+    // Still scrolling: no line has been noted for this place yet.
+    if (timer || !line) return;
+    const { top, height } = line.getBoundingClientRect();
+    scrollBy({ top: top + into * height - at * innerHeight, behavior: 'instant' });
+    rest = scrollY;
+  });
+  note();
+}
+
 if (nav && !document.querySelector('#top')) {
+  keepPlaceOnTurn();
+  keepLineOnZoom();
   nav.classList.add('is-solid');
   if (coder) coder.style.opacity = '1';
   addEventListener('resize', positionStrip);
+  // On a phone turned sideways the camera's margin can arrive after the resize event.
+  new ResizeObserver(positionStrip).observe(nav);
   document.fonts.ready.then(positionStrip);
   positionStrip();
 }
 
 const dialog = document.querySelector<HTMLDialogElement>('.cw');
 if (dialog) {
+  // Apps that open links in their own browser shrink the page for the keyboard. Held sideways, that moves the page behind this window.
+  const keepSpot = () => {
+    const spot = { y: scrollY, width: innerWidth, height: innerHeight };
+    let resized = false;
+    const back = () => {
+      if (innerWidth === spot.width && innerHeight === spot.height) scrollTo({ top: spot.y, behavior: 'instant' });
+    };
+    const onResize = () => {
+      resized = true;
+      // The keyboard can finish closing after the window has gone.
+      if (!dialog.open) requestAnimationFrame(back);
+    };
+    addEventListener('resize', onResize);
+    dialog.addEventListener('close', () => {
+      if (resized) back();
+      setTimeout(() => removeEventListener('resize', onResize), 600);
+    }, { once: true });
+  };
   document.querySelectorAll<HTMLElement>('[data-contact-open]').forEach((button) => {
     button.addEventListener('click', () => {
+      if (matchMedia('(pointer: coarse)').matches) keepSpot();
       dialog.showModal();
       if (!reducedMotion.matches) {
         dialog.animate(

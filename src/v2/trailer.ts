@@ -3,6 +3,7 @@ import gsap from 'gsap';
 export function createTrailer(root: HTMLElement): { play(): void; pause(): void } {
   const q = (selector: string) => root.querySelectorAll<HTMLElement>(selector);
   const toggle = root.querySelector<HTMLButtonElement>('.tr-toggle')!;
+  if (!CSS.supports('width', '1cqw')) return { play() {}, pause() {} };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     gsap.set(q('.tr-scene'), { opacity: 0 });
     gsap.set(q('.tr-desktop'), { opacity: 1 });

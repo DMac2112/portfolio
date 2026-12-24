@@ -9,7 +9,7 @@ This document is a complete, self-contained build plan for an autonomous coding 
 ### Goals
 
 1. **Recruiter-first.** Any fact about Dominik is reachable in roughly two interactions, on a phone, in under 90 seconds, with zero risk of getting lost.
-2. **Tell his real story.** Walking west→east *is* 2018→2026 (Open University → Norbert → Rubicall → Welcom-Inn → Day job).
+2. **Tell his real story.** Walking west→east *is* 2018→2026 (Open University → Norbert → Rubicall → Welcom-Inn → Marketing Cloud).
 3. **Faithful to source.** Every word of copy comes from the verified facts in §2. No invented employers, dates, projects, or quotes.
 4. **Shippable MVP, then polish.** One `map.png` + one `map.json`, single scene, single canonical naming scheme. Stretch features are cleanly droppable.
 5. **Accessible & indexable.** Keyboard-playable, screen-reader-aware dialogues, and a hidden semantic HTML fallback so the page works (and is crawlable) without the game.
@@ -51,7 +51,7 @@ This document is a complete, self-contained build plan for an autonomous coding 
 
 ### Experience (exact)
 - **Education:** BSc Computing and IT Software, **The Open University**, 2018–2021.
-- **Salesforce Marketing Cloud Developer, Day job, 2024–Present** (CURRENT): Led a Marketing Automation project for a Polish automotive client; provided technical consultation; developed & deployed scalable solutions using marketing technologies; worked on a marketing transformation for multiple car brands including ~300 email/SMS messages in Email Studio using HTML, CSS, JavaScript and AMPScript.
+- **Salesforce Marketing Cloud Developer, 2024–Present** (CURRENT): Led a Marketing Automation project for a Polish automotive client; provided technical consultation; developed & deployed scalable solutions using marketing technologies; worked on a marketing transformation for multiple car brands including ~300 email/SMS messages in Email Studio using HTML, CSS, JavaScript and AMPScript.
 - **Web Developer, Welcom-Inn, 2023–2024:** designed & developed a website for a property-management company using HTML/CSS/JS; live and advertising Welcom-Inn's properties & services.
 - **Front-end Web Developer, Rubicall, 2022–2023:** designed & developed a website for a cleaning company (HTML/CSS/JS); later returned to expand the site as they moved into the Airbnb business.
 - **Intern Front-end Web Developer, Norbert Electronics, 2021:** volunteer front-end dev for a small electronics company; made changes to web pages to enhance feel & functionality.
@@ -66,7 +66,7 @@ This document is a complete, self-contained build plan for an autonomous coding 
 - **Barbara (Rubicall):** thrilled — fantastic website for the cleaning business, patient, works great on phones & computers, clients love it, highly recommends.
 - **Agnieszka (Welcom-Inn):** appreciates the functional website, patient guidance, effectively showcases rental properties & services, improved online presence.
 
-> ⚠️ **Brand-logo warning:** Dominik's existing media folder contains template-leftover logos (**asus, adidas, amazon, spotify, skype**) that are **NOT** real clients or employers. His ONLY real clients/employers are **Day job, Welcom-Inn, Rubicall, Norbert Electronics** (+ education at **The Open University**). Never place those leftover logos in the world or imply they are clients. Real employer names appear only as **dialogue text**, never as third-party logo images (trademark hygiene).
+> ⚠️ **Brand-logo warning:** Dominik's existing media folder contains template-leftover logos (**asus, adidas, amazon, spotify, skype**) that are **NOT** real clients or employers. His ONLY real clients/employers are **Marketing Cloud job, Welcom-Inn, Rubicall, Norbert Electronics** (+ education at **The Open University**). Never place those leftover logos in the world or imply they are clients. Real employer names appear only as **dialogue text**, never as third-party logo images (trademark hygiene).
 
 ---
 
@@ -74,19 +74,19 @@ This document is a complete, self-contained build plan for an autonomous coding 
 
 ### Recommended concept — "Dominik's Dev District" (hybrid timeline path)
 
-A compact, **single-map outdoor walkable area** shaped as a gently curving **career path through a small studio-courtyard**. The path runs the timeline west→east (OU 2018 → Norbert 2021 → Rubicall 2022–23 → Welcom-Inn 2023–24 → Day job 2024–present). Non-dated content (4 personas, skills, 3 projects, 3 testimonials, contact, LinkedIn, classic-site exit) lives in **side pockets** branching off the path, so the road stays a clean story while the extras are one short detour away.
+A compact, **single-map outdoor walkable area** shaped as a gently curving **career path through a small studio-courtyard**. The path runs the timeline west→east (OU 2018 → Norbert 2021 → Rubicall 2022–23 → Welcom-Inn 2023–24 → Marketing Cloud 2024–present). Non-dated content (4 personas, skills, 3 projects, 3 testimonials, contact, LinkedIn, classic-site exit) lives in **side pockets** branching off the path, so the road stays a clean story while the extras are one short detour away.
 
-**Why this wins:** it's MVP-achievable (one `map.png` + one boundaries layer, identical to the reference architecture); it tells Dominik's real story the way a single room cannot (walking left→right *is* 2018→2026, arriving at the dominant Day job landmark as the payoff); it's recruiter-safe (linear main path, self-guiding, no dead ends) while side pockets add "I found something" delight; and it's expandable (each stop is just a boundary + a sprite).
+**Why this wins:** it's MVP-achievable (one `map.png` + one boundaries layer, identical to the reference architecture); it tells Dominik's real story the way a single room cannot (walking left→right *is* 2018→2026, arriving at the dominant Marketing Cloud job landmark as the payoff); it's recruiter-safe (linear main path, self-guiding, no dead ends) while side pockets add "I found something" delight; and it's expandable (each stop is just a boundary + a sprite).
 
 ### Considered alternatives
 
-- **Option A — "The Developer Studio"** (single indoor room, JSLegend-style). *Pros:* smallest scope, cosy, reads instantly. *Cons:* a flat room cannot express progression (student→Day job) and gets crowded with ~17 hotspots. **Rejected** because it loses the narrative arc — but note the engine architecture is identical, so a future pivot is cheap.
+- **Option A — "The Developer Studio"** (single indoor room, JSLegend-style). *Pros:* smallest scope, cosy, reads instantly. *Cons:* a flat room cannot express progression (student→Marketing Cloud job) and gets crowded with ~17 hotspots. **Rejected** because it loses the narrative arc — but note the engine architecture is identical, so a future pivot is cheap.
 - **Option B — "Career Town"** (RPG village; buildings = companies). *Pros:* richest and most memorable; companies literally are buildings. *Cons:* biggest art/map effort (5 exterior buildings, town decoration), empty walking time, easy to over-scope. **Rejected for v1** (the chosen hybrid can graduate into this later without an engine rewrite).
 - **Option C — "Career Journey Path"** (pure linear timeline road). *Pros:* chronology is unmistakable, naturally guided, mobile-friendly. *Cons:* less exploration; off-road home needed for non-dated content. **Adopted as the spine** of the hybrid, with Option A's compact footprint and side pockets for the extras.
 
 ### Map layout
 
-A horizontal **path/courtyard** read left (past) → right (present). The player spawns far-west on the path beside the OU gate; the visually dominant Day job landmark at the far east pulls them rightward without instruction. Off-path **pockets** (north and south of the road) hold the timeless content. Keep the walkable corridor relatively shallow vertically so the camera (which follows the player with a `-100` y-offset and rescales via `setCamScale`) keeps everything legible on a portrait phone.
+A horizontal **path/courtyard** read left (past) → right (present). The player spawns far-west on the path beside the OU gate; the visually dominant Marketing Cloud job landmark at the far east pulls them rightward without instruction. Off-path **pockets** (north and south of the road) hold the timeless content. Keep the walkable corridor relatively shallow vertically so the camera (which follows the player with a `-100` y-offset and rescales via `setCamScale`) keeps everything legible on a portrait phone.
 
 **Canonical map size:** **64 tiles wide × 36 tiles tall**, native tile size **16 px** → native PNG **1024 × 576 px**. (At `scaleFactor` 4 this is a comfortable, pannable district, not a marathon, and it pans nicely on tall phone screens.) This single sizing supersedes any other figure — use 64×36.
 
@@ -98,7 +98,7 @@ A horizontal **path/courtyard** read left (past) → right (present). The player
    └───────┬───────────────┬──────────────────┬─────────────────┬─────────────────────┘
            │               │                  │                 │
   ╔════════╪═══════════════╪══════════════════╪═════════════════╪═══════════════════╗
-  ║  OU    │   Norbert     │     Rubicall     │    Welcom-Inn   │     DAY JOB       ║
+  ║  OU    │   Norbert     │     Rubicall     │    Welcom-Inn   │   MARKETING CLOUD   ║
   ║ ▓gate▓ │   ▒shop▒      │     ▒store▒      │    ▒house▒      │     ███tower█     ║
   ║ (2018  │   (2021)      │     (2022-23)    │    (2023-24)    │     (2024-now)★   ║
   ║  -21)  │               │                  │                 │                   ║
@@ -128,10 +128,10 @@ Warm, friendly "approachable dev studio at dusk." Let the chosen tileset's built
 | Path / road | `#3a3550` | central corridor |
 | Grass / pockets | `#2e4d3a` | north & south pockets |
 | Accent / glow | `#ffcf6b` | active-hotspot pulse, signage highlight, progress pill |
-| Day job "present" accent | `#86bc25` | subtly tint the destination tower so "now" feels aspirational |
+| Marketing Cloud job "present" accent | `#7c6fd6` | subtly tint the destination tower so "now" feels aspirational |
 | Persona / React touches | `#61dafb` | React sign, code-cube glow |
 
-A permanent, unobtrusive **top-left HTML overlay** (outside canvas, monogram font) shows **"DOMINIK MACHOWIAK — Front-end Developer · Salesforce Marketing Cloud Developer @ Day job"** so the headline is on screen before the player moves. Pair with a bottom-right **"Discovered X of 17"** pill and a bottom-centre input hint. Optional lo-fi loop + soft SFX, **muted by default**, started only on first user gesture, with a tappable mute toggle persisted to `localStorage`.
+A permanent, unobtrusive **top-left HTML overlay** (outside canvas, monogram font) shows **"DOMINIK MACHOWIAK — Front-end Developer · Salesforce Marketing Cloud Developer"** so the headline is on screen before the player moves. Pair with a bottom-right **"Discovered X of 17"** pill and a bottom-centre input hint. Optional lo-fi loop + soft SFX, **muted by default**, started only on first user gesture, with a tappable mute toggle persisted to `localStorage`.
 
 ---
 
@@ -150,7 +150,7 @@ A permanent, unobtrusive **top-left HTML overlay** (outside canvas, monogram fon
 | `norbert-shop` | Norbert Electronics shopfront | "Norbert (Intern)" | Experience — Norbert 2021 | Volunteer intern front-end dev; enhanced web pages' feel & functionality |
 | `rubicall-store` | Rubicall storefront | "Rubicall (Front-end)" | Experience — Rubicall 2022–23 | Built the cleaning-company site; returned to expand it for their Airbnb business |
 | `welcominn-house` | Welcom-Inn house | "Welcom-Inn (Web Dev)" | Experience — Welcom-Inn 2023–24 | Built the live property-management site (HTML/CSS/JS) |
-| `marketing-tower` | Day job tower — tallest, ★ current | "Day job ★" | Experience — Day job 2024–present | Salesforce Marketing Cloud Developer; Polish automotive client; ~300 email/SMS in Email Studio (HTML/CSS/JS/AMPScript); multi-brand marketing transformation |
+| `marketing-tower` | Marketing Cloud job tower — tallest, ★ current | "Marketing Cloud ★" | Experience — Marketing Cloud, 2024–present | Salesforce Marketing Cloud Developer; Polish automotive client; ~300 email/SMS in Email Studio (HTML/CSS/JS/AMPScript); multi-brand marketing transformation |
 | `skills-arcade` | Skills arcade/vending machine of tech icons | "Skills & Certs" | Skills | HTML/CSS/JS/React + stack icons; certs: Marketing Cloud Email Specialist, Trailhead Mountaineer |
 | `project-welcominn` | Framed canvas #1 in the gallery | "Project: Welcom-Inn" | Projects | Responsive property-mgmt site → `https://welcom-inn.co.uk/` |
 | `project-rubicall` | Framed canvas #2 | "Project: Rubicall" | Projects | Responsive cleaning-company site → `https://www.rubicall.co.uk/` |
@@ -366,7 +366,7 @@ export const content = {
        Welcome to my little world. Walk around with the arrow keys, WASD, or by tapping —
        then press <strong>E</strong> (or the Interact button) at anything that glows.
        The path runs my career left-to-right: start at the Open University and walk east
-       toward Day job. Enjoy the tour!` }],
+       toward Marketing Cloud job. Enjoy the tour!` }],
   },
 
   "persona-frontend": {
@@ -439,12 +439,12 @@ export const content = {
        <a href="https://welcom-inn.co.uk/" target="_blank" rel="noopener">Visit it ↗</a>` }],
   },
   "marketing-tower": {
-    title: "Salesforce Marketing Cloud Developer — Day job",
+    title: "Salesforce Marketing Cloud Developer",
     subtitle: "2024–Present",
     icon: "./icons/ampscript.svg",
     pages: [
       { html:
-        `Right now I'm a Salesforce Marketing Cloud Developer at <strong>my day job</strong>.
+        `Right now I'm a Salesforce Marketing Cloud Developer.
          I led a marketing automation project for a Polish automotive client, providing
          technical consultation and developing &amp; deploying scalable solutions using
          marketing technologies.` },
@@ -544,7 +544,7 @@ export const labels = {
   "persona-learner": "Avid Learner", "persona-openminded": "Open-minded",
   "ou-gate": "BSc, Open University", "norbert-shop": "Norbert (Intern)",
   "rubicall-store": "Rubicall (Front-end)", "welcominn-house": "Welcom-Inn (Web Dev)",
-  "marketing-tower": "Day job ★", "skills-arcade": "Skills & Certs",
+  "marketing-tower": "Marketing Cloud ★", "skills-arcade": "Skills & Certs",
   "project-welcominn": "Project: Welcom-Inn", "project-rubicall": "Project: Rubicall",
   "project-mern": "Project: MERN (WIP)", "testimonial-norbert": "What Norbert Says",
   "testimonial-barbara": "What Barbara Says", "testimonial-agnieszka": "What Agnieszka Says",
@@ -559,7 +559,7 @@ export const progressBucket = (name) =>
 
 **Intro / hint / outro microcopy (HUD strings, not dialogue):**
 - **First-load banner (auto-dismiss on first move):** "Tap to move • Arrow keys / WASD also work • Press E to interact." (Touch variant: "Tap to move • Tap the Interact button to read.")
-- **Persistent top-left title overlay:** "DOMINIK MACHOWIAK — Front-end Developer · Salesforce Marketing Cloud Developer @ Day job"
+- **Persistent top-left title overlay:** "DOMINIK MACHOWIAK — Front-end Developer · Salesforce Marketing Cloud Developer"
 - **Progress pill:** "Discovered {n} of 17"
 - **Completion (at 17/17):** "You've explored Dominik's whole career! 🎉 Visit the full site → dominikmachowiak.com"
 
@@ -569,7 +569,7 @@ export const progressBucket = (name) =>
 
 ### Art style
 
-Top-down / three-quarter cozy **pixel art**, **16×16 native tile size**, `scaleFactor = 4` (16×4 = 64 effective px/tile — crisp, mobile-legible, nearest-neighbour). Character frames ~16–24 px wide × 24–32 px tall. Because the chosen concept is the **outdoor "Dev District" path** (not an indoor office), the tileset must be an **outdoor/town** set (grass, paths, hedges, fences, signposts) plus a handful of **landmark sprites** (OU gate, four company markers, a Day job "destination" tower). Do **not** pick an indoor-only interior pack for this world.
+Top-down / three-quarter cozy **pixel art**, **16×16 native tile size**, `scaleFactor = 4` (16×4 = 64 effective px/tile — crisp, mobile-legible, nearest-neighbour). Character frames ~16–24 px wide × 24–32 px tall. Because the chosen concept is the **outdoor "Dev District" path** (not an indoor office), the tileset must be an **outdoor/town** set (grass, paths, hedges, fences, signposts) plus a handful of **landmark sprites** (OU gate, four company markers, a Marketing Cloud job "destination" tower). Do **not** pick an indoor-only interior pack for this world.
 
 > ⚠️ **LICENSING IS THE AGENT'S RESPONSIBILITY.** Licenses change; the `License.txt` inside each download is authoritative. Before shipping: download each asset, open its license file, confirm **commercial + public deployment** is allowed (a recruiter-facing portfolio is a *public, commercial-context* project), and record the exact attribution string in `CREDITS.md` + an in-game credits line. **When in doubt, prefer CC0.**
 
@@ -613,7 +613,7 @@ Runtime contract: `k.loadSprite("map","./map.png")` loads **one flat PNG**; `pub
 
 1. **New map** — Orthogonal, tile size **16×16**, size **64×36** tiles (1024×576 px native).
 2. **Add tileset(s)** — "Based on Tileset Image" → the Kenney PNG, 16×16, margin/spacing 0.
-3. **Paint visual tile layers** (bottom→top): `grass`, `paths`, `hedges/edges`, `landmarks-furniture` (OU gate, 4 company markers, Day job tower, persona stations, skills arcade, project frames, corkboard, mailbox, postbox, portal), optional `overhead`. Paint the **years** onto each timeline landmark and **directional/footprint hints** on the path.
+3. **Paint visual tile layers** (bottom→top): `grass`, `paths`, `hedges/edges`, `landmarks-furniture` (OU gate, 4 company markers, Marketing Cloud job tower, persona stations, skills arcade, project frames, corkboard, mailbox, postbox, portal), optional `overhead`. Paint the **years** onto each timeline landmark and **directional/footprint hints** on the path.
 4. **`boundaries` object layer** (named exactly `boundaries`): with the Rectangle tool, draw **unnamed** rects over every wall/solid edge (these block), and **named** rects (one per §4 key) in front of each hotspot (these are non-solid sensors). The `Name` is the content key — keep it identical to a `content.js` key.
 5. **`spawnpoints` object layer** (named exactly `spawnpoints`): insert a Point named **`player`** at the far-west path start.
 6. **Export geometry** — File → Export As → JSON → `public/map.json`. Open the JSON and confirm both object layers + every object `name` survived.
@@ -679,7 +679,7 @@ Each phase: **Goal · Tasks · Files · DoD.** Treat each DoD as a gate — veri
 - [ ] Author `src/config/content.js` exactly as §6 (all 20 keys). Floating `labels` + `progressBucket`.
 - [ ] Verify the set of named `boundaries` objects === set of `content` keys (no orphans either way).
 - [ ] Generate the hidden SEO fallback HTML in `index.html` **from `content.js`** (no second hand-written copy).
-- [ ] Confirm long/paged entries (Day job) page correctly and wrap on mobile.
+- [ ] Confirm long/paged entries (Marketing Cloud job) page correctly and wrap on mobile.
 
 **Files:** `src/config/content.js`, `index.html` (fallback), `public/map.json` (names), `src/scenes/main.js`
 **DoD:** every hotspot opens content matching §2/§6 exactly; all live links resolve; no orphan boundary or key; content-accuracy QA (§9) passes 100%.
@@ -766,7 +766,7 @@ Each phase: **Goal · Tasks · Files · DoD.** Treat each DoD as a gate — veri
 - [ ] Headline, email (`contact@dominikmachowiak.com`), LinkedIn URL exact.
 - [ ] 4 persona descriptions match §2.
 - [ ] Skills incl. Marketing Cloud Email Specialist + Trailhead Mountaineer.
-- [ ] Experience titles/dates: Day job 2024–Present, Welcom-Inn 2023–2024, Rubicall 2022–2023, Norbert 2021, OU BSc 2018–2021.
+- [ ] Experience titles/dates: Marketing Cloud job 2024–Present, Welcom-Inn 2023–2024, Rubicall 2022–2023, Norbert 2021, OU BSc 2018–2021.
 - [ ] Project links: `https://welcom-inn.co.uk/`, `https://www.rubicall.co.uk/`, MERN in progress.
 - [ ] Testimonials are attributed paraphrase (no verbatim-quote claim), correct companies.
 - [ ] No invented employer, date, project, or quote; no leftover brand logos (asus/adidas/amazon/spotify/skype) in the world.

@@ -98,7 +98,7 @@ export async function loadContent() {
 
   // Schema quirks handled here so templates stay clean:
   // types have trailing spaces ("Education   "), work entries are unordered
-  // (Day job/newest should lead), and Employment belongs above Education.
+  // (newest should lead), and Employment belongs above Education.
   const experiences = experiencesRaw
     .map((e) => ({
       type: (e.type || '').trim(),

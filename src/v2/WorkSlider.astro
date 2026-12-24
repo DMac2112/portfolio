@@ -16,9 +16,10 @@ const trailBadge = '/src/assets/content/skill-trailhead-mountaineer.png';
 const badges = import.meta.glob('/src/assets/content/skill-*.png', { eager: true, import: 'default' });
 const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)?.src;
 ---
+<div class="ws-pin" style={`--ws-steps: ${Math.max(0, slides.length - 1)}`}>
 <section class="ws" id="work" aria-roledescription="carousel" aria-label="Selected work" tabindex="0">
   <div class="ws-bg" aria-hidden="true">
-    <img class="ws-bg-image is-visible" src={first.image ?? undefined} alt="" hidden={!first.image} />
+    <img class="ws-bg-image is-visible" src={first.image?.replace(/\.webp$/, '-bg.webp')} alt="" hidden={!first.image} />
     <img class="ws-bg-image" alt="" hidden />
     <div class="ws-tint"></div>
   </div>
@@ -26,7 +27,7 @@ const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)
   <div class="ws-content">
     <div class="ws-info">
     <div class="ws-meta"><span class="ws-count">1 of {slides.length}</span></div>
-    <h2 class="ws-title" aria-label={first.title}><span class="ws-title-line">{first.title}</span></h2>
+    <h2 class="ws-title" translate="no" aria-label={first.title}><span class="ws-title-line">{first.title}</span></h2>
     <div class="ws-details">
       <div class="ws-description">
       <p class="ws-role">{first.role}</p>
@@ -47,33 +48,46 @@ const badgeSrc = (name: string) => (badges[name] as { src: string } | undefined)
     </div>
     </div>
     <div class="ws-frame">
-      <img class="ws-image" src={first.image ?? undefined} alt={first.title + ' project preview'} hidden={!first.image || first.media === 'os-trailer'} />
+      <img class="ws-image" src={first.media === 'os-trailer' ? undefined : first.image ?? undefined} alt={first.title + ' project preview'} hidden={!first.image || first.media === 'os-trailer'} />
       <div class="ws-browser" hidden>
-        <div class="ws-browser-bar"><span class="ws-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ws-domain"></span></div>
+        <div class="ws-browser-bar"><span class="ws-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ws-domain" translate="no"></span></div>
         <div class="ws-page"></div>
       </div>
       <OsTrailer hidden={first.media !== 'os-trailer'} />
-      <canvas class="ws-dissolve" aria-hidden="true"></canvas>
     </div>
   <div class="ws-bottom">
     <div class="ws-rail" role="group" aria-label="Choose project">
       {slides.map((slide, i) => <button class="ws-thumb" type="button" data-index={i} aria-current={i === 0 ? 'true' : undefined}>
-        <strong>{slide.title}</strong>{' '}<span>{slide.year}</span>
+        <strong translate="no">{slide.title}</strong>{' '}<span>{slide.year}</span>
       </button>)}
     </div>
-    <div class="ws-track" aria-hidden="true"><span class="ws-progress" style={`width: ${100 / slides.length}%`}></span></div>
+    <div class="ws-track" aria-hidden="true"><span class="ws-progress" style={`transform: scaleX(${1 / slides.length})`}></span></div>
   </div>
   </div>
   <span class="v2-sr ws-live" aria-live="polite"></span>
   <ol class="v2-sr">{slides.map((slide) => <li>{slide.year}. {slide.title}. {slide.role}. {slide.summary} Built with {slide.stack}. {slide.quote?.text} {slide.quote?.name} {slide.quote?.company} {slide.link && <a href={slide.link.href} tabindex="-1">{slide.link.label}</a>} <a href={`/work/${slide.id}/`} tabindex="-1">Case study: {slide.title}</a></li>)}</ol>
   <script type="application/json" id="v2-slides" set:html={JSON.stringify(slides).replace(/</g, '\\u003c')}></script>
 </section>
+</div>
+<script is:inline>
+  {
+    const root = document.documentElement;
+    root.classList.add('v2-js');
+    const id = decodeURIComponent(location.hash.slice(1));
+    const topEl = document.getElementById('top');
+    const offset = innerWidth < 900 && !(innerHeight <= 500 && innerWidth >= 640) && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 92 : 56;
+    const handoff = (topEl ? topEl.offsetHeight : innerHeight) - offset;
+    if (['work', 'experience', 'about', 'dominikos'].includes(id) || (handoff > 0 && scrollY >= handoff)) {
+      root.classList.add('v2-pre-docked');
+    }
+  }
+</script>
 
 <section id="experience" class="ws-experience" aria-label="Experience and credentials">
     <h2 class="v2-section-title">Experience</h2>
     <div class="ws-cv">
       <div class="ws-jobs">
-        <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span><strong>{job.org}</strong><span>{job.role}</span></li>)}</ul>
+        <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span>{job.org ? <><strong>{job.org}</strong><span>{job.role}</span></> : <strong class="ws-job-solo">{job.role}</strong>}</li>)}</ul>
       </div>
       <div class="ws-cv-links">
         <a class="v2-button" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>

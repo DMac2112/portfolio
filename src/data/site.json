@@ -1,13 +1,13 @@
 {
   "meta": {
     "title": "Dominik Machowiak | Salesforce Marketing Cloud & Front-End Developer",
-    "description": "Salesforce Marketing Cloud Developer at my day job and front-end developer. See my projects, or boot DominikOS: my portfolio as an interactive desktop."
+    "description": "Salesforce Marketing Cloud Developer and front-end developer. See my projects, or boot DominikOS: my portfolio as a desktop."
   },
   "hero": {
     "greeting": "Hello! My name is",
     "name": "Dominik Machowiak",
     "role": "Salesforce Marketing Cloud & Front-End Developer",
-    "tagline": "I build fast, polished web experiences — from custom front-ends to large-scale marketing automation at my day job.",
+    "tagline": "I build fast, polished web experiences — from custom front-ends to large-scale marketing automation.",
     "primaryCta": { "label": "View my work", "href": "#work" },
     "secondaryCta": { "label": "Contact me", "href": "#contact" }
   },

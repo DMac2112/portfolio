@@ -601,18 +601,18 @@ Add a build step that **greps the built output + repo** for banned tokens and **
   "window":{"width":680,"height":760,"minWidth":420,"singleton":true},
   "src":"/os/media/dominik-machowiak-cv.pdf",
   "download":{"href":"/os/media/dominik-machowiak-cv.pdf","filename":"Dominik-Machowiak-CV.pdf"},
-  "seo":{"heading":"Dominik Machowiak — Résumé","body":"Salesforce Marketing Cloud Developer at my day job…"} }
+  "seo":{"heading":"Dominik Machowiak — Résumé","body":"Salesforce Marketing Cloud Developer…"} }
 ```
 - **Content (real, do not invent):**
-  - Header: Dominik Machowiak · Salesforce Marketing Cloud Developer @ Day job · contact@dominikmachowiak.com · linkedin.com/in/dominikmachowiak · dominikmachowiak.com
-  - Experience: **Salesforce Marketing Cloud Developer — Day job (2024–Present):** led a marketing-automation project for a Polish automotive client; technical consultation; built **~300 email & SMS messages in Email Studio** using HTML/CSS/JS/**AMPScript** across a multi-brand marketing transformation. · **Web Developer — Welcom-Inn (2023–2024):** designed & built a live property-management site (HTML/CSS/JS). · **Front-end Web Developer — Rubicall (2022–2023):** built the cleaning-company site; returned to expand it for their Airbnb business. · **Intern Front-end Web Developer — Norbert Electronics (2021):** volunteer role improving web pages' feel & functionality.
+  - Header: Dominik Machowiak · Salesforce Marketing Cloud Developer · contact@dominikmachowiak.com · linkedin.com/in/dominikmachowiak · dominikmachowiak.com
+  - Experience: **Salesforce Marketing Cloud Developer (2024–Present):** led a marketing-automation project for a Polish automotive client; technical consultation; built **~300 email & SMS messages in Email Studio** using HTML/CSS/JS/**AMPScript** across a multi-brand marketing transformation. · **Web Developer — Welcom-Inn (2023–2024):** designed & built a live property-management site (HTML/CSS/JS). · **Front-end Web Developer — Rubicall (2022–2023):** built the cleaning-company site; returned to expand it for their Airbnb business. · **Intern Front-end Web Developer — Norbert Electronics (2021):** volunteer role improving web pages' feel & functionality.
   - Education: **BSc Computing & IT Software — The Open University (2018–2021).**
   - Skills: HTML, CSS, JavaScript, React, TypeScript, Sass, Redux, Node, GraphQL, Git, Figma.
   - Certifications: Salesforce Marketing Cloud Email Specialist; Salesforce Trailhead Mountaineer.
 
 ### 7.2 About Me — `about` (`kind:'document'`)
 Desktop icon order 2. Bio header + four persona tabs (XP.css tablist inside `.win-body`), verbatim copy:
-- Header: *"Hi, I'm Dominik — a software developer who specializes in front-end development, now working as a Salesforce Marketing Cloud Developer at my day job."*
+- Header: *"Hi, I'm Dominik — a software developer who specializes in front-end development, now working as a Salesforce Marketing Cloud Developer."*
 - **Frontend Developer:** "I'm a passionate frontend developer who loves designing and building great-looking web applications that are satisfying & engaging to use… HTML5, CSS3, JavaScript and various APIs."
 - **Aspiring React Developer:** "…I've spent time learning React on top of my frontend experience, and I'm happy to pick up other frameworks too."
 - **Avid Learner:** "What I enjoy most is acquiring knowledge and finding ways to improve my work and myself… keeps me adaptable and agile."
@@ -653,7 +653,7 @@ Desktop icon order 5. Vertical timeline (years rail + cards), XP group-boxes, re
  {"year":"2021","org":"Norbert Electronics","role":"Intern Front-end Web Developer","body":"Volunteer internship improving web pages' feel and functionality."},
  {"year":"2022–2023","org":"Rubicall","role":"Front-end Web Developer","live":"https://www.rubicall.co.uk/","body":"Designed & built the cleaning-company site; brought back to expand it for their Airbnb business."},
  {"year":"2023–2024","org":"Welcom-Inn","role":"Web Developer","live":"https://welcom-inn.co.uk/","body":"Designed & built a live property-management website (HTML/CSS/JS)."},
- {"year":"2024–Present","org":"Day job","role":"Salesforce Marketing Cloud Developer","star":true,"body":"Led a marketing-automation project for a Polish automotive client; built ~300 email & SMS messages in Email Studio using HTML/CSS/JS and AMPScript across a multi-brand transformation."}
+ {"year":"2024–Present","role":"Salesforce Marketing Cloud Developer","star":true,"body":"Led a marketing-automation project for a Polish automotive client; built ~300 email & SMS messages in Email Studio using HTML/CSS/JS and AMPScript across a multi-brand transformation."}
 ]
 ```
 
@@ -879,7 +879,7 @@ In `/os/index.html`, before React mounts and persisting for crawlers/no-JS/SR:
 - `<noscript>` static résumé.
 - `#seo-resume` visually-hidden semantic résumé built from Dominik's REAL content (name/title/experience/education/certs/contact + links to welcom-inn.co.uk, rubicall.co.uk, LinkedIn, classic site).
 - `<link rel="canonical" href="https://dominikmachowiak.com/">` (consolidate SEO on the classic site; avoid duplicate content).
-- JSON-LD `Person` (`name`, `jobTitle:"Salesforce Marketing Cloud Developer"`, `worksFor:"Day job"`, `alumniOf:"The Open University"`, `sameAs:[LinkedIn, classic site]`).
+- JSON-LD `Person` (`name`, `jobTitle:"Salesforce Marketing Cloud Developer"`, `alumniOf:"The Open University"`, `sameAs:[LinkedIn, classic site]`).
 
 ### 11.5 Escape hatch
 Persistent "Exit to accessible site" → `/` in Start menu + BootChooser + a fixed skip-link (WCAG requires the accessible alternative be reachable from the inaccessible version).
@@ -978,7 +978,7 @@ Ordered phases, dependency-correct. **MVP = P0–P5.** DoD = verifiable.
 **Mobile/touch:** iOS Safari + Android Chrome — single-window/maximize, dock, full-screen launcher, single-tap open, long-press context menu, Back-closes-window (no trap), safe-area insets, `100dvh`, no horizontal scroll, 200% zoom, game1 chromeless + tap controls + pseudo-fullscreen on iPhone, audio-unlock behavior, WebGL return behavior.
 **Performance:** 60fps desktop drag / ≥50fps mobile (DevTools perf); time-to-desktop on throttled mid-Android; bundle sizes vs calibrated `.size-limit.json`; pause-on-blur drops game CPU; memory with 8 windows/one live game.
 **A11y (WCAG 2.1 AA):** keyboard-only full pass (unplug mouse; focus never lost); NVDA+Firefox, VoiceOver+Safari; `@axe-core/playwright` zero AA violations on chooser+desktop+each window; reduced-motion (Playwright `emulateMedia`) → no long animations; contrast (automated content + manual focus-ring-over-wallpaper); no-JS static résumé renders.
-**Content-accuracy:** every app's copy matches §7 exactly (Day job SFMC ~300 messages/AMPScript, OU BSc, Rubicall/Welcom-Inn/Norbert, testimonials, skills, certs); no invented facts; live links correct.
+**Content-accuracy:** every app's copy matches §7 exactly (Marketing Cloud job SFMC ~300 messages/AMPScript, OU BSc, Rubicall/Welcom-Inn/Norbert, testimonials, skills, certs); no invented facts; live links correct.
 **Legal:** grep-gate passes (no `bliss`/`luna`/`segoe`/`tahoma.`/`verdana.`/`shell32`/`.ani`/MS sound names/"Microsoft" in titles); `ASSET-CREDITS.md` complete; disclaimer present in About + BootChooser.
 
 ---

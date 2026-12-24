@@ -27,15 +27,15 @@
 
 ### Content coverage & fidelity
 
-Both games represent **100% of the real portfolio** — all 4 personas, education plus 4 jobs (incl. Day job's 2-page detail), 3 projects, 3 testimonials, skills/certs, email, LinkedIn, and the classic-site exit — with zero missing items, zero duplicates, and zero invented facts. All five outbound links (rubicall.co.uk, welcom-inn.co.uk, mailto, LinkedIn, dominikmachowiak.com) are live in each.
+Both games represent **100% of the real portfolio** — all 4 personas, education plus 4 jobs (incl. the Marketing Cloud job's 2-page detail), 3 projects, 3 testimonials, skills/certs, email, LinkedIn, and the classic-site exit — with zero missing items, zero duplicates, and zero invented facts. All five outbound links (rubicall.co.uk, welcom-inn.co.uk, mailto, LinkedIn, dominikmachowiak.com) are live in each.
 
 - **game2 edge — granularity:** 20 standalone, individually-discoverable locations vs game1's 17. game2 splits its 3 projects into separate spots (`project-welcominn`/`-rubicall`/`-mern`) and breaks LinkedIn out from contact (`linkedin-postbox`), so more of the portfolio is reachable as its own "place" rather than buried in a paged dialogue.
-- **game1 edge — fidelity:** copy is slightly richer (fuller Day job sentence; notably fuller Skills list — game1 keeps TypeScript, Sass, Redux, Node, GraphQL, Git, Figma, which game2 drops entirely). So despite *more* hotspots, game2 carries slightly *less* skills detail. game1 also renders dialogue via a typewriter that preserves embedded HTML/links, where game2 sets `innerHTML` directly.
+- **game1 edge — fidelity:** copy is slightly richer (fuller Marketing Cloud job sentence; notably fuller Skills list — game1 keeps TypeScript, Sass, Redux, Node, GraphQL, Git, Figma, which game2 drops entirely). So despite *more* hotspots, game2 carries slightly *less* skills detail. game1 also renders dialogue via a typewriter that preserves embedded HTML/links, where game2 sets `innerHTML` directly.
 
 ### World design
 
 - **game1 edge — coherence:** the town/timeline geography *is* the résumé. One legible axis of travel (west→east = 2018→present) lets a recruiter read the career as they walk it; themed props (mailbox = contact, corkboard = testimonial, ★-topped tower = current job, glowing portal = exit) telegraph their meaning before the label is even read. Spawn is intentional, beside the "Start Here" sign; bounds keep you in the world.
-- **game2 edge — ambition of layout:** a free-roam 6-island archipelago joined by bridges is a less "on-rails" space than game1's single street, and the finer hotspot split reads as more thorough. But the islands→content mapping is arbitrary (no narrative reason Day job and the OU degree sit on different islands), and with no collision you can cut straight across the water, undercutting the entire bridge layout.
+- **game2 edge — ambition of layout:** a free-roam 6-island archipelago joined by bridges is a less "on-rails" space than game1's single street, and the finer hotspot split reads as more thorough. But the islands→content mapping is arbitrary (no narrative reason Marketing Cloud job and the OU degree sit on different islands), and with no collision you can cut straight across the water, undercutting the entire bridge layout.
 
 ### Tech / architecture
 

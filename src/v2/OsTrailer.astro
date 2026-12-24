@@ -7,7 +7,7 @@ const icons = [
 ];
 const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'freecell'];
 ---
-<div class="tr" role="group" aria-label="Animated preview: DominikOS boots to its desktop, then shows its games: Frostbyte, Space Pinball and seven classics." hidden={hidden}>
+<div class="tr" translate="no" role="group" aria-label="Animated preview: DominikOS boots to its desktop, then shows its games: Frostbyte, Space Pinball and seven classics." hidden={hidden}>
   <div class="tr-boot tr-scene" aria-hidden="true">
     <div class="tr-boot-centre">
       <img src="/os/ui/start-flag.svg" loading="lazy" decoding="async" alt="" />
@@ -30,23 +30,28 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
     <div class="tr-rays"></div><div class="tr-glow"></div>
     <h3 class="tr-games-title">{'Games!'.split('').map((letter) => <span>{letter}</span>)}</h3>
     <div class="tr-card" data-game="frostbyte">
-      <div class="tr-art"><img src="/frostbyte/assets/room-plaza.jpg" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
+      <div class="tr-art"><img src="/v2-media/trailer-frostbyte.webp" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
       <strong class="tr-sticker">Frostbyte</strong><span class="tr-caption">Adopt a snowtail and explore a snowy town.</span><b class="tr-badge">NEW!</b>
     </div>
     <div class="tr-card" data-game="pinball">
-      <div class="tr-art"><img src="/os/games/pinball/table-bg.jpg" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
+      <div class="tr-art"><img src="/v2-media/trailer-pinball.webp" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
       <strong class="tr-sticker">Space Pinball</strong><span class="tr-caption">Warps, beacons and a reactor bumper.</span>
     </div>
     <div class="tr-classics"><div class="tr-classic-icons">{classics.map((icon) => <img src={`/os/icons/${icon}.svg`} loading="lazy" decoding="async" alt="" />)}</div><strong>+ 7 classics, from Minesweeper to Spider Solitaire</strong></div>
     {Array.from({ length: 6 }, (_, i) => <i class="tr-sparkle" style={`--i:${i}`}></i>)}
   </div>
   <div class="tr-outro tr-scene" aria-hidden="true"><strong>Boot DominikOS to play</strong><i class="tr-outro-ring"></i></div>
-  <button class="tr-toggle" type="button" hidden={false}>Pause preview</button>
+  <button translate="yes" class="tr-toggle" type="button" hidden={false}>Pause preview</button>
 </div>
 
 <style>
   .tr { position: absolute; inset: 0; overflow: hidden; container-type: size; font-family: inherit; background: #000; isolation: isolate; }
   .tr[hidden] { display: none; }
+  /* iOS 15 and older have no container units, so the scenes would lose their sizes: show the still desktop instead. */
+  @supports not (width: 1cqw) {
+    .tr { background: #6ba9dd url('/v2-media/dominikos.webp') left top / cover no-repeat; }
+    .tr > * { display: none; }
+  }
   .tr * { box-sizing: border-box; }
   .tr-scene { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
   .tr-boot { background: #000; color: white; opacity: 1; }

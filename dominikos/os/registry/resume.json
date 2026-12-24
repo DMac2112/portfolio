@@ -9,5 +9,5 @@
   "window": { "width": 680, "height": 760, "minWidth": 420, "singleton": true },
   "src": "/os/assets/cv.pdf",
   "download": { "href": "/os/assets/cv.pdf", "filename": "Dominik-Machowiak-CV.pdf" },
-  "seo": { "heading": "Dominik Machowiak — Résumé", "body": "Salesforce Marketing Cloud Developer at my day job. Front-end developer: HTML, CSS, JavaScript, React, TypeScript." }
+  "seo": { "heading": "Dominik Machowiak — Résumé", "body": "Salesforce Marketing Cloud Developer. Front-end developer: HTML, CSS, JavaScript, React, TypeScript." }
 }

@@ -6,9 +6,11 @@ import { useTrash } from '../desktop/trashStore';
 import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { isPinned, pin, unpin } from '../taskbar/quickLaunchStore';
 import { useOSStore } from '../store/osStore';
+import { useSystem } from '../context/SystemContext';
 import type { AppProps } from '../types';
 
 export default function FolderApp({ manifest }: AppProps) {
+  const { input } = useSystem();
   const trash = useTrash();
   const children = folderChildren(manifest).filter((a) => !trash.includes(a.id));
   const [menu, setMenu] = useState<CtxMenuState | null>(null);
@@ -27,9 +29,11 @@ export default function FolderApp({ manifest }: AppProps) {
                 { label: isPinned(child.id) ? 'Remove from taskbar' : 'Add to taskbar', onPick: () => isPinned(child.id) ? unpin(child.id) : pin(child.id) },
               ] });
             }}
-            onDoubleClick={(e) => useOSStore.getState().open(child.id, { trigger: e.currentTarget })}
+            onDoubleClick={input === 'touch' ? undefined : (e) => useOSStore.getState().open(child.id, { trigger: e.currentTarget })}
+            onClick={input === 'touch' ? (e) => useOSStore.getState().open(child.id, { trigger: e.currentTarget }) : undefined}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') useOSStore.getState().open(child.id, { trigger: e.currentTarget });
+              // On touch the click above already covers Enter.
+              if (e.key === 'Enter' && input !== 'touch') useOSStore.getState().open(child.id, { trigger: e.currentTarget });
             }}
           >
             <img src={child.icon} alt="" draggable={false} />
@@ -41,7 +45,7 @@ export default function FolderApp({ manifest }: AppProps) {
       <ContextMenu menu={menu} onClose={() => setMenu(null)} />
       <div className="status-bar">
         <p className="status-bar-field">{children.length} object{children.length === 1 ? '' : 's'}</p>
-        <p className="status-bar-field">Double-click to open</p>
+        <p className="status-bar-field">{input === 'touch' ? 'Tap to open' : 'Double-click to open'}</p>
       </div>
     </div>
   );

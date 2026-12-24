@@ -5,6 +5,8 @@ import sitemap from '@astrojs/sitemap';
 // component frontmatter, so the deployed site is plain crawlable HTML.
 export default defineConfig({
   site: 'https://dominikmachowiak.com',
+  // The CSS is about 10 KB compressed: in the page it saves a round trip before the first paint.
+  build: { inlineStylesheets: 'always' },
   // Static meta-refresh page at /v2/ for old links.
   redirects: { '/v2': '/' },
   integrations: [

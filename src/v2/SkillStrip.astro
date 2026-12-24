@@ -13,7 +13,7 @@ const items = skills.filter((skill) => !certs.includes(skill.name));
   <div class="sk" tabindex="0" role="group" aria-label="Skills and tools">
     <div class="sk-track">
       {[false, true].map((copy) => (
-        <ul class="sk-run" aria-hidden={copy ? 'true' : undefined}>
+        <ul class="sk-run" translate="no" aria-hidden={copy ? 'true' : undefined}>
           {items.map((skill) => (
             <li><img class:list={{ 'sk-mono': mono.includes(skill.image) }} src={src(skill.image)} alt="" width="28" height="28" loading="lazy" />{skill.name}</li>
           ))}

@@ -4,7 +4,7 @@
 
 ## Identity / Contact
 - **Name:** Dominik Machowiak
-- **Current role:** Salesforce Marketing Cloud Developer @ **Day job** (2024–present). Background: front-end developer.
+- **Current role:** Salesforce Marketing Cloud Developer (2024–present). Background: front-end developer.
 - **Headline:** "I am a Software developer who specializes in front-end development."
 - **Email:** contact@dominikmachowiak.com
 - **LinkedIn:** https://www.linkedin.com/in/dominikmachowiak/
@@ -21,7 +21,7 @@
 - **Intern Front-end Web Developer** — Hawthorne Electronics, **2021**. Volunteer; made changes across web pages to enhance feel & functionality.
 - **Front-end Web Developer** — Rubicall, **2022–2023**. Designed & built the website for a cleaning company (HTML/CSS/JS); returned to expand it when they moved into the Airbnb business.
 - **Web Developer** — Welcom-Inn, **2023–2024**. Designed & built the website for a property-management company (HTML/CSS/JS); live, advertising their properties & services.
-- **Salesforce Marketing Cloud Developer** — Day job, **2024–present**. Led a marketing automation project for a Polish automotive client; technical consultation; scalable solutions with marketing technologies; as part of a multi-brand marketing transformation, built **~300 email & SMS messages in Email Studio** using HTML, CSS, JavaScript and **AMPScript**.
+- **Salesforce Marketing Cloud Developer**, **2024–present**. Led a marketing automation project for a Polish automotive client; technical consultation; scalable solutions with marketing technologies; as part of a multi-brand marketing transformation, built **~300 email & SMS messages in Email Studio** using HTML, CSS, JavaScript and **AMPScript**.
 
 ## Projects
 - **Welcom-Inn Website** — modern, responsive property-management site. Live: https://welcom-inn.co.uk/ · Tag: Web App
@@ -39,4 +39,4 @@
 - **Salesforce certs:** Marketing Cloud Email Specialist · Trailhead Mountaineer
 
 ## Games (desktop icons — extensible)
-- **game1 = "Dev District"** — a KAPLAY top-down game that walks his career timeline (Open University → Hawthorne → Rubicall → Welcom-Inn → Day job). Self-contained static app (see `./game1/`). The FIRST game icon. More added later by Dominik.
+- **game1 = "Dev District"** — a KAPLAY top-down game that walks his career timeline (Open University → Hawthorne → Rubicall → Welcom-Inn → Marketing Cloud). Self-contained static app (see `./game1/`). The FIRST game icon. More added later by Dominik.

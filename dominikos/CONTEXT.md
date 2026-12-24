@@ -3,7 +3,7 @@
 > Dense handoff so a new chat needs neither the old transcript nor re-derivation. Read this, then `DOMINIKOS-PLAN.md` (the build spec) + `CONTENT.md` (real data). Reference/background in `./reference/`.
 
 ## What this is
-Dominik Machowiak (front-end dev → Salesforce Marketing Cloud Dev @ Day job) is turning his portfolio into a **retro Windows-XP desktop OS** ("**DominikOS**") where the résumé and games are desktop apps. Inspired by mewmewdevart's dev.to "retro gamified portfolio". **Fable will build it** (later — after more tokens). This folder is the self-contained workspace.
+Dominik Machowiak (front-end dev → Salesforce Marketing Cloud Dev) is turning his portfolio into a **retro Windows-XP desktop OS** ("**DominikOS**") where the résumé and games are desktop apps. Inspired by mewmewdevart's dev.to "retro gamified portfolio". **Fable will build it** (later — after more tokens). This folder is the self-contained workspace.
 
 ## The goal (verbatim intent)
 Portfolio buttons launch into an OS experience; résumé + games as desktop icons; **Windows XP or Vista** era; goes **fullscreen**, feels real (boot→login→desktop); **smooth, fast, works on mobile**; games ("my own, added later") are extensible desktop icons. Full detail = `DOMINIKOS-PLAN.md`.

@@ -67,7 +67,7 @@ export interface GameEvent {
 /** Mission ranks — Dominik's actual career ladder, not anyone else's ranks. */
 export const RANKS = [
   'Intern', 'Front-end Dev', 'React Dev', 'SFMC Specialist',
-  'Consultant', 'Automation Lead', 'Dev District Legend',
+  'Marketing Cloud Dev', 'Automation Lead', 'Dev District Legend',
 ];
 
 export const MAX_MULT = 5;

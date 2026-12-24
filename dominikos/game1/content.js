@@ -25,7 +25,7 @@ export const hotspots = [
   { id: "norbert",          label: "Hawthorne (Intern)",    x: 760,  y: BASE_N, kind: "building" },
   { id: "rubicall",         label: "Rubicall",              x: 1100, y: BASE_N, kind: "building" },
   { id: "welcominn",        label: "Welcom-Inn",            x: 1440, y: BASE_N, kind: "building" },
-  { id: "marketing",         label: "Day job ★",            x: 1780, y: BASE_N, kind: "building" },
+  { id: "marketing",        label: "Marketing Cloud ★",     x: 1780, y: BASE_N, kind: "building" },
   { id: "projects",         label: "Projects",              x: 2080, y: BASE_N, kind: "building" },
 
   // testimonials — a "what people say" row, moved to the right, evenly spaced
@@ -110,11 +110,11 @@ export const content = {
        <br><a href="https://welcom-inn.co.uk/" target="_blank" rel="noopener">Visit it ↗</a>` }],
   },
   marketing: {
-    title: "Salesforce Marketing Cloud Developer — Day job",
+    title: "Salesforce Marketing Cloud Developer",
     subtitle: "2024–Present",
     pages: [
       { html:
-        `Right now I'm a Salesforce Marketing Cloud Developer at <strong>my day job</strong>. I led a marketing
+        `Right now I'm a <strong>Salesforce Marketing Cloud Developer</strong>. I led a marketing
          automation project for a Polish automotive client — providing technical consultation and developing &amp;
          deploying scalable solutions with marketing technologies.` },
       { html:

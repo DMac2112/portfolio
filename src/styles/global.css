@@ -272,3 +272,8 @@ html.js .reveal.in {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Windows high contrast drops the field background, so the fields need an outline. */
+@media (forced-colors: active) {
+  input.p-text, textarea { border: 1px solid CanvasText !important; }
+}

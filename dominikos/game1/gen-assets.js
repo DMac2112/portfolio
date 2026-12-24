@@ -262,7 +262,7 @@ const made = [
   buildBuilding("norbert", 32, 46, "#3fb6a8"),
   buildBuilding("rubicall", 34, 58, "#4f9dde"),
   buildBuilding("welcominn", 34, 60, "#e0915b"),
-  buildBuilding("marketing", 38, 80, "#86bc25"),
+  buildBuilding("marketing", 38, 80, "#7c6fd6"),
   buildBuilding("projects", 34, 56, "#a06bd0"),
   buildSignpost(),
   buildCorkboard(),

@@ -1,6 +1,7 @@
 /* chooser.css — BootChooser only (DOMINIKOS-PLAN §10.3). Deliberately standalone and tiny:
  * plain semantic HTML, NO XP.css, no tokens dependency — this ships in the eager entry chunk. */
 .chooser {
+  box-sizing: border-box;
   min-height: 100dvh;
   display: flex; align-items: center; justify-content: center;
   padding: 24px 16px;
