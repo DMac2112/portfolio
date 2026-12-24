@@ -1,0 +1,29 @@
+# Dominik Machowiak
+
+> Salesforce Marketing Cloud Developer and front-end developer. Native Polish and English.
+
+Dominik Machowiak works as a Salesforce Marketing Cloud Developer: email campaigns, segmentation, automation, triggered communication and custom Journey Builder activities. He also designs and builds websites and browser apps with HTML, CSS, JavaScript, TypeScript and React.
+
+- Certificate: Salesforce Marketing Cloud Email Specialist
+- Degree: BSc Computing and IT Software, The Open University, 2018-2021
+
+## Main page
+
+- [Portfolio](https://dominikmachowiak.com/): about, experience, skills, projects and contact
+
+## Projects
+
+- [Welcom-Inn website](https://dominikmachowiak.com/work/welcom-inn/): website for a property management company in Belfast, with one route for owners and one for guests
+- [Rubicall website](https://dominikmachowiak.com/work/rubicall/): website for a cleaning company in Belfast, extended when they moved into Airbnb management
+- [DominikOS](https://dominikmachowiak.com/work/dominikos/): the portfolio as a Windows-style desktop in the browser, built in React and TypeScript
+
+## To try in the browser
+
+- [DominikOS](https://dominikmachowiak.com/os/): the desktop itself, with its own apps, card games and a messenger
+- [Dev District](https://dominikmachowiak.com/game1/): the portfolio as a playable 2D game
+- [Frostbyte](https://dominikmachowiak.com/frostbyte/): a 2D snow-town game, drawn on a canvas with KAPLAY
+
+## Contact
+
+- Email: contact@dominikmachowiak.com
+- LinkedIn: https://www.linkedin.com/in/dominikmachowiak/

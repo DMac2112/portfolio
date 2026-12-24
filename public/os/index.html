@@ -12,18 +12,55 @@
   <link rel="canonical" href="https://dominikmachowiak.com/os/" />
   <link rel="icon" href="/os/ui/start-flag.svg" type="image/svg+xml" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <!-- Share card: without these a shared /os/ link shows no picture. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://dominikmachowiak.com/os/" />
+  <meta property="og:title" content="DominikOS — Dominik Machowiak's desktop portfolio" />
+  <meta property="og:description" content="Dominik Machowiak's portfolio reimagined as a retro desktop OS. Open the résumé, projects and games as desktop apps — or jump straight into the Dev District game." />
+  <meta property="og:image" content="https://dominikmachowiak.com/og/work-dominikos.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The DominikOS desktop with Space Pinball open" />
+  <meta property="og:site_name" content="Dominik Machowiak" />
+  <meta property="og:locale" content="en_GB" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- Same @id as the main site (SeoHead.astro), so search engines read one person, not two. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "Dominik Machowiak",
-    "jobTitle": "Salesforce Marketing Cloud Developer",
-    "alumniOf": { "@type": "CollegeOrUniversity", "name": "The Open University" },
-    "email": "mailto:contact@dominikmachowiak.com",
-    "url": "https://dominikmachowiak.com/",
-    "sameAs": [
-      "https://www.linkedin.com/in/dominikmachowiak/",
-      "https://dominikmachowiak.com/"
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://dominikmachowiak.com/#person",
+        "name": "Dominik Machowiak",
+        "jobTitle": "Salesforce Marketing Cloud Developer",
+        "alumniOf": { "@type": "CollegeOrUniversity", "name": "The Open University" },
+        "email": "mailto:contact@dominikmachowiak.com",
+        "url": "https://dominikmachowiak.com/",
+        "sameAs": ["https://www.linkedin.com/in/dominikmachowiak/"]
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://dominikmachowiak.com/os/#page",
+        "url": "https://dominikmachowiak.com/os/",
+        "name": "DominikOS — Dominik Machowiak's desktop portfolio",
+        "inLanguage": "en",
+        "isPartOf": { "@type": "WebSite", "@id": "https://dominikmachowiak.com/#website", "name": "Dominik Machowiak — Portfolio", "url": "https://dominikmachowiak.com/" },
+        "mainEntity": { "@id": "https://dominikmachowiak.com/os/#app" }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://dominikmachowiak.com/os/#app",
+        "name": "DominikOS",
+        "url": "https://dominikmachowiak.com/os/",
+        "description": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
+        "applicationCategory": "EntertainmentApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "image": "https://dominikmachowiak.com/og/work-dominikos.jpg",
+        "creator": { "@id": "https://dominikmachowiak.com/#person" }
+      }
     ]
   }
   </script>
@@ -43,7 +80,7 @@
 <body>
   <noscript>
     <div style="padding: 24px; max-width: 640px; margin: auto;">
-      <h1>Dominik Machowiak — Salesforce Marketing Cloud Developer</h1>
+      <p style="font-size: 2em; font-weight: bold; margin: .67em 0;">Dominik Machowiak — Salesforce Marketing Cloud Developer</p>
       <p>DominikOS is an interactive desktop-style portfolio and needs JavaScript.
         The full accessible portfolio lives at
         <a style="color:#9cc3ff" href="https://dominikmachowiak.com/">dominikmachowiak.com</a>.</p>
@@ -55,7 +92,7 @@
     <h1>Dominik Machowiak</h1>
     <p>Salesforce Marketing Cloud Developer. Front-end developer (HTML, CSS, JavaScript, React, TypeScript).</p>
     <p>
-      Email: <a href="mailto:contact@dominikmachowiak.com">contact@dominikmachowiak.com</a> ·
+      Email: <!--email_off--><a href="mailto:contact@dominikmachowiak.com">contact@dominikmachowiak.com</a><!--/email_off--> ·
       <a href="https://www.linkedin.com/in/dominikmachowiak/">LinkedIn</a> ·
       <a href="https://dominikmachowiak.com/">Classic portfolio site</a>
     </p>

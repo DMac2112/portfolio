@@ -30,14 +30,24 @@ const jsonLd = {
       url: 'https://dominikmachowiak.com/',
       image: 'https://dominikmachowiak.com/dominik.png',
       jobTitle: 'Salesforce Marketing Cloud Developer',
+      description: 'Salesforce Marketing Cloud Developer and front-end developer.',
+      knowsLanguage: ['pl', 'en'],
       alumniOf: { '@type': 'CollegeOrUniversity', name: 'The Open University' },
-      // Facts from src/data/experience.json (Education: BSc, 2018-2021).
-      hasCredential: {
-        '@type': 'EducationalOccupationalCredential',
-        name: 'BSc Computing and IT Software',
-        credentialCategory: 'degree',
-        recognizedBy: { '@type': 'CollegeOrUniversity', name: 'The Open University' },
-      },
+      // Facts from src/data/experience.json (BSc, 2018-2021) and the CV (certificate, languages).
+      hasCredential: [
+        {
+          '@type': 'EducationalOccupationalCredential',
+          name: 'BSc Computing and IT Software',
+          credentialCategory: 'degree',
+          recognizedBy: { '@type': 'CollegeOrUniversity', name: 'The Open University' },
+        },
+        {
+          '@type': 'EducationalOccupationalCredential',
+          name: 'Salesforce Marketing Cloud Email Specialist',
+          credentialCategory: 'certification',
+          recognizedBy: { '@type': 'Organization', name: 'Salesforce' },
+        },
+      ],
       knowsAbout: [
         'Salesforce Marketing Cloud',
         'AMPscript',
