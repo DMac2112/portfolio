@@ -216,11 +216,14 @@ if (dialog) {
 }
 
 let booting = false;
+let bootTimer = 0;
 
 function boot(href: string) {
   if (booting) return;
   booting = true;
   if (reducedMotion.matches) { location.href = href; return; }
+  // The clock opens the desktop, not the animation, so the button works whatever happens to the tiles.
+  bootTimer = window.setTimeout(() => { location.href = href; }, 700);
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:100;pointer-events:none';
   canvas.dataset.bootMosaic = '';
@@ -232,9 +235,11 @@ function boot(href: string) {
   }
   shuffle(tiles);
   const context = canvas.getContext('2d')!;
-  const start = performance.now();
+  let start: number | undefined;
   let drawn = 0;
   const tick = (now: number) => {
+    // The first frame sets the start: Chrome on Windows gives it a time from before the click.
+    start ??= now;
     const count = Math.min(tiles.length, Math.floor((now - start) / 700 * tiles.length));
     for (let i = drawn; i < count; i++) {
       const tile = tiles[i];
@@ -243,7 +248,6 @@ function boot(href: string) {
     }
     drawn = count;
     if (count < tiles.length) requestAnimationFrame(tick);
-    else location.href = href;
   };
   requestAnimationFrame(tick);
 }
@@ -257,6 +261,7 @@ document.addEventListener('click', (event) => {
 
 addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
+  clearTimeout(bootTimer);
   document.querySelectorAll('canvas[data-boot-mosaic]').forEach((canvas) => canvas.remove());
   booting = false;
 });

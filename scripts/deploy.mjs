@@ -65,7 +65,7 @@ fs.writeFileSync(path.join(DEPLOY, '.nojekyll'), ''); // stop Pages running Jeky
 console.log('\n[5/5] Publishing...');
 run('git add -A', DEPLOY);
 const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-const ident = '-c user.email=contact@dominikmachowiak.com -c user.name="Dominik Machowiak" -c core.autocrlf=false';
+const ident = '-c user.email=109045939+DMac2112@users.noreply.github.com -c user.name="Dominik Machowiak" -c core.autocrlf=false';
 // An unchanged site must NOT short-circuit the run: the source safety net below still has to
 // happen, or a docs/tooling-only change deploys "successfully" and stays uncommitted forever.
 let sitePublished = true;

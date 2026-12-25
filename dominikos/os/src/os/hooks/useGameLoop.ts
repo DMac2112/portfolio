@@ -12,8 +12,9 @@ export function useGameLoop(tick: (dt: number) => void, active: boolean): void {
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
-      // clamp: a long-suspended tab must not integrate a giant physics step on resume
-      const dt = Math.min(0.05, (now - last) / 1000);
+      // clamp: a long-suspended tab must not integrate a giant physics step on resume,
+      // and the first frame can carry a time from just before `last` (Chrome on Windows)
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       cb.current(dt);
       raf = requestAnimationFrame(loop);
