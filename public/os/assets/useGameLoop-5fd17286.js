@@ -1,0 +1,1 @@
+import{r as s}from"./vendor-1cf99640.js";function f(r,t){const n=s.useRef(r);n.current=r,s.useEffect(()=>{if(!t)return;let e=0,a=performance.now();const o=m=>{const u=Math.max(0,Math.min(.05,(m-a)/1e3));a=m,n.current(u),e=requestAnimationFrame(o)};return e=requestAnimationFrame(o),()=>cancelAnimationFrame(e)},[t])}export{f as u};
