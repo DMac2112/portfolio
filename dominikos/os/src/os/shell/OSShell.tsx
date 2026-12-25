@@ -57,9 +57,9 @@ function Shell({ entry, bootApp }: SessionInput) {
 
   // Persist the desktop layout (§0.6) — debounced, desktop mode only.
   useEffect(() => {
-    if (!isFreeFloat()) return;
     let t = 0;
     const unsub = useOSStore.subscribe((s) => {
+      if (!isFreeFloat()) return;
       window.clearTimeout(t);
       t = window.setTimeout(() => {
         storage.setSession({

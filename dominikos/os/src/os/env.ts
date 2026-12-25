@@ -16,15 +16,22 @@ export function getDeviceMode(): DeviceMode {
   return 'desktop';
 }
 
+// Some Windows laptops with a touch screen report no mouse at all, so a first press made with a
+// mouse or touchpad counts as one. Only the first: a later one must not swap the shell mid-game.
+let mouseFirst = false;
+if (hasDOM) {
+  window.addEventListener('pointerdown', (e) => { mouseFirst = e.pointerType === 'mouse'; }, { capture: true, once: true });
+}
+
 /** Touch is a capability, not a width (§10.2). */
 export function isTouchPrimary(): boolean {
-  return hasDOM && typeof window.matchMedia === 'function'
+  return hasDOM && !mouseFirst && typeof window.matchMedia === 'function'
     ? window.matchMedia('(pointer: coarse)').matches
     : false;
 }
 
 export function hasFinePointer(): boolean {
-  return hasDOM && typeof window.matchMedia === 'function'
+  return hasDOM && !mouseFirst && typeof window.matchMedia === 'function'
     ? window.matchMedia('(pointer: fine)').matches
     : true;
 }

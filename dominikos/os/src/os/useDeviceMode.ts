@@ -14,9 +14,11 @@ export function useDeviceMode(): { device: DeviceMode; input: InputMode } {
     const onPointer = () => setInput(getInputMode());
     window.addEventListener('resize', onResize);
     mq.addEventListener?.('change', onPointer);
+    window.addEventListener('pointerdown', onPointer, { once: true });
     return () => {
       window.removeEventListener('resize', onResize);
       mq.removeEventListener?.('change', onPointer);
+      window.removeEventListener('pointerdown', onPointer);
     };
   }, []);
 
