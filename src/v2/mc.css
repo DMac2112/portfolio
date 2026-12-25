@@ -1,7 +1,7 @@
-/* /marketing-cloud/: the case pages' charcoal column, with one frost sheet of counted marks beside it. */
+/* /marketing-automation/: the case pages' charcoal column, with one frost sheet of drawings beside it. */
 .mc {
-  --mc-sheet: #9CC8F4;
-  --mc-ink: #0E1A44;
+  --mc-sheet: var(--sheet);
+  --mc-ink: var(--sheet-ink);
 }
 
 .mc-row {
@@ -137,10 +137,18 @@
 
 .mc-step { stroke-width: 2.5; }
 
-.mc-step .mc-custom {
+/* White paper with a thick edge: the part I made. */
+.mc-draw .mc-custom {
   fill: #fff;
   stroke-width: 5;
 }
+
+.mc-paper { fill: #fff; }
+.mc-solid { fill: var(--mc-ink); stroke: none; }
+.mc-on { stroke: #fff; }
+.mc-raw { opacity: .4; }
+.mc-ring { stroke-width: 10; stroke-linecap: butt; }
+.mc-ring.mc-raw { opacity: .25; }
 
 .mc-step text {
   fill: var(--mc-ink);
@@ -164,6 +172,18 @@
 }
 
 .mc-fact p { max-width: 62ch; }
+
+.mc-clients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: clamp(1.25rem, 1.05rem + calc(.7 * var(--pw)), 1.75rem);
+  font-weight: 450;
+  line-height: 1.32;
+}
+
+.mc-clients li + li { margin-top: .3em; }
 
 .mc-cert {
   display: flex;
@@ -218,6 +238,8 @@
   }
 
   .mc-row + .mc-row .mc-pic { min-height: clamp(520px, 86svh, 1000px); }
+  /* The smaller pieces of work get smaller pieces of the sheet. */
+  .mc-row + .mc-row--short .mc-pic { min-height: clamp(400px, 58svh, 700px); }
 
   .mc-pic--grid { height: auto; padding: 0; }
   .mc-pic--picked .mc-grid { height: round(down, 100%, 20px); }
@@ -240,6 +262,7 @@
   .mc .cs-section h3 { font-size: 2rem; margin-bottom: 14px; }
   .mc .mc-question { font-size: 3rem; }
   .mc-cap, .mc-tools { font-size: 1.25rem; }
+  .mc-clients { font-size: 2.375rem; }
 }
 
 /* The one movement on the page: everyone is there, then the query leaves only the picked ones lit. */

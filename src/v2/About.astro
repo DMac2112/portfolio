@@ -24,7 +24,9 @@ import about from '../data/about.json';
   .about-entry { display: grid; align-content: start; gap: 10px; padding: 24px 0; border-top: 1px solid var(--line); }
   .about-entry h3 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
   .about-entry p { margin: 0; max-width: 62ch; color: var(--secondary); }
-  .about-entry a { justify-self: start; text-underline-offset: 4px; }
+  .about-entry a { justify-self: start; margin-top: 10px; padding: .8em 1.4em; border-radius: 4px; background: var(--sheet); color: var(--sheet-ink); font-weight: 600; text-decoration: none; transition: background-color .2s; }
+  .about-entry a:is(:hover, :focus-visible) { background: #C6E0FA; }
+  .about-entry a:focus-visible { outline-color: var(--ink); }
   /* Same column line as the open project in Work. */
   @media (min-width: 1000px) {
     .about-list { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; }

@@ -6,7 +6,7 @@ import sitemap from '@astrojs/sitemap';
 // touched them, or now if they have uncommitted edits (the deploy builds before it commits).
 const SOURCES = {
   '/': 'src/data src/v2 src/components src/pages/index.astro',
-  '/marketing-cloud/': 'src/pages/marketing-cloud.astro src/v2/mc.css src/v2/case.css src/assets/content/skill-mc-email-specialist.png',
+  '/marketing-automation/': 'src/pages/marketing-automation.astro src/v2/mc.css src/v2/case.css src/assets/content/skill-mc-email-specialist.png',
   '/work/': 'src/data/case-studies.json src/data/v2-work.json src/data/testimonials.json src/pages/work src/v2/case.css',
   '/os/': 'dominikos/os/index.html dominikos/os/src dominikos/os/public',
   '/game1/': 'dominikos/game1',
@@ -32,8 +32,8 @@ export default defineConfig({
   site: 'https://dominikmachowiak.com',
   // The CSS is about 10 KB compressed: in the page it saves a round trip before the first paint.
   build: { inlineStylesheets: 'always' },
-  // Static meta-refresh page at /v2/ for old links.
-  redirects: { '/v2': '/' },
+  // Static meta-refresh pages for old links. Netlify answers /marketing-cloud/ with a real 301 (public/_redirects).
+  redirects: { '/v2': '/', '/marketing-cloud': '/marketing-automation/' },
   integrations: [
     sitemap({
       // /os/, /game1/ and /frostbyte/ are prebuilt apps vendored into public/ —
@@ -46,7 +46,7 @@ export default defineConfig({
       serialize: (item) => ({ ...item, lastmod: lastmod(item.url) }),
       // Keep noindex / redirect pages out of the sitemap (/v2/ is noindex
       // today and a redirect after the swap; /classic/ is noindex after it).
-      filter: (page) => !/\/(v2|classic)\/?$/.test(page),
+      filter: (page) => !/\/(v2|classic|marketing-cloud)\/?$/.test(page),
     }),
   ],
 });

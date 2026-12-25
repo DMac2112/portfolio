@@ -10,6 +10,9 @@
   --white: #FFFFFF;
   --os-ink: #0E1A44;
   --line: color-mix(in srgb, var(--ink) 18%, transparent);
+  /* Marketing Automation only: its page is a sheet in this blue, and every way in is a piece of that sheet. */
+  --sheet: #9CC8F4;
+  --sheet-ink: #0E1A44;
   /* A phone held sideways has its camera at one side. The page keeps its text clear of it, the colours run to the edge.
      --pw is 1% of the usable width, the same as 1vw everywhere else. */
   --sl: env(safe-area-inset-left, 0px);
@@ -53,6 +56,28 @@ a { color: inherit; }
 .v2-landing { position: relative; min-height: 100svh; padding: calc(56px + 5vh) clamp(16px, calc(4 * var(--pw)), 40px) 4vh; color: var(--white); display: flex; flex-direction: column; justify-content: space-between; isolation: isolate; }
 .v2-flood { position: absolute; inset: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); z-index: -1; background: var(--landing); }
 .v2-intro { max-width: 34ch; margin: 0; font-size: 1.125rem; }
+.v2-intro p { margin: 0; }
+/* The sheet's tab sticks out of the screen edge under the intro. From 1100px it hangs from the menu instead. */
+.v2-tab { --edge: clamp(16px, 4 * var(--pw), 40px); display: grid; gap: 2px; width: fit-content; margin: 28px 0 0 calc(-1 * (var(--edge) + var(--sl))); padding: 14px 24px 15px calc(var(--edge) + var(--sl)); border-radius: 0 4px 4px 0; background: var(--sheet); color: var(--sheet-ink); line-height: 1.3; text-decoration: none; transition: background-color .2s; }
+.v2-tab strong { font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
+.v2-tab span { font-size: 1rem; font-weight: 500; }
+.v2-tab:focus-visible { outline-color: var(--white); }
+:is(.v2-tab, .v2-nav-tab):is(:hover, :focus-visible) { background: #C6E0FA; }
+.v2-nav .v2-nav-links .v2-nav-tab { display: none; }
+@media (max-height: 500px) and (min-width: 560px) {
+  .v2-intro { max-width: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .v2-intro p { max-width: 34ch; }
+  .v2-tab { flex-shrink: 0; margin: 0 calc(-1 * (var(--edge) + var(--sr))) 0 0; padding: 12px calc(var(--edge) + var(--sr)) 13px 20px; border-radius: 4px 0 0 4px; }
+}
+@media (min-width: 1100px) {
+  .v2-tab { display: none; }
+  /* Taller than the bar by its bottom line, so on its own page the tab and the sheet are one shape. */
+  .v2-nav .v2-nav-links .v2-nav-tab { display: flex; align-items: center; height: 57px; margin-block: -10px; padding: 0 18px; border-radius: 0 0 4px 4px; background: var(--sheet); color: var(--sheet-ink); font-weight: 600; white-space: nowrap; transition: background-color .2s; }
+  .v2-nav .v2-nav-links .v2-nav-tab:is(:hover, :focus-visible) { background: #C6E0FA; }
+  .v2-nav .v2-nav-links .v2-nav-tab[aria-current] { border-radius: 0; background: var(--sheet); }
+  /* Inside the tab, in the tab's own ink: the menu's white outline would vanish on the blue. */
+  .v2-nav .v2-nav-links a.v2-nav-tab:focus-visible { outline-color: var(--sheet-ink); outline-offset: -6px; }
+}
 .v2-name { margin: auto 0 0; font-size: clamp(2.6rem, calc(15.5 * var(--pw)), 17rem); font-weight: 750; line-height: .8; letter-spacing: -.045em; white-space: nowrap; }
 .v2-name > span { display: block; }
 .v2-first { position: relative; }
