@@ -65,17 +65,17 @@ import CopyText from './CopyText.astro';
   <div class="cv-dlg__win">
     <div class="cv-dlg__bar">
       <span class="cv-dlg__title" id="cv-dlg-title">Dominik Machowiak — CV</span>
-      <a class="cv-dlg__btn" href="/os/assets/cv.pdf?v=2" download="Dominik-Machowiak-CV.pdf">Download</a>
-      <a class="cv-dlg__btn cv-dlg__btn--ghost" href="/os/assets/cv.pdf?v=2" target="_blank" rel="noopener">Open in new tab &#x2197;</a>
+      <a class="cv-dlg__btn" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download</a>
+      <a class="cv-dlg__btn cv-dlg__btn--ghost" href="/os/assets/cv.pdf" target="_blank" rel="noopener">Open in new tab &#x2197;</a>
       <button class="cv-dlg__x" type="button" data-cv-close aria-label="Close the CV">&#x2715;</button>
     </div>
     <!-- <object> renders the PDF inline on desktop; the fallback covers mobile browsers,
          which refuse inline PDFs and would otherwise show an empty frame. -->
-    <object class="cv-dlg__frame" data="/os/assets/cv.pdf?v=2" type="application/pdf" title="Dominik Machowiak - CV">
+    <object class="cv-dlg__frame" data="/os/assets/cv.pdf" type="application/pdf" title="Dominik Machowiak - CV">
       <div class="cv-dlg__fallback">
         <p>Your browser won't display PDFs inline.</p>
-        <a class="cv-dlg__btn cv-dlg__btn--big" href="/os/assets/cv.pdf?v=2" target="_blank" rel="noopener">Open the CV &#x2197;</a>
-        <a class="cv-dlg__btn cv-dlg__btn--ghost" href="/os/assets/cv.pdf?v=2" download="Dominik-Machowiak-CV.pdf">Download instead</a>
+        <a class="cv-dlg__btn cv-dlg__btn--big" href="/os/assets/cv.pdf" target="_blank" rel="noopener">Open the CV &#x2197;</a>
+        <a class="cv-dlg__btn cv-dlg__btn--ghost" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download instead</a>
       </div>
     </object>
   </div>

@@ -18,7 +18,7 @@
 .cs-fact-stack { grid-column: 2; color: var(--secondary); }
 
 .cs-acts { display: flex; flex-wrap: wrap; gap: 12px; }
-.cs-acts button { color: inherit; }
+:where(.cs-acts) button { color: inherit; }
 .cs-link, .cs-boot { min-height: 44px; }
 html .cs-boot { transition: background-color .2s, color .2s, box-shadow .2s; }
 html .cs-boot:is(:hover, :focus-visible) { background-color: #2A852A; color: #FFFBF5; box-shadow: inset 0 0 0 2px #2A852A; }

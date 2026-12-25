@@ -1,4 +1,7 @@
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
@@ -26,6 +29,31 @@ function lastmod(url) {
   }
 }
 
+// Files in public/ keep their name when their content changes, and browsers hold on to them for hours.
+// Part of the content's hash in the address (?v=1a2b3c4d) makes a changed picture or CV a new file.
+// The code files of /os/ stay out: they already carry a hash, and a second address would load them twice.
+const STAMPED = /\/(?:(?:v2-media|og|os\/(?:icons|ui|wallpaper))\/[\w./-]+\.\w+|og-image\.png|os\/assets\/cv\.pdf)(?![\w?./-])/g;
+const stampPublicFiles = {
+  name: 'stamp-public-files',
+  hooks: {
+    'astro:build:done': ({ dir }) => {
+      const root = fileURLToPath(dir);
+      const known = new Map();
+      const stamped = (path) => {
+        if (!known.has(path)) {
+          known.set(path, existsSync(root + path) ? `${path}?v=${createHash('md5').update(readFileSync(root + path)).digest('hex').slice(0, 8)}` : path);
+        }
+        return known.get(path);
+      };
+      for (const file of readdirSync(root, { recursive: true })) {
+        if (!file.endsWith('.html')) continue;
+        const html = readFileSync(root + file, 'utf8');
+        writeFileSync(root + file, html.replace(STAMPED, stamped));
+      }
+    },
+  },
+};
+
 // Static output (default): all Sanity content is fetched at build time in
 // component frontmatter, so the deployed site is plain crawlable HTML.
 export default defineConfig({
@@ -35,6 +63,7 @@ export default defineConfig({
   // Static meta-refresh pages for old links. Netlify answers /marketing-cloud/ with a real 301 (public/_redirects).
   redirects: { '/v2': '/', '/marketing-cloud': '/marketing-automation/' },
   integrations: [
+    stampPublicFiles,
     sitemap({
       // /os/, /game1/ and /frostbyte/ are prebuilt apps vendored into public/ —
       // not Astro pages, so list them explicitly.

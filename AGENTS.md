@@ -30,6 +30,9 @@ history merged in. `Websites/dominikos/` is a dead archive.
 2. Builds the Astro site with the portable Node 20 — **from the working tree, not from git**, so
    uncommitted edits are compiled in and published.
 3. `public/` passes through to `dist/` verbatim, so the vendored apps ship as they sit on disk.
+   In every page, pictures, share images and the CV get `?v=<content hash>` (`astro.config.mjs`), so a
+   changed file never comes out of an old cache. DominikOS links the CV itself: when the CV changes, raise
+   `?v=` in `dominikos/os/src/os/boot/BootChooser.tsx` and `dominikos/os/registry/resume.json`.
 4. Wipes the deploy clone (`.ghio-deploy/`, all but `.git`), copies the fresh `dist/` in, writes
    `.nojekyll`. Deletions propagate — no stale files survive a deploy.
 5. Commits + pushes the built site to `DMac2112.github.io`. Live in ~1–2 minutes.
