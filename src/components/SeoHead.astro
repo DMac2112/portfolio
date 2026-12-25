@@ -8,9 +8,12 @@ interface Props {
     description: string;
     url: string;
   };
+  webPage?: {
+    breadcrumb: string;
+  };
 }
 
-const { title, description, ogImage = '/og-image.png', creativeWork } = Astro.props;
+const { title, description, ogImage = '/og-image.png', creativeWork, webPage } = Astro.props;
 
 const pathname = Astro.url.pathname.endsWith('/') || /\.[a-z0-9]+$/i.test(Astro.url.pathname)
   ? Astro.url.pathname
@@ -52,6 +55,10 @@ const jsonLd = {
         'Salesforce Marketing Cloud',
         'AMPscript',
         'Email Studio',
+        'Automation Studio',
+        'Journey Builder',
+        'SQL',
+        'SSJS',
         'Front-End Development',
         'JavaScript',
         'HTML',
@@ -68,7 +75,39 @@ const jsonLd = {
       inLanguage: 'en',
       publisher: { '@id': 'https://dominikmachowiak.com/#person' },
     },
-    ...(creativeWork
+    ...(webPage
+      ? [
+          {
+            '@type': 'WebPage',
+            '@id': canonical.href + '#page',
+            url: canonical.href,
+            name: title,
+            description,
+            isPartOf: { '@id': 'https://dominikmachowiak.com/#website' },
+            breadcrumb: { '@id': canonical.href + '#breadcrumb' },
+            about: { '@id': 'https://dominikmachowiak.com/#person' },
+            mainEntity: { '@id': 'https://dominikmachowiak.com/#person' },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            '@id': canonical.href + '#breadcrumb',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: 'Dominik Machowiak',
+                item: 'https://dominikmachowiak.com/',
+              },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: webPage.breadcrumb,
+                item: canonical.href,
+              },
+            ],
+          },
+        ]
+      : creativeWork
       ? [
           {
             '@type': 'WebPage',

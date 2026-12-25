@@ -6,6 +6,7 @@ import sitemap from '@astrojs/sitemap';
 // touched them, or now if they have uncommitted edits (the deploy builds before it commits).
 const SOURCES = {
   '/': 'src/data src/v2 src/components src/pages/index.astro',
+  '/marketing-cloud/': 'src/pages/marketing-cloud.astro src/v2/mc.css src/v2/case.css src/assets/content/skill-mc-email-specialist.png',
   '/work/': 'src/data/case-studies.json src/data/v2-work.json src/data/testimonials.json src/pages/work src/v2/case.css',
   '/os/': 'dominikos/os/index.html dominikos/os/src dominikos/os/public',
   '/game1/': 'dominikos/game1',

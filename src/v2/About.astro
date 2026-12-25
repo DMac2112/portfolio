@@ -9,6 +9,7 @@ import about from '../data/about.json';
         <article class="about-entry">
           <h3>{entry.title}</h3>
           <p>{entry.description}</p>
+          {entry.link && <a href={entry.link.href}>{entry.link.label}</a>}
         </article>
       ))}
     </div>
@@ -23,6 +24,7 @@ import about from '../data/about.json';
   .about-entry { display: grid; align-content: start; gap: 10px; padding: 24px 0; border-top: 1px solid var(--line); }
   .about-entry h3 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
   .about-entry p { margin: 0; max-width: 62ch; color: var(--secondary); }
+  .about-entry a { justify-self: start; text-underline-offset: 4px; }
   /* Same column line as the open project in Work. */
   @media (min-width: 1000px) {
     .about-list { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; }

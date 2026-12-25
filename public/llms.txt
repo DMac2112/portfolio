@@ -10,6 +10,7 @@ Dominik Machowiak works as a Salesforce Marketing Cloud Developer: email campaig
 ## Main page
 
 - [Portfolio](https://dominikmachowiak.com/): about, experience, skills, projects and contact
+- [Salesforce Marketing Cloud work](https://dominikmachowiak.com/marketing-cloud/): audiences, journeys, messages, custom activities, certificate and tools
 
 ## Projects
 
