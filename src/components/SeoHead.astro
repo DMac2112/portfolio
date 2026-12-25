@@ -7,6 +7,9 @@ interface Props {
     name: string;
     description: string;
     url: string;
+    image?: string;
+    language?: string;
+    forWhir?: boolean;
   };
   webPage?: {
     breadcrumb: string;
@@ -70,6 +73,8 @@ const jsonLd = {
       ],
       email: 'mailto:contact@dominikmachowiak.com',
       sameAs: ['https://www.linkedin.com/in/dominikmachowiak/'],
+      // Same @id as on whir.pl, which names this person as its founder.
+      worksFor: { '@type': 'Organization', '@id': 'https://whir.pl/#firma', name: 'whir', url: 'https://whir.pl/' },
     },
     {
       '@type': 'WebSite',
@@ -147,6 +152,9 @@ const jsonLd = {
             name: creativeWork.name,
             description: creativeWork.description,
             creator: { '@id': 'https://dominikmachowiak.com/#person' },
+            ...(creativeWork.forWhir && { producer: { '@id': 'https://whir.pl/#firma' } }),
+            ...(creativeWork.language && { inLanguage: creativeWork.language }),
+            ...(creativeWork.image && { image: new URL(creativeWork.image, Astro.site).href }),
             url: creativeWork.url,
             mainEntityOfPage: { '@id': canonical.href + '#page' },
           },

@@ -44,6 +44,9 @@ const domain = new URL(study.projectUrl).hostname.replace(/^www\./, '');
     name: study.h1,
     description: study.description,
     url: study.projectUrl,
+    image: study.media.src,
+    language: study.language,
+    forWhir: work.site,
   }}
 >
   <Nav back={back} backLabel={backLabel} />
