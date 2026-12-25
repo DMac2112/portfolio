@@ -1,0 +1,23 @@
+---
+import jobs from '../data/v2-experience.json';
+
+const badges = import.meta.glob('/src/assets/content/skill-*.png', { eager: true, import: 'default' });
+const badgeSrc = (name: string) => (badges[`/src/assets/content/${name}`] as { src: string } | undefined)?.src;
+---
+<section id="experience" class="ws-experience" aria-label="Experience and credentials">
+  <h2 class="v2-section-title">Experience</h2>
+  <div class="ws-cv">
+    <div class="ws-jobs">
+      <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span>{job.org ? <><strong>{job.org}</strong><span>{job.role}</span></> : <strong class="ws-job-solo">{job.role}</strong>}</li>)}</ul>
+    </div>
+    <div class="ws-cv-links">
+      <a class="v2-button" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>
+      <a class="v2-button" href="https://www.linkedin.com/in/dominikmachowiak/">LinkedIn</a>
+    </div>
+  </div>
+  <div class="ws-creds">
+    <span>BSc Computing and IT, The Open University, 2018–2021</span>
+    <span><img src={badgeSrc('skill-mc-email-specialist-64.png')} alt="" width="65" height="64" loading="lazy" decoding="async" />Salesforce Marketing Cloud Email Specialist</span>
+    <span><img src={badgeSrc('skill-trailhead-mountaineer.png')} alt="" width="177" height="163" loading="lazy" decoding="async" />Trailhead Mountaineer</span>
+  </div>
+</section>

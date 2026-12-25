@@ -23,9 +23,9 @@ export const hotspots = [
   // career street (north buildings), west -> east = 2018 -> now
   { id: "ou",               label: "BSc · Open University", x: 420,  y: BASE_N, kind: "building" },
   { id: "norbert",          label: "Hawthorne (Intern)",    x: 760,  y: BASE_N, kind: "building" },
-  { id: "rubicall",         label: "Rubicall",              x: 1100, y: BASE_N, kind: "building" },
+  { id: "rubicall",         label: "RubiCall",              x: 1100, y: BASE_N, kind: "building" },
   { id: "welcominn",        label: "Welcom-Inn",            x: 1440, y: BASE_N, kind: "building" },
-  { id: "marketing",        label: "Marketing Cloud ★",     x: 1780, y: BASE_N, kind: "building" },
+  { id: "marketing",        label: "Marketing Automation ★",     x: 1780, y: BASE_N, kind: "building" },
   { id: "projects",         label: "Projects",              x: 2080, y: BASE_N, kind: "building" },
 
   // testimonials — a "what people say" row, moved to the right, evenly spaced
@@ -94,10 +94,10 @@ export const content = {
        enhance the feel and functionality. Small role, big lessons.` }],
   },
   rubicall: {
-    title: "Front-end Web Developer — Rubicall",
+    title: "Front-end Web Developer — RubiCall",
     subtitle: "2022–2023",
     pages: [{ html:
-      `I designed and built the website for <strong>Rubicall</strong>, a cleaning company, using HTML, CSS and
+      `I designed and built the website for <strong>RubiCall</strong>, a cleaning company, using HTML, CSS and
        JavaScript. They liked it enough to bring me back to expand the site when they moved into the Airbnb business.
        <br><a href="https://www.rubicall.co.uk/" target="_blank" rel="noopener">See it live ↗</a>` }],
   },
@@ -110,15 +110,14 @@ export const content = {
        <br><a href="https://welcom-inn.co.uk/" target="_blank" rel="noopener">Visit it ↗</a>` }],
   },
   marketing: {
-    title: "Salesforce Marketing Cloud Developer",
+    title: "Marketing Automation Developer",
     subtitle: "2024–Present",
     pages: [
       { html:
-        `Right now I'm a <strong>Salesforce Marketing Cloud Developer</strong>. I led a marketing
-         automation project for a Polish automotive client — providing technical consultation and developing &amp;
-         deploying scalable solutions with marketing technologies.` },
+        `Right now I'm a <strong>marketing automation developer</strong>. I led a marketing automation project,
+         providing technical consultation and developing &amp; deploying scalable solutions with marketing technologies.` },
       { html:
-        `The headline number: as part of a marketing transformation across multiple car brands, I built
+        `The headline number: as part of a marketing transformation, I worked on
          <strong>~300 email &amp; SMS messages in Email Studio</strong> using HTML, CSS, JavaScript and
          <strong>AMPScript</strong>.` },
     ],
@@ -127,11 +126,15 @@ export const content = {
     title: "Selected Projects",
     pages: [
       { html:
+        `<strong>RubiCall Website</strong> — a modern, responsive site for a cleaning company.
+         <a href="https://www.rubicall.co.uk/" target="_blank" rel="noopener">rubicall.co.uk ↗</a>` },
+      { html:
         `<strong>Welcom-Inn Website</strong> — a modern, responsive site for a property-management company.
          <a href="https://welcom-inn.co.uk/" target="_blank" rel="noopener">welcom-inn.co.uk ↗</a>` },
       { html:
-        `<strong>Rubicall Website</strong> — a modern, responsive site for a cleaning company.
-         <a href="https://www.rubicall.co.uk/" target="_blank" rel="noopener">rubicall.co.uk ↗</a>` },
+        `<strong>Arsmedica Website</strong> — Designed and built the clinic's website, with opening hours on every page
+         and a form for ordering prescriptions.
+         <a href="https://e-arsmedica.pl/" target="_blank" rel="noopener">e-arsmedica.pl ↗</a>` },
       { html:
         `<strong>MERN Project</strong> — a full-stack app built on the MERN stack. Currently in progress —
          watch this space!` },
@@ -148,7 +151,7 @@ export const content = {
   },
   "testimonial-barbara": {
     title: "What Barbara says",
-    subtitle: "Rubicall",
+    subtitle: "RubiCall",
     pages: [{ html:
       `Barbara was thrilled with the website I built for her cleaning business. She found me patient and easy to work
        with, loved that it works great on phones and computers, and happily recommends me to other businesses.` }],

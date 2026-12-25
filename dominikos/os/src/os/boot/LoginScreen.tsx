@@ -33,7 +33,7 @@ export function LoginScreen({ onLogin, onShutDown }: Props) {
           <img src="/os/ui/avatar.svg" alt="" />
           <span>
             <strong>Dominik Machowiak</strong>
-            <small>Front-end · Salesforce Marketing Cloud Dev</small>
+            <small>Front-end · Marketing Automation Dev</small>
           </span>
         </button>
       </div>

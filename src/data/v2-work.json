@@ -1,29 +1,34 @@
 [
   {
-    "id": "dominikos",
+    "id": "rubicall",
+    "site": true,
     "year": "2026",
-    "title": "DominikOS",
-    "role": "Personal project",
-    "summary": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
-    "stack": "TypeScript, React, Canvas",
-    "image": "/v2-media/dominikos.webp",
-    "media": "os-trailer",
-    "accent": "#3AA53A",
-    "quote": null,
+    "title": "RubiCall",
+    "kind": "Cleaning company in Belfast",
+    "role": "Front-end web developer",
+    "summary": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
+    "more": "Rebuilt from scratch in December 2026.",
+    "stack": "Astro, CSS, JavaScript",
+    "accent": "#0B7F3F",
+    "quote": {
+      "text": "I'm not very tech-savvy, but Dominik was patient and understood our needs.",
+      "name": "Barbara",
+      "company": "RubiCall"
+    },
     "link": {
-      "label": "Boot DominikOS",
-      "href": "/os/?boot=chooser"
+      "label": "Visit rubicall.co.uk",
+      "href": "https://www.rubicall.co.uk/"
     }
   },
   {
     "id": "welcom-inn",
+    "site": true,
     "year": "2024",
     "title": "Welcom-Inn",
+    "kind": "Property management company in Belfast",
     "role": "Web developer",
     "summary": "Designed and built the site a property management company uses to advertise its homes and services.",
     "stack": "HTML, CSS, JavaScript",
-    "image": "/v2-media/welcom-inn.webp",
-    "scroll": "/v2-media/welcom-inn-full-1280.webp",
     "accent": "#7A1B4E",
     "quote": {
       "text": "Despite my limited knowledge of websites, he guided us patiently.",
@@ -36,23 +41,36 @@
     }
   },
   {
-    "id": "rubicall",
-    "year": "2023",
-    "title": "Rubicall",
-    "role": "Front-end web developer",
-    "summary": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
-    "stack": "HTML, CSS, JavaScript",
-    "image": "/v2-media/rubicall.webp",
-    "scroll": "/v2-media/rubicall-full-1280.webp",
-    "accent": "#00813C",
-    "quote": {
-      "text": "I'm not very tech-savvy, but Dominik was patient and understood our needs.",
-      "name": "Barbara",
-      "company": "Rubicall"
-    },
+    "id": "arsmedica",
+    "site": true,
+    "year": "2026",
+    "title": "Arsmedica",
+    "kind": "Primary-care clinic in Kalisz, Poland",
+    "role": "Web developer",
+    "summary": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
+    "stack": "React, TanStack Start, TinaCMS",
+    "accent": "#9C2B23",
+    "quote": null,
     "link": {
-      "label": "Visit rubicall.co.uk",
-      "href": "https://www.rubicall.co.uk/"
+      "label": "Visit e-arsmedica.pl",
+      "href": "https://e-arsmedica.pl/"
+    }
+  },
+  {
+    "id": "dominikos",
+    "site": false,
+    "year": "2026",
+    "title": "DominikOS",
+    "role": "Personal project",
+    "summary": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
+    "stack": "TypeScript, React, Canvas",
+    "image": "/v2-media/dominikos.webp",
+    "media": "os-trailer",
+    "accent": "#3AA53A",
+    "quote": null,
+    "link": {
+      "label": "Boot DominikOS",
+      "href": "/os/?boot=chooser"
     }
   }
 ]

@@ -18,8 +18,8 @@
   Cache-Control: no-cache
   Content-Security-Policy: frame-src 'self' https://dominikmachowiak.com; frame-ancestors 'self'
 
-/os/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# No long cache on /os/assets/*: Netlify would put it on the 404 for a missing file too, and a browser
+# would keep that 404 for a year even after the file came back (rollback). Default: revalidate.
 
 /game1/assets/*
   Cache-Control: public, max-age=31536000, immutable

@@ -3,19 +3,21 @@ import SkillStrip from './SkillStrip.astro';
 import PixelSprite from './PixelSprite.astro';
 
 interface Props {
-  subpage?: boolean;
+  /** On a subpage: where its project sits on the homepage. */
+  back?: string;
+  backLabel?: string;
 }
 
-const { subpage = false } = Astro.props;
-const onSheet = Astro.url.pathname.startsWith('/marketing-automation');
+const { back, backLabel = 'Back to work' } = Astro.props;
 ---
-<nav class:list={['v2-nav', subpage && 'is-solid']} aria-label="Main navigation">
-  <a class="v2-brand" translate="no" href={subpage ? '/' : '#top'} aria-label={subpage ? 'Dominik Machowiak' : 'Dominik Machowiak, back to top'}><span>DOMINIK</span> <span>MACHOWIAK</span></a>
-  <SkillStrip />
+<nav class:list={['v2-nav', back && 'is-solid']} aria-label="Main navigation">
+  <a class="v2-brand" translate="no" href={back ? '/' : '#top'} aria-label={back ? 'Dominik Machowiak' : 'Dominik Machowiak, back to top'}><span>DOMINIK</span> <span>MACHOWIAK</span></a>
+  {back
+    ? <a class="v2-back" href={back} data-back><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M17 10H4M9.5 4L3.5 10L9.5 16" /></svg>{backLabel}</a>
+    : <SkillStrip />}
   <div class="v2-nav-links">
     <span class="v2-coder" aria-hidden="true"><PixelSprite sprite="sit" size="36px" /></span>
-    <a class="v2-nav-tab" href="/marketing-automation/" aria-current={onSheet ? 'page' : undefined}>Marketing Automation</a>
-    <a class={subpage ? 'cs-nav-work' : undefined} href={subpage ? '/#work' : '#work'}>Work</a>
+    {!back && <a href="#work">Work</a>}
     <button type="button" class="v2-nav-contact" data-contact-open>Contact</button>
     <a class="v2-start v2-nav-boot" href="/os/?boot=chooser" data-boot><img src="/os/ui/start-flag.svg" alt="" width="18" height="18" /><span class="v2-nav-boot-full">Boot DominikOS</span><span class="v2-nav-boot-short" translate="no">Boot OS</span></a>
   </div>

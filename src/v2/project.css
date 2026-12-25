@@ -1,0 +1,67 @@
+/* The pieces a project is made of, on the homepage and on its own page: its name in the list, the browser frame around
+   the client's page, and the blue way in to Marketing Automation. */
+main {
+  --edge: clamp(16px, calc(4 * var(--pw)), 40px);
+  --el: calc(var(--edge) + var(--sl));
+  --er: calc(var(--edge) + var(--sr));
+}
+
+.wk-bar { margin: 0; border-top: 1px solid var(--line); background: var(--snow); font-size: 1rem; font-weight: 400; line-height: 1.5; }
+.wk-bar h2 { margin: 0; font: inherit; }
+.wk-to { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px var(--er) 14px var(--el); text-decoration: none; }
+.wk-bar a:focus-visible { outline-offset: -4px; }
+.wk-name { min-width: 0; font-size: clamp(min(2.25rem, calc(11.5 * var(--pw))), calc(8 * var(--pw)), 4.5rem); font-weight: 750; line-height: .9; letter-spacing: -.04em; text-transform: uppercase; }
+.wk-year { flex: none; color: var(--secondary); font-size: 1rem; font-variant-numeric: tabular-nums; }
+/* A name that waits in the list is dim, pointing at it lights it up. */
+.wk-to:is(:hover, :focus-visible) .wk-name { opacity: 1 !important; }
+
+.wk-bar--ma { border-top-color: var(--sheet); background: var(--sheet); color: var(--sheet-ink); }
+.wk-bar--ma .wk-go { display: none; }
+.wk-bar--ma :focus-visible { outline-color: var(--sheet-ink); }
+.wk-cta, .wk-go { display: inline-flex; align-items: center; justify-content: center; width: fit-content; border-radius: 4px; background: var(--sheet-ink); color: #FFFFFF; font-weight: 650; text-decoration: none; transition: background-color .2s, color .2s; }
+:is(.wk-cta, .wk-go):is(:hover, :focus-visible) { background: #FFFFFF; color: var(--sheet-ink); }
+
+.wk-frame { position: relative; display: flex; flex-direction: column; width: min(76%, 300px); height: min(62svh, 470px); overflow: hidden; border-radius: 14px 14px 0 0; background: #FFFFFF; text-decoration: none; }
+.wk-chrome { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; height: 32px; padding: 0 12px; background: #191817; color: #CFC6C1; font-size: .8125rem; }
+.wk-dots { display: none; gap: 6px; }
+.wk-dots i { width: 8px; height: 8px; border-radius: 50%; background: #A69F99; }
+.wk-page { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.wk-shot { display: block; width: 100%; height: auto; min-height: 100%; object-fit: cover; object-position: top; }
+
+.wk-kind { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+
+/* The one filled button of a project. */
+html .wk-case { border-color: var(--ink); background: var(--ink); color: var(--snow); }
+html .wk-case:is(:hover, :focus-visible) { background: transparent; color: var(--ink); }
+
+@media (min-width: 600px) {
+  .wk-frame { width: 100%; height: min(56svh, calc(62 * var(--pw))); border-radius: 8px 8px 0 0; }
+  .wk-chrome { justify-content: flex-start; }
+  .wk-dots { display: flex; }
+}
+
+@media (min-width: 1000px) {
+  main {
+    --name-size: clamp(2rem, min(calc(4 * var(--pw)), 6.4svh), 5.5rem);
+    --name-h: calc(var(--name-size) * .9 + 17px);
+  }
+  .wk-bar { height: var(--name-h); }
+  .wk-to { justify-content: flex-start; gap: 0; height: calc(var(--name-h) - 1px); padding-block: 8px 0; }
+  .wk-name { font-size: var(--name-size); white-space: nowrap; }
+  .wk-year { order: -1; width: 5.5rem; }
+  .wk-bar--ma { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-right: var(--er); }
+  .wk-bar--ma .wk-to { padding-right: 0; }
+  .wk-bar--ma .wk-name { margin-left: 5.5rem; }
+  .wk-bar--ma .wk-go { display: inline-flex; flex-shrink: 0; min-height: 40px; padding: 6px 18px; white-space: nowrap; }
+}
+@media (min-width: 1000px) and (max-aspect-ratio: 5/6) {
+  main { --name-size: clamp(3rem, min(calc(5 * var(--pw)), 5svh), 8.5rem); }
+}
+@media (min-width: 1921px) and (min-height: 1000px) {
+  .wk-frame .wk-chrome { font-size: .875rem; }
+}
+@media (forced-colors: active) {
+  .wk-name { forced-color-adjust: none; color: CanvasText; }
+  .wk-bar--ma { forced-color-adjust: none; }
+  .wk-bar--ma .wk-name { color: var(--sheet-ink); }
+}

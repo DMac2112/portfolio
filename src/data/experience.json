@@ -3,9 +3,15 @@
     "type": "Employment",
     "works": [
       {
-        "name": "Salesforce Marketing Cloud Developer",
+        "name": "Web and Automation Developer",
+        "company": "whir.pl",
+        "year": "2026-Present",
+        "desc": "My own brand: websites and automation. https://whir.pl/"
+      },
+      {
+        "name": "Marketing Automation Developer",
         "year": "2024-Present",
-        "desc": "• Led a Marketing Automation project for a polish automotive client, provided technical consultation, developed & deployed scalable solutions using Marketing Technologies. • Worked on a marketing transformation for multiple car brands including approximately 300 email/sms messages in email studio using HTML, CSS, Javascript and AMPScript."
+        "desc": "• Led a marketing automation project: provided technical consultation, developed & deployed scalable solutions using Marketing Technologies. • Worked on a marketing transformation including approximately 300 email/SMS messages in Email Studio using HTML, CSS, JavaScript and AMPscript."
       },
       {
         "name": "Web Developer",
@@ -15,7 +21,7 @@
       },
       {
         "name": "Front-end Web Developer",
-        "company": "Rubicall",
+        "company": "RubiCall",
         "year": "2022-2023",
         "desc": "Designed & developed a website for a cleaning company using HTML CSS & Javascript. I later returned for additional work for the company to expand the website as they moved into the Airbnb business."
       },

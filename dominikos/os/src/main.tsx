@@ -3,11 +3,14 @@
 //   /os/?boot=resume  → classic site           /os/?boot=chooser → always show the chooser
 // With "skip intro" saved, dmos.v1.lastBoot auto-routes to the DESKTOP (never into a game, even if
 // 'game' was the saved choice) — the chooser link clears it.
-import { StrictMode, Suspense, lazy, useState } from 'react';
+import { Component, StrictMode, Suspense, lazy, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/chooser.css';
 import { BootChooser, type BootMode } from './os/boot/BootChooser';
+import { reloadOnceForMissingChunk } from './os/staleRelease';
 import { storage } from './os/storage';
+
+reloadOnceForMissingChunk(window);
 
 const OSShell = lazy(() => import('./os/shell/OSShell'));
 
@@ -49,6 +52,33 @@ function StartingFallback() {
   );
 }
 
+// If the reload did not help, say so instead of leaving an empty page.
+class LoadFailure extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="chooser" role="alert">
+        <main>
+          <h1>DominikOS could not load</h1>
+          <p className="chooser__tag">A newer version may have just been published. Reload to get it.</p>
+          <div className="chooser__options">
+            <button type="button" className="chooser__opt chooser__opt--primary" onClick={() => window.location.reload()}>
+              Reload DominikOS
+            </button>
+            <a className="chooser__opt" href="/">Open the classic site</a>
+          </div>
+        </main>
+      </div>
+    );
+  }
+}
+
 function Root() {
   const [launch, setLaunch] = useState<Launch | null>(initialLaunch);
 
@@ -70,6 +100,8 @@ function Root() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <LoadFailure>
+      <Root />
+    </LoadFailure>
   </StrictMode>,
 );

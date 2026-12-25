@@ -4,8 +4,10 @@ import workItems from '../../data/v2-work.json';
 import testimonials from '../../data/testimonials.json';
 import V2Layout from '../../v2/V2Layout.astro';
 import Nav from '../../v2/Nav.astro';
+import MoreWork from '../../v2/MoreWork.astro';
 import Footer from '../../v2/Footer.astro';
 import ContactWindow from '../../v2/ContactWindow.astro';
+import '../../v2/project.css';
 import '../../v2/case.css';
 
 export function getStaticPaths() {
@@ -28,14 +30,10 @@ if (study.quote && !testimonial) {
   throw new Error(`Missing testimonial for ${study.quote.company}`);
 }
 
-const nextProjects = study.next.map((nextSlug) => {
-  const target = studies.find((entry) => entry.slug === nextSlug);
-  if (!target) throw new Error(`Missing next case study ${nextSlug}`);
-  return { slug: target.slug, name: target.h1 };
-});
-
 const isDesktopOs = study.media.kind === 'desktop';
-const isBootLink = work.link.href.startsWith('/os/');
+const back = isDesktopOs ? '/#dominikos' : `/#${study.slug}`;
+const backLabel = isDesktopOs ? 'Back to the homepage' : 'Back to work';
+const domain = new URL(study.projectUrl).hostname.replace(/^www\./, '');
 ---
 
 <V2Layout
@@ -48,61 +46,55 @@ const isBootLink = work.link.href.startsWith('/os/');
     url: study.projectUrl,
   }}
 >
-  <Nav subpage />
-  <main
-    class:list={['cs', isDesktopOs ? 'cs--desktop' : 'cs--full']}
-    style={!isDesktopOs ? `--case-accent: ${work.accent}` : undefined}
-  >
+  <Nav back={back} backLabel={backLabel} />
+  <main class:list={['cs', isDesktopOs ? 'cs--desktop' : 'cs--full']} style={`--accent: ${isDesktopOs ? '#2F71CD' : work.accent}`}>
     <article class="cs-split">
-      <header class="cs-head">
-        <h1 class="cs-title">{study.h1}</h1>
-        <ul class="cs-facts">
-          <li class="cs-fact-years">{study.facts[0]}</li>
-          <li class="cs-fact-role">{study.facts[1]}</li>
-          <li class="cs-fact-stack">{study.facts[2]}</li>
-        </ul>
-        <p class="cs-lead">{study.lead}</p>
-        {isBootLink ? (
-          <a class="v2-start cs-boot" href={work.link.href} data-boot>
-            <img src="/os/ui/start-flag.svg" alt="" width="20" height="20" />
-            {work.link.label}
-          </a>
-        ) : (
-          <a class="v2-button cs-link" href={work.link.href}>{work.link.label}</a>
-        )}
+      <header class="cs-band">
+        <h1 class="cs-title" translate="no">{study.h1}</h1>
       </header>
 
-      <div class:list={['cs-stage', isDesktopOs && 'cs-stage--sky']}>
-        {isDesktopOs ? (
+      <div class="cs-head">
+        {work.kind && <p class="wk-kind">{work.kind}</p>}
+        <p class="cs-lead">{study.lead}</p>
+        <ul class="cs-facts">
+          <li class="cs-fact-years">{study.facts[0]}</li>
+          <li class="cs-fact-role">{study.facts[1]}{work.site && <Fragment>, for <a href="https://whir.pl/">whir.pl</a></Fragment>}</li>
+          <li class="cs-fact-stack">{study.facts[2]}</li>
+        </ul>
+        <div class="cs-acts">
+          {isDesktopOs ? (
+            <a class="v2-start cs-boot" href={work.link.href} data-boot>
+              <img src="/os/ui/start-flag.svg" alt="" width="20" height="20" />
+              {work.link.label}
+            </a>
+          ) : (
+            <Fragment>
+              <a class="v2-button cs-link wk-case" href={work.link.href}>{work.link.label}</a>
+              <button type="button" class="v2-button cs-link" data-contact-open>Message me about a website</button>
+            </Fragment>
+          )}
+        </div>
+      </div>
+
+      {isDesktopOs ? (
+        <div class="cs-stage cs-stage--sky">
           <div class="cs-sticky">
-            <div class="cs-window">
-              <img
-                class="cs-shot"
-                src={study.media.src}
-                alt={study.media.alt}
-                width={study.media.width}
-                height={study.media.height}
-                decoding="async"
-                fetchpriority="high"
-              />
+            <img class="cs-shot" src={study.media.src} alt={study.media.alt} width={study.media.width} height={study.media.height} decoding="async" fetchpriority="high" />
+          </div>
+        </div>
+      ) : (
+        <div class="cs-stage">
+          <div class="wk-frame cs-frame">
+            <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain}</span></span>
+            <div class="wk-page">
+              <picture>
+                <source media="(max-width: 599px)" srcset={`/v2-media/${study.slug}-phone.webp`} width="780" height="1300" />
+                <img class="wk-shot cs-shot" src={study.media.src} alt={study.media.alt} width={study.media.width} height={study.media.height} srcset={study.media.srcset} sizes="(min-width: 1000px) 55vw, 92vw" decoding="async" fetchpriority="high" />
+              </picture>
             </div>
           </div>
-        ) : (
-          <div class="cs-window">
-            <img
-              class="cs-shot"
-              src={study.media.src}
-              alt={study.media.alt}
-              width={study.media.width}
-              height={study.media.height}
-              srcset={study.media.srcset}
-              sizes="(min-width: 1000px) min(1280px, 52vw), calc(100vw - 32px)"
-              decoding="async"
-              fetchpriority="high"
-            />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <div class="cs-body">
         {study.sections.map((section) => (
@@ -117,27 +109,21 @@ const isBootLink = work.link.href.startsWith('/os/');
             <h2>{study.quote.heading}</h2>
             <blockquote class="cs-quote">
               <p>{testimonial.feedback}</p>
-              <cite>{testimonial.name}, {testimonial.company}</cite>
+              <cite>{testimonial.name}, <span translate="no">{study.h1}</span></cite>
             </blockquote>
           </section>
         )}
       </div>
     </article>
 
-    <nav class="cs-next" aria-label="More projects">
-      {nextProjects.map((project) => (
-        <a class="cs-next-link" href={`/work/${project.slug}/`}>
-          <span class="cs-next-name">{project.name}</span>
-        </a>
-      ))}
-    </nav>
+    <MoreWork current={study.slug} back={back} backLabel={backLabel} />
   </main>
   <Footer />
   <ContactWindow />
 </V2Layout>
 
 <script>
-  // The notes column scrolls with the page until its last line is in view, then stays while the client's page keeps going.
+  // The notes scroll with the page until their last line is in view, then stay while the client's page keeps going.
   const notes = document.querySelector<HTMLElement>('.cs--full .cs-body');
   const nav = document.querySelector<HTMLElement>('.v2-nav');
   if (notes) {

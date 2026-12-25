@@ -35,7 +35,7 @@ Not editable here (vendored in public/): /os/ has its own head and JSON-LD witho
 Proof: fresh copies of the fixed repo rebuilt. The sitemap has only /, /game1/, /os/ on both builds. `git apply --check` plus apply passed for look-f, about, swap in order. No patch needed regenerating.
 
 ## Proposals (wording only, not applied)
-- Title now: "Dominik Machowiak | Salesforce Marketing Cloud & Front-End Developer". Fine, about 70 characters.
-- Description now: "Dominik Machowiak — Salesforce Marketing Cloud Developer and front-end developer. See my projects, or boot DominikOS: my portfolio as an interactive desktop with a 2D game." About 185 characters, so Google cuts it near 155. Proposal: "Salesforce Marketing Cloud Developer and front-end developer. Browse my projects or boot DominikOS, my portfolio as an interactive desktop."
+- Title now: "Dominik Machowiak | Marketing Automation & Front-End Developer". Fine, about 70 characters.
+- Description now: "Dominik Machowiak — Marketing Automation Developer and front-end developer. See my projects, or boot DominikOS: my portfolio as an interactive desktop with a 2D game." About 185 characters, so Google cuts it near 155. Proposal: "Marketing Automation Developer and front-end developer. Browse my projects or boot DominikOS, my portfolio as an interactive desktop."
 - Add the GitHub/other profile URLs to `sameAs` only when you confirm them. None exist in src/data besides LinkedIn.
 - New 1200x630 social card (DominikOS screenshot, name, role). Then set `twitter:card` to `summary_large_image` and remove the TODO in SeoHead.

@@ -1,0 +1,30 @@
+---
+import work from '../data/v2-work.json';
+import './project.css';
+
+interface Props {
+  /** The page this list ends: a project's id, or 'marketing-automation'. */
+  current: string;
+  back: string;
+  backLabel?: string;
+}
+
+const { current, back, backLabel = 'Back to work' } = Astro.props;
+const sites = work.filter((entry) => entry.site && entry.id !== current);
+---
+<nav class="mw" aria-labelledby="mw-title">
+  <div class="mw-label">
+    <h2 id="mw-title">More work</h2>
+    <a href={back} data-back>{backLabel}</a>
+  </div>
+  {sites.map((site) => (
+    <div class="wk-bar">
+      <a class="wk-to" href={`/work/${site.id}/`}><span class="wk-name" translate="no">{site.title}</span> <span class="wk-year">{site.year}</span></a>
+    </div>
+  ))}
+  {current !== 'marketing-automation' && (
+    <div class="wk-bar wk-bar--ma">
+      <a class="wk-to" href="/marketing-automation/"><span class="wk-name">Marketing Automation</span> <span class="wk-go">What I build, and for whom</span></a>
+    </div>
+  )}
+</nav>

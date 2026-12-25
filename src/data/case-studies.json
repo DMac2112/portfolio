@@ -1,5 +1,52 @@
 [
   {
+    "slug": "rubicall",
+    "title": "RubiCall website, a case study | Dominik Machowiak",
+    "description": "How I designed and built the website for RubiCall, a cleaning company in Belfast, and rebuilt it from scratch in 2026.",
+    "h1": "RubiCall",
+    "facts": [
+      "2022–2023, rebuilt 2026",
+      "Front-end web developer",
+      "Astro, CSS, JavaScript"
+    ],
+    "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management. Rebuilt from scratch in December 2026.",
+    "projectUrl": "https://www.rubicall.co.uk/",
+    "media": {
+      "kind": "full",
+      "src": "/v2-media/rubicall-full-1280.webp",
+      "width": 1280,
+      "height": 3947,
+      "alt": "The RubiCall home page, from top to bottom",
+      "srcset": "/v2-media/rubicall-full-640.webp 640w, /v2-media/rubicall-full-1280.webp 1280w, /v2-media/rubicall-full-1920.webp 1920w"
+    },
+    "sections": [
+      {
+        "heading": "Getting called back",
+        "body": "The first thing on the home page is a form with two fields, a name and a phone number, and RubiCall rings back. The other pages keep a Call me back button in the menu. People who would rather write can use WhatsApp or Facebook."
+      },
+      {
+        "heading": "Drawn, not photographed",
+        "body": "There are no photos on the site. The home page opens with a drawing of Belfast: Cave Hill, the two yellow cranes and rows of terraced houses. The cleaning page has a house cut open, and a drawing for each room."
+      },
+      {
+        "heading": "Cleaning, room by room",
+        "body": "One page lists what a regular clean can include and what a deep clean adds, from the kitchen to offices and classrooms. Eleven common questions are answered on a page of their own."
+      },
+      {
+        "heading": "Where they work",
+        "body": "A map shows Belfast and 25 places around it, all within a 30-minute drive of the city centre. The same places are listed next to it."
+      },
+      {
+        "heading": "Small and quick",
+        "body": "The whole home page is under 100 KB. The site sets no cookies and loads no analytics or ads."
+      }
+    ],
+    "quote": {
+      "heading": "What the client said",
+      "company": "RubiCall"
+    }
+  },
+  {
     "slug": "welcom-inn",
     "title": "Welcom-Inn website, a case study | Dominik Machowiak",
     "description": "How I designed and built the website for Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
@@ -13,11 +60,11 @@
     "projectUrl": "https://welcom-inn.co.uk/",
     "media": {
       "kind": "full",
-      "src": "/v2-media/welcom-inn-full.jpg",
+      "src": "/v2-media/welcom-inn-full-1280.webp",
       "width": 1280,
-      "height": 4544,
+      "height": 3156,
       "alt": "The Welcom-Inn home page, from top to bottom",
-      "srcset": "/v2-media/welcom-inn-full-640.webp 640w, /v2-media/welcom-inn-full-960.webp 960w, /v2-media/welcom-inn-full-1280.webp 1280w"
+      "srcset": "/v2-media/welcom-inn-full-640.webp 640w, /v2-media/welcom-inn-full-1280.webp 1280w, /v2-media/welcom-inn-full-1920.webp 1920w"
     },
     "sections": [
       {
@@ -44,58 +91,51 @@
     "quote": {
       "heading": "What the client said",
       "company": "Welcom-Inn"
-    },
-    "next": [
-      "rubicall",
-      "dominikos"
-    ]
+    }
   },
   {
-    "slug": "rubicall",
-    "title": "Rubicall website, a case study | Dominik Machowiak",
-    "description": "How I designed and built a website for Rubicall, a cleaning company in Belfast, and extended it when they moved into Airbnb management.",
-    "h1": "Rubicall",
+    "slug": "arsmedica",
+    "title": "Arsmedica website, a case study | Dominik Machowiak",
+    "description": "How I designed and built the website for Arsmedica, a primary-care clinic in Kalisz, Poland, with opening hours on every page and prescriptions ordered online.",
+    "h1": "Arsmedica",
     "facts": [
-      "2022–2023",
-      "Front-end web developer",
-      "HTML, CSS, JavaScript"
+      "2026",
+      "Web developer",
+      "React, TanStack Start, TinaCMS"
     ],
-    "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
-    "projectUrl": "https://www.rubicall.co.uk/",
+    "lead": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
+    "projectUrl": "https://e-arsmedica.pl/",
     "media": {
       "kind": "full",
-      "src": "/v2-media/rubicall-full.jpg",
+      "src": "/v2-media/arsmedica-full-1280.webp",
       "width": 1280,
-      "height": 4264,
-      "alt": "The Rubicall home page, from top to bottom",
-      "srcset": "/v2-media/rubicall-full-640.webp 640w, /v2-media/rubicall-full-960.webp 960w, /v2-media/rubicall-full-1280.webp 1280w"
+      "height": 3872,
+      "alt": "The Arsmedica home page, from top to bottom",
+      "srcset": "/v2-media/arsmedica-full-640.webp 640w, /v2-media/arsmedica-full-1280.webp 1280w, /v2-media/arsmedica-full-1920.webp 1920w"
     },
     "sections": [
       {
-        "heading": "Cleaning",
-        "body": "The cleaning page explains the process in four steps and lists four services: regular cleaning, deep cleaning, carpet cleaning and laundry."
+        "heading": "Easy to read",
+        "body": "The text is 20 pixels, in Atkinson Hyperlegible, a typeface designed for people with low vision. Buttons and links are at least 48 pixels high, and every page has a link that skips straight to the text."
       },
       {
-        "heading": "Airbnb management",
-        "body": "When they moved into Airbnb management, I added a page that takes an owner through five steps, from the first message to getting the property ready for the next guests."
+        "heading": "The phone number first",
+        "body": "The home page opens with the registration number and the opening hours. On a phone, one tap calls the clinic."
       },
       {
-        "heading": "Who it is for",
-        "body": "The home page names three kinds of property: houses and apartments, Airbnbs and commercial properties. A map shows the area Rubicall covers, up to a 30-minute drive from Belfast city centre."
+        "heading": "Prescriptions online",
+        "body": "Patients can order prescriptions in one form. They add as many medicines as they need and pick the collection day in a calendar."
       },
       {
-        "heading": "Questions and contact",
-        "body": "The FAQ has sixteen answers, split into property management and cleaning. People can reach Rubicall by form, phone, email, WhatsApp or Facebook."
+        "heading": "Text that can change",
+        "body": "The text can be edited in TinaCMS, without touching the code. A notice can be switched on above every page."
+      },
+      {
+        "heading": "From the old site to the new one",
+        "body": "The site has thirteen pages, all in Polish. Addresses from the old site lead to the pages that replaced them."
       }
     ],
-    "quote": {
-      "heading": "What the client said",
-      "company": "Rubicall"
-    },
-    "next": [
-      "dominikos",
-      "welcom-inn"
-    ]
+    "quote": null
   },
   {
     "slug": "dominikos",
@@ -138,10 +178,6 @@
         "body": "I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every desktop app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library."
       }
     ],
-    "quote": null,
-    "next": [
-      "welcom-inn",
-      "rubicall"
-    ]
+    "quote": null
   }
 ]

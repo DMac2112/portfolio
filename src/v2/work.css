@@ -1,0 +1,201 @@
+/* Work. The project names are one list, the open project sits under its own name. On a computer every name stays on screen:
+   the ones you passed stick under the menu, the ones to come wait at the bottom. It is the browser's own scrolling, so
+   everything moves exactly as far as the fingers do. */
+.wk {
+  position: relative;
+  margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr));
+  background: var(--snow);
+  scroll-margin-top: var(--nav-offset);
+}
+.wk-at { display: block; height: 0; scroll-margin-top: var(--nav-offset); }
+.wk-mark, .wk-end { display: none; }
+/* The desktop at the end lands under the menu too, or the menu covers its icons on a phone. */
+#dominikos { scroll-margin-top: var(--nav-offset); }
+
+.wk-label { display: grid; gap: 10px; justify-items: start; padding: 44px var(--er) 28px var(--el); background: var(--snow); }
+.wk-label :is(h2, p) { margin: 0; }
+.wk-label h2 { font-size: clamp(1.5rem, calc(6.4 * var(--pw)), 2.25rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+.wk-label h2 a { text-underline-offset: .14em; text-decoration-thickness: .06em; }
+.wk-label p { color: var(--secondary); }
+.wk-ask { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Opaque: each project slides over the one before it. */
+.wk-open { background: var(--snow); }
+
+/* The client's colour runs from the screen edge, the client's real page sits in it. */
+.wk-stage { display: grid; justify-items: center; padding: 28px var(--er) 0 var(--el); background: var(--accent); }
+
+.wk-text { display: grid; gap: 20px; padding: 24px var(--er) 56px var(--el); }
+.wk-text p { margin: 0; }
+.wk-about, .wk-more { display: grid; gap: 12px; justify-items: start; align-content: start; }
+.wk-more { gap: 20px; }
+.wk-about p { max-width: 52ch; }
+.wk-text .wk-stack { color: var(--secondary); font-size: .9375rem; }
+.wk-quote { max-width: 32ch; margin: 0; font-size: clamp(1.35rem, calc(2.4 * var(--pw)), 1.75rem); font-weight: 450; line-height: 1.25; }
+.wk-quote cite { display: block; margin-top: 8px; color: var(--secondary); font-size: .9375rem; font-style: normal; line-height: 1.5; }
+.wk-acts { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Marketing Automation is the one light sheet on the page, the same blue as its own page. */
+.wk-open--ma { background: var(--sheet); color: var(--sheet-ink); }
+.wk-open--ma .wk-text { gap: 18px; padding-top: 6px; padding-bottom: 36px; }
+.wk-text .wk-lead { max-width: 30ch; font-size: clamp(1.375rem, 1rem + calc(1.3 * var(--pw)), 2.25rem); font-weight: 500; line-height: 1.25; letter-spacing: -.012em; }
+.wk-open--ma p { max-width: 46ch; }
+.wk-cta { min-height: 60px; margin-top: 6px; padding: 14px 28px; font-size: 1.25rem; }
+.wk-open--ma :focus-visible { outline-color: var(--sheet-ink); }
+
+.wk-journey { padding: 0 var(--er) 56px var(--el); }
+.j { display: block; width: 100%; max-width: 420px; height: auto; margin-inline: auto; overflow: visible; fill: none; stroke: var(--sheet-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.j--wide { display: none; }
+.j text { fill: var(--sheet-ink); stroke: none; font: 550 20px 'Host Grotesk Variable', system-ui, sans-serif; }
+.j .j-code { font-size: 32px; font-weight: 650; }
+.j-on { fill: #FFFFFF; stroke: none; }
+.j-dots circle, .j-face { fill: var(--sheet-ink); stroke: none; }
+.j .j-mine { stroke-width: 5; }
+.j-bars { stroke-width: 7; stroke-linecap: butt; }
+.j-contact > circle:first-child { fill: #FFFFFF; stroke-width: 4; }
+.j--wide .j-contact { transform: translate(810px, 270px); }
+.j--tall .j-contact { transform: translate(60px, 566px); }
+
+@keyframes j-wide {
+  0% { transform: translate(82px, 270px); }
+  16.3% { transform: translate(250px, 270px); }
+  31.9% { transform: translate(410px, 270px); }
+  46.5% { transform: translate(560px, 270px); }
+  61.1% { transform: translate(560px, 120px); }
+  73.7% { transform: translate(690px, 120px); }
+  85.4% { transform: translate(810px, 120px); }
+  100% { transform: translate(810px, 270px); }
+}
+@keyframes j-tall {
+  from { transform: translate(60px, 48px); }
+  to { transform: translate(60px, 566px); }
+}
+@keyframes j-on { from { opacity: 0; } to { opacity: 1; } }
+
+@media (min-width: 600px) {
+  .wk-text { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px; }
+  .wk-open--ma .wk-text { display: block; }
+  .wk-open--ma .wk-text > * + * { margin-top: 18px; }
+  .j { max-width: none; }
+  .j--wide { display: block; }
+  .j--tall { display: none; }
+}
+
+@media (min-width: 1000px) {
+  /* One column line runs down the page: Work, Experience and About all split at --stage-w. */
+  main {
+    --label-h: 48px;
+    --open-h: calc(100svh - var(--nav-offset) - var(--label-h) - 4 * var(--name-h));
+    --stage-w: min(calc(var(--open-h) * 1.6), calc((100 * var(--pw) - 80px) * .58));
+    --stage-h: var(--open-h);
+    --frame-w: calc(var(--stage-w) - 24px);
+    /* How far the client's page can move inside its frame. The pictures are 1280 by 1900. */
+    --travel: calc(var(--frame-w) * 1.484375 - (var(--stage-h) - 56px));
+  }
+  .v2-section-title { font-size: var(--name-size); }
+
+  .wk-label { display: flex; align-items: center; gap: 16px; min-height: var(--label-h); padding-block: 0; }
+  .wk-label h2 { font-size: 1.125rem; line-height: 1.5; letter-spacing: 0; }
+  .wk-label p { flex: 1; }
+  .wk-ask { min-height: 32px; }
+
+  .wk-open { display: grid; grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr); min-height: var(--open-h); overflow: hidden; }
+  .wk-stage { justify-items: start; min-height: var(--stage-h); padding: 24px 24px 0 var(--el); }
+  .wk-frame { width: var(--frame-w); height: calc(var(--stage-h) - 24px); }
+  .wk-text { grid-template-columns: minmax(0, 1fr); gap: clamp(12px, 2.4svh, 24px); align-content: start; padding: 24px var(--er) 0 24px; font-size: clamp(.9375rem, min(1.9svh, 1.35 * var(--pw)), 1.5rem); line-height: 1.42; }
+  .wk-kind { font-size: 1.2em; }
+  .wk-text .wk-stack { font-size: .92em; }
+  .wk-about { gap: clamp(6px, 1.2svh, 12px); }
+  .wk-more { gap: clamp(12px, 2.2svh, 24px); }
+  .wk-quote { max-width: 30ch; font-size: clamp(1.1875rem, min(3svh, 2.1 * var(--pw)), 2.25rem); }
+  .wk-quote cite { margin-top: 4px; font-size: .9rem; }
+  .wk-acts .v2-button { padding: 9px 16px; }
+
+  .wk-open--ma { min-height: max(480px, calc(100svh - var(--nav-offset) - var(--name-h))); }
+  .wk-open--ma .wk-text { grid-area: 1 / 2; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: clamp(14px, 2.6svh, 28px); padding-block: 0; font-size: clamp(1rem, 1.9svh, 1.375rem); }
+  .wk-open--ma .wk-text > * + * { margin-top: 0; }
+  .wk-journey { grid-area: 1 / 1; display: grid; align-items: center; padding: 0 24px 0 var(--el); }
+}
+
+/* Upright screens: the page picture takes the full width, its text sits underneath in two columns. */
+@media (min-width: 1000px) and (max-aspect-ratio: 5/6) {
+  main {
+    --stage-h: calc(var(--open-h) - 17rem);
+    --frame-w: calc(100 * var(--pw) - 80px);
+  }
+  .wk-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--stage-h) minmax(0, 1fr); }
+  .wk-stage { padding-right: var(--er); }
+  .wk-text { grid-template-columns: var(--stage-w) minmax(0, 1fr); gap: 24px; padding-left: var(--el); font-size: clamp(1.125rem, 1.5svh, 1.625rem); }
+  .wk-open--ma { grid-template-rows: auto minmax(0, 1fr); }
+  .wk-open--ma .wk-text { grid-area: 1 / 1; padding-top: 48px; }
+  .wk-journey { grid-area: 2 / 1; padding-right: var(--er); }
+}
+@media (min-width: 1000px) and (max-height: 619px) {
+  main { --open-h: 420px; }
+}
+
+/* The em in these two queries follows the reader's own text size: with large text the fixed panels would cut it off,
+   so the page stays in plain flow. At the default size they mean 1000px by 620px. */
+@media (min-width: 62.5em) and (min-height: 38.75em) and (prefers-reduced-motion: no-preference) {
+  main { --first: calc(var(--nav-offset) + var(--label-h)); }
+  .wk-label, .wk-bar, .wk-open { position: sticky; }
+  .wk-label { top: var(--nav-offset); z-index: 1; height: var(--label-h); }
+  .wk-at { scroll-margin-top: calc(var(--first) + var(--i) * var(--name-h)); }
+  .wk-at--ma { scroll-margin-top: var(--nav-offset); }
+  .wk-bar { top: calc(var(--first) + var(--i) * var(--name-h)); bottom: calc((3 - var(--i)) * var(--name-h)); z-index: calc(var(--i) * 2 + 3); }
+  .wk-stage { height: var(--stage-h); }
+  .wk-open { height: var(--open-h); top: calc(var(--first) + (var(--i) + 1) * var(--name-h)); z-index: calc(var(--i) * 2 + 2); }
+  .wk-bar--ma { top: var(--nav-offset); bottom: 0; z-index: 11; }
+  .wk-open--ma { top: calc(var(--nav-offset) + var(--name-h)); height: calc(100svh - var(--nav-offset) - var(--name-h)); z-index: 10; }
+}
+
+/* While a project is in place the client's page moves inside its frame, and the contact goes through the journey, as far as
+   the fingers move. Browsers without scroll timelines go straight from one project to the next. */
+@supports (animation-timeline: view()) and (timeline-scope: --a) {
+  @media (prefers-reduced-motion: no-preference) {
+    .j { view-timeline: --wk-ma block; }
+    .j .j-contact { animation: j-tall linear both; animation-timeline: --wk-ma; animation-range: cover 34% cover 72%; }
+    .j--wide .j-contact { animation-name: j-wide; }
+    .j .j-on { animation: j-on linear both; animation-timeline: --wk-ma; animation-range: cover calc(33% + var(--at) * .38%) cover calc(35% + var(--at) * .38%); }
+  }
+  @media (min-width: 62.5em) and (min-height: 38.75em) and (prefers-reduced-motion: no-preference) {
+    main { --rest: max(0px, min(38svh, var(--travel))); --rest-ma: 80svh; }
+    .wk { timeline-scope: --wk-0, --wk-1, --wk-2, --wk-ma; }
+    .wk-open { margin-bottom: var(--rest); }
+    .wk-open--ma { margin-bottom: 0; }
+    .wk-end { display: block; height: var(--rest-ma); }
+    .wk-mark {
+      --tall: calc(var(--open-h) + var(--rest));
+      display: block; height: var(--tall); margin-bottom: calc(-1 * var(--tall)); visibility: hidden; pointer-events: none;
+      view-timeline: var(--t) block;
+      view-timeline-inset: calc(var(--first) + (var(--i) + 1) * var(--name-h)) calc((3 - var(--i)) * var(--name-h));
+    }
+    .wk-mark--ma { --t: --wk-ma; --tall: calc(100svh - var(--nav-offset) - var(--name-h) + var(--rest-ma)); view-timeline-inset: calc(var(--nav-offset) + var(--name-h)) 0px; }
+    .wk-shot { animation: wk-page linear both; animation-timeline: var(--t); animation-range: contain; }
+    .wk-bar .wk-name { animation: wk-in linear both, wk-out linear forwards; animation-timeline: var(--t), var(--t); animation-range: entry, exit; }
+    .wk-bar--ma .wk-name { animation: none; }
+    .j { view-timeline: none; }
+    .j .j-contact { animation-range: contain; }
+    .j .j-on { animation-range: contain calc(var(--at) * 1% - 2%) contain calc(var(--at) * 1%); }
+  }
+}
+@keyframes wk-page { to { transform: translate3d(0, calc(-1 * var(--rest)), 0); } }
+@keyframes wk-in { from { opacity: .36; } to { opacity: 1; } }
+@keyframes wk-out { from { opacity: 1; } to { opacity: .36; } }
+
+@media (min-width: 1921px) and (min-height: 1000px) {
+  .wk-label h2 { font-size: 1.25rem; }
+}
+@media (forced-colors: active) {
+  .wk-open--ma, .wk-stage { forced-color-adjust: none; }
+}
+@media print {
+  .wk-stage, .wk-acts, .wk-ask, .wk-journey, .wk-cta, .wk-bar .wk-go { display: none !important; }
+  .wk-label, .wk-bar, .wk-open { position: static !important; height: auto !important; min-height: 0 !important; padding: 0 !important; }
+  .wk-open { display: block !important; margin: 0 0 6mm !important; break-inside: avoid; }
+  .wk-text { display: block !important; padding: 0 !important; }
+  .wk-to { padding: 3mm 0 1mm !important; height: auto; }
+  .wk-name { font-size: 20pt; animation: none !important; opacity: 1 !important; }
+  .wk-mark, .wk-end { display: none !important; }
+  .wk-bar--ma, .wk-open--ma { background: none; }
+}

@@ -3,7 +3,7 @@ layout: tabs
 ---
 
 Hi, I'm Dominik — a software developer who specializes in front-end development, now working
-as a Salesforce Marketing Cloud Developer.
+as a marketing automation developer.
 
 ## Frontend Developer
 

@@ -1,8 +1,11 @@
-/* /marketing-automation/: the case pages' charcoal column, with one frost sheet of drawings beside it. */
+/* /marketing-automation/: built like a project page. The frost band with the name and the drawings under it on the left
+   are one piece, the text sits in the corner between them. */
 .mc {
   --mc-sheet: var(--sheet);
   --mc-ink: var(--sheet-ink);
 }
+
+.mc-split { margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr)); }
 
 .mc-row {
   display: flex;
@@ -14,25 +17,11 @@
   display: flex;
   flex-direction: column;
   gap: clamp(32px, calc(6 * var(--pw)), 48px);
-  padding: clamp(36px, calc(7 * var(--pw)), 64px) clamp(16px, calc(4 * var(--pw)), 40px);
+  padding: clamp(36px, calc(7 * var(--pw)), 64px) var(--er) clamp(36px, calc(7 * var(--pw)), 64px) var(--el);
 }
 
-.mc-head {
-  align-items: flex-start;
-  gap: 20px;
-  padding-top: clamp(28px, calc(6 * var(--pw)), 52px);
-  padding-bottom: clamp(28px, calc(5 * var(--pw)), 40px);
-}
-
-.mc-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.mc-actions button {
-  color: inherit;
-}
+/* The intro keeps a project page's spacing. */
+.mc .cs-head { gap: 20px; padding-block: 26px 36px; }
 
 .mc .mc-question {
   margin-bottom: 16px;
@@ -57,8 +46,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  margin: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl));
-  padding: 24px calc(16px + var(--sr)) 16px calc(16px + var(--sl));
+  padding: 24px var(--er) 16px var(--el);
   background: var(--mc-sheet);
   color: var(--mc-ink);
 }
@@ -109,13 +97,13 @@
   display: flex;
   align-items: center;
   margin: 0;
-  padding-left: calc(16px + var(--sl));
+  padding-left: var(--el);
   background: var(--mc-sheet);
   white-space: nowrap;
 }
 
-.mc-pic--all .mc-cap { min-width: calc(192px + var(--sl)); height: 48px; }
-.mc-pic--picked .mc-cap { min-width: calc(240px + var(--sl)); top: round(down, calc(100% - 40px), 16px); }
+.mc-pic--all .mc-cap { width: round(up, var(--el) + 11.5em, 16px); height: 48px; }
+.mc-pic--picked .mc-cap { width: round(up, var(--el) + 14.5em, 16px); top: round(down, calc(100% - 40px), 16px); }
 
 .mc-draw {
   display: block;
@@ -158,15 +146,17 @@
   font-weight: 650;
 }
 
-/* The rows after the sheet: heading left, text right, as About does on the homepage. */
+/* The six closing facts, under the drawings. */
 .mc-more {
   padding: clamp(24px, calc(4 * var(--pw)), 56px) 0;
 }
 
 .mc-fact {
   display: grid;
+  align-content: start;
   gap: 4px;
-  margin: 0 clamp(16px, calc(4 * var(--pw)), 40px);
+  min-width: 0;
+  margin: 0 var(--er) 0 var(--el);
   padding: 24px 0 clamp(28px, calc(4 * var(--pw)), 56px);
   border-top: 1px solid var(--line);
 }
@@ -215,26 +205,28 @@
 @media (min-width: 1000px) {
   .mc-row {
     display: grid;
-    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr);
   }
 
-  .mc-row:first-child { min-height: calc(100svh - var(--nav-offset)); }
+  .mc-row--first { min-height: calc(100svh - var(--nav-offset) - var(--band-h)); }
 
-  .mc-text {
+  .mc .mc-text {
+    grid-area: 1 / 2;
     align-self: start;
-    padding: clamp(44px, calc(4.5 * var(--pw)), 80px) clamp(28px, calc(3.5 * var(--pw)), 64px) clamp(44px, calc(4.5 * var(--pw)), 80px) clamp(16px, calc(4 * var(--pw)), 40px);
+    gap: clamp(28px, calc(2.6 * var(--pw)), 48px);
+    padding: clamp(36px, calc(3.6 * var(--pw)), 68px) var(--er) clamp(44px, calc(4.5 * var(--pw)), 88px) var(--gap);
   }
+
+  .mc .cs-head { gap: clamp(18px, calc(1.6 * var(--pw)), 28px); padding-block: 26px 36px; }
 
   .mc-row + .mc-row .mc-text {
     position: sticky;
     top: var(--nav-offset);
   }
 
-  .mc-head { gap: clamp(20px, calc(1.8 * var(--pw)), 28px); }
-
   .mc-pic {
-    margin-left: 0;
-    padding: 40px calc(40px + var(--sr)) 32px 40px;
+    grid-area: 1 / 1;
+    padding: 40px clamp(24px, calc(2.4 * var(--pw)), 40px) 32px var(--el);
   }
 
   .mc-row + .mc-row .mc-pic { min-height: clamp(520px, 86svh, 1000px); }
@@ -242,20 +234,37 @@
   .mc-row + .mc-row--short .mc-pic { min-height: clamp(400px, 58svh, 700px); }
 
   .mc-pic--grid { height: auto; padding: 0; }
+  /* Whole grid steps both ways, so no dot is halved where the sheet meets the dark or the band. */
+  .mc-pic--grid .mc-grid { width: round(down, 100%, 20px); }
+  .mc-pic--all .mc-grid { top: auto; bottom: 0; height: round(down, 100%, 20px); }
   .mc-pic--picked .mc-grid { height: round(down, 100%, 20px); }
   .mc-at-16 { display: none; }
   .mc-at-20 { display: inline; }
-  .mc-pic--grid .mc-cap { padding-left: 40px; }
-  .mc-pic--all .mc-cap { min-width: 220px; height: 60px; }
-  .mc-pic--picked .mc-cap { min-width: 280px; top: round(down, calc(100% - 50px), 20px); }
+  .mc-pic--all .mc-cap { width: round(up, var(--el) + 11.5em, 20px); height: 60px; }
+  .mc-pic--picked .mc-cap { width: round(up, var(--el) + 14.5em, 20px); top: round(down, calc(100% - 50px), 20px); }
 
-  /* The line stops at the page's padding, the text starts on the sheet's column line. */
-  .mc-fact {
-    grid-template-columns: calc(44 * (100vw - var(--sl) - var(--sr)) / 100 - clamp(16px, 4 * var(--pw), 40px)) minmax(0, 1fr);
+  /* Split on the same line as the band's corner: clients, content centre and tools left, the other three right. */
+  .mc-more {
+    display: grid;
+    grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr);
+    margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr));
   }
 
-  .mc-fact > :not(h2) { padding-left: 40px; }
-  .mc .mc-fact h2 { padding-right: 24px; }
+  .mc-fact:nth-child(1), .mc-fact:nth-child(4), .mc-fact:nth-child(6) {
+    grid-column: 1;
+    margin-right: 0;
+    padding-right: clamp(24px, calc(2.4 * var(--pw)), 64px);
+  }
+
+  .mc-fact:nth-child(2), .mc-fact:nth-child(3), .mc-fact:nth-child(5) {
+    grid-column: 2;
+    margin-left: 0;
+    padding-left: var(--gap);
+  }
+
+  .mc-fact:nth-child(-n + 2) { grid-row: 1; }
+  .mc-fact:nth-child(3), .mc-fact:nth-child(4) { grid-row: 2; }
+  .mc-fact:nth-child(n + 5) { grid-row: 3; }
 }
 
 @media (min-width: 1800px) {
@@ -292,9 +301,10 @@
 
 @media print {
   .mc-pic { display: none; }
+  .mc .cs-band { display: block; height: auto; padding: 0 0 6mm; background: none; color: inherit; }
+  .mc .cs-title { white-space: normal; }
   .mc-row { display: block; min-height: 0; }
   .mc .mc-text { position: static; padding: 0 0 8mm; }
-  .mc-more { padding: 0; }
-  .mc-fact { display: block; margin: 0; padding: 4mm 0; }
-  .mc-fact > :not(h2) { padding-left: 0; }
+  .mc-more { display: block; margin: 0; padding: 0; }
+  .mc .mc-fact { margin: 0; padding: 4mm 0; }
 }

@@ -1,0 +1,47 @@
+---
+/* One contact going through a customer journey. Scrolling moves the contact, see work.css. */
+const paper = (d: string) => `<path class="j-on" d="${d}" /><path d="${d}" />`;
+const shape: Record<string, string> = {
+  audience: `${paper('M-38-38H38V38H-38Z')}<g class="j-dots">${[-21, -7, 7, 21].flatMap((y, r) => [-21, -7, 7, 21].map((x, c) => `<circle cx="${x}" cy="${y}" r="4"${[1, 6, 8, 11, 14].includes(r * 4 + c) ? '' : ' opacity=".28"'} />`)).join('')}</g>`,
+  email: `${paper('M-46-32H46V32H-46Z')}<path d="M-46-30L0 8L46-30" />`,
+  wait: `${paper('M36 0A36 36 0 1 1-36 0A36 36 0 1 1 36 0Z')}<path d="M0-20V0L14 9" />`,
+  opened: paper('M0-38L38 0L0 38L-38 0Z'),
+  custom: `${paper('M-42-42H42V42H-42Z').replace(/<path d/, '<path class="j-mine" d')}<text class="j-code" text-anchor="middle" dominant-baseline="central">{ }</text>`,
+  sms: `${paper('M-42-30H42V20H-8L-26 38V20H-42Z')}<path d="M-24-12H24M-24 3H8" />`,
+  report: `${paper('M-44-38H44V38H-44Z')}<path class="j-bars" d="M-24 24V4M-8 24V-10M8 24V-2M24 24V-24" />`,
+};
+interface Step { id: string; x: number; y: number; at: number; label: string; lx: number; ly: number; anchor?: string }
+const wide: Step[] = [
+  { id: 'audience', x: 82, y: 270, at: 0, label: 'Audience', lx: 82, ly: 344, anchor: 'middle' },
+  { id: 'email', x: 250, y: 270, at: 16, label: 'Email', lx: 250, ly: 338, anchor: 'middle' },
+  { id: 'wait', x: 410, y: 270, at: 32, label: 'Wait 2 days', lx: 410, ly: 342, anchor: 'middle' },
+  { id: 'opened', x: 560, y: 270, at: 46, label: 'Opened?', lx: 612, ly: 277 },
+  { id: 'custom', x: 690, y: 120, at: 73, label: 'Custom step', lx: 690, ly: 198, anchor: 'middle' },
+  { id: 'sms', x: 690, y: 420, at: 101, label: 'SMS', lx: 690, ly: 490, anchor: 'middle' },
+  { id: 'report', x: 810, y: 270, at: 97, label: 'Report', lx: 796, ly: 344, anchor: 'end' },
+];
+const tall: Step[] = [
+  { id: 'audience', x: 60, y: 48, at: 0, label: 'Audience', lx: 118, ly: 55 },
+  { id: 'email', x: 60, y: 150, at: 20, label: 'Email', lx: 124, ly: 157 },
+  { id: 'wait', x: 60, y: 250, at: 40, label: 'Wait 2 days', lx: 114, ly: 257 },
+  { id: 'opened', x: 60, y: 350, at: 59, label: 'Opened?', lx: 108, ly: 338 },
+  { id: 'custom', x: 60, y: 456, at: 79, label: 'Custom step', lx: 116, ly: 463 },
+  { id: 'sms', x: 292, y: 456, at: 101, label: 'SMS', lx: 306, ly: 526 },
+  { id: 'report', x: 60, y: 566, at: 97, label: 'Report', lx: 60, ly: 636, anchor: 'middle' },
+];
+const label = 'A customer journey. An audience gets an email and waits two days. Whoever opened it goes to a custom step, everyone else gets an SMS, and both end in a report.';
+---
+<div class="wk-journey">
+  <svg class="j j--wide" viewBox="0 0 880 540" role="img" aria-label={label}>
+    <path d="M120 270H204M296 270H374M446 270H522M560 232V120H648M732 120H810V232M560 308V420H648M732 420H810V308" />
+    <text x="574" y="196">Yes</text><text x="574" y="362">No</text>
+    {wide.map((s) => <Fragment><g class="j-step" style={`--at: ${s.at}`} transform={`translate(${s.x} ${s.y})`} set:html={shape[s.id]} /><text x={s.lx} y={s.ly} text-anchor={s.anchor}>{s.label}</text></Fragment>)}
+    <g class="j-contact"><circle r="19" /><circle class="j-face" cy="-5" r="5" /><path class="j-face" d="M-9.5 9A9.5 8 0 0 1 9.5 9Z" /></g>
+  </svg>
+  <svg class="j j--tall" viewBox="0 0 360 648" role="img" aria-label={label}>
+    <path d="M60 86V118M60 182V214M60 286V312M60 388V414M60 498V528M98 350H292V426M292 494V566H104" />
+    <text x="72" y="407">Yes</text><text x="252" y="340">No</text>
+    {tall.map((s) => <Fragment><g class="j-step" style={`--at: ${s.at}`} transform={`translate(${s.x} ${s.y})`} set:html={shape[s.id]} /><text x={s.lx} y={s.ly} text-anchor={s.anchor}>{s.label}</text></Fragment>)}
+    <g class="j-contact"><circle r="19" /><circle class="j-face" cy="-5" r="5" /><path class="j-face" d="M-9.5 9A9.5 8 0 0 1 9.5 9Z" /></g>
+  </svg>
+</div>

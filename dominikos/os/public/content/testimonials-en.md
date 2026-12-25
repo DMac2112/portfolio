@@ -9,7 +9,7 @@ What clients have said — paraphrased from their feedback, in their words where
 Described the site work as a remarkable transformation. Valued the professionalism and
 attention to detail, and a seamless experience that boosted their online presence.
 
-## Barbara — Rubicall
+## Barbara — RubiCall
 
 Thrilled with the site for her cleaning business. Found Dominik patient and easy to work
 with — and the site works great on phones and computers. Happily recommends him.

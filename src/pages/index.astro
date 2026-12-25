@@ -1,20 +1,14 @@
 ---
-import slides from '../data/v2-work.json';
 import V2Layout from '../v2/V2Layout.astro';
 import Nav from '../v2/Nav.astro';
 import PixelSprite from '../v2/PixelSprite.astro';
 import Landing from '../v2/Landing.astro';
+import Work from '../v2/Work.astro';
+import Experience from '../v2/Experience.astro';
 import About from '../v2/About.astro';
-import WorkSlider from '../v2/WorkSlider.astro';
 import OsFinale from '../v2/OsFinale.astro';
 import ContactWindow from '../v2/ContactWindow.astro';
 import Footer from '../v2/Footer.astro';
-
-const assets = import.meta.glob('/src/assets/content/*', { eager: true, import: 'default' });
-const work = slides.map((slide) => {
-  const source = slide.image?.startsWith('/') ? slide.image : slide.image ? (assets[`/src/assets/content/${slide.image}`] as { src: string } | undefined)?.src ?? null : null;
-  return { ...slide, image: source };
-});
 ---
 
 <V2Layout>
@@ -22,11 +16,12 @@ const work = slides.map((slide) => {
   <div class="v2-runner" aria-hidden="true"><PixelSprite sprite="run" size="100%" frame="run-1" /></div>
   <main>
     <Landing />
-    <WorkSlider slides={work} />
+    <Work />
+    <Experience />
     <About />
     <OsFinale />
   </main>
   <Footer />
   <ContactWindow />
-  <script>import '../v2/v2.ts';</script>
+  <script>import '../v2/home.ts';</script>
 </V2Layout>

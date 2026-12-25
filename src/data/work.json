@@ -1,5 +1,12 @@
 [
   {
+    "title": "RubiCall Website",
+    "description": "A modern and responsive website designed & developed for a cleaning company to advertise their cleaning services.",
+    "projectLink": "https://www.rubicall.co.uk/",
+    "tags": ["Web App"],
+    "image": "work-rubicall-site.jpg"
+  },
+  {
     "title": "Welcom-Inn Website",
     "description": "A modern and responsive website for a property management company used to advertise their properties and services.",
     "projectLink": "https://welcom-inn.co.uk/",
@@ -7,16 +14,16 @@
     "image": "work-welcom-inn-site.jpg"
   },
   {
+    "title": "Arsmedica Website",
+    "description": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
+    "projectLink": "https://e-arsmedica.pl/",
+    "tags": ["Web App"],
+    "image": "work-arsmedica-site.jpg"
+  },
+  {
     "title": "MERN Project",
     "description": "A project using the full force of the MERN stack, currently in progress!",
     "tags": ["Web App"],
     "image": "work-mern.png"
-  },
-  {
-    "title": "Rubicall Website",
-    "description": "A modern and responsive website designed & developed for a cleaning company to advertise their cleaning services.",
-    "projectLink": "https://www.rubicall.co.uk/",
-    "tags": ["Web App"],
-    "image": "work-rubicall-site.jpg"
   }
 ]

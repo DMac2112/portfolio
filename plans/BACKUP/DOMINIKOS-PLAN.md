@@ -601,18 +601,18 @@ Add a build step that **greps the built output + repo** for banned tokens and **
   "window":{"width":680,"height":760,"minWidth":420,"singleton":true},
   "src":"/os/media/dominik-machowiak-cv.pdf",
   "download":{"href":"/os/media/dominik-machowiak-cv.pdf","filename":"Dominik-Machowiak-CV.pdf"},
-  "seo":{"heading":"Dominik Machowiak — Résumé","body":"Salesforce Marketing Cloud Developer…"} }
+  "seo":{"heading":"Dominik Machowiak — Résumé","body":"Marketing Automation Developer…"} }
 ```
 - **Content (real, do not invent):**
-  - Header: Dominik Machowiak · Salesforce Marketing Cloud Developer · contact@dominikmachowiak.com · linkedin.com/in/dominikmachowiak · dominikmachowiak.com
-  - Experience: **Salesforce Marketing Cloud Developer (2024–Present):** led a marketing-automation project for a Polish automotive client; technical consultation; built **~300 email & SMS messages in Email Studio** using HTML/CSS/JS/**AMPScript** across a multi-brand marketing transformation. · **Web Developer — Welcom-Inn (2023–2024):** designed & built a live property-management site (HTML/CSS/JS). · **Front-end Web Developer — Rubicall (2022–2023):** built the cleaning-company site; returned to expand it for their Airbnb business. · **Intern Front-end Web Developer — Norbert Electronics (2021):** volunteer role improving web pages' feel & functionality.
+  - Header: Dominik Machowiak · Marketing Automation Developer · contact@dominikmachowiak.com · linkedin.com/in/dominikmachowiak · dominikmachowiak.com
+  - Experience: **Marketing Automation Developer (2024–Present):** led a marketing-automation project; technical consultation; worked on **~300 email & SMS messages in Email Studio** using HTML/CSS/JS/**AMPScript** as part of a marketing transformation. · **Web Developer — Welcom-Inn (2023–2024):** designed & built a live property-management site (HTML/CSS/JS). · **Front-end Web Developer — Rubicall (2022–2023):** built the cleaning-company site; returned to expand it for their Airbnb business. · **Intern Front-end Web Developer — Norbert Electronics (2021):** volunteer role improving web pages' feel & functionality.
   - Education: **BSc Computing & IT Software — The Open University (2018–2021).**
   - Skills: HTML, CSS, JavaScript, React, TypeScript, Sass, Redux, Node, GraphQL, Git, Figma.
   - Certifications: Salesforce Marketing Cloud Email Specialist; Salesforce Trailhead Mountaineer.
 
 ### 7.2 About Me — `about` (`kind:'document'`)
 Desktop icon order 2. Bio header + four persona tabs (XP.css tablist inside `.win-body`), verbatim copy:
-- Header: *"Hi, I'm Dominik — a software developer who specializes in front-end development, now working as a Salesforce Marketing Cloud Developer."*
+- Header: *"Hi, I'm Dominik — a software developer who specializes in front-end development, now working as a Marketing Automation Developer."*
 - **Frontend Developer:** "I'm a passionate frontend developer who loves designing and building great-looking web applications that are satisfying & engaging to use… HTML5, CSS3, JavaScript and various APIs."
 - **Aspiring React Developer:** "…I've spent time learning React on top of my frontend experience, and I'm happy to pick up other frameworks too."
 - **Avid Learner:** "What I enjoy most is acquiring knowledge and finding ways to improve my work and myself… keeps me adaptable and agile."
@@ -653,7 +653,7 @@ Desktop icon order 5. Vertical timeline (years rail + cards), XP group-boxes, re
  {"year":"2021","org":"Norbert Electronics","role":"Intern Front-end Web Developer","body":"Volunteer internship improving web pages' feel and functionality."},
  {"year":"2022–2023","org":"Rubicall","role":"Front-end Web Developer","live":"https://www.rubicall.co.uk/","body":"Designed & built the cleaning-company site; brought back to expand it for their Airbnb business."},
  {"year":"2023–2024","org":"Welcom-Inn","role":"Web Developer","live":"https://welcom-inn.co.uk/","body":"Designed & built a live property-management website (HTML/CSS/JS)."},
- {"year":"2024–Present","role":"Salesforce Marketing Cloud Developer","star":true,"body":"Led a marketing-automation project for a Polish automotive client; built ~300 email & SMS messages in Email Studio using HTML/CSS/JS and AMPScript across a multi-brand transformation."}
+ {"year":"2024–Present","role":"Marketing Automation Developer","star":true,"body":"Led a marketing-automation project; worked on ~300 email & SMS messages in Email Studio using HTML/CSS/JS and AMPScript as part of a marketing transformation."}
 ]
 ```
 
@@ -879,7 +879,7 @@ In `/os/index.html`, before React mounts and persisting for crawlers/no-JS/SR:
 - `<noscript>` static résumé.
 - `#seo-resume` visually-hidden semantic résumé built from Dominik's REAL content (name/title/experience/education/certs/contact + links to welcom-inn.co.uk, rubicall.co.uk, LinkedIn, classic site).
 - `<link rel="canonical" href="https://dominikmachowiak.com/">` (consolidate SEO on the classic site; avoid duplicate content).
-- JSON-LD `Person` (`name`, `jobTitle:"Salesforce Marketing Cloud Developer"`, `alumniOf:"The Open University"`, `sameAs:[LinkedIn, classic site]`).
+- JSON-LD `Person` (`name`, `jobTitle:"Marketing Automation Developer"`, `alumniOf:"The Open University"`, `sameAs:[LinkedIn, classic site]`).
 
 ### 11.5 Escape hatch
 Persistent "Exit to accessible site" → `/` in Start menu + BootChooser + a fixed skip-link (WCAG requires the accessible alternative be reachable from the inaccessible version).

@@ -745,6 +745,7 @@ body {
 .proj-head h2 { margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
 .proj-head .badge { font: bold 10px var(--font-ui); letter-spacing: .5px; background: #f7a944; color: #4c2e00; border-radius: 3px; padding: 2px 7px; }
 .proj-head__role { margin: 0 0 6px; color: var(--ink-subtle); }
+.proj-shot { display: block; width: 100%; height: auto; max-height: 170px; object-fit: cover; object-position: top; border: 1px solid #d9d5c6; margin-bottom: 12px; }
 .proj-live { font-weight: bold; padding: 6px 14px; }
 
 .t-cards { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }

@@ -1,3 +1,6 @@
+---
+import OsTrailer from './OsTrailer.astro';
+---
 <section class="v2-finale" id="dominikos" aria-labelledby="finale-title">
   <div class="fin-desktop">
     <ul class="fin-icons">
@@ -11,8 +14,10 @@
         <span class="fin-controls" aria-hidden="true"><i class="fin-min"></i><i class="fin-max"></i><i class="fin-close"></i></span>
       </div>
       <div class="fin-body">
+        <div class="fin-film"><OsTrailer /><a class="fin-play" href="/os/?boot=chooser" data-boot tabindex="-1" aria-hidden="true"></a></div>
         <h2 id="finale-title">My portfolio also runs as a desktop.</h2>
         <p>DominikOS is a Windows-style desktop in your browser, with apps, a messenger and Frostbyte, the 2D game I built. Open anything, it all works.</p>
+        <a class="fin-more" href="/work/dominikos/">How I built it</a>
       </div>
       <div class="fin-status"><span>Runs in your browser</span><span>Desktop and phone</span></div>
     </div>

@@ -1,22 +1,17 @@
 ---
 import { Image } from 'astro:assets';
 import badge from '../assets/content/skill-mc-email-specialist.png';
-import studies from '../data/case-studies.json';
 import V2Layout from '../v2/V2Layout.astro';
 import Nav from '../v2/Nav.astro';
+import MoreWork from '../v2/MoreWork.astro';
 import Footer from '../v2/Footer.astro';
 import ContactWindow from '../v2/ContactWindow.astro';
+import '../v2/project.css';
 import '../v2/case.css';
 import '../v2/mc.css';
 
 const title = 'Marketing Automation Developer | Dominik Machowiak';
 const description = 'Dominik Machowiak builds marketing automation: audiences in SQL and Data Cloud, customer journeys, emails and SMS, custom screens and visual reports.';
-
-const nextProjects = ['welcom-inn', 'rubicall', 'dominikos'].map((slug) => {
-  const target = studies.find((entry) => entry.slug === slug);
-  if (!target) throw new Error(`Missing next case study ${slug}`);
-  return { slug, name: target.h1 };
-});
 
 // The picked dots: about 3 in 10 of a 47 by 31 tile, big enough that no repeat shows. Seeded, so every build draws the same ones.
 let seed = 20240301;
@@ -59,23 +54,26 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
   ogImage="/og/marketing-automation.jpg"
   webPage={{ breadcrumb: 'Marketing Automation' }}
 >
-  <Nav subpage />
-  <main class="cs mc">
-    <article>
-      <div class="mc-row">
-        <header class="mc-text mc-head">
-          <h1 class="cs-title">Marketing Automation</h1>
+  <Nav back="/#marketing-automation" backLabel="Back to work" />
+  <main class="cs mc" style="--accent: var(--sheet); --on-accent: var(--sheet-ink)">
+    <article class="mc-split">
+      <header class="cs-band">
+        <h1 class="cs-title">Marketing Automation</h1>
+      </header>
+
+      <div class="mc-row mc-row--first">
+        <div class="mc-text cs-head">
+          <p class="cs-lead">I'm Dominik Machowiak, a marketing automation developer. Since March 2024 I have built audiences, customer journeys, emails, SMS, custom screens and reports, mostly in Salesforce Marketing Cloud. I have worked with Polish automotive clients, a European luxury brand, and banking and insurance clients in Europe. I'm a certified Email Specialist and a native speaker of Polish and English.</p>
           <ul class="cs-facts">
             <li class="cs-fact-years">2024–now</li>
             <li class="cs-fact-role">Marketing automation developer</li>
             <li class="cs-fact-stack">Audiences, journeys, messages, reports</li>
           </ul>
-          <p class="cs-lead">I'm Dominik Machowiak, a marketing automation developer. Since March 2024 I have built audiences, customer journeys, emails, SMS, custom screens and reports, mostly in Salesforce Marketing Cloud. I have worked with Polish automotive clients, a European luxury brand, and banking and insurance clients in Europe. I'm a certified Email Specialist and a native speaker of Polish and English.</p>
-          <div class="mc-actions">
-            <button type="button" class="v2-button cs-link" data-contact-open>Contact</button>
+          <div class="cs-acts">
+            <button type="button" class="v2-button cs-link wk-case" data-contact-open>Contact</button>
             <a class="v2-button cs-link" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>
           </div>
-        </header>
+        </div>
         <div class="mc-pic mc-pic--grid mc-pic--all">
           <svg class="mc-grid" role="img" aria-label="A field of dots, one for every person on the list">
             <defs>
@@ -313,13 +311,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
       </section>
     </div>
 
-    <nav class="cs-next" aria-label="More projects">
-      {nextProjects.map((project) => (
-        <a class="cs-next-link" href={`/work/${project.slug}/`}>
-          <span class="cs-next-name">{project.name}</span>
-        </a>
-      ))}
-    </nav>
+    <MoreWork current="marketing-automation" back="/#marketing-automation" />
   </main>
   <Footer />
   <ContactWindow />

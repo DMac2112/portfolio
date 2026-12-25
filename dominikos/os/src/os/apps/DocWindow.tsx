@@ -90,7 +90,7 @@ export default function DocWindow({ manifest }: AppProps) {
     }
 
     if (layout === 'project') {
-      const { title, role, tech, live, badge } = doc.meta;
+      const { title, role, tech, live, badge, screenshot } = doc.meta;
       return (
         <>
           <header className="proj-head">
@@ -106,6 +106,7 @@ export default function DocWindow({ manifest }: AppProps) {
               </div>
             )}
           </header>
+          {screenshot && <img className="proj-shot" src={screenshot} alt={`Home page of the ${title ?? manifest.title}`} />}
           <div dangerouslySetInnerHTML={{ __html: doc.intro }} />
           {live && (
             <p>

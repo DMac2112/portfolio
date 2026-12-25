@@ -1,7 +1,10 @@
 # The Marketing Automation page's first address. Forced, because Astro also builds a page there for github.io.
 /marketing-cloud/*   /marketing-automation/   301!
 
+# A code file from an older release is gone: answer 404, not the desktop's HTML. Must stay above /os/*.
+/os/assets/*   /missing.txt   404
+
 # DominikOS SPA fallback (deep links are query-only today; future-proofing).
-# Netlify serves real files first, so /os/assets/* and /os/content/* are
-# unaffected — only non-existent /os/ paths fall through to the OS shell.
+# Netlify serves real files first, so existing files are unaffected — only
+# non-existent /os/ paths fall through to the OS shell.
 /os/*   /os/index.html   200

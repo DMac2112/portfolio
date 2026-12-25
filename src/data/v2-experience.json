@@ -1,6 +1,26 @@
 [
-  { "years": "2024–now", "role": "Salesforce Marketing Cloud developer" },
-  { "years": "2023–2024", "org": "Welcom-Inn", "role": "Web developer" },
-  { "years": "2022–2023", "org": "Rubicall", "role": "Front-end web developer" },
-  { "years": "2021", "org": "Hawthorne Electronics", "role": "Intern front-end developer" }
+  {
+    "years": "2024–now",
+    "role": "Marketing automation developer"
+  },
+  {
+    "years": "2026–now",
+    "org": "whir.pl",
+    "role": "Web and automation developer"
+  },
+  {
+    "years": "2023–2024",
+    "org": "Welcom-Inn",
+    "role": "Web developer"
+  },
+  {
+    "years": "2022–2023",
+    "org": "RubiCall",
+    "role": "Front-end web developer"
+  },
+  {
+    "years": "2021",
+    "org": "Hawthorne Electronics",
+    "role": "Intern front-end developer"
+  }
 ]

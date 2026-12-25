@@ -252,11 +252,32 @@ function boot(href: string) {
   requestAnimationFrame(tick);
 }
 
+// Whether the homepage was left at its list of work (or below it), for the way back from a project.
+const workList = document.querySelector('#work');
+if (workList) {
+  addEventListener('pagehide', () => {
+    try { sessionStorage.setItem('v2-work', workList.getBoundingClientRect().top < innerHeight / 2 ? '1' : ''); } catch { /* storage switched off */ }
+  });
+}
+
+/** Someone who came from the list gets the browser's own "back", which returns to the exact spot. Everyone else follows the link to the project in the list. */
+function cameFromWork() {
+  if (history.length < 2 || !document.referrer) return false;
+  const from = new URL(document.referrer);
+  if (from.origin !== location.origin || from.pathname !== '/') return false;
+  try { return sessionStorage.getItem('v2-work') === '1'; } catch { return false; }
+}
+
 document.addEventListener('click', (event) => {
-  const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-boot]');
+  const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-boot], a[data-back]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  boot(link.href);
+  if ('boot' in link.dataset) {
+    event.preventDefault();
+    boot(link.href);
+  } else if (cameFromWork()) {
+    event.preventDefault();
+    history.back();
+  }
 });
 
 addEventListener('pageshow', (event) => {
