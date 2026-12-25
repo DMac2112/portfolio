@@ -12,12 +12,15 @@
 /* The desktop at the end lands under the menu too, or the menu covers its icons on a phone. */
 #dominikos { scroll-margin-top: var(--nav-offset); }
 
-.wk-label { display: grid; gap: 10px; justify-items: start; padding: 44px var(--er) 28px var(--el); background: var(--snow); }
+/* Whose work this is, in a place of its own: clear of the big name above it and of the first project under it. */
+.wk-label { display: grid; gap: 14px; justify-items: start; padding: 88px var(--er) 80px var(--el); border-bottom: 1px solid var(--line); }
 .wk-label :is(h2, p) { margin: 0; }
-.wk-label h2 { font-size: clamp(1.5rem, calc(6.4 * var(--pw)), 2.25rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
-.wk-label h2 a { text-underline-offset: .14em; text-decoration-thickness: .06em; }
-.wk-label p { color: var(--secondary); }
-.wk-ask { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.wk-label h2 { font-size: clamp(2rem, calc(9 * var(--pw)), 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
+.wk-label h2 a { text-underline-offset: .12em; text-decoration-thickness: .05em; }
+.wk-label p { color: var(--secondary); text-wrap: balance; }
+.wk-label .v2-button { margin-top: 14px; }
+/* Its line is the first project's upper edge, so none is left over once that project sits under the menu. */
+.wk-at:first-child + .wk-bar { border-top-color: transparent; }
 
 /* Opaque: each project slides over the one before it. */
 .wk-open { background: var(--snow); }
@@ -84,8 +87,7 @@
 @media (min-width: 1000px) {
   /* One column line runs down the page: Work, Experience and About all split at --stage-w. */
   main {
-    --label-h: 48px;
-    --open-h: calc(100svh - var(--nav-offset) - var(--label-h) - 4 * var(--name-h));
+    --open-h: calc(100svh - var(--nav-offset) - 4 * var(--name-h));
     --stage-w: min(calc(var(--open-h) * 1.6), calc((100 * var(--pw) - 80px) * .58));
     --stage-h: var(--open-h);
     --frame-w: calc(var(--stage-w) - 24px);
@@ -94,10 +96,11 @@
   }
   .v2-section-title { font-size: var(--name-size); }
 
-  .wk-label { display: flex; align-items: center; gap: 16px; min-height: var(--label-h); padding-block: 0; }
-  .wk-label h2 { font-size: 1.125rem; line-height: 1.5; letter-spacing: 0; }
-  .wk-label p { flex: 1; }
-  .wk-ask { min-height: 32px; }
+  /* As tall as a project: on arrival it fills the screen down to the four names, and those come up once the big name has gone. */
+  .wk-label { grid-template-columns: var(--stage-w) minmax(0, 1fr); gap: 0 24px; align-content: center; align-items: baseline; min-height: var(--open-h); padding-block: 48px; font-size: clamp(1.0625rem, min(1.9svh, 1.35 * var(--pw)), 1.5rem); }
+  .wk-label h2 { font-size: var(--name-size); }
+  .wk-label :is(p, .v2-button) { grid-column: 2; }
+  .wk-label .v2-button { margin-top: 24px; padding: .7em 1.2em; }
 
   .wk-open { display: grid; grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr); min-height: var(--open-h); overflow: hidden; }
   .wk-stage { justify-items: start; min-height: var(--stage-h); padding: 24px 24px 0 var(--el); }
@@ -123,6 +126,7 @@
     --stage-h: calc(var(--open-h) - 17rem);
     --frame-w: calc(100 * var(--pw) - 80px);
   }
+  .wk-label { min-height: calc(var(--open-h) * .62); }
   .wk-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--stage-h) minmax(0, 1fr); }
   .wk-stage { padding-right: var(--er); }
   .wk-text { grid-template-columns: var(--stage-w) minmax(0, 1fr); gap: 24px; padding-left: var(--el); font-size: clamp(1.125rem, 1.5svh, 1.625rem); }
@@ -137,14 +141,15 @@
 /* The em in these two queries follows the reader's own text size: with large text the fixed panels would cut it off,
    so the page stays in plain flow. At the default size they mean 1000px by 620px. */
 @media (min-width: 62.5em) and (min-height: 38.75em) and (prefers-reduced-motion: no-preference) {
-  main { --first: calc(var(--nav-offset) + var(--label-h)); }
-  .wk-label, .wk-bar, .wk-open { position: sticky; }
-  .wk-label { top: var(--nav-offset); z-index: 1; height: var(--label-h); }
-  .wk-at { scroll-margin-top: calc(var(--first) + var(--i) * var(--name-h)); }
+  .wk-bar, .wk-open { position: sticky; }
+  /* The names come up as a list in their own order: a sticky box keeps its margin inside its parent, so each one stays below
+     the names before it. A column, because margins would merge otherwise. */
+  .wk-list { display: flex; flex-direction: column; }
+  .wk-at { margin-bottom: calc(-1 * var(--i) * var(--name-h)); scroll-margin-top: calc(var(--nav-offset) + var(--i) * var(--name-h)); }
   .wk-at--ma { scroll-margin-top: var(--nav-offset); }
-  .wk-bar { top: calc(var(--first) + var(--i) * var(--name-h)); bottom: calc((3 - var(--i)) * var(--name-h)); z-index: calc(var(--i) * 2 + 3); }
+  .wk-bar { margin-top: calc(var(--i) * var(--name-h)); top: calc(var(--nav-offset) + var(--i) * var(--name-h)); bottom: calc((3 - var(--i)) * var(--name-h)); z-index: calc(var(--i) * 2 + 3); }
   .wk-stage { height: var(--stage-h); }
-  .wk-open { height: var(--open-h); top: calc(var(--first) + (var(--i) + 1) * var(--name-h)); z-index: calc(var(--i) * 2 + 2); }
+  .wk-open { height: var(--open-h); top: calc(var(--nav-offset) + (var(--i) + 1) * var(--name-h)); z-index: calc(var(--i) * 2 + 2); }
   .wk-bar--ma { top: var(--nav-offset); bottom: 0; z-index: 11; }
   .wk-open--ma { top: calc(var(--nav-offset) + var(--name-h)); height: calc(100svh - var(--nav-offset) - var(--name-h)); z-index: 10; }
 }
@@ -168,7 +173,7 @@
       --tall: calc(var(--open-h) + var(--rest));
       display: block; height: var(--tall); margin-bottom: calc(-1 * var(--tall)); visibility: hidden; pointer-events: none;
       view-timeline: var(--t) block;
-      view-timeline-inset: calc(var(--first) + (var(--i) + 1) * var(--name-h)) calc((3 - var(--i)) * var(--name-h));
+      view-timeline-inset: calc(var(--nav-offset) + (var(--i) + 1) * var(--name-h)) calc((3 - var(--i)) * var(--name-h));
     }
     .wk-mark--ma { --t: --wk-ma; --tall: calc(100svh - var(--nav-offset) - var(--name-h) + var(--rest-ma)); view-timeline-inset: calc(var(--nav-offset) + var(--name-h)) 0px; }
     .wk-shot { animation: wk-page linear both; animation-timeline: var(--t); animation-range: contain; }
@@ -183,14 +188,11 @@
 @keyframes wk-in { from { opacity: .36; } to { opacity: 1; } }
 @keyframes wk-out { from { opacity: 1; } to { opacity: .36; } }
 
-@media (min-width: 1921px) and (min-height: 1000px) {
-  .wk-label h2 { font-size: 1.25rem; }
-}
 @media (forced-colors: active) {
   .wk-open--ma, .wk-stage { forced-color-adjust: none; }
 }
 @media print {
-  .wk-stage, .wk-acts, .wk-ask, .wk-journey, .wk-cta, .wk-bar .wk-go { display: none !important; }
+  .wk-stage, .wk-acts, .wk-label .v2-button, .wk-journey, .wk-cta, .wk-bar .wk-go { display: none !important; }
   .wk-label, .wk-bar, .wk-open { position: static !important; height: auto !important; min-height: 0 !important; padding: 0 !important; }
   .wk-open { display: block !important; margin: 0 0 6mm !important; break-inside: avoid; }
   .wk-text { display: block !important; padding: 0 !important; }

@@ -127,7 +127,7 @@ function place(target: HTMLElement): number {
   return Math.max(0, target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0));
 }
 
-const stops = [landing, ...document.querySelectorAll<HTMLElement>('.wk-at, #experience, #about, #dominikos')];
+const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-at, #experience, #about, #dominikos')];
 let starts: number[] = [];
 const measureStops = () => {
   starts = [...stops.map(place), Math.max(1, root.scrollHeight)];
@@ -237,7 +237,7 @@ document.addEventListener('keyup', (event) => {
   if (event.key !== 'Tab') return;
   const control = document.activeElement?.closest<HTMLElement>('main :is(a, button, input, textarea)');
   if (!control) return;
-  const part = control.closest<HTMLElement>('.wk-open, .wk-bar, .wk-label');
+  const part = control.closest<HTMLElement>('.wk-open, .wk-bar');
   if (part && getComputedStyle(part).position === 'sticky') {
     const { left, top, width: w, height: h } = control.getBoundingClientRect();
     if (!control.contains(document.elementFromPoint(left + w / 2, top + h / 2))) go(document.getElementById(part.dataset.at ?? 'work')!, false);

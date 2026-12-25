@@ -64,18 +64,8 @@ html.v2-sub { --nav-offset: 56px; }
 .v2-button { border: 1.5px solid currentColor; border-radius: 4px; background: transparent; }
 .v2-landing { position: relative; min-height: 100svh; padding: calc(56px + 5vh) clamp(16px, calc(4 * var(--pw)), 40px) 4vh; color: var(--white); display: flex; flex-direction: column; justify-content: space-between; isolation: isolate; }
 .v2-flood { position: absolute; inset: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); z-index: -1; background: var(--landing); }
-.v2-intro { max-width: 46ch; margin: 0; font-size: 1.125rem; }
-.v2-intro p { margin: 0; text-wrap: balance; }
-/* The sheet's tab sticks out of the screen edge under the intro. */
-.v2-tab { --edge: clamp(16px, 4 * var(--pw), 40px); display: grid; gap: 2px; width: fit-content; margin: 28px 0 0 calc(-1 * (var(--edge) + var(--sl))); padding: 14px 24px 15px calc(var(--edge) + var(--sl)); border-radius: 0 4px 4px 0; background: var(--sheet); color: var(--sheet-ink); line-height: 1.3; text-decoration: none; transition: background-color .2s; }
-.v2-tab strong { font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
-.v2-tab span { font-size: 1rem; font-weight: 500; }
-.v2-tab:focus-visible { outline-color: var(--white); }
-@media (max-height: 500px) and (min-width: 560px) {
-  .v2-intro { max-width: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-  .v2-intro p { max-width: 46ch; }
-  .v2-tab { flex-shrink: 0; margin: 0 calc(-1 * (var(--edge) + var(--sr))) 0 0; padding: 12px calc(var(--edge) + var(--sr)) 13px 20px; border-radius: 4px 0 0 4px; }
-}
+.v2-intro { max-width: 46ch; margin: 0; font-size: 1.125rem; text-wrap: balance; }
+@media (max-height: 500px) and (min-width: 560px) { .v2-intro { max-width: 66ch; } }
 .v2-name { margin: auto 0 0; font-size: clamp(2.6rem, calc(15.5 * var(--pw)), 17rem); font-weight: 750; line-height: .8; letter-spacing: -.045em; white-space: nowrap; }
 .v2-name > span { display: block; }
 .v2-first { position: relative; }

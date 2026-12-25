@@ -11,9 +11,10 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
   <div class="wk-label">
     <h2>Websites for <a href="https://whir.pl/">whir.pl</a></h2>
     <p>My own brand, for websites and automation.</p>
-    <button type="button" class="wk-ask" data-contact-open>Message me about a website</button>
+    <button type="button" class="v2-button" data-contact-open>Message me about a website</button>
   </div>
 
+  <div class="wk-list">
   {sites.map((site, i) => (
     <Fragment>
       <span class="wk-at" id={site.id} style={`--i: ${i}`}></span>
@@ -37,7 +38,7 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
           <div class="wk-about">
             <p class="wk-kind">{site.kind}</p>
             <p>{site.summary}{site.more && ` ${site.more}`}</p>
-            <p class="wk-stack">Built with {site.stack}</p>
+            <p class="wk-stack">Built for whir.pl with {site.stack}</p>
           </div>
           <div class="wk-more">
             {site.quote && <blockquote class="wk-quote"><p>“{site.quote.text}”</p><cite>{site.quote.name}, <span translate="no">{site.quote.company}</span></cite></blockquote>}
@@ -51,8 +52,8 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
     </Fragment>
   ))}
 
-  <span class="wk-at wk-at--ma" id="marketing-automation"></span>
-  <div class="wk-bar wk-bar--ma">
+  <span class="wk-at wk-at--ma" id="marketing-automation" style="--i: 3"></span>
+  <div class="wk-bar wk-bar--ma" style="--i: 3">
     <h2><a class="wk-to" href="#marketing-automation"><span class="wk-name">Marketing Automation</span></a></h2>
     <a class="wk-go" href="/marketing-automation/">What I build, and for whom</a>
   </div>
@@ -66,6 +67,7 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
     <Journey />
   </div>
   <span class="wk-end" aria-hidden="true"></span>
+  </div>
 </div>
 <script is:inline>
   {
