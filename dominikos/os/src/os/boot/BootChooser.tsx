@@ -8,7 +8,7 @@ import { requestOSFullscreen } from '../hooks/useFullscreen';
 
 export type BootMode = 'desktop' | 'game' | 'resume';
 
-const CV_SRC = '/os/assets/cv.pdf';
+const CV_SRC = '/os/assets/cv.pdf?v=2';
 
 export function BootChooser({ onChoose }: { onChoose: (mode: BootMode) => void }) {
   const saved = storage.getPrefs();
