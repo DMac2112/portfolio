@@ -113,9 +113,11 @@ html.v2-sub { --nav-offset: 56px; }
 .pixel-sprite[data-frame='type-c'] [data-name='type-c'] { display: block; }
 .pixel-lid { opacity: 0; animation: pixel-blink 4s steps(1) infinite; }
 @keyframes pixel-blink { 0%, 95%, 98%, 100% { opacity: 0; } 96%, 97% { opacity: 1; } }
-/* Opacity, not visibility: the browser runs it off the main thread, so the page stays idle between frames. */
-.pixel-sit .pixel-frame { display: block; opacity: 0; animation-duration: 600ms; animation-timing-function: steps(1); animation-iteration-count: infinite; }
-.pixel-sit [data-name='type-a'] { animation-name: pixel-type-a; }
+/* He types for a few seconds after sitting down, then rests: nothing keeps moving beside what is being read.
+   Opacity, not visibility: the browser runs it off the main thread, so the page stays idle between frames. */
+.pixel-sit .pixel-frame { display: block; opacity: 0; animation-duration: 600ms; animation-timing-function: steps(1); animation-iteration-count: 6; }
+.pixel-sit .pixel-lid { animation-iteration-count: 1; }
+.pixel-sit [data-name='type-a'] { opacity: 1; animation-name: pixel-type-a; }
 .pixel-sit [data-name='type-b'] { animation-name: pixel-type-b; }
 .pixel-sit [data-name='type-c'] { animation-name: pixel-type-c; }
 @keyframes pixel-type-a { 0%, 24.99%, 50%, 74.99% { opacity: 1; } 25%, 49.99%, 75%, 100% { opacity: 0; } }
@@ -141,7 +143,8 @@ html.v2-sub { --nav-offset: 56px; }
 .cw-form input.v2-sr { width: 1px; height: 1px; padding: 0; border: 0; }
 .cw-form button { justify-self: start; padding: .7em 1.2em; border: 0; border-radius: 4px; background: var(--ink); color: var(--white); font-weight: 600; }
 .cw-feedback { min-height: 1.5em; margin: 0; font-size: .9rem; }
-.v2-nav:not(.is-solid) .v2-coder .pixel-frame,
+/* None, not paused: he starts typing afresh each time he sits down. */
+.v2-nav:not(.is-solid) .v2-coder .pixel-frame { animation-name: none; }
 html.is-tab-hidden :is(.pixel-sit .pixel-frame, .pixel-lid) { animation-play-state: paused; }
 html[data-theme='carbon'] .v2-nav.is-solid { border-bottom: 1px solid var(--line); }
 html[data-theme='carbon'] .cw { border-color: var(--line); background: #191817; }

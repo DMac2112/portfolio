@@ -298,7 +298,10 @@ if (film) {
     if (!entry.isIntersecting || near) return;
     near = true;
     observer.disconnect();
-    trailer = (await import('./trailer')).createTrailer(film);
+    // Leaving the page or losing the connection cuts this short: the film then keeps its still picture.
+    const loaded = await import('./trailer').catch(() => null);
+    if (!loaded) return;
+    trailer = loaded.createTrailer(film);
     sync();
   }, { rootMargin: '1200px 0px' }).observe(film);
 }
