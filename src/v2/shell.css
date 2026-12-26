@@ -18,12 +18,29 @@
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --pw: calc((100vw - var(--sl) - var(--sr)) / 100);
+  /* 1% of the height, for text sizes. */
+  --ph: 1vh;
+}
+@supports (height: 1svh) { :root { --ph: 1svh; } }
+/* Safari sizes text in vw, svh and cqw as if the page were not zoomed, so zooming in would push it off the screen.
+   A plain number is measured after the zoom, so in Safari both units are built from one. */
+@property --pw-n { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --ph-n { syntax: '<number>'; inherits: true; initial-value: 0; }
+@supports (-webkit-text-zoom: reset) and (width: calc(1px * tan(atan2(1svh, 1px)))) {
+  :root {
+    --pw-n: tan(atan2((100vw - var(--sl) - var(--sr)) / 100, 1px));
+    --ph-n: tan(atan2(1svh, 1px));
+    --pw: calc(var(--pw-n) * 1px);
+    --ph: calc(var(--ph-n) * 1px);
+  }
 }
 /* Carbon: Cloudflare-style warm dark base. The OS blue and Start green stay as the only accents. */
 html[data-theme='carbon'] { --snow: #151414; --ink: #FFFBF5; --secondary: #CFC6C1; --frost: #24272E; --line: color-mix(in srgb, #FFFBF5 24%, transparent); color-scheme: dark; }
 * { box-sizing: border-box; }
-html { scroll-behavior: auto; }
+html { scroll-behavior: auto; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; padding: 0 var(--sr) 0 var(--sl); overflow-x: clip; background: var(--snow); color: var(--ink); font: 17px/1.5 'Host Grotesk Variable', system-ui, sans-serif; }
+/* Safari can enlarge the text alone. These already fill the width of the screen, so only what is read grows. */
+:is(.v2-name, .v2-nav, .v2-section-title, .cs-title, .wk-name, .wk-label h2, .mc-clients strong, .mc-pic--grid .mc-cap, .wk-frame, .fin-title, .fin-taskbar, .tr) { -webkit-text-zoom: reset; }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
@@ -265,7 +282,7 @@ html:not(.v2-sweep) .v2-nav :is(a[href='#work'], .v2-nav-contact, .v2-back):is(:
 
 /* Text grows with very wide monitors; 16px up to 1920px wide, about 20px at 2560 and 24px at most. */
 @media (min-width: 1921px) and (min-height: 1000px) {
-  html { font-size: clamp(100%, calc(100% + (100vw - 1920px) * .0062), 150%); }
+  html { font-size: clamp(100%, calc(100% + (100 * var(--pw) - 1920px) * .0062), 150%); }
   body { font-size: 1.0625rem; }
   .v2-brand { font-size: 1.25rem; }
 }

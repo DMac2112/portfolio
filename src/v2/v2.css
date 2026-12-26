@@ -29,6 +29,7 @@ html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
 
 .v2-section-title { margin: 0; font-family: inherit; font-size: clamp(min(2.25rem, calc(11.5 * var(--pw))), calc(10 * var(--pw)), 3rem); font-weight: 750; text-transform: uppercase; letter-spacing: -.04em; line-height: .9; }
 .ws-cv { display: grid; gap: 20px; margin-bottom: 28px; }
+.ws-jobs { container-type: inline-size; }
 .ws-jobs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ws-jobs li { display: grid; grid-template-columns: 11ch minmax(0, 13rem) minmax(0, 1fr); gap: 16px; align-items: baseline; }
 .ws-job-years { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--secondary); }
@@ -109,6 +110,15 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .fin-desktop { grid-template-columns: minmax(0, 1fr); }
   .fin-icons { flex-direction: row; width: auto; }
 }
+/* Enlarged text: the role moves under the name, then both move under the years. */
+@container (max-width: 28em) {
+  .ws-jobs li { grid-template-columns: 11ch minmax(0, 1fr); gap: 0 16px; }
+  .ws-jobs li > span:last-child { grid-column: 2; }
+}
+@container (max-width: 12.5em) {
+  .ws-jobs li { grid-template-columns: minmax(0, 1fr); }
+  .ws-jobs li > :is(strong, span:last-child) { grid-column: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .v2-nav .sk-wrap { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   .sk { -webkit-mask-image: none; mask-image: none; }
@@ -148,10 +158,10 @@ html.v2-sweep .ws-link[data-project='arsmedica']:is(:hover, :focus-visible) { ba
 
 /* Very short windows: the name shrinks to the height left under the intro, so both lines stay on the first screen. */
 @media (max-height: 640px) {
-  .v2-name { font-size: clamp(min(2.6rem, calc(15.5 * var(--pw))), min(calc(15.5 * var(--pw)), calc((91svh - 145px) / 1.6)), 17rem); }
+  .v2-name { font-size: clamp(min(2.6rem, calc(15.5 * var(--pw))), min(calc(15.5 * var(--pw)), calc((91 * var(--ph) - 145px) / 1.6)), 17rem); }
 }
 @media (min-width: 1921px) and (min-height: 1000px) {
-  .v2-name { font-size: min(calc(15.5 * var(--pw)), 34svh); }
+  .v2-name { font-size: min(calc(15.5 * var(--pw)), calc(34 * var(--ph))); }
 }
 
 /* Windows high contrast: the browser paints a solid box behind each line of text, which covers half of the tightly set name. */

@@ -178,7 +178,7 @@
   border-top: 1px solid var(--line);
 }
 .mc-clients strong {
-  font-size: min(var(--name-size, clamp(2rem, calc(10 * var(--pw)), 4.5rem)), 13vw);
+  font-size: min(var(--name-size, clamp(2rem, calc(10 * var(--pw)), 4.5rem)), calc(13 * var(--pw)));
   font-weight: 750;
   line-height: 1;
   letter-spacing: -.04em;
