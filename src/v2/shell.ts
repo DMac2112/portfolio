@@ -28,39 +28,6 @@ export function shuffle<T>(items: T[]): T[] {
 const nav = document.querySelector<HTMLElement>('.v2-nav');
 const brand = nav?.querySelector<HTMLElement>('.v2-brand');
 const coder = nav?.querySelector<HTMLElement>('.v2-coder');
-const strip = nav?.querySelector<HTMLElement>('.sk-wrap');
-const stripGroup = strip?.querySelector<HTMLElement>('.sk');
-
-function syncReducedStrip() {
-  if (!strip || !stripGroup) return;
-  if (reducedMotion.matches) {
-    strip.classList.add('v2-sr');
-    stripGroup.tabIndex = -1;
-  } else {
-    strip.classList.remove('v2-sr');
-    stripGroup.tabIndex = 0;
-  }
-}
-
-export function positionStrip() {
-  if (!nav || !brand || !coder || !strip) return;
-  const sideways = innerHeight <= 500 && innerWidth >= 640;
-  if ((innerWidth < 900 && !sideways) || reducedMotion.matches) {
-    strip.style.removeProperty('left');
-    strip.style.removeProperty('width');
-    return;
-  }
-  const left = brand.getBoundingClientRect().right;
-  const gap = coder.getBoundingClientRect().left - left;
-  strip.style.left = `${left + gap * .15}px`;
-  strip.style.width = `${gap * .7}px`;
-}
-
-syncReducedStrip();
-reducedMotion.addEventListener('change', () => {
-  syncReducedStrip();
-  positionStrip();
-});
 
 /**
  * Turning a phone and turning it back returns to the same line. Browsers alone lose it near the
@@ -139,11 +106,6 @@ if (nav && !document.querySelector('#top')) {
   keepLineOnZoom();
   nav.classList.add('is-solid');
   if (coder) coder.style.opacity = '1';
-  addEventListener('resize', positionStrip);
-  // On a phone turned sideways the camera's margin can arrive after the resize event.
-  new ResizeObserver(positionStrip).observe(nav);
-  document.fonts.ready.then(positionStrip);
-  positionStrip();
 }
 
 const dialog = document.querySelector<HTMLDialogElement>('.cw');

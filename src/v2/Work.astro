@@ -9,63 +9,48 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
   <div class="wk-label">
     <h2>Websites for <a href="https://whir.pl/">whir.pl</a></h2>
     <p>Three client websites I designed and built.</p>
-    <button type="button" class="v2-button" data-contact-open>Message me</button>
   </div>
 
-  <div class="wk-list">
-  {sites.map((site, i) => (
-    <Fragment>
-      <span class="wk-at" id={site.id} style={`--i: ${i}`}></span>
-      <h3 class="wk-bar" style={`--i: ${i}; --t: --wk-${i}`}>
-        <a class="wk-to" href={`#${site.id}`}><span class="wk-name" translate="no">{site.title}</span> <span class="wk-year">{site.year}</span></a>
-      </h3>
-      <span class="wk-mark" style={`--i: ${i}; --t: --wk-${i}`} aria-hidden="true"></span>
-      <div class="wk-open" data-at={site.id} style={`--i: ${i}; --t: --wk-${i}; --accent: ${site.accent}`}>
-        <div class="wk-stage">
-          <a class="wk-frame" href={`/work/${site.id}/`} tabindex="-1" aria-hidden="true">
-            <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></span>
-            <span class="wk-page">
-              <picture>
-                <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
-                <img class="wk-shot" src={`/v2-media/${site.id}-top-1280.webp`} srcset={`/v2-media/${site.id}-top-640.webp 640w, /v2-media/${site.id}-top-1280.webp 1280w, /v2-media/${site.id}-top-1920.webp 1920w`} sizes="(min-width: 1000px) 55vw, 90vw" width="1280" height="1900" alt="" loading="lazy" decoding="async" />
-              </picture>
-            </span>
-          </a>
+  {sites.map((site) => (
+    <article class="wk-site" id={site.id} style={`--accent: ${site.accent}`}>
+      <div class="wk-stage">
+        <a class="wk-frame" href={`/work/${site.id}/`} tabindex="-1" aria-hidden="true">
+          <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></span>
+          <span class="wk-page">
+            <picture>
+              <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
+              <img class="wk-shot" src={`/v2-media/${site.id}-top-1280.webp`} srcset={`/v2-media/${site.id}-top-640.webp 640w, /v2-media/${site.id}-top-1280.webp 1280w, /v2-media/${site.id}-top-1920.webp 1920w`} sizes="(min-width: 1000px) 55vw, 90vw" width="1280" height="1900" alt="" loading="lazy" decoding="async" />
+            </picture>
+          </span>
+        </a>
+      </div>
+      <div class="wk-text">
+        <h3 class="wk-name" translate="no">{site.title}</h3>
+        <div class="wk-about">
+          <p class="wk-kind">{site.kind}</p>
+          <p>{site.summary}</p>
+          <p class="wk-stack">{site.made} with {site.stack}</p>
         </div>
-        <div class="wk-text">
-          <div class="wk-about">
-            <p class="wk-kind">{site.kind}</p>
-            <p>{site.summary}{site.more && ` ${site.more}`}</p>
-            <p class="wk-stack">Built for whir.pl with {site.stack}</p>
-          </div>
-          <div class="wk-more">
-            {site.quote && <blockquote class="wk-quote"><p>“{site.quote.text}”</p><cite>{site.quote.name}, <span translate="no">{site.quote.company}</span></cite></blockquote>}
-            <div class="wk-acts">
-              <a class="v2-button wk-case" href={`/work/${site.id}/`}>Case study<span class="v2-sr">: {site.title}</span></a>
-              <a class="v2-button ws-link" data-project={site.id} href={site.link!.href}>{site.link!.label}</a>
-            </div>
+        <div class="wk-more">
+          {site.quote && <blockquote class="wk-quote"><p>“{site.quote.text}”</p><cite>{site.quote.name}, <span translate="no">{site.quote.company}</span></cite></blockquote>}
+          <div class="wk-acts">
+            <a class="v2-button wk-case" href={`/work/${site.id}/`}>Case study<span class="v2-sr">: {site.title}</span></a>
+            <a class="v2-button ws-link" data-project={site.id} href={site.link!.href}>{site.link!.label}</a>
           </div>
         </div>
       </div>
-    </Fragment>
+    </article>
   ))}
 
-  <span class="wk-at wk-at--ma" id="marketing-automation" style="--i: 3"></span>
-  <div class="wk-bar wk-bar--ma" style="--i: 3">
-    <h2><a class="wk-to" href="#marketing-automation"><span class="wk-name">Marketing Automation</span></a></h2>
-    <a class="wk-go" href="/marketing-automation/">What I build, and for whom</a>
-  </div>
-  <span class="wk-mark wk-mark--ma" aria-hidden="true"></span>
-  <div class="wk-open wk-open--ma" data-at="marketing-automation">
+  <section class="wk-ma" id="marketing-automation" aria-labelledby="wk-ma-name">
     <div class="wk-text">
+      <h2 class="wk-name" id="wk-ma-name">Marketing Automation</h2>
       <p class="wk-lead">Working as a marketing automation developer, I build the audiences, journeys, emails and custom screens behind campaigns, and the reports that show how they went.</p>
       <p>In Salesforce Marketing Cloud, Data Cloud, Sales Cloud and Marketing Cloud Intelligence.</p>
       <a class="wk-cta" href="/marketing-automation/">What I build, and for whom</a>
     </div>
     <Journey />
-  </div>
-  <span class="wk-end" aria-hidden="true"></span>
-  </div>
+  </section>
 </div>
 <script is:inline>
   {
@@ -73,8 +58,7 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
     root.classList.add('v2-js');
     const id = decodeURIComponent(location.hash.slice(1));
     const topEl = document.getElementById('top');
-    const offset = innerWidth < 900 && !(innerHeight <= 500 && innerWidth >= 640) && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 92 : 56;
-    const handoff = (topEl ? topEl.offsetHeight : innerHeight) - offset;
+    const handoff = (topEl ? topEl.offsetHeight : innerHeight) - 56;
     if ((id && id !== 'top' && document.getElementById(id)) || ['experience', 'about', 'dominikos'].includes(id) || (handoff > 0 && scrollY >= handoff)) {
       root.classList.add('v2-pre-docked');
       // The page's script takes this off. If it never arrives, the name must not stay hidden.

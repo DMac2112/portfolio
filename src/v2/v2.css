@@ -9,23 +9,10 @@
 .v2-first { position: relative; }
 .v2-name .pixel-sprite { margin-left: .03em; }
 
-.sk-wrap { flex: 1; min-width: 0; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
-.v2-nav.is-solid .sk-wrap { opacity: 1; visibility: visible; }
-.sk { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
-.sk-track { display: flex; width: max-content; animation: sk-travel 80s linear infinite; }
-.sk:hover .sk-track, .sk:focus-within .sk-track,
-.v2-nav:not(.is-solid) .sk-track,
-.v2-name.is-docking .pixel-lid,
-html.is-tab-hidden .sk-track { animation-play-state: paused; }
+.v2-name.is-docking .pixel-lid { animation-play-state: paused; }
 html.v2-pre-docked .v2-nav { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); transition: none; }
-html.v2-pre-docked .v2-nav .sk-wrap { opacity: 1; visibility: visible; transition: none; }
 html.v2-pre-docked .v2-nav .v2-coder { opacity: 1; }
 html.v2-pre-docked .v2-name { opacity: 0; }
-.sk-run { display: flex; align-items: center; gap: 28px; margin: 0; padding: 8px 28px 8px 0; list-style: none; }
-.sk-run li { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: .85rem; font-weight: 500; }
-.sk-run img { width: 20px; height: 20px; object-fit: contain; }
-@keyframes sk-travel { to { transform: translateX(-50%); } }
-html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
 
 .v2-section-title { margin: 0; font-family: inherit; font-size: clamp(min(2.25rem, calc(11.5 * var(--pw))), calc(10 * var(--pw)), 3rem); font-weight: 750; text-transform: uppercase; letter-spacing: -.04em; line-height: .9; }
 .ws-cv { display: grid; gap: 20px; margin-bottom: 28px; }
@@ -38,9 +25,18 @@ html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
 .ws-cv-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .ws-creds { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; font-size: .9375rem; }
 .ws-creds span { display: inline-flex; gap: 8px; align-items: center; }
+.ws-creds span:has(.ws-years) { display: inline; }
+.ws-years { font-weight: inherit; white-space: nowrap; }
 .ws-creds img { height: 28px; width: auto; }
 .ws-experience { padding: clamp(40px, 8svh, 80px) clamp(16px, calc(4 * var(--pw)), 40px); display: grid; gap: 28px; border-top: 1px solid var(--line); scroll-margin-top: var(--nav-offset); }
 .ws-experience .ws-creds { flex-direction: column; align-items: flex-start; }
+/* The tools stand still under the jobs, in a quiet row of their own. */
+.ws-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr)); gap: 12px 16px; margin: 0; padding: 0; list-style: none; font-size: .9375rem; }
+.ws-tools li { display: flex; align-items: center; gap: 8px; }
+.ws-tools img { flex: none; width: 20px; height: 20px; object-fit: contain; }
+/* Wide enough for seven or eight in a row, so the second row never ends up with a single one. */
+@media (min-width: 460px) { .ws-tools { display: flex; flex-wrap: wrap; gap: 14px 28px; max-width: 63em; } }
+html:not([data-theme='carbon']) .ws-mono { filter: invert(1); }
 @media (min-width: 900px) {
   .ws-experience { grid-template-columns: var(--stage-w, minmax(0, 2fr)) minmax(0, 1fr); column-gap: 24px; }
   .ws-experience > .v2-section-title { grid-column: 1 / -1; grid-row: 1; }
@@ -48,6 +44,7 @@ html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
   .ws-jobs { grid-column: 1; grid-row: 2 / 4; }
   .ws-creds { grid-column: 2; grid-row: 2; }
   .ws-cv-links { grid-column: 2; grid-row: 3; }
+  .ws-tools { grid-column: 1 / -1; margin-top: 12px; }
 }
 
 .v2-finale { position: relative; margin: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); min-height: 90svh; overflow: hidden; display: grid; grid-template: 1fr auto / minmax(0, 1fr); background: url('/os/wallpaper/hills.svg') center / cover; }
@@ -98,10 +95,6 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .fin-desktop { gap: 16px; padding: 20px clamp(16px, calc(4 * var(--pw)), 40px) 24px; }
 }
 
-@media (max-width: 639px) and (prefers-reduced-motion: no-preference), (max-width: 899px) and (min-height: 500.02px) and (prefers-reduced-motion: no-preference) {
-  :root { --nav-offset: 92px; }
-  .v2-nav .sk-wrap { position: absolute; top: 56px; left: 0; width: 100%; height: 36px; padding-inline: 16px; background: var(--snow); border-bottom: 1px solid var(--line); }
-}
 /* 700px at the default text size, sooner when the reader's own text is larger */
 @media (max-width: 43.75em) {
   .ws-jobs li { grid-template-columns: 11ch minmax(0, 1fr); gap: 0 16px; }
@@ -118,18 +111,6 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
 @container (max-width: 12.5em) {
   .ws-jobs li { grid-template-columns: minmax(0, 1fr); }
   .ws-jobs li > :is(strong, span:last-child) { grid-column: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .v2-nav .sk-wrap { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  .sk { -webkit-mask-image: none; mask-image: none; }
-  .sk-track { width: 100%; animation: none !important; }
-  .sk-run { flex-wrap: wrap; gap: 16px 28px; padding-right: 0; }
-  .sk-run[aria-hidden] { display: none; }
-}
-
-/* The gap includes both flex gutters; positionStrip measures its actual edges. */
-@media (min-width: 900px), (min-width: 640px) and (max-height: 500px) {
-  .v2-nav .sk-wrap:not(.v2-sr) { position: absolute; }
 }
 @media (max-width: 359px) {
   .fin-icons { gap: 4px; }
@@ -178,6 +159,9 @@ html.v2-sweep .ws-link[data-project='arsmedica']:is(:hover, :focus-visible) { ba
   .v2-landing { justify-content: flex-start; margin-bottom: 9mm; }
   .v2-intro { opacity: 1 !important; transform: none !important; font-size: 14pt; }
   .about { break-before: page; }
+  .about-list, .about-list > * { display: block !important; }
+  .about-entry { break-inside: avoid; }
+  .about-title { margin-bottom: 5mm; }
   .v2-name { order: -1; }
   .ws-cv { box-shadow: none; clip-path: none; }
   .about-inner, .ws-experience { padding: 0 0 8mm !important; }

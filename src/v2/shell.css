@@ -62,7 +62,7 @@ html[data-theme='carbon'] { --snow: #151414; --ink: #FFFBF5; --secondary: #CFC6C
 html { scroll-behavior: auto; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; padding: 0 var(--sr) 0 var(--sl); overflow-x: clip; background: var(--snow); color: var(--ink); font: 17px/1.5 var(--face); }
 /* Safari can enlarge the text alone. These already fill the width of the screen, so only what is read grows. */
-:is(.v2-name, .v2-nav, .v2-section-title, .cs-title, .wk-name, .wk-label h2, .mc-clients strong, .mc-pic--grid .mc-cap, .wk-frame, .fin-title, .fin-taskbar, .tr) { -webkit-text-zoom: reset; }
+:is(.v2-name, .v2-nav, .v2-section-title, .cs-title, .wk-name, .wk-label h2, .mc-pic--grid .mc-cap, .wk-frame, .fin-title, .fin-taskbar, .tr) { -webkit-text-zoom: reset; }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }

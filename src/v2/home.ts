@@ -1,4 +1,4 @@
-import { positionStrip } from './shell';
+import './shell';
 
 // The page scrolls by itself, no library in between: it moves exactly as far as the fingers do.
 // This file only docks the big name into the menu, runs the links that jump, and keeps the reader's place.
@@ -82,7 +82,6 @@ function measure() {
   dock.runner = { x: seat.left, y: seat.bottom - height, scale: sprite.height > 0 ? height / sprite.height : 1 };
   runner.style.height = `${sprite.height}px`;
   tie();
-  positionStrip();
   state = '';
 }
 
@@ -128,7 +127,7 @@ function place(target: HTMLElement): number {
   return Math.max(0, target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0));
 }
 
-const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-at, #experience, #about, #dominikos')];
+const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-site, .wk-ma, #experience, #about, #dominikos')];
 let starts: number[] = [];
 const measureStops = () => {
   starts = [...stops.map(place), Math.max(1, root.scrollHeight)];
@@ -239,17 +238,11 @@ addEventListener('hashchange', () => {
   } else if (y !== undefined && Math.abs(scrollY - place(target)) < 2) jumpTo(y);
 });
 
-// With the Tab key: whatever another project covers comes to the front, and nothing stays hidden behind the menu.
+// With the Tab key: nothing stays hidden behind the menu.
 document.addEventListener('keyup', (event) => {
   if (event.key !== 'Tab') return;
   const control = document.activeElement?.closest<HTMLElement>('main :is(a, button, input, textarea, summary)');
   if (!control) return;
-  const part = control.closest<HTMLElement>('.wk-open, .wk-bar');
-  if (part && getComputedStyle(part).position === 'sticky') {
-    const { left, top, width: w, height: h } = control.getBoundingClientRect();
-    if (!control.contains(document.elementFromPoint(left + w / 2, top + h / 2))) go(document.getElementById(part.dataset.at ?? 'work')!, false);
-    return;
-  }
   const { top, height: h } = control.getBoundingClientRect();
   const clear = nav.offsetHeight + 12;
   if (top < clear - 1 && h < innerHeight - clear) scrollBy({ top: top - clear, behavior: 'instant' });
@@ -308,16 +301,6 @@ if (film) {
     trailer = (await import('./trailer')).createTrailer(film);
     sync();
   }, { rootMargin: '1200px 0px' }).observe(film);
-}
-
-// The button on the Marketing Automation strip opens the same page as the big one in the section below it.
-// It steps aside while that one is on the screen, so there is only one of them at a time.
-const stripLink = document.querySelector<HTMLElement>('.wk-bar--ma .wk-go');
-const sheetLink = document.querySelector<HTMLElement>('.wk-open--ma .wk-cta');
-if (stripLink && sheetLink) {
-  new IntersectionObserver((entries) => {
-    stripLink.classList.toggle('is-twin', entries[entries.length - 1].intersectionRatio >= .75);
-  }, { rootMargin: '-12% 0px 0px', threshold: .75 }).observe(sheetLink);
 }
 
 // ---------------------------------------------------------------- start

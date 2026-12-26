@@ -53,8 +53,7 @@ html .wk-case:is(:hover, :focus-visible) { background: transparent; color: var(-
   .wk-bar--ma { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-right: var(--er); }
   .wk-bar--ma .wk-to { padding-right: 0; }
   .wk-bar--ma .wk-name { margin-left: 5.5rem; }
-  .wk-bar--ma .wk-go { display: inline-flex; flex-shrink: 0; min-height: 40px; padding: 6px 18px; white-space: nowrap; transition: background-color .2s, color .2s, opacity .2s, visibility .2s; }
-  .wk-bar--ma .wk-go.is-twin:not(:focus-visible) { opacity: 0; visibility: hidden; }
+  .wk-bar--ma .wk-go { display: inline-flex; flex-shrink: 0; min-height: 40px; padding: 6px 18px; white-space: nowrap; }
   /* With enlarged text there is no room for it beside the name. The same button stands right below. */
   .wk-bar--ma { container-type: inline-size; }
   @container (max-width: 62.4em) { .wk-bar--ma .wk-go { display: none; } }

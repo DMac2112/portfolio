@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import Lenis from 'lenis';
 import { createTrailer } from './trailer';
-import { positionStrip, sizeCanvas } from './shell';
+import { sizeCanvas } from './shell';
 
 type Slide = {
   id: string; year: string; title: string; role: string; summary: string; stack: string;
@@ -260,7 +260,6 @@ function measureWork() {
 function measureAll() {
   measureDock();
   measureWork();
-  positionStrip();
 }
 
 /** The jump in progress. Its target is a function, because the target moves when the window changes size on the way. */

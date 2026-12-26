@@ -104,7 +104,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Audiences in SQL</h3>
             <p>I set up scheduled segmentation and campaign logic in SQL, in Automation Studio. The queries decide who enters a journey and when.</p>
-            <p>Each query reads the customer tables, keeps the people the campaign is meant for and writes them to the list a journey starts from. It runs on a schedule, so that list is up to date every time.</p>
+            <p>Each query reads the customer tables, keeps the people the campaign is meant for and writes them to the audience a journey starts from. It runs on a schedule, so the audience is up to date every time.</p>
           </section>
         </div>
         <div class="mc-pic mc-pic--grid mc-pic--picked">
@@ -133,7 +133,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Journeys</h3>
             <p>Those queries feed more than 200 automated customer journeys in Journey Builder.</p>
-            <p>A journey takes over from there: which message someone gets first, how long it waits, and which path comes next. Some start from a scheduled list, others from something the customer does.</p>
+            <p>A journey takes over from there: which message someone gets first, how long it waits, and which path comes next. Some start from a scheduled audience, others from something the customer does.</p>
           </section>
         </div>
         <div class="mc-pic">
@@ -148,7 +148,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
         <div class="mc-text">
           <section class="cs-section">
             <h3>Emails and SMS</h3>
-            <p>For one marketing transformation I worked on about 300 email and SMS messages in Email Studio, using HTML, CSS, JavaScript and AMPscript.</p>
+            <p>For one marketing transformation I worked on about 300 email and SMS messages, building the emails in Email Studio with HTML, CSS, JavaScript and AMPscript.</p>
             <p>AMPscript is what makes one message different for each person. It looks up their details as the message goes out and fills in the right words.</p>
           </section>
         </div>
@@ -319,13 +319,12 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
 
     <div class="mc-more">
       <section class="cs-section mc-fact mc-industries">
-        <h2>Clients and their industries</h2>
-        <p>I don't name clients in public. These are the industries they work in.</p>
+        <h2>Clients</h2>
         <ul class="mc-clients">
-          <li><strong>Automotive</strong> <span>Polish clients</span></li>
-          <li><strong>Insurance and banking</strong> <span>A European client</span></li>
-          <li><strong>Luxury</strong> <span>A European brand</span></li>
-          <li><strong>Banking</strong> <span>A European client</span></li>
+          <li>Polish automotive clients</li>
+          <li>European insurance and banking client</li>
+          <li>European luxury brand</li>
+          <li>European banking client</li>
         </ul>
       </section>
       <section class="cs-section mc-fact mc-teams">

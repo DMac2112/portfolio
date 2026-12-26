@@ -1,5 +1,4 @@
 ---
-import SkillStrip from './SkillStrip.astro';
 import PixelSprite from './PixelSprite.astro';
 
 interface Props {
@@ -12,9 +11,7 @@ const { back, backLabel = 'Back to work' } = Astro.props;
 ---
 <nav class:list={['v2-nav', back && 'is-solid']} aria-label="Main navigation">
   <a class="v2-brand" translate="no" href={back ? '/' : '#top'} aria-label={back ? 'Dominik Machowiak' : 'Dominik Machowiak, back to top'}><span>DOMINIK</span> <span>MACHOWIAK</span></a>
-  {back
-    ? <a class="v2-back" href={back} data-back><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M17 10H4M9.5 4L3.5 10L9.5 16" /></svg>{backLabel}</a>
-    : <SkillStrip />}
+  {back && <a class="v2-back" href={back} data-back><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M17 10H4M9.5 4L3.5 10L9.5 16" /></svg>{backLabel}</a>}
   <div class="v2-nav-links">
     <span class="v2-coder" aria-hidden="true"><PixelSprite sprite="sit" size="36px" /></span>
     {!back && <a href="#work">Work</a>}

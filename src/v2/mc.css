@@ -166,25 +166,15 @@
 
 .mc-clients {
   list-style: none;
-  margin: 24px 0 0;
+  display: grid;
+  gap: .55em;
+  margin: 16px 0 0;
   padding: 0;
-}
-
-.mc-clients li {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 0 14px;
-  border-top: 1px solid var(--line);
-}
-.mc-clients strong {
-  font-size: min(var(--name-size, clamp(2rem, calc(10 * var(--pw)), 4.5rem)), calc(13 * var(--pw)));
-  font-weight: 750;
-  line-height: 1;
-  letter-spacing: -.04em;
+  font-size: clamp(1.5rem, calc(2.4 * var(--pw)), 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -.015em;
   text-wrap: balance;
 }
-.mc-clients span { color: var(--secondary); font-size: 1rem; }
 
 .mc-cert {
   display: flex;
@@ -267,28 +257,14 @@
   }
 
   .mc-fact { margin: 0; }
-  .mc-industries, .mc-teams { grid-column: 1 / -1; }
-  .mc-clients li, .mc-teams {
-    display: grid;
-    grid-template-columns: var(--stage-w) minmax(0, 1fr);
-    gap: 0;
-  }
-  .mc-clients li {
-    align-items: baseline;
-    padding-block: 8px;
-  }
-  .mc-clients strong { line-height: .9; }
-  .mc-clients span, .mc-teams p, .mc-fact:last-child { padding-left: var(--gap); }
-  .mc-teams { padding-block: clamp(44px, 8svh, 88px); }
-  .mc-teams .cs-acts { grid-column: 2; padding-left: var(--gap); }
-  .mc-cert { padding-right: var(--gap); }
+  .mc-teams, .mc-fact:last-child { padding-left: var(--gap); }
+  .mc-clients, .mc-cert { padding-right: var(--gap); }
 }
 
 @media (min-width: 1800px) {
   .mc .cs-section h3 { font-size: 2rem; margin-bottom: 14px; }
   .mc .mc-question { font-size: 3rem; }
   .mc-cap, .mc-tools { font-size: 1.25rem; }
-  .mc-clients span { font-size: 1.25rem; }
 }
 
 /* The one movement on the page: everyone is there, then the query leaves only the picked ones lit. */

@@ -7,7 +7,7 @@
     "kind": "Cleaning company in Belfast",
     "role": "Front-end web developer",
     "summary": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
-    "more": "Rebuilt from scratch in December 2026.",
+    "made": "Rebuilt from scratch for whir.pl in December 2026",
     "stack": "Astro, CSS, JavaScript",
     "accent": "#0B7F3F",
     "quote": {
@@ -28,6 +28,7 @@
     "kind": "Property management company in Belfast",
     "role": "Web developer",
     "summary": "Designed and built the site a property management company uses to advertise its homes and services.",
+    "made": "Built in 2024, refreshed for whir.pl in 2026",
     "stack": "HTML, CSS, JavaScript",
     "accent": "#7A1B4E",
     "quote": {
@@ -48,6 +49,7 @@
     "kind": "Primary-care clinic in Kalisz, Poland",
     "role": "Web developer",
     "summary": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
+    "made": "Built for whir.pl in 2026",
     "stack": "React, TanStack Start, TinaCMS",
     "accent": "#9C2B23",
     "quote": null,

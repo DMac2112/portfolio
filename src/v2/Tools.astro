@@ -1,0 +1,15 @@
+---
+// The tools, standing still. Icons: simple-icons (CC0), devicon (MIT), lucide (ISC), lobehub icons (MIT).
+// Certifications have their own row above.
+import skills from '../data/skills.json';
+const icons = import.meta.glob('/src/assets/content/skill-*', { eager: true, import: 'default' });
+const src = (name: string) => (icons[`/src/assets/content/${name}`] as { src: string } | undefined)?.src;
+const certs = ['Marketing Cloud Email Specialist', 'Trailhead Mountaineer'];
+// Light-filled marks that need inverting on the light theme.
+const mono = ['skill-cursor.svg', 'skill-github-copilot.svg', 'skill-ai-chats.svg', 'skill-sql.svg', 'skill-code.svg', 'skill-ssjs.svg'];
+---
+<ul class="ws-tools" translate="no" aria-label="Skills and tools">
+  {skills.filter((skill) => !certs.includes(skill.name)).map((skill) => (
+    <li><img class:list={{ 'ws-mono': mono.includes(skill.image) }} src={src(skill.image)} alt="" width="28" height="28" loading="lazy" decoding="async" />{skill.name}</li>
+  ))}
+</ul>

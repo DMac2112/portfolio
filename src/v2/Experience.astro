@@ -1,5 +1,6 @@
 ---
 import jobs from '../data/v2-experience.json';
+import Tools from './Tools.astro';
 
 const badges = import.meta.glob('/src/assets/content/skill-*.png', { eager: true, import: 'default' });
 const badgeSrc = (name: string) => (badges[`/src/assets/content/${name}`] as { src: string } | undefined)?.src;
@@ -16,8 +17,9 @@ const badgeSrc = (name: string) => (badges[`/src/assets/content/${name}`] as { s
     </div>
   </div>
   <div class="ws-creds">
-    <span>BSc Computing and IT, The Open University, 2018–2021</span>
+    <span>BSc Computing and IT, The Open University, <b class="ws-years">2018–2021</b></span>
     <span><img src={badgeSrc('skill-mc-email-specialist-64.png')} alt="" width="65" height="64" loading="lazy" decoding="async" />Salesforce Marketing Cloud Email Specialist</span>
     <span><img src={badgeSrc('skill-trailhead-mountaineer.png')} alt="" width="177" height="163" loading="lazy" decoding="async" />Trailhead Mountaineer</span>
   </div>
+  <Tools />
 </section>
