@@ -59,7 +59,7 @@ html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
 .fin-icons a:hover, .fin-icons button:hover, .fin-icons a:focus-visible, .fin-icons button:focus-visible { background: #316AC580; outline: 1px dotted #fff; }
 .fin-win { align-self: center; justify-self: center; width: 100%; max-width: 1080px; overflow: hidden; border: 3px solid #0831D9; border-radius: 8px 8px 0 0; background: white; color: var(--os-ink); box-shadow: 0 10px 30px #0E1A4466; }
 .fin-titlebar { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 3px 0 7px; background: linear-gradient(#0A5CE0, #0B47C9); color: white; }
-.fin-title { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; }
+.fin-title { display: inline-flex; align-items: center; gap: 6px; font-size: min(.85rem, calc(5.2 * var(--pw))); font-weight: 700; }
 .fin-title img { width: 16px; height: 16px; }
 .fin-controls { display: flex; gap: 2px; }
 .fin-controls i { position: relative; display: block; width: 21px; height: 21px; border: 1px solid white; border-radius: 3px; background: #2B6EF0; }
@@ -101,7 +101,8 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   :root { --nav-offset: 92px; }
   .v2-nav .sk-wrap { position: absolute; top: 56px; left: 0; width: 100%; height: 36px; padding-inline: 16px; background: var(--snow); border-bottom: 1px solid var(--line); }
 }
-@media (max-width: 700px) {
+/* 700px at the default text size, sooner when the reader's own text is larger */
+@media (max-width: 43.75em) {
   .ws-jobs li { grid-template-columns: 11ch minmax(0, 1fr); gap: 0 16px; }
   .ws-cv { position: relative; padding-top: 16px; background: var(--snow); box-shadow: 0 0 0 100vmax var(--snow); clip-path: inset(0 -100vmax); }
   .ws-jobs li > span:last-child { grid-column: 2; }

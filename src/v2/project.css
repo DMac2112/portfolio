@@ -42,7 +42,8 @@ html .wk-case:is(:hover, :focus-visible) { background: transparent; color: var(-
 
 @media (min-width: 1000px) {
   main {
-    --name-size: clamp(2rem, min(calc(4 * var(--pw)), 6.4svh), 5.5rem);
+    /* The width in the first value keeps the longest name on the screen when the reader's own text is large. */
+    --name-size: clamp(min(2rem, calc(6.2 * var(--pw))), min(calc(4 * var(--pw)), 6.4svh), 5.5rem);
     --name-h: calc(var(--name-size) * .9 + 17px);
   }
   .wk-bar { height: var(--name-h); }
@@ -58,7 +59,7 @@ html .wk-case:is(:hover, :focus-visible) { background: transparent; color: var(-
   @container (max-width: 62.4em) { .wk-bar--ma .wk-go { display: none; } }
 }
 @media (min-width: 1000px) and (max-aspect-ratio: 5/6) {
-  main { --name-size: clamp(3rem, min(calc(5 * var(--pw)), 5svh), 8.5rem); }
+  main { --name-size: clamp(min(3rem, calc(6.2 * var(--pw))), min(calc(5 * var(--pw)), 5svh), 8.5rem); }
 }
 @media (min-width: 1921px) and (min-height: 1000px) {
   .wk-frame .wk-chrome { font-size: .875rem; }
