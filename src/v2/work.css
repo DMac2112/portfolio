@@ -49,7 +49,7 @@
 .wk-journey { padding: 0 var(--er) 56px var(--el); }
 .j { display: block; width: 100%; max-width: 420px; height: auto; margin-inline: auto; overflow: visible; fill: none; stroke: var(--sheet-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .j--wide { display: none; }
-.j text { fill: var(--sheet-ink); stroke: none; font: 550 20px 'Host Grotesk Variable', system-ui, sans-serif; }
+.j text { fill: var(--sheet-ink); stroke: none; font: 550 20px var(--face); }
 .j .j-code { font-size: 32px; font-weight: 650; }
 .j-on { fill: #FFFFFF; stroke: none; }
 .j-dots circle, .j-face { fill: var(--sheet-ink); stroke: none; }

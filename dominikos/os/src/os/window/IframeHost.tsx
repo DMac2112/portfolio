@@ -9,6 +9,7 @@
 //  · teardown: src is pointed at about:blank on unmount so timers/audio die immediately (§4.3).
 import { useEffect, useRef, useState } from 'react';
 import { useOSStore } from '../store/osStore';
+import { useSystem } from '../context/SystemContext';
 import { usePageVisible } from '../hooks/usePageVisible';
 import type { AppManifest } from '../types';
 
@@ -70,6 +71,7 @@ export function IframeHost({ manifest, windowId, focused }: IframeHostProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const bridgeReady = useRef(false);
   const tabVisible = usePageVisible();
+  const { muted } = useSystem().prefs;
   const minimized = useOSStore((s) => s.windows[windowId]?.state === 'minimized');
   const isGame = manifest.category === 'games';
   const external = !!manifest.external;
@@ -77,20 +79,25 @@ export function IframeHost({ manifest, windowId, focused }: IframeHostProps) {
   const shouldRun = focused && tabVisible && !minimized;
 
   // pause/resume the embedded game — exactly one game consumes CPU, only while
-  // focused + visible + foreground (§8.2). External frames have no bridge.
+  // focused + visible + foreground (§8.2) — and pass on the OS's sound setting. External
+  // frames have no bridge.
   useEffect(() => {
     if (!isGame || external) return;
-    const post = (type: 'pause' | 'resume') =>
-      frameRef.current?.contentWindow?.postMessage({ ch: BRIDGE_CH, type }, window.location.origin);
+    const post = (msg: { type: 'pause' | 'resume' } | { type: 'mute'; value: boolean }) =>
+      frameRef.current?.contentWindow?.postMessage({ ch: BRIDGE_CH, ...msg }, window.location.origin);
+    const sync = () => {
+      post({ type: 'mute', value: muted });
+      post({ type: shouldRun ? 'resume' : 'pause' });
+    };
 
-    if (bridgeReady.current) post(shouldRun ? 'resume' : 'pause');
+    if (bridgeReady.current) sync();
 
     const onMessage = (e: MessageEvent) => {
       const m = e.data as { ch?: string; type?: string } | null;
       if (!m || m.ch !== BRIDGE_CH || e.source !== frameRef.current?.contentWindow) return;
       if (m.type === 'ready') {
         bridgeReady.current = true;
-        post(shouldRun ? 'resume' : 'pause'); // game may finish loading while unfocused
+        sync(); // game may finish loading while unfocused
       }
       if (import.meta.env.DEV && (m.type === 'paused' || m.type === 'resumed' || m.type === 'ready')) {
         console.debug(`[os-bridge] ${manifest.id} → ${m.type}`);
@@ -98,7 +105,7 @@ export function IframeHost({ manifest, windowId, focused }: IframeHostProps) {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [shouldRun, isGame, external, manifest.id]);
+  }, [shouldRun, muted, isGame, external, manifest.id]);
 
   // src is owned by THIS effect (not JSX): mount loads the app, unmount points at about:blank
   // so timers/audio die immediately (§4.3). Pairing load+teardown in one effect keeps it

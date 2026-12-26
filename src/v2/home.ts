@@ -309,6 +309,16 @@ if (film) {
   }, { rootMargin: '1200px 0px' }).observe(film);
 }
 
+// The button on the Marketing Automation strip opens the same page as the big one in the section below it.
+// It steps aside while that one is on the screen, so there is only one of them at a time.
+const stripLink = document.querySelector<HTMLElement>('.wk-bar--ma .wk-go');
+const sheetLink = document.querySelector<HTMLElement>('.wk-open--ma .wk-cta');
+if (stripLink && sheetLink) {
+  new IntersectionObserver((entries) => {
+    stripLink.classList.toggle('is-twin', entries[entries.length - 1].isIntersecting);
+  }, { rootMargin: '-12% 0px 0px' }).observe(sheetLink);
+}
+
 // ---------------------------------------------------------------- start
 
 nav.style.transition = 'none';

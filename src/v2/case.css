@@ -24,6 +24,8 @@ html .cs-boot:is(:hover, :focus-visible) { background-color: #2A852A; color: #FF
 
 .cs-stage { display: grid; justify-items: center; min-width: 0; padding: 28px var(--er) 0 var(--el); background: var(--accent); }
 .cs-stage--sky { padding-bottom: 28px; background: linear-gradient(180deg, #2F71CD 0%, #5C9DE6 45%, #A8D4F5 78%, #D3ECFC 100%); }
+/* As wide as its column from the start, so the picture's place is kept while it loads. */
+.cs-sticky { width: 100%; }
 .cs-stage--sky .cs-shot { border-radius: 6px; }
 .cs-shot { display: block; width: 100%; height: auto; }
 .cs-frame { height: auto; }

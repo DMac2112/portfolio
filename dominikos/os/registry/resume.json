@@ -7,7 +7,7 @@
   "desktop": { "show": true, "order": 1, "label": "CV" },
   "startMenu": { "show": true, "group": "Documents" },
   "window": { "width": 680, "height": 760, "minWidth": 420, "singleton": true },
-  "src": "/os/assets/cv.pdf?v=2",
-  "download": { "href": "/os/assets/cv.pdf?v=2", "filename": "Dominik-Machowiak-CV.pdf" },
+  "src": "/os/assets/cv.pdf?v=3",
+  "download": { "href": "/os/assets/cv.pdf?v=3", "filename": "Dominik-Machowiak-CV.pdf" },
   "seo": { "heading": "Dominik Machowiak — Résumé", "body": "Marketing automation developer. Front-end developer: HTML, CSS, JavaScript, React, TypeScript. Web and automation developer for whir.pl, 2026 to now: https://whir.pl/" }
 }

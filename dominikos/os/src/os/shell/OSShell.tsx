@@ -52,7 +52,8 @@ function Shell({ entry, bootApp }: SessionInput) {
     if (!state.matches('desktop') || seeded.current) return;
     seeded.current = true;
     if (isFreeFloat()) rehydrateSession();
-    if (bootApp) useOSStore.getState().open(bootApp, { maximized: isTouchPrimary() });
+    // confirmed: the visitor picked the game on the chooser a moment ago, so don't ask again.
+    if (bootApp) useOSStore.getState().open(bootApp, { maximized: isTouchPrimary(), confirmed: true });
   }, [state, bootApp]);
 
   // Persist the desktop layout (§0.6) — debounced, desktop mode only.

@@ -119,7 +119,7 @@ export const content = {
       { html:
         `The headline number: as part of a marketing transformation, I worked on
          <strong>~300 email &amp; SMS messages in Email Studio</strong> using HTML, CSS, JavaScript and
-         <strong>AMPScript</strong>.` },
+         <strong>AMPscript</strong>.` },
     ],
   },
   projects: {

@@ -10,6 +10,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { AppManifest } from '../../types';
 import { ExternalFrame } from '../../window/IframeHost';
+import { useSystem } from '../../context/SystemContext';
 import { HOME } from './history';
 import FitStage from './FitStage';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
@@ -87,14 +88,16 @@ const BRIDGE_CH = 'os-bridge-v1';
 
 /** Frostbyte's iframe glue — not IframeHost (DM Explorer pages render arbitrary JSX, §2.6),
  *  but the same os-bridge-v1 pause contract IframeHost wires for native games (§8.2): post
- *  pause/resume on `focused` changes, first post gated on 'ready' from the frame, e.source
- *  validated, listener cleaned up on unmount. Same-origin game sandbox (mirrors IframeHost's
- *  trusted-game branch) — frostbyte/os-bridge.js already speaks this protocol, zero changes
+ *  pause/resume on `focused` changes and the OS's sound setting, first post gated on 'ready'
+ *  from the frame, e.source validated, listener cleaned up on unmount. Same-origin game
+ *  sandbox (mirrors IframeHost's trusted-game branch) — frostbyte/os-bridge.js already speaks
+ *  this protocol, zero changes
  *  needed on that side. The caller keys this by ctx.reloadToken so Refresh unmounts/remounts
  *  the whole frame (a fresh instance = a fresh bridgeReady ref, no manual reset needed). */
 function FrostbyteFrame({ focused }: { focused: boolean }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const bridgeReady = useRef(false);
+  const { muted } = useSystem().prefs;
 
   // While the game is full screen, Esc must reach it (to close its menus first) instead of the
   // browser dropping out of full screen at once. Keyboard Lock only works from the top-level page,
@@ -131,22 +134,26 @@ function FrostbyteFrame({ focused }: { focused: boolean }) {
   }, []);
 
   useEffect(() => {
-    const post = (type: 'pause' | 'resume') =>
-      frameRef.current?.contentWindow?.postMessage({ ch: BRIDGE_CH, type }, window.location.origin);
+    const post = (msg: { type: 'pause' | 'resume' } | { type: 'mute'; value: boolean }) =>
+      frameRef.current?.contentWindow?.postMessage({ ch: BRIDGE_CH, ...msg }, window.location.origin);
+    const sync = () => {
+      post({ type: 'mute', value: muted });
+      post({ type: focused ? 'resume' : 'pause' });
+    };
 
-    if (bridgeReady.current) post(focused ? 'resume' : 'pause');
+    if (bridgeReady.current) sync();
 
     const onMessage = (e: MessageEvent) => {
       const m = e.data as { ch?: string; type?: string } | null;
       if (!m || m.ch !== BRIDGE_CH || e.source !== frameRef.current?.contentWindow) return;
       if (m.type === 'ready') {
         bridgeReady.current = true;
-        post(focused ? 'resume' : 'pause'); // game may finish loading while inactive
+        sync(); // game may finish loading while inactive
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [focused]);
+  }, [focused, muted]);
 
   return (
     <div className="iframe-stage">
