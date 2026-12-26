@@ -7,7 +7,6 @@ main {
 }
 
 .wk-bar { margin: 0; border-top: 1px solid var(--line); background: var(--snow); font-size: 1rem; font-weight: 400; line-height: 1.5; }
-.wk-bar h2 { margin: 0; font: inherit; }
 .wk-to { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px var(--er) 14px var(--el); text-decoration: none; }
 .wk-bar a:focus-visible { outline-offset: -4px; }
 .wk-name { min-width: 0; font-size: clamp(min(2.25rem, calc(11.5 * var(--pw))), calc(8 * var(--pw)), 4.5rem); font-weight: 750; line-height: .9; letter-spacing: -.04em; text-transform: uppercase; }

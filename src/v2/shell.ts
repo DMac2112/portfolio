@@ -26,7 +26,6 @@ export function shuffle<T>(items: T[]): T[] {
 }
 
 const nav = document.querySelector<HTMLElement>('.v2-nav');
-const brand = nav?.querySelector<HTMLElement>('.v2-brand');
 const coder = nav?.querySelector<HTMLElement>('.v2-coder');
 
 /**

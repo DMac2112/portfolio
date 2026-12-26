@@ -115,6 +115,7 @@ function render() {
   name.classList.toggle('is-docking', next !== 'landing');
   runner.style.visibility = next === 'between' ? 'visible' : 'hidden';
   name.style.color = docked ? 'var(--ink)' : 'var(--white)';
+  name.style.zIndex = reduced.matches && !docked ? '40' : '60';
   coder.style.opacity = docked ? '1' : '0';
   nav.classList.toggle('is-solid', docked);
 }

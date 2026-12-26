@@ -55,7 +55,6 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
 <script is:inline>
   {
     const root = document.documentElement;
-    root.classList.add('v2-js');
     const id = decodeURIComponent(location.hash.slice(1));
     const topEl = document.getElementById('top');
     const handoff = (topEl ? topEl.offsetHeight : innerHeight) - 56;

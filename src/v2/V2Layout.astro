@@ -51,6 +51,12 @@ const {
       for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { v2Early.moved = true; }, { once: true, passive: true });
     </script>
     <title>{title}</title>
+    <noscript>
+      <style is:inline>
+        .v2-nav { background: var(--snow) !important; color: var(--ink); }
+        [data-contact-open] { display: none; }
+      </style>
+    </noscript>
   </head>
   <body>
     <slot />

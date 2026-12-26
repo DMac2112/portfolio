@@ -8,9 +8,10 @@ export function createTrailer(root: HTMLElement): { play(): void; pause(): void 
     gsap.set(q('.tr-scene'), { opacity: 0 });
     gsap.set(q('.tr-desktop'), { opacity: 1 });
     gsap.set(q('.tr-desktop-cursor'), { display: 'none' });
-    toggle.hidden = true;
     return { play() {}, pause() {} };
   }
+  // Hidden until there is a film to pause.
+  toggle.hidden = false;
 
   const boot = q('.tr-boot');
   const welcome = q('.tr-welcome');
