@@ -1,8 +1,6 @@
 ---
 import work from '../data/v2-work.json';
 import Journey from './Journey.astro';
-import './project.css';
-import './work.css';
 
 const sites = work.filter((entry) => entry.site);
 const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');

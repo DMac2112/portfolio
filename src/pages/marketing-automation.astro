@@ -6,12 +6,10 @@ import Nav from '../v2/Nav.astro';
 import MoreWork from '../v2/MoreWork.astro';
 import Footer from '../v2/Footer.astro';
 import ContactWindow from '../v2/ContactWindow.astro';
-import '../v2/project.css';
-import '../v2/case.css';
-import '../v2/mc.css';
+import '../v2/mc-page.css';
 
 const title = 'Marketing Automation Developer | Dominik Machowiak';
-const description = 'Dominik Machowiak builds marketing automation: audiences in SQL and Data Cloud, customer journeys, emails and SMS, custom screens and visual reports.';
+const description = 'Dominik Machowiak builds journeys, emails, SMS and custom tools in Salesforce Marketing Cloud for automotive, insurance, banking and luxury.';
 
 // The picked dots: about 3 in 10 of a 47 by 31 tile, big enough that no repeat shows. Seeded, so every build draws the same ones.
 let seed = 20240301;
@@ -63,12 +61,17 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
 
       <div class="mc-row mc-row--first">
         <div class="mc-text cs-head">
-          <p class="cs-lead">I'm Dominik Machowiak, a marketing automation developer. Since March 2024 I have built audiences, customer journeys, emails, SMS, custom screens and reports, mostly in Salesforce Marketing Cloud. I have worked with Polish automotive clients, a European luxury brand, and banking and insurance clients in Europe. I'm a certified Email Specialist and a native speaker of Polish and English.</p>
-          <ul class="cs-facts">
-            <li class="cs-fact-years">2024–now</li>
-            <li class="cs-fact-role">Marketing automation developer</li>
-            <li class="cs-fact-stack">Audiences, journeys, messages, reports</li>
-          </ul>
+          <p class="cs-lead">I'm Dominik Machowiak, a marketing automation developer. Since March 2024 I have built what campaigns run on: SQL audiences that feed more than 200 automated journeys, emails and SMS, and the custom parts Salesforce Marketing Cloud does not come with.</p>
+          <dl class="cs-facts">
+            <dt>Role</dt>
+            <dd>Marketing automation developer, 2024–now</dd>
+            <dt>Industries</dt>
+            <dd>Automotive, insurance, banking, luxury</dd>
+            <dt>Certificate</dt>
+            <dd>Salesforce Marketing Cloud Email Specialist</dd>
+            <dt>Languages</dt>
+            <dd>Polish and English, both native</dd>
+          </dl>
           <div class="cs-acts">
             <button type="button" class="v2-button cs-link wk-case" data-contact-open>Contact</button>
             <a class="v2-button cs-link" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>
@@ -92,7 +95,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
         </div>
       </div>
 
-      <div class="mc-row">
+      <div class="mc-row mc-row--group">
         <div class="mc-text">
           <section class="cs-section">
             <h2 class="mc-question">What does a marketing automation developer do?</h2>
@@ -101,6 +104,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Audiences in SQL</h3>
             <p>I set up scheduled segmentation and campaign logic in SQL, in Automation Studio. The queries decide who enters a journey and when.</p>
+            <p>Each query reads the customer tables, keeps the people the campaign is meant for and writes them to the list a journey starts from. It runs on a schedule, so that list is up to date every time.</p>
           </section>
         </div>
         <div class="mc-pic mc-pic--grid mc-pic--picked">
@@ -129,13 +133,14 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Journeys</h3>
             <p>Those queries feed more than 200 automated customer journeys in Journey Builder.</p>
+            <p>A journey takes over from there: which message someone gets first, how long it waits, and which path comes next. Some start from a scheduled list, others from something the customer does.</p>
           </section>
         </div>
         <div class="mc-pic">
-          <svg class="mc-draw mc-journeys" viewBox="0 0 480 360" role="img" aria-label="200 small branching paths, one for each journey">
+          <svg class="mc-draw mc-journeys" viewBox="0 0 480 360" role="img" aria-label="Branching paths representing more than 200 automated journeys">
             <path d={journeys} />
           </svg>
-          <p class="mc-cap">200 journeys, one mark each</p>
+          <p class="mc-cap">More than 200 journeys</p>
         </div>
       </div>
 
@@ -144,21 +149,27 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Emails and SMS</h3>
             <p>For one marketing transformation I worked on about 300 email and SMS messages in Email Studio, using HTML, CSS, JavaScript and AMPscript.</p>
+            <p>AMPscript is what makes one message different for each person. It looks up their details as the message goes out and fills in the right words.</p>
           </section>
         </div>
         <div class="mc-pic">
-          <svg class="mc-draw mc-messages" viewBox="0 0 480 300" role="img" aria-label="300 small envelopes, one for each message">
+          <svg class="mc-draw mc-messages" viewBox="0 0 480 300" role="img" aria-label="Envelopes representing about 300 emails and SMS messages">
             <path d={envelopes} />
           </svg>
-          <p class="mc-cap">300 messages, one mark each</p>
+          <p class="mc-cap">About 300 emails and SMS messages</p>
         </div>
       </div>
 
-      <div class="mc-row">
+      <div class="mc-row mc-row--group">
         <div class="mc-text">
+          <section class="cs-section">
+            <h2 class="mc-question">Custom development</h2>
+            <p>Some campaigns need something Marketing Cloud does not include. I build that part.</p>
+          </section>
           <section class="cs-section">
             <h3>Custom activities</h3>
             <p>One client had a use case the standard steps did not cover. I designed, developed, documented and deployed custom Journey Builder activities for it, using the REST and Bulk APIs, Express, Node.js, postmonger and Heroku.</p>
+            <p>For the marketing team it is one more step to drag into a journey. The work behind it runs in an app of its own.</p>
           </section>
         </div>
         <div class="mc-pic">
@@ -175,6 +186,44 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
         </div>
       </div>
 
+      <div class="mc-row">
+        <div class="mc-text">
+          <section class="cs-section">
+            <h3>A custom content centre</h3>
+            <p>One recent project was a custom content centre that keeps email, SMS and push in one place, alongside things Marketing Cloud does not offer out of the box, such as stories, web banners and redirections into apps. It saves and pushes to Data Cloud and Salesforce Core at the same time, so everything stays in sync.</p>
+          </section>
+        </div>
+        <div class="mc-pic">
+          <svg class="mc-draw mc-centre" viewBox="0 0 480 240" role="img" aria-label="Email, SMS, push, a story, a web banner and an app link saved to both Data Cloud and Salesforce Core">
+            <rect x="3" y="12" width="324" height="216" />
+            <path d="M327 66H403M327 174H403" />
+            {[66, 174].map((y) => (
+              <g transform={`translate(440 ${y})`}>
+                <path class="mc-paper" d="M-37-26V26a37 11 0 0 0 74 0V-26" />
+                <ellipse class="mc-paper" cy="-26" rx="37" ry="11" />
+                <path d="M-37 0a37 11 0 0 0 74 0" />
+              </g>
+            ))}
+            <rect class="mc-paper" x="24" y="44" width="68" height="46" />
+            <path d="M24 44l34 26 34-26M24 90l25-27M92 90 67 63" />
+            <path class="mc-paper" d="M131 42h68v46h-40l-17 13V88h-11Z" />
+            <path d="M145 58h40M145 72h26" />
+            <path class="mc-paper" d="M266 42v-6a6 6 0 0 1 12 0v6M264 87a8 8 0 0 0 16 0M243 86c8-8 9-14 9-25a20 20 0 0 1 40 0c0 11 1 17 9 25Z" />
+            <path d="M242 43l-5 10M302 43l5 10" />
+            <rect class="mc-paper" x="33" y="134" width="50" height="80" rx="5" />
+            <path d="M40 143h14m7 0h14" />
+            <path class="mc-solid" d="M51 163l20 13-20 13Z" />
+            <rect class="mc-paper" x="124" y="145" width="82" height="58" />
+            <path d="M124 157h82M134 151h7M134 193v-26h62v26ZM134 193l17-18 17 18M174 177h13M174 184h8" />
+            <rect class="mc-paper" x="257" y="134" width="46" height="80" rx="6" />
+            <path d="M273 143h14M275 205h10" />
+            <path class="mc-paper" d="M254 162h-12a12 12 0 0 0 0 24h12a12 12 0 0 0 0-24ZM270 162h12a12 12 0 0 1 0 24h-12a12 12 0 0 1 0-24Z" />
+            <path d="M248 174h28" />
+          </svg>
+          <p class="mc-cap">Six kinds of content in one place, saved to two systems</p>
+        </div>
+      </div>
+
       <div class="mc-row mc-row--short">
         <div class="mc-text">
           <section class="cs-section">
@@ -184,6 +233,7 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
           <section class="cs-section">
             <h3>Segments in Data Cloud</h3>
             <p>I create segments on large data sets in Data Cloud and export them to Marketing Cloud, for various types of journey campaigns and all content types.</p>
+            <p>Data Cloud brings customer records from several systems together, so one segment can draw on all of them.</p>
           </section>
         </div>
         <div class="mc-pic">
@@ -268,26 +318,23 @@ const bars = [30, 44, 38, 60, 76, 92].map((height, i) => `M${268 + i * 32} 194h2
     </article>
 
     <div class="mc-more">
-      <section class="cs-section mc-fact">
-        <h2>Clients I have worked with</h2>
+      <section class="cs-section mc-fact mc-industries">
+        <h2>Clients and their industries</h2>
+        <p>I don't name clients in public. These are the industries they work in.</p>
         <ul class="mc-clients">
-          <li>Polish automotive clients</li>
-          <li>A European insurance and banking client</li>
-          <li>A European luxury brand</li>
-          <li>A European banking client</li>
+          <li><strong>Automotive</strong> <span>Polish clients</span></li>
+          <li><strong>Insurance and banking</strong> <span>A European client</span></li>
+          <li><strong>Luxury</strong> <span>A European brand</span></li>
+          <li><strong>Banking</strong> <span>A European client</span></li>
         </ul>
       </section>
-      <section class="cs-section mc-fact">
-        <h2>A project I led</h2>
-        <p>I led a marketing automation project. I gave technical consultation, then developed and deployed the solutions.</p>
-      </section>
-      <section class="cs-section mc-fact">
-        <h2>A new start with Marketing Cloud</h2>
-        <p>I supported a client with the start-up and implementation of Marketing Cloud.</p>
-      </section>
-      <section class="cs-section mc-fact">
-        <h2>A custom content centre</h2>
-        <p>One recent project was a custom content centre that keeps email, SMS and push in one place, alongside things Marketing Cloud does not offer out of the box, such as stories, web banners and redirections into apps. It saves and pushes to Data Cloud and Salesforce Core at the same time, so everything stays in sync.</p>
+      <section class="cs-section mc-fact mc-teams">
+        <h2>Working with clients and teams</h2>
+        <p>I led a marketing automation project, from technical consultation to development and deployment. I also supported a client with the start-up and implementation of Marketing Cloud. I present to clients, team members and stakeholders, and I speak Polish and English as a native.</p>
+        <div class="cs-acts">
+          <button type="button" class="v2-button cs-link wk-case" data-contact-open>Contact</button>
+          <a class="v2-button cs-link" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>
+        </div>
       </section>
       <section class="cs-section mc-fact">
         <h2>Certificate</h2>

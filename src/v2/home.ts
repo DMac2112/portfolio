@@ -241,7 +241,7 @@ addEventListener('hashchange', () => {
 // With the Tab key: whatever another project covers comes to the front, and nothing stays hidden behind the menu.
 document.addEventListener('keyup', (event) => {
   if (event.key !== 'Tab') return;
-  const control = document.activeElement?.closest<HTMLElement>('main :is(a, button, input, textarea)');
+  const control = document.activeElement?.closest<HTMLElement>('main :is(a, button, input, textarea, summary)');
   if (!control) return;
   const part = control.closest<HTMLElement>('.wk-open, .wk-bar');
   if (part && getComputedStyle(part).position === 'sticky') {

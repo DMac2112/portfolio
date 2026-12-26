@@ -7,8 +7,7 @@ import Nav from '../../v2/Nav.astro';
 import MoreWork from '../../v2/MoreWork.astro';
 import Footer from '../../v2/Footer.astro';
 import ContactWindow from '../../v2/ContactWindow.astro';
-import '../../v2/project.css';
-import '../../v2/case.css';
+import '../../v2/case-page.css';
 
 export function getStaticPaths() {
   return studies.map((study) => ({
@@ -59,11 +58,12 @@ const domain = new URL(study.projectUrl).hostname.replace(/^www\./, '');
       <div class="cs-head">
         {work.kind && <p class="wk-kind">{work.kind}</p>}
         <p class="cs-lead">{study.lead}</p>
-        <ul class="cs-facts">
-          <li class="cs-fact-years">{study.facts[0]}</li>
-          <li class="cs-fact-role">{study.facts[1]}{work.site && <Fragment>, for <a href="https://whir.pl/">whir.pl</a></Fragment>}</li>
-          <li class="cs-fact-stack">{study.facts[2]}</li>
-        </ul>
+        <dl class="cs-facts">
+          {study.facts.map(({ when, what, whir }) => (
+            <Fragment><dt>{when}</dt><dd>{what}{whir && <Fragment>, for <a href="https://whir.pl/">whir.pl</a></Fragment>}</dd></Fragment>
+          ))}
+          <dt>Built with</dt><dd>{study.stack}</dd>
+        </dl>
         <div class="cs-acts">
           {isDesktopOs ? (
             <a class="v2-start cs-boot" href={work.link.href} data-boot>

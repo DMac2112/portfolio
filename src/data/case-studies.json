@@ -5,10 +5,17 @@
     "description": "How I designed and built the website for RubiCall, a cleaning company in Belfast, and rebuilt it from scratch in 2026.",
     "h1": "RubiCall",
     "facts": [
-      "2022–2023, rebuilt 2026",
-      "Front-end web developer",
-      "Astro, CSS, JavaScript"
+      {
+        "when": "2022–2023",
+        "what": "Front-end web developer"
+      },
+      {
+        "when": "2026",
+        "what": "Rebuilt from scratch",
+        "whir": true
+      }
     ],
+    "stack": "Astro, CSS, JavaScript",
     "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management. Rebuilt from scratch in December 2026.",
     "projectUrl": "https://www.rubicall.co.uk/",
     "language": "en-GB",
@@ -23,27 +30,19 @@
     "sections": [
       {
         "heading": "Getting called back",
-        "body": "At the top of the home page is a form with two fields, a name and a phone number, for people who want to be called back. The other pages have a Call me back button in the header. People who would rather call or write can use the phone number, WhatsApp, email or Facebook."
+        "body": "The home page opens with a two-field form, a name and a phone number, for people who want to be called back. The other pages have a Call me back button in the header."
       },
       {
         "heading": "Drawn, not photographed",
         "body": "There are no photos on the site. The home page opens with a drawing of Belfast: Cave Hill, the two yellow cranes and rows of terraced houses. The cleaning page has a house cut open, and a drawing for each room."
       },
       {
-        "heading": "Cleaning, room by room",
-        "body": "One page lists what a regular clean can include and what a deep clean adds, from the kitchen to offices and classrooms. Eleven common questions are answered on a page of their own."
-      },
-      {
-        "heading": "Where they work",
-        "body": "A map shows Belfast and 25 places around it. The same places are listed next to it."
-      },
-      {
-        "heading": "How it works",
-        "body": "The service is explained in four steps, from leaving a number to a clean home. Five Facebook reviews are copied in as text, each with its month and a link to the original post, so nothing loads from Facebook."
+        "heading": "What, where and how",
+        "body": "One page lists what a regular clean can include and what a deep clean adds. A map shows Belfast and 25 places around it, and eleven common questions are answered on a page of their own."
       },
       {
         "heading": "What changed in 2026",
-        "body": "The first version had five pages, one of them about property management. It had a five-field form on the contact page, a Google map, and reviews and icons that loaded from other companies. The new one has a two-field form on the home page, and its map, font and reviews come from the site itself."
+        "body": "The first version had five pages, a five-field form, and a map, reviews and icons that loaded from other companies. The new one has a two-field form, and its map, font and reviews come from the site itself."
       },
       {
         "heading": "Small and quick",
@@ -61,10 +60,17 @@
     "description": "How I designed and built the website for Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
     "h1": "Welcom-Inn",
     "facts": [
-      "2023–2024",
-      "Web developer",
-      "HTML, CSS, JavaScript"
+      {
+        "when": "2023–2024",
+        "what": "Web developer"
+      },
+      {
+        "when": "2026",
+        "what": "Refreshed",
+        "whir": true
+      }
     ],
+    "stack": "HTML, CSS, JavaScript",
     "lead": "Designed and built the site a property management company uses to advertise its homes and services.",
     "projectUrl": "https://welcom-inn.co.uk/",
     "language": "en-GB",
@@ -82,16 +88,8 @@
         "body": "Some people want their property managed. Others want somewhere to stay in Belfast. The home page gives each group its own button, and the menu repeats the same choice."
       },
       {
-        "heading": "For owners",
-        "body": "Owners have a page of their own: how it works in four steps, then the services, the cleaning standard and the pricing."
-      },
-      {
-        "heading": "For guests",
-        "body": "There are three places to stay. Each has photos and links to the sites where it can be booked: Booking.com, Hostelworld, Airbnb or VRBO. The hostel and the four-bedroom house have a page each, listing the beds in every room and what the place offers, with a button for asking about a stay."
-      },
-      {
-        "heading": "Questions and answers",
-        "body": "Fourteen questions are answered on a page of their own. Ten are for owners, about contracts, prices and payouts, and four are for guests, about booking and cancelling."
+        "heading": "For owners and guests",
+        "body": "Owners have a page on how it works, the services, the cleaning standard and the pricing. Guests see three places to stay, each with photos and links to the sites where it can be booked."
       },
       {
         "heading": "One contact window",
@@ -117,10 +115,13 @@
     "description": "How I designed and built the website for Arsmedica, a primary-care clinic in Kalisz, Poland, with opening hours on every page and prescriptions ordered online.",
     "h1": "Arsmedica",
     "facts": [
-      "2026",
-      "Web developer",
-      "React, TanStack Start, TinaCMS"
+      {
+        "when": "2026",
+        "what": "Web developer",
+        "whir": true
+      }
     ],
+    "stack": "React, TanStack Start, TinaCMS",
     "lead": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
     "projectUrl": "https://e-arsmedica.pl/",
     "language": "pl",
@@ -143,23 +144,15 @@
       },
       {
         "heading": "Prescriptions online",
-        "body": "Patients can order prescriptions in one form. For each medicine it asks for the name, the form, the strength, the pack size and the number of packs, and one order can hold up to 20 medicines. The calendar for the collection day only offers working days, not weekends or public holidays."
-      },
-      {
-        "heading": "Information for patients",
-        "body": "The price list, the laboratory, the 2026 vaccinations and patients' rights each have a page of their own and a place in the menu."
+        "body": "Patients can order prescriptions in one form, with the name, form, strength, pack size and number of packs for each medicine. The calendar for the collection day only offers working days, not weekends or public holidays."
       },
       {
         "heading": "Text that can change",
-        "body": "The text of the pages can be edited in TinaCMS, without touching the code. A notice can be switched on above every page, with a start and an end date if needed. Once a patient closes it, it stays closed until its text changes."
+        "body": "The text of the pages can be edited in TinaCMS, without touching the code."
       },
       {
         "heading": "How it is built",
-        "body": "I built it in React with TanStack Start. Every page is prepared in advance, so the text is there even without JavaScript. The clinic's address, phone number and opening hours are also written as structured data, which search engines can read."
-      },
-      {
-        "heading": "From the old site to the new one",
-        "body": "The site has thirteen pages, all in Polish. Addresses from the old site lead to the pages that replaced them."
+        "body": "I built it in React with TanStack Start. Every page is prepared in advance, so the text is there even without JavaScript. Addresses from the old site lead to the pages that replaced them."
       }
     ],
     "quote": null
@@ -170,10 +163,12 @@
     "description": "DominikOS is my portfolio as a Windows-style desktop in the browser, with apps, card games, a messenger and Frostbyte, a 2D game I built.",
     "h1": "DominikOS",
     "facts": [
-      "2026",
-      "Personal project",
-      "TypeScript, React, Canvas"
+      {
+        "when": "2026",
+        "what": "Personal project"
+      }
     ],
+    "stack": "TypeScript, React, Canvas",
     "lead": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
     "projectUrl": "https://dominikmachowiak.com/os/",
     "language": "en",
@@ -187,23 +182,15 @@
     "sections": [
       {
         "heading": "My portfolio, as files",
-        "body": "My CV, About me, experience and projects are icons and folders on the desktop, and the testimonials are in the Start menu. Each one opens in its own window."
-      },
-      {
-        "heading": "Before the desktop",
-        "body": "The start screen has three ways in: the full desktop, a game or just the CV. The full desktop boots and shows a login screen, like an old computer. It starts muted, and you can ask for less motion or larger text."
+        "body": "The start screen has three ways in: the full desktop, a game or just the CV. On the desktop, my CV, About me, experience and projects are icons and folders, and each one opens in its own window."
       },
       {
         "heading": "Windows and icons",
         "body": "Windows can be moved, resized, minimised and snapped to half the screen. Icons can be dragged to the Recycle Bin and put back."
       },
       {
-        "heading": "Apps",
-        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp. Skajp's contacts are invented, apart from me, and nobody ever picks up."
-      },
-      {
-        "heading": "Games",
-        "body": "The desktop has Minesweeper, Space Pinball, FreeCell, Kierki (Hearts), Pasjans (Solitaire) and Pasjans Pająk (Spider Solitaire). Sky Hopper, Bubble Shooter and Frostbyte, a 2D snow-town game, open in DM Explorer. Dev District, another 2D game, sits in the Recycle Bin."
+        "heading": "Apps and games",
+        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp, whose contacts are invented, apart from me. The games run from Minesweeper, Space Pinball and cards to Frostbyte, a 2D snow-town game."
       },
       {
         "heading": "On a phone",
@@ -211,7 +198,7 @@
       },
       {
         "heading": "How it is built",
-        "body": "I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Every desktop app is described in its own small JSON file, so adding one starts with adding a file. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library. The rules of the card games, Minesweeper and Space Pinball are kept apart from what you see, each with its own automated tests."
+        "body": "I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library. The rules of the card games, Minesweeper and Space Pinball are kept apart from what you see, each with its own automated tests."
       }
     ],
     "quote": null

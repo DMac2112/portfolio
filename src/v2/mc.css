@@ -22,6 +22,8 @@
 
 /* The intro keeps a project page's spacing. */
 .mc .cs-head { gap: 20px; padding-block: 26px 36px; }
+.mc-text .cs-section p + p { margin-top: 1em; }
+.mc-teams .cs-acts { margin-top: 24px; }
 
 .mc .mc-question {
   margin-bottom: 16px;
@@ -123,7 +125,7 @@
   stroke-width: 1.6;
 }
 
-.mc-step { stroke-width: 2.5; }
+.mc-step, .mc-centre { stroke-width: 2.5; }
 
 /* White paper with a thick edge: the part I made. */
 .mc-draw .mc-custom {
@@ -146,7 +148,6 @@
   font-weight: 650;
 }
 
-/* The six closing facts, under the drawings. */
 .mc-more {
   padding: clamp(24px, calc(4 * var(--pw)), 56px) 0;
 }
@@ -165,15 +166,25 @@
 
 .mc-clients {
   list-style: none;
-  margin: 0;
+  margin: 24px 0 0;
   padding: 0;
-  color: var(--ink);
-  font-size: clamp(1.25rem, 1.05rem + calc(.7 * var(--pw)), 1.75rem);
-  font-weight: 450;
-  line-height: 1.32;
 }
 
-.mc-clients li + li { margin-top: .3em; }
+.mc-clients li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.mc-clients strong {
+  font-size: min(var(--name-size, clamp(2rem, calc(10 * var(--pw)), 4.5rem)), 13vw);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.mc-clients span { color: var(--secondary); font-size: 1rem; }
 
 .mc-cert {
   display: flex;
@@ -219,10 +230,16 @@
 
   .mc .cs-head { gap: clamp(18px, calc(1.6 * var(--pw)), 28px); padding-block: 26px 36px; }
 
-  .mc-row + .mc-row .mc-text {
+  .mc-row + .mc-row:not(.mc-row--group) .mc-text {
     position: sticky;
     top: var(--nav-offset);
   }
+
+  .mc-row--group .mc-text {
+    align-self: stretch;
+    justify-content: space-between;
+  }
+  .mc-row--group:has(.mc-pic--picked) { min-height: 100svh; }
 
   .mc-pic {
     grid-area: 1 / 1;
@@ -243,35 +260,35 @@
   .mc-pic--all .mc-cap { width: round(up, var(--el) + 11.5em, 20px); height: 60px; }
   .mc-pic--picked .mc-cap { width: round(up, var(--el) + 14.5em, 20px); top: round(down, calc(100% - 50px), 20px); }
 
-  /* Split on the same line as the band's corner: clients, content centre and tools left, the other three right. */
   .mc-more {
     display: grid;
-    grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr);
-    margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr));
+    grid-template-columns: var(--stage-w) minmax(0, 1fr);
+    margin-inline: var(--edge);
   }
 
-  .mc-fact:nth-child(1), .mc-fact:nth-child(4), .mc-fact:nth-child(6) {
-    grid-column: 1;
-    margin-right: 0;
-    padding-right: clamp(24px, calc(2.4 * var(--pw)), 64px);
+  .mc-fact { margin: 0; }
+  .mc-industries, .mc-teams { grid-column: 1 / -1; }
+  .mc-clients li, .mc-teams {
+    display: grid;
+    grid-template-columns: var(--stage-w) minmax(0, 1fr);
+    gap: 0;
   }
-
-  .mc-fact:nth-child(2), .mc-fact:nth-child(3), .mc-fact:nth-child(5) {
-    grid-column: 2;
-    margin-left: 0;
-    padding-left: var(--gap);
+  .mc-clients li {
+    align-items: baseline;
+    padding-block: 8px;
   }
-
-  .mc-fact:nth-child(-n + 2) { grid-row: 1; }
-  .mc-fact:nth-child(3), .mc-fact:nth-child(4) { grid-row: 2; }
-  .mc-fact:nth-child(n + 5) { grid-row: 3; }
+  .mc-clients strong { line-height: .9; }
+  .mc-clients span, .mc-teams p, .mc-fact:last-child { padding-left: var(--gap); }
+  .mc-teams { padding-block: clamp(44px, 8svh, 88px); }
+  .mc-teams .cs-acts { grid-column: 2; padding-left: var(--gap); }
+  .mc-cert { padding-right: var(--gap); }
 }
 
 @media (min-width: 1800px) {
   .mc .cs-section h3 { font-size: 2rem; margin-bottom: 14px; }
   .mc .mc-question { font-size: 3rem; }
   .mc-cap, .mc-tools { font-size: 1.25rem; }
-  .mc-clients { font-size: 2.375rem; }
+  .mc-clients span { font-size: 1.25rem; }
 }
 
 /* The one movement on the page: everyone is there, then the query leaves only the picked ones lit. */
