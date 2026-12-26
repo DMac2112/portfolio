@@ -96,6 +96,7 @@ function render() {
 
   if (reduced.matches) {
     const { x, y: up, scale } = dock.name;
+    intro.style.opacity = ''; // left over when the visitor switches motion off further down the page
     name.style.transform = docked ? `translate3d(${x}px, ${up}px, 0) scale(${scale})` : `translate3d(0, ${-y}px, 0)`;
   } else if (!Timeline && (!docked || state !== 'docked')) {
     const { name: to, from, runner: end } = dock;
@@ -315,8 +316,8 @@ const stripLink = document.querySelector<HTMLElement>('.wk-bar--ma .wk-go');
 const sheetLink = document.querySelector<HTMLElement>('.wk-open--ma .wk-cta');
 if (stripLink && sheetLink) {
   new IntersectionObserver((entries) => {
-    stripLink.classList.toggle('is-twin', entries[entries.length - 1].isIntersecting);
-  }, { rootMargin: '-12% 0px 0px' }).observe(sheetLink);
+    stripLink.classList.toggle('is-twin', entries[entries.length - 1].intersectionRatio >= .75);
+  }, { rootMargin: '-12% 0px 0px', threshold: .75 }).observe(sheetLink);
 }
 
 // ---------------------------------------------------------------- start
