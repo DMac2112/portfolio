@@ -32,7 +32,7 @@ const jumpTo = (y: number, smooth = false) =>
 const slot = document.createElement('div');
 slot.className = 'v2-name-slot';
 name.before(slot);
-main.append(name);
+main.prepend(name);
 Object.assign(name.style, { position: 'fixed', margin: '0', zIndex: '60', pointerEvents: 'none', transformOrigin: 'top left' });
 brand.style.color = 'transparent';
 
@@ -217,6 +217,12 @@ document.addEventListener('click', (event) => {
     history.replaceState({ seen: true, y: scrollY }, '');
     history.pushState({ seen: true }, '', href);
   }
+  // The keyboard goes along, so the next Tab starts in that section and not back in the menu.
+  if (!target.hasAttribute('tabindex')) {
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  }
+  target.focus({ preventScroll: true });
   go(target);
 });
 // Back and Forward lead to a place the browser remembers, and it goes there by itself. Only a newly typed address needs help,
@@ -279,7 +285,7 @@ if (film) {
   let near = false;
   const toggle = film.querySelector<HTMLButtonElement>('.tr-toggle')!;
   const sync = () => {
-    if (wanted && !paused && !document.hidden) trailer?.play();
+    if (wanted && !paused && !document.hidden && !reduced.matches) trailer?.play();
     else trailer?.pause();
     toggle.textContent = paused ? 'Play preview' : 'Pause preview';
   };
@@ -288,6 +294,7 @@ if (film) {
     sync();
   });
   document.addEventListener('visibilitychange', sync);
+  reduced.addEventListener('change', sync);
   new IntersectionObserver(([entry]) => {
     wanted = entry.isIntersecting;
     sync();
@@ -310,7 +317,8 @@ measureStops();
 const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 if (location.hash && entry?.type !== 'reload' && entry?.type !== 'back_forward') {
   const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  if (target) go(target, false);
+  // On a slow connection the visitor may have scrolled on by now: leave them where they are.
+  if (target && !window.v2Early?.moved) go(target, false);
 }
 markSeen();
 root.classList.remove('v2-pre-docked');

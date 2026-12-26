@@ -1,3 +1,10 @@
+
+declare global {
+  interface Window {
+    /** Set by the small script in V2Layout.astro, before this one arrives. */
+    v2Early?: { contact?: boolean; moved?: boolean };
+  }
+}
 export const bootColors = ['#1740C9', '#9CC8F4', '#0E1A44', '#F2F5F9'];
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -159,29 +166,38 @@ if (dialog) {
       setTimeout(() => removeEventListener('resize', onResize), 600);
     }, { once: true });
   };
-  document.querySelectorAll<HTMLElement>('[data-contact-open]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (matchMedia('(pointer: coarse)').matches) keepSpot();
-      dialog.showModal();
-      if (!reducedMotion.matches) {
-        dialog.animate(
-          [
-            { transform: 'scale(.96)', opacity: 0 },
-            { transform: 'scale(1)', opacity: 1 },
-          ],
-          { duration: 160, easing: 'ease-out' }
-        );
-      }
-    });
-  });
+  const openContact = () => {
+    if (dialog.open) return;
+    if (matchMedia('(pointer: coarse)').matches) keepSpot();
+    dialog.showModal();
+    if (!reducedMotion.matches) {
+      dialog.animate(
+        [
+          { transform: 'scale(.96)', opacity: 0 },
+          { transform: 'scale(1)', opacity: 1 },
+        ],
+        { duration: 160, easing: 'ease-out' }
+      );
+    }
+  };
+  document.querySelectorAll<HTMLElement>('[data-contact-open]').forEach((button) => button.addEventListener('click', openContact));
+  // Pressed before this script had loaded.
+  if (window.v2Early?.contact) openContact();
   dialog.querySelector<HTMLButtonElement>('.cw-close')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
   dialog.querySelector<HTMLButtonElement>('.cw-copy')?.addEventListener('click', async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
-    await navigator.clipboard.writeText('contact@dominikmachowiak.com');
-    button.textContent = 'Copied';
+    try {
+      await navigator.clipboard.writeText('contact@dominikmachowiak.com');
+      button.textContent = 'Copied';
+    } catch {
+      // Not allowed here (some apps open links in a browser of their own): select the address instead.
+      const address = dialog.querySelector('.cw-address');
+      if (address) getSelection()?.selectAllChildren(address);
+      button.textContent = 'Selected, now copy it';
+    }
     setTimeout(() => { button.textContent = 'Copy email'; }, 2000);
   });
   dialog.querySelector<HTMLFormElement>('form')?.addEventListener('submit', async (event) => {
@@ -192,10 +208,12 @@ if (dialog) {
     const feedback = dialog.querySelector<HTMLElement>('.cw-feedback')!;
     const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
     feedback.textContent = 'Sending...';
+    const limit = AbortSignal.timeout?.(20000);
     submit.disabled = true;
     try {
       const response = await fetch('https://formsubmit.co/ajax/contact@dominikmachowiak.com', {
         method: 'POST',
+        signal: limit,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           name: fields.get('name'), email: fields.get('email'), message: fields.get('message'),
@@ -206,9 +224,13 @@ if (dialog) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || String(data.success) !== 'true') throw new Error(data.message ?? 'Send failed');
       feedback.textContent = "Sent. I'll reply within a couple of days.";
-      form.reset();
+      // Someone may have started the next message while this one was on its way.
+      const now = new FormData(form);
+      if (['name', 'email', 'message'].every((key) => now.get(key) === fields.get(key))) form.reset();
     } catch {
-      feedback.textContent = "That didn't send. Email me at contact@dominikmachowiak.com instead.";
+      feedback.textContent = limit?.aborted
+        ? "No answer from the mail service, so I can't tell if that sent. Email me at contact@dominikmachowiak.com to be sure."
+        : "That didn't send. Email me at contact@dominikmachowiak.com instead.";
     } finally {
       submit.disabled = false;
     }
@@ -262,7 +284,8 @@ if (workList) {
 
 /** Someone who came from the list gets the browser's own "back", which returns to the exact spot. Everyone else follows the link to the project in the list. */
 function cameFromWork() {
-  if (history.length < 2 || !document.referrer) return false;
+  // With a #section in the address, one step back may be this same page.
+  if (history.length < 2 || !document.referrer || location.hash) return false;
   const from = new URL(document.referrer);
   if (from.origin !== location.origin || from.pathname !== '/') return false;
   try { return sessionStorage.getItem('v2-work') === '1'; } catch { return false; }

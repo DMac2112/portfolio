@@ -45,9 +45,11 @@ const {
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <script is:inline>
-      const params = new URLSearchParams(location.search);
-      if (params.get('theme') === 'light') document.documentElement.removeAttribute('data-theme');
       if ('registerProperty' in CSS) document.documentElement.classList.add('v2-sweep');
+      // Before the page's own script arrives: a press on Contact is kept, and so is the fact that someone has scrolled.
+      window.v2Early = {};
+      addEventListener('click', (event) => { if (event.target.closest?.('[data-contact-open]')) v2Early.contact = true; });
+      for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { v2Early.moved = true; }, { once: true, passive: true });
     </script>
     <title>{title}</title>
   </head>

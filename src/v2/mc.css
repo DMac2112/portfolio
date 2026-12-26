@@ -102,8 +102,8 @@
   white-space: nowrap;
 }
 
-.mc-pic--all .mc-cap { width: round(up, var(--el) + 11.5em, 16px); height: 48px; }
-.mc-pic--picked .mc-cap { width: round(up, var(--el) + 14.5em, 16px); top: round(down, calc(100% - 40px), 16px); }
+.mc-pic--all .mc-cap { width: min(100%, round(up, var(--el) + 11.5em, 16px)); height: 48px; }
+.mc-pic--picked .mc-cap { width: min(100%, round(up, var(--el) + 14.5em, 16px)); top: round(down, calc(100% - 40px), 16px); }
 
 .mc-draw {
   display: block;

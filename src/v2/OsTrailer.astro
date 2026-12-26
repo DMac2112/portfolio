@@ -45,7 +45,8 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
 </div>
 
 <style>
-  .tr { position: absolute; inset: 0; overflow: hidden; container-type: size; font-family: inherit; background: #000; isolation: isolate; }
+  /* Over the link that covers the film, or the Pause button would sit under it. Everything but that button lets the click through. */
+  .tr { position: absolute; inset: 0; z-index: 5; overflow: hidden; container-type: size; font-family: inherit; background: #000; isolation: isolate; pointer-events: none; }
   .tr[hidden] { display: none; }
   /* iOS 15 and older have no container units, so the scenes would lose their sizes: show the still desktop instead. */
   @supports not (width: 1cqw) {
@@ -98,6 +99,7 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
   .tr-outro { display: grid; place-items: center; background: #1740C9; }
   .tr-outro strong { position: relative; z-index: 1; padding: 2cqh 3cqw; border: .5cqw solid #0E1A44; border-radius: 1cqw; background: #3AA53A; color: white; font-size: 4cqw; font-weight: 800; transform: rotate(-3deg); }
   .tr-outro-ring { position: absolute; width: 52cqw; height: 18cqh; border: 1cqw solid white; border-radius: 50%; opacity: 0; }
-  .tr-toggle { position: absolute; z-index: 5; right: 1cqw; bottom: 1cqh; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 4px; background: #ffffffe6; color: #0E1A44; font-family: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+  .tr-toggle { position: absolute; z-index: 5; right: 1cqw; bottom: 1cqh; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 4px; background: #ffffffe6; color: #0E1A44; font-family: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; pointer-events: auto; }
+  .tr-toggle::after { content: ''; position: absolute; inset: -12px -8px -8px -12px; }
   .tr-toggle[hidden] { display: none; }
 </style>

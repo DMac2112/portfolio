@@ -10,8 +10,8 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
 <div class="wk" id="work">
   <div class="wk-label">
     <h2>Websites for <a href="https://whir.pl/">whir.pl</a></h2>
-    <p>My own brand, for websites and automation.</p>
-    <button type="button" class="v2-button" data-contact-open>Message me about a website</button>
+    <p>Three client websites I designed and built.</p>
+    <button type="button" class="v2-button" data-contact-open>Message me</button>
   </div>
 
   <div class="wk-list">
@@ -79,6 +79,8 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
     const handoff = (topEl ? topEl.offsetHeight : innerHeight) - offset;
     if ((id && id !== 'top' && document.getElementById(id)) || ['experience', 'about', 'dominikos'].includes(id) || (handoff > 0 && scrollY >= handoff)) {
       root.classList.add('v2-pre-docked');
+      // The page's script takes this off. If it never arrives, the name must not stay hidden.
+      setTimeout(() => root.classList.remove('v2-pre-docked'), 6000);
     }
   }
 </script>

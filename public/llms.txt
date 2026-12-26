@@ -2,14 +2,14 @@
 
 > Marketing automation developer and web developer. Native Polish and English.
 
-Dominik Machowiak builds websites for whir.pl, his own brand: RubiCall, Welcom-Inn and Arsmedica (https://e-arsmedica.pl/). He works as a marketing automation developer: email campaigns, segmentation, automation, triggered communication and custom Journey Builder activities in Salesforce Marketing Cloud. DominikOS is his side project. He builds websites and browser apps with HTML, CSS, JavaScript, TypeScript and React.
+Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedica (https://e-arsmedica.pl/). He works as a marketing automation developer: email campaigns, segmentation, automation, triggered communication and custom Journey Builder activities in Salesforce Marketing Cloud. DominikOS is his side project. He builds websites and browser apps with HTML, CSS, JavaScript, TypeScript and React.
 
 - Certificate: Salesforce Marketing Cloud Email Specialist
 - Degree: BSc Computing and IT Software, The Open University, 2018-2021
 
 ## Websites for whir.pl
 
-- [whir.pl](https://whir.pl/): his own brand, websites and automation
+- [whir.pl](https://whir.pl/): websites and automation
 - [RubiCall website](https://dominikmachowiak.com/work/rubicall/): website for a cleaning company in Belfast, extended when they moved into Airbnb management
 - [Welcom-Inn website](https://dominikmachowiak.com/work/welcom-inn/): website for a property management company in Belfast, with one route for owners and one for guests
 - [Arsmedica website](https://dominikmachowiak.com/work/arsmedica/): website for a primary-care clinic in Kalisz, Poland, with opening hours on every page and a form for ordering prescriptions

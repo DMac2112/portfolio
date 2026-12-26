@@ -28,6 +28,8 @@ button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+/* A section a link jumped to: it only marks where the next Tab starts. */
+[tabindex='-1']:focus-visible { outline: 0; }
 [hidden] { display: none !important; }
 .v2-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .v2-nav { position: fixed; inset: 0 0 auto; height: 56px; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-inline: calc(clamp(16px, 4 * var(--pw), 40px) + var(--sl)) calc(clamp(16px, 4 * var(--pw), 40px) + var(--sr)); color: var(--white); border-bottom: 1px solid transparent; /* always there, or the menu text moves half a pixel when the line appears */ transition: background .2s, color .2s; }
@@ -41,14 +43,14 @@ a { color: inherit; }
 .v2-nav.is-solid .v2-brand:focus-visible { outline-color: var(--ink); }
 .v2-name-slot { margin-top: auto; flex-shrink: 0; }
 .v2-nav-links { flex-shrink: 0; display: flex; gap: clamp(12px, calc(2 * var(--pw)), 28px); align-items: center; }
-.v2-nav-links a, .v2-nav-links button { text-decoration: none; font-size: .94rem; }
+.v2-nav-links a, .v2-nav-links button { text-decoration: none; font-size: min(.94rem, calc(2.4 * var(--pw))); }
 .v2-nav-links button, .v2-footer button { padding: 0; border: 0; background: transparent; color: inherit; }
 .v2-nav-links .v2-nav-contact { border: 1.5px solid currentColor; border-radius: 4px; padding: 6px 12px; }
-.v2-nav .v2-nav-links .v2-nav-boot { padding: 7px 14px 7px 9px; gap: 7px; font-size: .9rem; }
+.v2-nav .v2-nav-links .v2-nav-boot { padding: 7px 14px 7px 9px; gap: 7px; font-size: min(.9rem, calc(2.3 * var(--pw))); }
 .v2-nav-boot-short { display: none; }
 /* The way back from a project. Phones give it a row of its own under the menu. */
 html.v2-sub { --nav-offset: 56px; }
-.v2-back { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding: 8px 14px 8px 8px; border-radius: 4px; font-size: .94rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.v2-back { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding: 8px 14px 8px 8px; border-radius: 4px; font-size: min(.94rem, calc(2.2 * var(--pw))); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .v2-back svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 639px) {
   html.v2-sub { --nav-offset: 96px; }
@@ -66,7 +68,7 @@ html.v2-sub { --nav-offset: 56px; }
 .v2-flood { position: absolute; inset: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); z-index: -1; background: var(--landing); }
 .v2-intro { max-width: 46ch; margin: 0; font-size: 1.125rem; text-wrap: balance; }
 @media (max-height: 500px) and (min-width: 560px) { .v2-intro { max-width: 66ch; } }
-.v2-name { margin: auto 0 0; font-size: clamp(2.6rem, calc(15.5 * var(--pw)), 17rem); font-weight: 750; line-height: .8; letter-spacing: -.045em; white-space: nowrap; }
+.v2-name { margin: auto 0 0; font-size: min(calc(15.5 * var(--pw)), 17rem); font-weight: 750; line-height: .8; letter-spacing: -.045em; white-space: nowrap; }
 .v2-name > span { display: block; }
 .v2-first { position: relative; }
 .pixel-sprite { display: inline-block; overflow: visible; vertical-align: baseline; }
@@ -101,13 +103,13 @@ html.v2-sub { --nav-offset: 56px; }
 .ws-creds { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; font-size: .9375rem; }
 .ws-creds span { display: inline-flex; gap: 8px; align-items: center; }
 .ws-creds img { height: 28px; width: auto; }
-.v2-finale { position: relative; margin: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); min-height: 90svh; overflow: hidden; display: grid; grid-template-rows: 1fr auto; background: url('/os/wallpaper/hills.svg') center / cover; }
+.v2-finale { position: relative; margin: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); min-height: 90svh; overflow: hidden; display: grid; grid-template: 1fr auto / minmax(0, 1fr); background: url('/os/wallpaper/hills.svg') center / cover; }
 .fin-desktop { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 24px; margin: 0 var(--sr) 0 var(--sl); padding: 96px clamp(16px, calc(4 * var(--pw)), 40px) 32px; }
 .fin-icons { display: flex; flex-direction: column; gap: 18px; align-items: center; width: 88px; margin: 0; padding: 0; list-style: none; }
 .fin-icons li { width: 88px; }
 .fin-icons a, .fin-icons button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 88px; padding: 4px; border: 0; background: transparent; color: white; text-decoration: none; text-align: center; cursor: pointer; }
 .fin-icons img { display: block; width: 48px; height: 48px; }
-.fin-icons span { font-size: .82rem; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 2px #000, 0 0 2px #000C; }
+.fin-icons span { max-width: 100%; overflow-wrap: anywhere; font-size: .82rem; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 2px #000, 0 0 2px #000C; }
 .fin-icons a:hover, .fin-icons button:hover, .fin-icons a:focus-visible, .fin-icons button:focus-visible { background: #316AC580; outline: 1px dotted #fff; }
 .fin-win { align-self: center; justify-self: center; width: 100%; max-width: 1080px; overflow: hidden; border: 3px solid #0831D9; border-radius: 8px 8px 0 0; background: white; color: var(--os-ink); box-shadow: 0 10px 30px #0E1A4466; }
 .fin-titlebar { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 3px 0 7px; background: linear-gradient(#0A5CE0, #0B47C9); color: white; }
@@ -139,7 +141,7 @@ html.v2-sub { --nav-offset: 56px; }
 .fin-status span + span { margin-left: 12px; padding-left: 12px; border-left: 1px solid #b5b19f; }
 .fin-taskbar { display: flex; justify-content: space-between; padding: 0 var(--sr) 0 var(--sl); height: 44px; border-top: 1px solid #3C81F3; background: linear-gradient(#245EDC, #1941A5); }
 .fin-start { display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0 22px 0 12px; border-radius: 0 16px 16px 0; background: linear-gradient(#5BC25B, #3AA53A 45%, #2F8E2F); color: white; font-weight: 700; font-style: italic; text-decoration: none; text-shadow: 0 1px 2px #0008; }
-.fin-tray { display: flex; align-items: center; padding: 0 14px; border-left: 1px solid #0B5FC0; background: #0F8AEE; color: white; }
+.fin-tray { display: flex; align-items: center; min-width: 0; overflow: hidden; padding: 0 14px; border-left: 1px solid #0B5FC0; background: #0F8AEE; color: white; }
 .fin-clock { white-space: nowrap; font-size: .85rem; }
 .v2-footer { display: flex; gap: 12px 28px; flex-wrap: wrap; align-items: center; padding: 40px clamp(16px, calc(4 * var(--pw)), 40px); }
 .v2-footer :is(a, button) { overflow-wrap: anywhere; min-width: 24px; min-height: 24px; text-decoration: underline; text-underline-offset: 3px; transition: opacity .2s; }
@@ -181,7 +183,7 @@ html.v2-pre-docked .v2-name { opacity: 0; }
 html:not([data-theme='carbon']) .sk-mono { filter: invert(1); }
 html[data-theme='carbon'] .v2-nav.is-solid { border-bottom: 1px solid var(--line); }
 html[data-theme='carbon'] .cw { border-color: var(--line); background: #191817; }
-html[data-theme='carbon'] .cw-form input, html[data-theme='carbon'] .cw-form textarea { border-color: var(--line); background: #0D0C0C; }
+html[data-theme='carbon'] .cw-form input, html[data-theme='carbon'] .cw-form textarea { border-color: #85817D; background: #0D0C0C; }
 html[data-theme='carbon'] .cw-form button { background: var(--boot); }
 html[data-theme='carbon'] .cw::backdrop { background: #000A; }
 .ws-experience { padding: clamp(40px, 8svh, 80px) clamp(16px, calc(4 * var(--pw)), 40px); display: grid; gap: 28px; border-top: 1px solid var(--line); scroll-margin-top: var(--nav-offset); }
@@ -218,7 +220,7 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .ws-jobs li { grid-template-columns: 11ch minmax(0, 1fr); gap: 0 16px; }
   .ws-cv { position: relative; padding-top: 16px; background: var(--snow); box-shadow: 0 0 0 100vmax var(--snow); clip-path: inset(0 -100vmax); }
   .ws-jobs li > span:last-child { grid-column: 2; }
-  .fin-desktop { grid-template-columns: 1fr; }
+  .fin-desktop { grid-template-columns: minmax(0, 1fr); }
   .fin-icons { flex-direction: row; width: auto; }
 }
 @media (max-width: 480px) {
@@ -265,7 +267,8 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
 }
 /* The narrowest folding phones, closed (280px). */
 @media (max-width: 319px) {
-  .v2-nav-links a, .v2-nav-links button, .v2-nav .v2-nav-links .v2-nav-boot { font-size: .66rem; }
+  .v2-nav-links a, .v2-nav-links button, .v2-nav .v2-nav-links .v2-nav-boot { font-size: min(.66rem, calc(3.9 * var(--pw))); }
+  .v2-nav-links { gap: 4px; }
   .v2-nav-links .v2-nav-contact, .v2-nav .v2-nav-links .v2-nav-boot { padding-inline: 4px; }
   .fin-icons :is(li, a, button) { width: 80px; }
 }
@@ -389,7 +392,7 @@ html:not(.v2-sweep) .v2-nav :is(a[href='#work'], .v2-nav-contact, .v2-back):is(:
 
 /* Very short windows: the name shrinks to the height left under the intro, so both lines stay on the first screen. */
 @media (max-height: 640px) {
-  .v2-name { font-size: clamp(2.6rem, min(calc(15.5 * var(--pw)), calc((91svh - 145px) / 1.6)), 17rem); }
+  .v2-name { font-size: clamp(min(2.6rem, calc(15.5 * var(--pw))), min(calc(15.5 * var(--pw)), calc((91svh - 145px) / 1.6)), 17rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   html .v2-nav :is(a[href='#work'], .v2-nav-contact, .v2-back),
