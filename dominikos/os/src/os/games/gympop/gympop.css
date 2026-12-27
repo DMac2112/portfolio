@@ -536,6 +536,15 @@
   }
 }
 
+/* An upright phone keeps the words: "0" and "45s" alone say nothing. */
+@media (orientation: portrait) {
+  .gympop[data-touch] .gympop__label {
+    display: inline;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
 @container (max-width: 390px) {
   .gympop__bar {
     padding: 4px 6px;
