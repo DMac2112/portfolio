@@ -74,6 +74,18 @@ export function announce(msg: string): void {
   if (live) live.textContent = msg;
 }
 
+/** An opened or restored window takes the keys, so none stay on the icon or taskbar button that
+ *  was used. The window itself, never a field: no on-screen keyboard. A program that has already
+ *  focused something inside its window keeps it. */
+function focusWindow(instanceId: string): void {
+  if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+  requestAnimationFrame(() => {
+    if (useOSStore.getState().focusedId !== instanceId) return;
+    const el = document.querySelector<HTMLElement>(`[data-window="${instanceId}"]`);
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  });
+}
+
 /** Return DOM focus to the launch trigger on close (a11y, §0.3). */
 function refocus(el: HTMLElement | null | undefined): void {
   if (!el) return;
@@ -124,6 +136,7 @@ export const useOSStore = create<OSStore>((set, get) => ({
       if (existing) {
         if (s.windows[existing].state === 'minimized') get().setState(existing, 'normal');
         get().focus(existing);
+        focusWindow(existing);
         return existing;
       }
     }
@@ -178,6 +191,7 @@ export const useOSStore = create<OSStore>((set, get) => ({
       windowCount: st.windowCount + 1,
     }));
     announce(`${m.title} opened`);
+    focusWindow(id);
     return id;
   },
 
@@ -245,6 +259,7 @@ export const useOSStore = create<OSStore>((set, get) => ({
   setState: (instanceId, next) => {
     const w = get().windows[instanceId];
     if (!w) return;
+    if (w.state === 'minimized' && next !== 'minimized') focusWindow(instanceId);
     if (next === 'maximized') {
       set((st) => ({
         windows: {

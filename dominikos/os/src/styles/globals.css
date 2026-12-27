@@ -824,6 +824,8 @@ body {
   padding: 14px 8px;
 }
 
+/* A window takes the focus when it opens; its title bar already shows which one that is. */
+.win:focus, .mwin:focus { outline: none; }
 .mwin {
   position: absolute; inset: 0; z-index: 10;
   display: none; flex-direction: column;

@@ -37,7 +37,7 @@ function MobileWindow({ instanceId, visible }: { instanceId: string; visible: bo
   // included — gets the standard titlebar with the red close ✕, so it can always be shut.
   const chromeless = manifest.window.immersive === true;
   return (
-    <div ref={ref} className="mwin" data-visible={visible} data-fullscreen={fs || undefined} role="dialog" aria-modal="false" aria-label={win.title}>
+    <div ref={ref} className="mwin" tabIndex={-1} data-window={instanceId} data-visible={visible} data-fullscreen={fs || undefined} role="dialog" aria-modal="false" aria-label={win.title}>
       {!chromeless && (
         <div className="mwin__titlebar">
           <img src={win.icon} alt="" />

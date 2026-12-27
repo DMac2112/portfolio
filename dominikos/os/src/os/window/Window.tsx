@@ -127,6 +127,7 @@ export const Window = memo(function Window({ instanceId }: { instanceId: string 
       aria-modal="false"
       aria-labelledby={`win-${win.instanceId}-title`}
       tabIndex={-1}
+      data-window={instanceId}
       data-state={focused ? 'active' : 'inactive'}
       data-display={win.state}
       data-fullscreen={fs || undefined}
