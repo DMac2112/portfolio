@@ -96,14 +96,14 @@
 }
 
 .sled__btn--play {
-  background: #d9402a;
+  background: #c43622;
   border-color: #b4301d;
   color: #ffffff;
   font-weight: 700;
 }
 
 .sled__btn--play:hover:not(:disabled) {
-  background: #c43622;
+  background: #b4301d;
   border-color: #9e2817;
 }
 
@@ -199,7 +199,7 @@
   cursor: none;
 }
 
-.sled__canvas:focus {
+.sled__canvas:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -231,13 +231,13 @@
 }
 
 .sled__hud-mode[data-mode="play"] {
-  color: #d9402a;
+  color: #b4301d;
 }
 
 .sled__hud-dismount {
   padding: 1px 5px;
   border-radius: 2px;
-  background: #d9402a;
+  background: #b4301d;
   color: #ffffff;
   font-weight: 700;
 }
@@ -284,9 +284,7 @@
   color: #f7f4ec;
   font-size: 12px;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
   pointer-events: auto;
   transition: opacity 200ms ease;
 }
@@ -400,6 +398,21 @@
   }
 }
 
+/* An upright phone has height to spare, so every tool is on screen at once. */
+@media (orientation: portrait) {
+  @container (max-width: 560px) {
+    .sled__bar {
+      flex-wrap: wrap;
+      overflow: visible;
+      touch-action: auto;
+    }
+
+    .sled__sep {
+      display: none;
+    }
+  }
+}
+
 @media (pointer: coarse) {
   .sled__btn,
   .sled__select {
@@ -407,13 +420,22 @@
     padding: 0 8px;
   }
 
+  .sled .sled__btn {
+    min-width: 32px;
+  }
+
   .sled__hud-restart {
-    height: 28px;
+    height: 32px;
     padding: 0 9px;
   }
 
   .sled__btn--icon {
     width: 32px;
+  }
+
+  .sled__hint-close {
+    width: 32px;
+    height: 32px;
   }
 
   .sled__keys {
@@ -429,6 +451,16 @@
     scrollbar-width: none;
     padding: 4px 6px;
     gap: 4px;
+  }
+
+  .sled__btn-label,
+  .sled__sep,
+  .mwin .sled__btn--icon[aria-label='Toggle full screen'] {
+    display: none;
+  }
+
+  .sled__btn--play .sled__btn-label {
+    display: inline;
   }
 
   .sled__keys {

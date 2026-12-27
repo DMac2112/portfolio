@@ -29,6 +29,8 @@ import {
   redo,
   clearTrack,
   step,
+  stepFixed,
+  rideEnd,
   riderCenter,
   encodeTrack,
   decodeTrack,
@@ -48,6 +50,10 @@ const MIN_SEG_WORLD = 12;
 const FINAL_SEG_WORLD = 3.5;
 const ERASE_PX_RADIUS = 14;
 const DRAW_SFX_MS = 75;
+// The first ride opens already rolling, so the boost and the jump come within two seconds.
+const HEAD_START_STEPS = 56;
+// A second finger this soon means a pinch, so the line the first one started is taken back.
+const PINCH_GRACE_MS = 250;
 const MAX_FX = 28;
 
 type Tool = 'draw' | 'boost' | 'scenery' | 'erase' | 'pan';
@@ -95,6 +101,7 @@ interface GestureState {
   anchorY: number;
   currX: number;
   currY: number;
+  startedAt: number;
   panStartCssX: number;
   panStartCssY: number;
   panStartCamX: number;
@@ -157,10 +164,9 @@ function createInitialGame(): { state: SledState; trackChoice: string } {
     };
   }
   const first = TRACKS[0];
-  return {
-    state: createState({ ...first, id: first.id, autoPlay: true }),
-    trackChoice: first.id,
-  };
+  const state = createState({ ...first, id: first.id, autoPlay: true });
+  for (let i = 0; i < HEAD_START_STEPS; i++) stepFixed(state);
+  return { state, trackChoice: first.id };
 }
 
 function createFxPool(): FxParticle[] {
@@ -406,6 +412,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     anchorY: 0,
     currX: 0,
     currY: 0,
+    startedAt: 0,
     panStartCssX: 0,
     panStartCssY: 0,
     panStartCamX: 0,
@@ -437,6 +444,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     speed: 0,
     dist: 0,
     mounted: true,
+    end: null as ReturnType<typeof rideEnd>,
   }));
   const [liveMsg, setLiveMsg] = useState(
     'First Drop loaded and gliding. Drag to draw track or press Space to toggle play and stop.',
@@ -473,6 +481,12 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     setLineCount(s.lines.length);
   }, []);
 
+  // Say it once when a ride ends without a fall from the sled (that one is announced already).
+  useEffect(() => {
+    if (hud.end === 'off') setLiveMsg('The sled left the track. Restart from the flag.');
+    if (hud.end === 'rest') setLiveMsg('Ride over. Restart from the flag.');
+  }, [hud.end]);
+
   const syncZoomState = useCallback(() => {
     const pct = Math.round(camRef.current.zoom * 100);
     setZoomPct((prev) => (prev === pct ? prev : pct));
@@ -483,16 +497,18 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     const speedVal = Math.round(s.speed * 4);
     const distVal = Math.round(s.distance * 0.1);
     const mountedVal = s.mounted;
+    const endVal = rideEnd(s);
     setHud((prev) => {
       if (
         !force &&
         prev.speed === speedVal &&
         prev.dist === distVal &&
-        prev.mounted === mountedVal
+        prev.mounted === mountedVal &&
+        prev.end === endVal
       ) {
         return prev;
       }
-      return { speed: speedVal, dist: distVal, mounted: mountedVal };
+      return { speed: speedVal, dist: distVal, mounted: mountedVal, end: endVal };
     });
   }, []);
 
@@ -1153,6 +1169,16 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     if (s.mode === 'play') {
       stop(s, eventsRef.current);
       clearFx();
+      // Never leave an empty sheet behind: bring the view home when the flag is out of sight.
+      const canvas = canvasRef.current;
+      const cam = camRef.current;
+      if (
+        canvas &&
+        (Math.abs(s.flagX - cam.x) * cam.zoom > canvas.clientWidth / 2 ||
+          Math.abs(s.flagY - cam.y) * cam.zoom > canvas.clientHeight / 2)
+      ) {
+        snapCamToFlag(true);
+      }
       setMode('edit');
       syncHudState(true);
       setLiveMsg('Stopped at start flag.');
@@ -1166,7 +1192,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
     }
     if (eventsRef.current.length > 0) handleEngineEvents(eventsRef.current);
     draw();
-  }, [clearFx, draw, handleEngineEvents, syncHudState]);
+  }, [clearFx, draw, handleEngineEvents, snapCamToFlag, syncHudState]);
 
   const doBackToFlag = useCallback(() => {
     const s = gameRef.current;
@@ -1233,6 +1259,11 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
       if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
       shareTimerRef.current = window.setTimeout(() => setShareNote(''), 1800);
       setLiveMsg('Track saved locally.');
+    } else {
+      setShareNote('Could not save');
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => setShareNote(''), 2400);
+      setLiveMsg('Could not save the track in this browser.');
     }
   }, []);
 
@@ -1271,9 +1302,9 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
       clip
         .writeText(window.location.href)
         .then(() => finishFeedback('Link copied'))
-        .catch(() => finishFeedback('Hash updated'));
+        .catch(() => finishFeedback('Link is in the address bar'));
     } else {
-      finishFeedback('Hash updated');
+      finishFeedback('Link is in the address bar');
     }
   }, []);
 
@@ -1531,13 +1562,15 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
 
     if (s.mode === 'play') {
       eventsRef.current.length = 0;
-      step(s, dt, eventsRef.current);
+      // Off the track the sled and the view stay put, so the track does not scroll away.
+      const gone = rideEnd(s) === 'off';
+      if (!gone) step(s, dt, eventsRef.current);
       if (eventsRef.current.length > 0) {
         handleEngineEvents(eventsRef.current);
       }
 
       const gKind = gestureRef.current.kind;
-      if (gKind !== 'pan' && gKind !== 'pinch') {
+      if (!gone && gKind !== 'pan' && gKind !== 'pinch') {
         const c = riderCenter(s);
         const p0 = s.points[0];
         const lookX = reduced ? 0 : clamp((p0.x - p0.ox) * 14, -110, 150);
@@ -1552,7 +1585,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
         hudSyncAccRef.current = 0;
         syncHudState(false);
       }
-      needsDraw = true;
+      needsDraw = !gone;
     } else if (cam.hasTarget) {
       const alpha = reduced ? 1 : 1 - Math.exp(-12 * dt);
       cam.x += (cam.targetX - cam.x) * alpha;
@@ -1668,6 +1701,15 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
 
         if (touches.length === 2) {
           // Cancel any single-finger preview cleanly when 2nd finger lands
+          if (
+            (g.kind === 'draw' || g.kind === 'erase') &&
+            g.undoPushed &&
+            e.timeStamp - g.startedAt < PINCH_GRACE_MS &&
+            undo(gameRef.current)
+          ) {
+            gameRef.current.redoStack.length = 0;
+            syncHistoryState();
+          }
           g.kind = 'pinch';
           const t0 = touches[0];
           const t1 = touches[1];
@@ -1709,6 +1751,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
       }
 
       if (e.button !== 0) return;
+      g.startedAt = e.timeStamp;
 
       if (toolRef.current === 'erase') {
         g.kind = 'erase';
@@ -1732,7 +1775,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
       g.currY = pt.wy;
       draw();
     },
-    [cssToWorld, draw, eraseAlong],
+    [cssToWorld, draw, eraseAlong, syncHistoryState],
   );
 
   const onPointerMove = useCallback(
@@ -1853,7 +1896,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
 
       if (g.pointerId !== e.pointerId) return;
 
-      if (g.kind === 'draw') {
+      if (g.kind === 'draw' && e.type !== 'pointercancel') {
         const pt = cssToWorld(e.currentTarget, e.clientX, e.clientY);
         const dist = Math.hypot(pt.wx - g.anchorX, pt.wy - g.anchorY);
         if (dist >= FINAL_SEG_WORLD) {
@@ -2183,7 +2226,11 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
           onPointerCancel={endGesture}
           onPointerLeave={onPointerLeave}
           onContextMenu={onContextMenu}
-          aria-label="Sled Lines drafting canvas. Drag to draw track, right-drag or Space-drag to pan, scroll or pinch to zoom."
+          aria-label={
+            touch
+              ? 'Sled Lines drafting canvas. Drag to draw track, two fingers to move and zoom.'
+              : 'Sled Lines drafting canvas. Drag to draw track, right-drag or Space-drag to pan, scroll or pinch to zoom.'
+          }
         />
 
         <div className="sled__hud">
@@ -2193,9 +2240,11 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
           <span>Speed {hud.speed}</span>
           <span>Dist {hud.dist}m</span>
           <span>Lines {lineCount}</span>
-          {isPlaying && !hud.mounted && (
+          {isPlaying && (hud.end || !hud.mounted) && (
             <>
-              <span className="sled__hud-dismount">Dismounted</span>
+              <span className="sled__hud-dismount">
+                {!hud.mounted ? 'Dismounted' : hud.end === 'off' ? 'Off the track' : 'Ride over'}
+              </span>
               <button
                 type="button"
                 className="sled__hud-restart"
@@ -2212,7 +2261,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
         </div>
 
         <div className="sled__hint" data-hidden={hintDismissed}>
-          <span>{touch ? 'Drag to draw track · Two fingers move and zoom' : 'Drag to draw track · Space Play/Stop'}</span>
+          <span>{touch ? 'Drag to draw your own track · Two fingers move and zoom' : 'Drag to draw your own track · Space Play/Stop'}</span>
           <button
             type="button"
             className="sled__hint-close"
