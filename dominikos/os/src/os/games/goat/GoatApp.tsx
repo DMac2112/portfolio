@@ -48,6 +48,7 @@ function paintPortrait(canvas: HTMLCanvasElement): void {
 export default function GoatApp() {
   const count = useHerd((s) => s.count);
   const news = useHerd((s) => s.news);
+  const ambient = useHerd((s) => s.ambient);
   const portrait = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export default function GoatApp() {
         <canvas ref={portrait} role="img" aria-label="A small goat with a red scarf, standing on a green hill" />
       </div>
       <div className="goatapp__bar">
-        <p aria-live="polite">{news || 'No goats out. The desktop is quiet.'}</p>
+        <p aria-live={ambient ? 'off' : 'polite'}>{news || 'No goats out. The desktop is quiet.'}</p>
         <div className="goatapp__buttons">
           <button type="button" onClick={addGoat} disabled={count >= maxGoats()}>Let another one in</button>
           <button type="button" onClick={sendAllHome} disabled={!count}>Send them home</button>

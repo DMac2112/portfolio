@@ -26,8 +26,10 @@ interface HerdState {
   count: number;
   /** what has just happened, in words */
   news: string;
+  /** the goats did it by themselves: shown, not read out */
+  ambient: boolean;
 }
-export const useHerd = create<HerdState>(() => ({ count: 0, news: '' }));
+export const useHerd = create<HerdState>(() => ({ count: 0, news: '', ambient: false }));
 
 interface Body {
   goat: Goat;
@@ -46,6 +48,7 @@ const bites = new Map<string, Bite>();
 let layer: HTMLDivElement | null = null;
 let frame = 0;
 let last = 0;
+let lookedAt = 0;
 let serial = 0;
 let still = false;
 let labels: Label[] = [];
@@ -60,8 +63,8 @@ const rng = Math.random;
 const wantsStill = () => document.documentElement.dataset.motion === 'reduce' || prefersReducedMotion();
 const main = () => document.getElementById('os-main');
 
-function say(news: string): void {
-  useHerd.setState({ count: bodies.length, news });
+function say(news: string, ambient = false): void {
+  useHerd.setState({ count: bodies.length, news, ambient });
 }
 
 function tally(): string {
@@ -133,7 +136,7 @@ function bite(id: string, side: 1 | -1, goat: number): void {
   if (!span) return;
   bites.set(id, { span, goat });
   span.classList.add(side === 1 ? 'goat-bitten-right' : 'goat-bitten-left');
-  say(`A goat is nibbling the label “${span.textContent}”.`);
+  say(`A goat is nibbling the label “${span.textContent}”.`, true);
 }
 
 function heal(id: string): void {
@@ -141,7 +144,7 @@ function heal(id: string): void {
   if (!b) return;
   b.span.classList.remove('goat-bitten-right', 'goat-bitten-left');
   bites.delete(id);
-  say(`“${b.span.textContent}” is whole again.`);
+  say(`“${b.span.textContent}” is whole again.`, true);
 }
 
 function healFor(goat: number): void {
@@ -174,7 +177,7 @@ function paint(body: Body, dt: number): void {
   const { goat } = body;
   const speed = goat.mode === 'walk' ? 1.3 : goat.mode === 'climb' ? 1.1 : 1;
   body.anim += dt * speed;
-  body.blink -= dt;
+  if (!still) body.blink -= dt;
   if (body.blink < -0.14) body.blink = 2.5 + rng() * 4;
   const moving = goat.mode === 'walk' || goat.mode === 'climb';
   const busy = moving || goat.mode === 'chew' || goat.mode === 'held';
@@ -224,8 +227,12 @@ function tick(now: number): void {
     const shell = document.querySelector('.desktop, .mshell');
     if (!shell) return end();
     shell.appendChild(layer);
+    while (bodies.length > maxGoats()) sendHome(bodies[bodies.length - 1].goat.id);
   }
   frame = requestAnimationFrame(tick);
+  // sitting still, a look four times a second is enough
+  if (still && now - lookedAt < 250 && !bodies.some((b) => b.goat.mode === 'held')) return;
+  lookedAt = now;
 
   const saver = useSaver.getState();
   if (saver.run || saver.open || useFreeze.getState().hungId || document.visibilityState !== 'visible') return;
@@ -243,7 +250,7 @@ function tick(now: number): void {
   layer.style.height = `${floor}px`;
   const world = readWorld(width, floor);
   labelsAge -= dt;
-  if (labelsAge <= 0) {
+  if (labelsAge <= 0 && !still) {
     labelsAge = 0.5;
     labels = readLabels(host, world);
     world.labels = labels;
@@ -257,7 +264,10 @@ function tick(now: number): void {
     const { goat } = body;
     if (goat.mode !== 'held') {
       if (still) {
-        if (goat.perch?.id !== 'floor' || goat.y !== floor || goat.x > width - HALF) place(goat, world);
+        if (goat.perch?.id !== 'floor' || goat.y !== floor || goat.x > width - HALF) {
+          healFor(goat.id);
+          place(goat, world);
+        }
       } else {
         for (const e of step(goat, world, dt, rng, taken)) react(e);
       }
@@ -271,7 +281,7 @@ function tick(now: number): void {
 function react(e: GoatEvent): void {
   if (e.type === 'bite') bite(e.label, e.side, e.goat);
   else if (e.type === 'release') heal(e.label);
-  else if (e.type === 'nap') say('A goat has dozed off.');
+  else if (e.type === 'nap') say('A goat has dozed off.', true);
   else healFor(e.goat);
 }
 
@@ -319,8 +329,8 @@ function hands(body: Body): void {
   const { hit, goat } = body;
   let grab: { id: number; x: number; y: number; lifted: boolean; timer: number } | null = null;
 
-  const finish = () => {
-    if (!grab) return;
+  const finish = (e: PointerEvent) => {
+    if (!grab || e.pointerId !== grab.id) return;
     window.clearTimeout(grab.timer);
     grab = null;
     if (goat.mode !== 'held') return;
@@ -336,6 +346,8 @@ function hands(body: Body): void {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    if (grab && hit.hasPointerCapture(grab.id)) return; // a second finger on the same goat
+    if (grab) window.clearTimeout(grab.timer);
     try { hit.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     grab = {
       id: e.pointerId,
@@ -343,7 +355,7 @@ function hands(body: Body): void {
       y: e.clientY,
       lifted: false,
       timer: e.pointerType === 'mouse' ? 0 : window.setTimeout(() => {
-        if (grab && !grab.lifted) menuFor(body, grab.x, grab.y);
+        if (grab && !grab.lifted && hit.isConnected) menuFor(body, grab.x, grab.y);
       }, HOLD_MS),
     };
   });
@@ -415,7 +427,7 @@ function end(): void {
   unwatch?.();
   unwatch = null;
   window.removeEventListener('pointermove', onPointer, { capture: true });
-  useHerd.setState({ count: 0, news: '' });
+  useHerd.setState({ count: 0, news: '', ambient: false });
 }
 
 /** A place to drop in from: usually above an edge, so there is something to land on. */

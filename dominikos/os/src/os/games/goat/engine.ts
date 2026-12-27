@@ -3,6 +3,8 @@
 
 export const GOAT_H = 44;
 export const HALF = 16;
+/** how far the head reaches from the middle, whichever way it looks */
+const NOSE = 30;
 /** The right end of a title bar belongs to its buttons. */
 export const BUTTONS_W = 104;
 const EDGE_L = 8;
@@ -103,7 +105,7 @@ function topSpans(world: World, i: number): Span[] {
     if (reaches(over, win.top)) spans = cut(spans, over.left - HALF + 4, over.right + HALF - 4);
   }
   const g = world.game;
-  if (g && reaches(g, win.top)) spans = cut(spans, g.left - HALF, g.right + HALF);
+  if (g && reaches(g, win.top)) spans = cut(spans, g.left - NOSE, g.right + NOSE);
   return spans;
 }
 
@@ -111,7 +113,7 @@ function topSpans(world: World, i: number): Span[] {
 export function ledges(world: World): Ledge[] {
   let floor: Span[] = [[HALF, Math.max(HALF, world.w - HALF)]];
   const g = world.game;
-  if (g && reaches(g, world.floor)) floor = cut(floor, g.left - HALF, g.right + HALF);
+  if (g && reaches(g, world.floor)) floor = cut(floor, g.left - NOSE, g.right + NOSE);
   const out: Ledge[] = floor.map(([x0, x1]) => ({ id: 'floor', y: world.floor, x0, x1 }));
   world.wins.forEach((win, i) => {
     for (const [x0, x1] of topSpans(world, i)) out.push({ id: win.id, y: win.top, x0, x1 });
@@ -123,7 +125,12 @@ export function ledges(world: World): Ledge[] {
 export function offLimits(goat: Goat, world: World): boolean {
   const g = world.game;
   if (!g) return false;
-  return goat.x + HALF > g.left && goat.x - HALF < g.right
+  // climbing, it lies along the wall: all of it left of the edge, head up
+  if (goat.mode === 'climb') {
+    return goat.x > g.left && goat.x - GOAT_H < g.right
+      && goat.y + 18 > g.top && goat.y - NOSE < g.bottom;
+  }
+  return goat.x + NOSE > g.left && goat.x - NOSE < g.right
     && goat.y > g.top + 2 && goat.y - GOAT_H < g.bottom;
 }
 
@@ -197,7 +204,7 @@ function sideClear(world: World, i: number, y: number): boolean {
     if (x > o.left - 12 && x < o.right + 12 && y > o.top - 20 && y < o.bottom + 20) return false;
   }
   const g = world.game;
-  return !(g && x > g.left - 24 && x < g.right + 24 && y > g.top - 24 && y < g.bottom + 24);
+  return !(g && x > g.left - 24 && x < g.right + 24 && y > g.top - 24 && y < g.bottom + NOSE + 2);
 }
 
 function tryClimb(goat: Goat, nx: number, world: World, rng: Rng): boolean {
@@ -247,6 +254,20 @@ export function leapFor(goat: Goat, world: World, taken: ReadonlySet<string>): b
   return true;
 }
 
+/** Where to stand for the nearest label within a leap of this floor. */
+function labelSpot(goat: Goat, world: World, taken: ReadonlySet<string>): number | null {
+  let best: number | null = null;
+  for (const label of world.labels) {
+    if (taken.has(label.id)) continue;
+    const up = goat.y - label.bottom;
+    if (up < MOUTH_Y - 10 || up > LEAP_UP || label.bottom + MOUTH_Y > world.floor) continue;
+    const x = goat.x < (label.left + label.right) / 2 ? label.left - MOUTH_X : label.right + MOUTH_X;
+    if (x < HALF || x > world.w - HALF) continue;
+    if (best === null || Math.abs(x - goat.x) < Math.abs(best - goat.x)) best = x;
+  }
+  return best;
+}
+
 function choose(goat: Goat, world: World, rng: Rng, taken: ReadonlySet<string>, events: GoatEvent[]): void {
   const r = rng();
   if (goat.mode === 'sleep') { goat.awake = 0; set(goat, 'stand', between(rng, 2, 4)); return; }
@@ -255,13 +276,20 @@ function choose(goat: Goat, world: World, rng: Rng, taken: ReadonlySet<string>, 
     else set(goat, 'stand', between(rng, 2, 4));
     return;
   }
-  if (r < 0.3 && leapFor(goat, world, taken)) return;
+  if (r < (goat.mode === 'walk' ? 0.6 : 0.3) && leapFor(goat, world, taken)) return;
   if (goat.mode === 'walk') {
     if (r < 0.75) set(goat, 'stand', between(rng, 2, 6));
     else set(goat, 'sit', between(rng, 6, 14));
     return;
   }
   if (r < 0.62) {
+    // now and then it is hungry and walks up to a label
+    const spot = rng() < 0.4 ? labelSpot(goat, world, taken) : null;
+    if (spot !== null && Math.abs(spot - goat.x) > SPEED / 2) {
+      goat.dir = spot > goat.x ? 1 : -1;
+      set(goat, 'walk', Math.abs(spot - goat.x) / SPEED);
+      return;
+    }
     if (rng() < 0.3) goat.dir = goat.dir === 1 ? -1 : 1;
     set(goat, 'walk', between(rng, 4, 11));
   } else if (r < 0.84) set(goat, 'sit', between(rng, 6, 14));

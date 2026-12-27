@@ -124,6 +124,22 @@ describe('the game being played', () => {
       expect(offLimits(g, w)).toBe(false);
     }
   });
+  it('leaves a goat climbing right beside it in sight', () => {
+    const w = world([win('a', 494, 200, 500, 560), win('g', 500, 400, 300, 400)],
+      { game: { id: 'g', left: 500, top: 400, right: 800, bottom: 800 } });
+    let climbed = 0;
+    for (let s = 1; s <= 30; s++) {
+      const g = createGoat(1, 300, 700);
+      const rng = seeded(s);
+      for (let i = 0; i < 60 * 40; i++) {
+        step(g, w, DT, rng);
+        if (g.mode !== 'climb') continue;
+        climbed++;
+        expect(offLimits(g, w)).toBe(false);
+      }
+    }
+    expect(climbed).toBeGreaterThan(0);
+  });
 });
 
 describe('small tricks', () => {
@@ -135,6 +151,21 @@ describe('small tricks', () => {
     expect(g.mode).toBe('fall');
     run(g, w, 1);
     expect(g.y).toBe(800);
+  });
+  it('gets hungry and walks up to a label by itself', () => {
+    const labels = [{ id: 'notes', left: 40, right: 90, top: 690, bottom: 704 }];
+    let fed = 0;
+    let bites = 0;
+    for (let s = 1; s <= 20; s++) {
+      const g = createGoat(1, 700, 800);
+      const rng = seeded(s);
+      let own = 0;
+      for (let i = 0; i < 60 * 180; i++) own += step(g, world([], { labels }), DT, rng).filter((e) => e.type === 'bite').length;
+      bites += own;
+      if (own) fed++;
+    }
+    expect(fed).toBeGreaterThan(10); // most of them within three minutes
+    expect(bites).toBeLessThan(20 * 6); // and still a rare sight
   });
   it('leaps at a label, bites it and lets go', () => {
     const w = world([], { labels: [{ id: 'notes', left: 40, right: 90, top: 690, bottom: 704 }] });
