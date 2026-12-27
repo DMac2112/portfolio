@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Snow Smash yeti-paddle & snowball icon authored for DominikOS. -->
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="#cce8fb" stroke="#6aa0cc" stroke-width="1.5"/>
+  <!-- distant glacier peak & snow ground -->
+  <polygon points="18,32 30,15 43,32" fill="#a8d5f5"/>
+  <rect x="3" y="32" width="42" height="13" rx="2" fill="#f5fbff"/>
+  <rect x="26" y="34" width="16" height="4" rx="2" fill="#7ec8eb"/>
+  <!-- wooden paddle -->
+  <line x1="11" y1="32" x2="21" y2="20" stroke="#7a4a24" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="22" cy="18.5" rx="5.5" ry="3.5" transform="rotate(-48 22 18.5)" fill="#c98542" stroke="#6b3e1b" stroke-width="1.2"/>
+  <!-- flying snowball & arc -->
+  <path d="M26 20 Q34 14 39 20" fill="none" stroke="#4f8cc2" stroke-width="1.6" stroke-dasharray="2.5 2" stroke-linecap="round"/>
+  <circle cx="37" cy="23" r="5.5" fill="#ffffff" stroke="#7fb3dc" stroke-width="1.4"/>
+  <!-- best-throw red flag -->
+  <line x1="39" y1="36" x2="39" y2="29" stroke="#304861" stroke-width="1.4"/>
+  <polygon points="39,29 44,30.8 39,32.6" fill="#d9402a"/>
+</svg>
