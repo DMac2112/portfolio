@@ -1314,31 +1314,32 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
               {activeSpec?.isModem ? '56K SPEC' : deck.visualMode}
             </button>
           </div>
+
+          {/* OS Mute Gate Banner */}
+          {showMuteBanner && (
+            <div ref={bannerRef} className="ampdeck__mute-banner" role="alert">
+              <span className="ampdeck__mute-msg">Sound is off</span>
+              <div className="ampdeck__mute-actions">
+                <button
+                  type="button"
+                  className="ampdeck__mute-cta"
+                  onClick={handleTurnOnAndPlay}
+                >
+                  Turn sound on &amp; Play
+                </button>
+                <button
+                  type="button"
+                  className="ampdeck__btn"
+                  onClick={() => setShowMuteBanner(false)}
+                  aria-label="Dismiss sound alert"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* OS Mute Gate Banner */}
-        {showMuteBanner && (
-          <div ref={bannerRef} className="ampdeck__mute-banner" role="alert">
-            <span className="ampdeck__mute-msg">Sound is off</span>
-            <div className="ampdeck__mute-actions">
-              <button
-                type="button"
-                className="ampdeck__mute-cta"
-                onClick={handleTurnOnAndPlay}
-              >
-                Turn sound on &amp; Play
-              </button>
-              <button
-                type="button"
-                className="ampdeck__btn"
-                onClick={() => setShowMuteBanner(false)}
-                aria-label="Dismiss sound alert"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Seek Scrubber */}
         <div className="ampdeck__seek-row">
