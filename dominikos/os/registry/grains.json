@@ -1,0 +1,10 @@
+{
+  "id": "grains",
+  "title": "Grains",
+  "kind": "react",
+  "icon": "/os/icons/grains.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": { "width": 780, "height": 540, "minWidth": 360, "minHeight": 360, "singleton": true, "maximizedOnMobile": true }
+}
