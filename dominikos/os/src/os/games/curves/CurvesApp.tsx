@@ -1120,8 +1120,12 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       const pw = Math.round(148 * k);
       const ph = Math.round(22 * k);
       const px = (viewW - pw) * 0.5;
-      // Two players on one screen have badges along the top
-      const py = touchMode && humans >= 2 ? 24 + 24 * k : 12;
+      // Two players on one screen have badges along the top and bottom
+      const edge = touchMode && humans >= 2 ? 24 + 24 * k : 12;
+      // The first round's words are tall: they go into the half where your own dot is not.
+      const me = s.players[0];
+      const low = s.round === 1 && !!me && (upright ? me.x : me.y) < viewH * 0.5;
+      const py = low ? viewH - edge - ph - 6 - (rowH * 2 + 8) : edge;
       viewSpace();
       ctx.fillStyle = 'rgba(13, 16, 22, 0.86)';
       ctx.strokeStyle = '#3a465c';
