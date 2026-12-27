@@ -24,6 +24,7 @@ import { ShutdownScreen } from '../boot/ShutdownScreen';
 // by capability at session start.
 const Desktop = lazy(() => import('./Desktop').then((m) => ({ default: m.Desktop })));
 const MobileShell = lazy(() => import('../mobile/MobileShell'));
+const ScreensaverHost = lazy(() => import('../screensaver/ScreensaverHost'));
 
 /** Kinds that rehydrate from a saved session. iframe/react (games, Explorer) never do (§0.6). */
 const REHYDRATE_KINDS = new Set([
@@ -94,6 +95,10 @@ function Shell({ entry, bootApp }: SessionInput) {
   return (
     <Suspense fallback={<div className="app-loading" style={{ height: '100dvh' }}>Loading the desktop…</div>}>
       <Shell onLogOff={logOff} onShutDown={shutDown} />
+      {/* its own boundary: the desktop never waits for it */}
+      <Suspense fallback={null}>
+        <ScreensaverHost />
+      </Suspense>
     </Suspense>
   );
 }
