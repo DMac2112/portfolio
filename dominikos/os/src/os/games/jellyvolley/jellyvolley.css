@@ -184,20 +184,23 @@
   min-width: 0;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
-  background: var(--jv-turf-deep);
+  background: #5d9a49;
 }
 
 .jellyvolley__field {
   position: relative;
+  flex: 1;
+  min-width: 0;
   line-height: 0;
-  box-shadow: 0 0 0 2px var(--jv-ink);
 }
 
 .jellyvolley__canvas {
   display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   touch-action: none;
 }
 
@@ -215,10 +218,35 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
+  text-align: center;
   pointer-events: none;
+}
+
+.jellyvolley__point {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 14px 8px;
+  border: 2px solid var(--jv-ink);
+  border-radius: 10px;
+  background: var(--jv-board);
+  color: var(--jv-chalk);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.jellyvolley__point strong {
+  font-size: 17px;
 }
 
 .jellyvolley__paused {
@@ -440,6 +468,8 @@
 
 @container (max-width: 375px) {
   .jellyvolley__bar {
+    flex-wrap: wrap;
+    justify-content: center;
     padding: 3px 4px;
     gap: 4px;
   }

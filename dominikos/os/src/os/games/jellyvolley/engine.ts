@@ -18,8 +18,12 @@ export const MAX_DT = 0.05;
 export const POINTS_TO_WIN = 11;
 export const MAX_TOUCHES = 3;
 
-export const SERVE_WAIT_S = 0.72;
-export const POINT_WAIT_S = 1.05;
+export const SERVE_WAIT_S = 0.9;
+export const POINT_WAIT_S = 1.6;
+/** The serve hangs a little toward the net, so a first hit carries it over. */
+export const SERVE_LEAN = 18;
+/** Every hit leans toward the other side, so a ball bumped from below still travels. */
+export const FORWARD_LEAN = 0.2;
 
 export const JELLY_R = 44;
 export const JELLY_SPEED = 365;
@@ -94,6 +98,8 @@ export interface CpuBrain {
   targetX: number;
   wantJump: boolean;
   aimOffset: number;
+  /** Rally hit count the aim was last rolled for. */
+  aimedAt?: number;
 }
 
 export interface JellyVolleyState {
@@ -151,6 +157,10 @@ function rand01(s: JellyVolleyState): number {
   return s.rng / 4294967296;
 }
 
+export function serveX(server: 0 | 1): number {
+  return server === 0 ? LEFT_START_X + SERVE_LEAN : RIGHT_START_X - SERVE_LEAN;
+}
+
 function makeJelly(id: 0 | 1): JellyState {
   return {
     id,
@@ -198,7 +208,7 @@ function resetForServe(s: JellyVolleyState): void {
   resetJellyForServe(s.jellies[0], false);
   resetJellyForServe(s.jellies[1], false);
 
-  s.ball.x = s.server === 0 ? LEFT_START_X : RIGHT_START_X;
+  s.ball.x = serveX(s.server);
   s.ball.y = SERVE_BALL_Y;
   s.ball.vx = 0;
   s.ball.vy = 0;
@@ -209,6 +219,7 @@ function resetForServe(s: JellyVolleyState): void {
   s.cpu.targetX = RIGHT_START_X;
   s.cpu.wantJump = false;
   s.cpu.aimOffset = 0;
+  s.cpu.aimedAt = -1;
 }
 
 function computeLandingScalar(s: JellyVolleyState, targetY: number): void {
@@ -243,6 +254,12 @@ function computeLandingScalar(s: JellyVolleyState, targetY: number): void {
   _landingScratch.time = t;
 }
 
+const BOT_SKILL: Record<CpuLevel, { think: number; speed: number; jitter: number; fumble: number; stamina: number; depth: number }> = {
+  easy: { think: 0.22, speed: 0.55, jitter: 34, fumble: 0.26, stamina: 6, depth: 60 },
+  medium: { think: 0.1, speed: 0.82, jitter: 16, fumble: 0.09, stamina: 10, depth: 130 },
+  hard: { think: 0.03, speed: 1, jitter: 6, fumble: 0.025, stamina: 16, depth: 190 },
+};
+
 function writeBotInput(
   s: JellyVolleyState,
   side: 0 | 1,
@@ -259,14 +276,9 @@ function writeBotInput(
 
   if (s.phase === 'serve' && s.firstServe && side === s.server) {
     brain.thinkTimer += dt;
-    if (brain.thinkTimer >= 0.05) {
-      brain.thinkTimer = 0;
-      out.move = side === 0 ? 0.45 : -0.45;
-      out.jump = false;
-    } else {
-      out.move = 0;
-      out.jump = false;
-    }
+    out.move = 0;
+    out.jump = brain.thinkTimer >= 0.6;
+    if (out.jump) brain.thinkTimer = 0;
     return;
   }
 
@@ -280,102 +292,51 @@ function writeBotInput(
 
   const b = s.ball;
   const onMySide = side === 0 ? b.x < NET_X : b.x >= NET_X;
-  const headingToMe = side === 0 ? b.vx < -35 : b.vx > 35;
-
-  const thinkInterval = level === 'easy' ? 0.18 : level === 'medium' ? 0.08 : 0.025;
-  const maxSpeedRatio = level === 'easy' ? 0.72 : level === 'medium' ? 0.90 : 1.0;
-  const jitterAmp = level === 'easy' ? 42 : level === 'medium' ? 16 : 5;
+  const skill = BOT_SKILL[level];
 
   brain.thinkTimer -= dt;
   if (brain.thinkTimer <= 0) {
-    brain.thinkTimer += thinkInterval;
-    if (brain.thinkTimer < 0) brain.thinkTimer = thinkInterval;
-    brain.aimOffset = (rand01(s) * 2 - 1) * jitterAmp;
+    brain.thinkTimer = skill.think;
     brain.wantJump = false;
 
-    if (onMySide || headingToMe) {
-      const targetY = FLOOR_Y - JELLY_R - BALL_R * 0.45;
-      computeLandingScalar(s, targetY);
-      const predX = _landingScratch.x;
-      const predTime = _landingScratch.time;
-      const predOnMySide = side === 0 ? predX < NET_X + 12 : predX > NET_X - 12;
+    // One decision about how well to read this ball, made once per hit.
+    if (brain.aimedAt !== s.rallyHits) {
+      brain.aimedAt = s.rallyHits;
+      const tired = clamp((s.rallyHits - skill.stamina) * 0.05, 0, 0.9);
+      const fumble = rand01(s) < skill.fumble + tired;
+      const r = rand01(s) * 2 - 1;
+      // A fumble is a real miss: the jelly stands clear of the ball.
+      brain.aimOffset = fumble ? (r < 0 ? -1 : 1) * (72 + Math.abs(r) * 60) : r * skill.jitter;
+    }
 
-      if (onMySide || predOnMySide) {
-        let driveOffset = 0;
-        if (level === 'medium') {
-          driveOffset = outward * 18;
-        } else if (level === 'hard') {
-          const highTouch = s.touchSide === side && s.sideTouches >= 1;
-          driveOffset = outward * (highTouch ? 28 : 22);
-        }
+    computeLandingScalar(s, FLOOR_Y - JELLY_R - BALL_R * 0.45);
+    const predX = _landingScratch.x;
+    const predOnMySide = side === 0 ? predX < NET_X : predX > NET_X;
 
-        if (j.touchCooldown > 0 && !onMySide) {
-          brain.targetX = homeX;
-        } else {
-          brain.targetX = clamp(predX + driveOffset + brain.aimOffset, minX, maxX);
-        }
-
-        if (level === 'easy') {
-          if (
-            onMySide &&
-            j.grounded &&
-            Math.abs(b.x - j.x) < 52 &&
-            b.y > 260 &&
-            b.y < 365 &&
-            b.vy > 40 &&
-            rand01(s) < 0.35
-          ) {
-            brain.wantJump = true;
-          }
-        } else if (level === 'medium') {
-          if (
-            onMySide &&
-            j.grounded &&
-            Math.abs(b.x - NET_X) < 165 &&
-            Math.abs(b.x - j.x) < 56 &&
-            b.y >= 245 &&
-            b.y <= 325 &&
-            b.vy > -40
-          ) {
-            brain.wantJump = true;
-          }
-        } else {
-          const nearNetSpike =
-            onMySide &&
-            j.grounded &&
-            Math.abs(b.x - NET_X) < 160 &&
-            Math.abs(b.x - j.x) < 48 &&
-            b.y >= 245 &&
-            b.y <= 325 &&
-            b.vy > -30;
-          const emergencySave =
-            onMySide &&
-            j.grounded &&
-            b.vy > 180 &&
-            predTime < 0.16 &&
-            Math.abs(predX - j.x) < 42 &&
-            b.y < 380;
-          if (nearNetSpike || emergencySave) {
-            brain.wantJump = true;
-          }
-        }
-      } else {
-        const readyX = side === 0 ? 240 : 660;
-        brain.targetX = clamp(readyX + brain.aimOffset * 0.5, minX, maxX);
-      }
+    if (predOnMySide) {
+      // Stand a little behind the ball, further behind the longer the shot has to be.
+      const toNet = Math.abs(NET_X - predX);
+      const back = clamp((toNet + skill.depth) / 540 / 1.35 - FORWARD_LEAN, -0.1, 0.6) * (JELLY_R + BALL_R);
+      brain.targetX = clamp(predX + outward * back + brain.aimOffset, minX, maxX);
+      brain.wantJump =
+        level !== 'easy' &&
+        onMySide &&
+        j.grounded &&
+        Math.abs(b.x - NET_X) < 160 &&
+        Math.abs(b.x - j.x) < 52 &&
+        b.y >= 245 &&
+        b.y <= 330 &&
+        b.vy > -30;
     } else {
-      const readyX = level === 'easy' ? homeX : side === 0 ? 245 : 655;
-      brain.targetX = clamp(readyX + brain.aimOffset * 0.4, minX, maxX);
+      brain.targetX = homeX;
     }
   }
 
   const diff = brain.targetX - j.x;
-  const deadzone = level === 'hard' ? 4 : 8;
-  if (Math.abs(diff) <= deadzone) {
+  if (Math.abs(diff) <= 4) {
     out.move = 0;
   } else {
-    const raw = clamp(diff / 28, -1, 1);
-    out.move = raw * maxSpeedRatio;
+    out.move = clamp(diff / 28, -1, 1) * skill.speed;
   }
   out.jump = brain.wantJump;
   if (brain.wantJump) brain.wantJump = false;
@@ -563,10 +524,16 @@ function resolveJellyCollision(
 
   let launchNx = nx;
   let launchNy = ny;
+  if (!strictlyBelowMidline) {
+    launchNx += j.id === 0 ? FORWARD_LEAN : -FORWARD_LEAN;
+    const len = Math.hypot(launchNx, launchNy);
+    launchNx /= len;
+    launchNy /= len;
+  }
   if (!strictlyBelowMidline && launchNy > -0.32) {
     launchNy = -0.32;
     const horiz = Math.sqrt(1 - launchNy * launchNy);
-    launchNx = nx < 0 ? -horiz : nx > 0 ? horiz : 0;
+    launchNx = launchNx < 0 ? -horiz : launchNx > 0 ? horiz : 0;
     if (launchNx === 0) launchNy = -1;
   }
 
@@ -761,7 +728,7 @@ function stepFixed(s: JellyVolleyState, dt: number, events: JellyVolleyEvent[]):
   stepSquashSpring(s.jellies[1], dt);
 
   if (s.phase === 'serve') {
-    s.ball.x = s.server === 0 ? LEFT_START_X : RIGHT_START_X;
+    s.ball.x = serveX(s.server);
     s.ball.y = SERVE_BALL_Y;
     s.ball.vx = 0;
     s.ball.vy = 0;
@@ -770,10 +737,9 @@ function stepFixed(s: JellyVolleyState, dt: number, events: JellyVolleyEvent[]):
       s.phaseTimer = SERVE_WAIT_S;
       const inp0 = s.inputs[0];
       const inp1 = s.inputs[1];
-      const p0Active = Math.abs(inp0.move) > 0.12 || inp0.jump;
-      const p1Active =
-        (s.mode === 'pvp' || s.server === 1) &&
-        (Math.abs(inp1.move) > 0.12 || inp1.jump);
+      // Only a jump serves, so walking about first is safe.
+      const p0Active = inp0.jump;
+      const p1Active = (s.mode === 'pvp' || s.server === 1) && inp1.jump;
       if (p0Active || p1Active) {
         s.firstServe = false;
         s.phase = 'play';
@@ -786,7 +752,7 @@ function stepFixed(s: JellyVolleyState, dt: number, events: JellyVolleyEvent[]):
     s.phaseTimer -= dt;
     const serverInp = s.inputs[s.server];
     const serveElapsed = SERVE_WAIT_S - s.phaseTimer;
-    const earlyDrop = serveElapsed >= 0.15 && (Math.abs(serverInp.move) > 0.15 || serverInp.jump);
+    const earlyDrop = serveElapsed >= 0.15 && serverInp.jump;
     if (s.phaseTimer <= 0 || earlyDrop) {
       s.phase = 'play';
       s.phaseTimer = 0;
@@ -863,7 +829,7 @@ export function createGame(opts?: {
       { move: 0, jump: false },
     ],
     ball: {
-      x: LEFT_START_X,
+      x: serveX(0),
       y: SERVE_BALL_Y,
       vx: 0,
       vy: 0,
@@ -929,7 +895,7 @@ export function restartMatch(
   s.inputs[1].move = 0;
   s.inputs[1].jump = false;
 
-  s.ball.x = LEFT_START_X;
+  s.ball.x = serveX(0);
   s.ball.y = SERVE_BALL_Y;
   s.ball.vx = 0;
   s.ball.vy = 0;

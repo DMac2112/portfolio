@@ -33,6 +33,7 @@ import {
   RALLY_MAX_MULT,
   TOUCH_COOLDOWN_S,
   createGame,
+  serveX,
   restartMatch,
   releaseFirstServe,
   setPlayerInput,
@@ -144,7 +145,7 @@ describe('initial state & constants', () => {
     expect(s.jellies[1].x).toBe(RIGHT_START_X);
     expect(s.jellies[0].y).toBe(FLOOR_Y);
     expect(s.jellies[1].y).toBe(FLOOR_Y);
-    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.x).toBe(serveX(0));
     expect(s.ball.y).toBe(SERVE_BALL_Y);
     expect(s.seeded).toBe(true);
     assertFiniteState(s);
@@ -222,7 +223,7 @@ describe('determinism & restartMatch', () => {
     expect(s.jellies[1].score).toBe(0);
     expect(s.bestRally).toBe(0);
     expect(s.rallyHits).toBe(0);
-    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.x).toBe(serveX(0));
     expect(s.ball.y).toBe(SERVE_BALL_Y);
     expect(s.animTime).toBe(0);
 
@@ -318,6 +319,7 @@ describe('jelly movement, bounds & jump height', () => {
   it('right jelly clamps strictly to [RIGHT_MIN_X, RIGHT_MAX_X]', () => {
     const s = createGame({ mode: 'pvp', seed: 2 });
     s.firstServe = false;
+    s.phaseTimer = 999; // keep the ball in the air while the jelly walks
     const ev: JellyVolleyEvent[] = [];
 
     setPlayerInput(s, 1, -1, false);
@@ -473,25 +475,24 @@ describe('serve & early drop flow', () => {
     expect(s.phase).toBe('serve');
     expect(s.firstServe).toBe(true);
     expect(s.phaseTimer).toBe(SERVE_WAIT_S);
-    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.x).toBe(serveX(0));
     expect(s.ball.y).toBe(SERVE_BALL_Y);
     expect(ev.length).toBe(0);
     expect(s.jellies[0].score).toBe(0);
     expect(s.jellies[1].score).toBe(0);
   });
 
-  it('drops firstServe immediately on human move (> 0.12), jump, or releaseFirstServe()', () => {
+  it('drops firstServe immediately on a jump or releaseFirstServe(), never on a walk', () => {
     const sMove = createGame({ mode: 'cpu', seed: 101 });
     const evMove: JellyVolleyEvent[] = [];
     setPlayerInput(sMove, 0, 0.2, false);
     step(sMove, FIXED_DT, evMove);
-    expect(sMove.phase).toBe('play');
-    expect(sMove.firstServe).toBe(false);
-    expect(evMove.some((e) => e.type === 'serve_drop' && e.server === 0)).toBe(true);
+    expect(sMove.phase).toBe('serve');
+    expect(evMove.length).toBe(0);
 
     const sJump = createGame({ mode: 'pvp', seed: 102 });
     const evJump: JellyVolleyEvent[] = [];
-    setPlayerInput(sJump, 1, 0, true);
+    setPlayerInput(sJump, 0, 0, true);
     step(sJump, FIXED_DT, evJump);
     expect(sJump.phase).toBe('play');
     expect(sJump.firstServe).toBe(false);
@@ -515,11 +516,11 @@ describe('serve & early drop flow', () => {
     for (let i = 0; i < 60; i++) step(s, FIXED_DT, ev);
     expect(s.phase).toBe('serve');
     expect(s.firstServe).toBe(false);
-    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.x).toBe(serveX(0));
     expect(s.ball.y).toBe(SERVE_BALL_Y);
     expect(s.jellies[1].x).toBeGreaterThan(RIGHT_START_X);
 
-    for (let i = 0; i < 40; i++) step(s, FIXED_DT, ev);
+    for (let i = 0; i < 60; i++) step(s, FIXED_DT, ev);
     expect(s.phase).toBe('play');
     expect(ev.some((e) => e.type === 'serve_drop' && e.server === 0)).toBe(true);
     expect(s.ball.y).toBeGreaterThan(SERVE_BALL_Y);
@@ -563,6 +564,8 @@ describe('3-touch rule & side-crossing reset', () => {
     const ev: JellyVolleyEvent[] = [];
     const isPoint = () => s.phase === 'point';
     for (let i = 0; i < 800; i++) {
+      s.ball.x = s.jellies[0].x; // hold the ball over the jelly
+      s.ball.vx = 0;
       step(s, FIXED_DT, ev);
       if (isPoint()) break;
     }
@@ -673,7 +676,7 @@ describe('floor scoring, serve rotation & match_over', () => {
     expect(s.rallyHits).toBe(0);
     expect(s.rallySpeedMult).toBe(1);
     expect(s.sideTouches).toBe(0);
-    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.x).toBe(serveX(0));
     expect(s.ball.y).toBe(SERVE_BALL_Y);
   });
 

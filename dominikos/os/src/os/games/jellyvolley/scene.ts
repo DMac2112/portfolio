@@ -87,24 +87,13 @@ interface Spark {
   rot: number;
 }
 
-interface Label {
-  life: number;
-  maxLife: number;
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-}
-
 export interface Fx {
   droplets: Droplet[];
   dusts: Dust[];
   sparks: Spark[];
-  labels: Label[];
   dropletNext: number;
   dustNext: number;
   sparkNext: number;
-  labelNext: number;
 }
 
 export function createFx(): Fx {
@@ -118,13 +107,9 @@ export function createFx(): Fx {
     sparks: Array.from({ length: 16 }, () => ({
       life: 0, maxLife: 0.28, x: 0, y: 0, vx: 0, vy: 0, rot: 0,
     })),
-    labels: Array.from({ length: 8 }, () => ({
-      life: 0, maxLife: 0.95, x: 0, y: 0, text: '', color: '#fff8de',
-    })),
     dropletNext: 0,
     dustNext: 0,
     sparkNext: 0,
-    labelNext: 0,
   };
 }
 
@@ -132,7 +117,6 @@ export function clearFx(fx: Fx): void {
   for (let i = 0; i < fx.droplets.length; i++) fx.droplets[i].life = 0;
   for (let i = 0; i < fx.dusts.length; i++) fx.dusts[i].life = 0;
   for (let i = 0; i < fx.sparks.length; i++) fx.sparks[i].life = 0;
-  for (let i = 0; i < fx.labels.length; i++) fx.labels[i].life = 0;
 }
 
 export function addDroplets(fx: Fx, x: number, y: number, color: string, count = 7): void {
@@ -184,17 +168,6 @@ export function addNetSparks(fx: Fx, x: number, y: number, dir = 1): void {
   }
 }
 
-export function addLabel(fx: Fx, x: number, y: number, text: string, color: string): void {
-  const l = fx.labels[fx.labelNext % fx.labels.length];
-  fx.labelNext += 1;
-  l.life = 0.92;
-  l.maxLife = 0.92;
-  l.x = x;
-  l.y = Math.max(54, y);
-  l.text = text;
-  l.color = color;
-}
-
 export function stepFx(fx: Fx, dt: number, still = false): void {
   const stepDt = still ? dt * 1.4 : dt;
   for (let i = 0; i < fx.droplets.length; i++) {
@@ -226,12 +199,6 @@ export function stepFx(fx: Fx, dt: number, still = false): void {
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
     }
-  }
-  for (let i = 0; i < fx.labels.length; i++) {
-    const l = fx.labels[i];
-    if (l.life <= 0) continue;
-    l.life -= stepDt;
-    if (!still) l.y -= 32 * dt;
   }
 }
 
@@ -276,6 +243,40 @@ function wear(i: number): number {
   return v - Math.floor(v);
 }
 
+// --------------------------------- view ------------------------------------
+
+/** The part of the world the canvas shows, and how many CSS pixels one world unit takes. */
+export interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  k: number;
+}
+
+const MIN_VIEW_H = 460;
+
+/**
+ * Fills any canvas shape. The court always spans the width: tall screens get more
+ * sky and more sports field, very wide ones more yard to either side.
+ */
+export function computeView(cssW: number, cssH: number): View {
+  const aspect = Math.max(1, cssW) / Math.max(1, cssH);
+  let w = WORLD_W;
+  let h = WORLD_W / aspect;
+  if (h < MIN_VIEW_H) {
+    h = MIN_VIEW_H;
+    w = MIN_VIEW_H * aspect;
+  }
+  const y = h > WORLD_H ? -(h - WORLD_H) * 0.6 : (WORLD_H - h) * 0.6;
+  return { x: (WORLD_W - w) / 2, y, w, h, k: Math.max(1, cssW) / w };
+}
+
+/** A world font size that never drops below `px` CSS pixels on screen. */
+function fontFor(view: View, world: number, px: number): number {
+  return Math.round(Math.max(world, px / view.k));
+}
+
 // ------------------------------- backdrop ----------------------------------
 
 function drawCloud(c: Ctx, x: number, y: number, scale: number): void {
@@ -299,20 +300,13 @@ function drawCloud(c: Ctx, x: number, y: number, scale: number): void {
   c.restore();
 }
 
-function drawSky(c: Ctx, s: JellyVolleyState, still: boolean): void {
-  c.fillStyle = '#7ec2e8';
-  c.fillRect(0, 0, WORLD_W, 96);
-  c.fillStyle = '#a6d7f2';
-  c.fillRect(0, 96, WORLD_W, 92);
-  c.fillStyle = '#d4eefb';
-  c.fillRect(0, 188, WORLD_W, 86);
-  c.fillStyle = '#eef8fd';
-  c.fillRect(0, 274, WORLD_W, VERGE_TOP_Y - 274);
-
-  // Morning sun in upper left with painted warm rays
+function drawSun(c: Ctx, x: number, y: number, scale: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
   c.fillStyle = 'rgba(253, 224, 122, 0.34)';
   c.beginPath();
-  c.arc(98, 72, 46, 0, TAU);
+  c.arc(0, 0, 46, 0, TAU);
   c.fill();
   c.strokeStyle = '#fde07a';
   c.lineWidth = 4.2;
@@ -321,21 +315,105 @@ function drawSky(c: Ctx, s: JellyVolleyState, still: boolean): void {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
     const outer = i % 2 === 0 ? 46 : 40;
-    c.moveTo(98 + Math.cos(a) * 32, 72 + Math.sin(a) * 32);
-    c.lineTo(98 + Math.cos(a) * outer, 72 + Math.sin(a) * outer);
+    c.moveTo(Math.cos(a) * 32, Math.sin(a) * 32);
+    c.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
   }
   c.stroke();
   c.lineCap = 'butt';
-  disc(c, 98, 72, 26, '#fde07a', 2);
-  disc(c, 98, 72, 19, '#fff3b8', 0);
+  disc(c, 0, 0, 26, '#fde07a', 2);
+  disc(c, 0, 0, 19, '#fff3b8', 0);
+  c.restore();
+}
+
+/** A paper kite on its string, for the tall sky of an upright screen. */
+function drawKite(c: Ctx, x: number, y: number, sway: number): void {
+  c.save();
+  c.translate(x + sway * 10, y + sway * 4);
+  c.rotate(0.22 + sway * 0.05);
+  c.strokeStyle = 'rgba(37, 33, 43, 0.5)';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(-30, 190, -150, 330);
+  c.stroke();
+  c.strokeStyle = INK;
+  c.beginPath();
+  c.moveTo(0, 66);
+  c.bezierCurveTo(34, 100, -6, 132, 30 + sway * 8, 170);
+  c.stroke();
+  for (let i = 0; i < 3; i++) {
+    const by = 92 + i * 30;
+    const bx = 14 - (i % 2) * 6;
+    poly(c, bx - 13, by - 7, bx, by, bx - 13, by + 7, '#ffd452', 1.8);
+    poly(c, bx + 13, by - 7, bx, by, bx + 13, by + 7, '#ffd452', 1.8);
+  }
+  poly(c, 0, -74, 52, -8, 0, -8, '#e8485e', 2.4);
+  poly(c, 0, -74, -52, -8, 0, -8, '#ffd452', 2.4);
+  poly(c, -52, -8, 0, 66, 0, -8, '#e8485e', 2.4);
+  poly(c, 52, -8, 0, 66, 0, -8, '#ffd452', 2.4);
+  c.restore();
+}
+
+function drawBird(c: Ctx, x: number, y: number, size: number): void {
+  c.strokeStyle = INK;
+  c.lineWidth = 3;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x - size, y - size * 0.2);
+  c.quadraticCurveTo(x - size * 0.45, y - size * 0.7, x, y);
+  c.quadraticCurveTo(x + size * 0.45, y - size * 0.7, x + size, y - size * 0.2);
+  c.stroke();
+  c.lineCap = 'butt';
+}
+
+function drawSky(c: Ctx, s: JellyVolleyState, view: View, still: boolean): void {
+  const left = view.x - 4;
+  const wide = view.w + 8;
+  c.fillStyle = '#7ec2e8';
+  c.fillRect(left, view.y - 4, wide, 100 - view.y);
+  c.fillStyle = '#a6d7f2';
+  c.fillRect(left, 96, wide, 92);
+  c.fillStyle = '#d4eefb';
+  c.fillRect(left, 188, wide, 86);
+  c.fillStyle = '#eef8fd';
+  c.fillRect(left, 274, wide, VERGE_TOP_Y - 274);
+
+  const above = Math.max(0, -view.y);
+  const tall = above > 150;
+  drawSun(c, view.x + (tall ? 130 : 98), view.y + (tall ? 190 : 72), tall ? 1.7 : 1);
 
   // Drifting flat-bottomed clouds
-  const span = WORLD_W + 220;
-  for (let i = 0; i < CLOUDS.length; i++) {
-    const cl = CLOUDS[i];
-    const drift = still ? 0 : s.animTime * cl.speed;
-    const cx = ((cl.x + drift + 110) % span) - 110;
-    drawCloud(c, cx, cl.y, cl.scale);
+  const span = view.w + 220;
+  for (let layer = 0; layer < (tall ? 2 : 1); layer++) {
+    for (let i = 0; i < CLOUDS.length; i++) {
+      const cl = CLOUDS[i];
+      const drift = still ? 0 : s.animTime * cl.speed;
+      const cx = ((cl.x + drift + 110 + layer * 370) % span) - 110 + view.x;
+      const cy = layer === 0 ? view.y + cl.y : view.y * 0.5 + cl.y * 1.4 + 40;
+      drawCloud(c, cx, cy, cl.scale * (tall ? 1.5 : 1));
+    }
+  }
+
+  if (tall) {
+    const sway = still ? 0 : Math.sin(s.animTime * 1.3);
+    drawKite(c, 690, view.y + above * 0.42 + 40, sway);
+    drawBird(c, 270, view.y * 0.34, 24);
+    drawBird(c, 335, view.y * 0.34 - 34, 17);
+  }
+
+  // The rally count, chalked large in the sky while the ball flies.
+  if (s.phase === 'play' && s.rallyHits >= 3) {
+    const size = fontFor(view, 54, 26);
+    c.font = `800 ${size}px ${PAINT_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineWidth = size * 0.14;
+    c.strokeStyle = INK;
+    const ty = tall ? view.y * 0.55 : view.y + 96;
+    const text = `${s.rallyHits} hits`;
+    c.strokeText(text, NET_X, ty);
+    c.fillStyle = s.rallyHits >= 10 ? '#ffe678' : '#fffdf6';
+    c.fillText(text, NET_X, ty);
   }
 }
 
@@ -392,11 +470,20 @@ function drawChestnutTree(c: Ctx, x: number, baseY: number, scale: number, shade
   c.restore();
 }
 
-function drawSchoolAndYard(c: Ctx): void {
+function drawSchoolAndYard(c: Ctx, view: View): void {
   // Distant school yard lawn strip
-  box(c, -4, 346, WORLD_W + 8, 52, '#7db65e', 2);
+  const left = view.x - 4;
+  const wide = view.w + 8;
+  box(c, left, 346, wide, 52, '#7db65e', 2);
   c.fillStyle = '#6aa34e';
-  c.fillRect(0, 366, WORLD_W, 30);
+  c.fillRect(left, 366, wide, 30);
+
+  // Upright screens stand closer to the school, so it rises into the tall sky.
+  const near = 1 + Math.min(0.45, Math.max(0, -view.y - 60) / 900);
+  c.save();
+  c.translate(NET_X, VERGE_TOP_Y);
+  c.scale(near, near);
+  c.translate(-NET_X, -VERGE_TOP_Y);
 
   // Warm red-brick school building across the back yard
   const sx = 248;
@@ -494,6 +581,11 @@ function drawSchoolAndYard(c: Ctx): void {
   drawChestnutTree(c, 162, 372, 0.88, 1);
   drawChestnutTree(c, 738, 372, 0.9, 1);
   drawChestnutTree(c, 842, 378, 1.08, 0);
+  if (view.x < -20) {
+    drawChestnutTree(c, -90, 378, 0.96, 1);
+    drawChestnutTree(c, 990, 378, 1, 1);
+  }
+  c.restore();
 
   // Low green-post playground wire fence behind the court
   const fenceTop = 356;
@@ -501,7 +593,7 @@ function drawSchoolAndYard(c: Ctx): void {
   c.strokeStyle = 'rgba(37, 33, 43, 0.22)';
   c.lineWidth = 1.2;
   c.beginPath();
-  for (let x = 0; x < WORLD_W; x += 22) {
+  for (let x = Math.floor(view.x / 22) * 22; x < view.x + view.w; x += 22) {
     c.moveTo(x, fenceTop + 4);
     c.lineTo(x + 22, fenceBot);
     c.moveTo(x + 22, fenceTop + 4);
@@ -509,8 +601,8 @@ function drawSchoolAndYard(c: Ctx): void {
   }
   c.stroke();
 
-  box(c, -4, fenceTop, WORLD_W + 8, 5, '#4b8647', 1.6);
-  for (let x = 28; x < WORLD_W; x += 78) {
+  box(c, left, fenceTop, wide, 5, '#4b8647', 1.6);
+  for (let x = 28 + Math.floor((view.x - 28) / 78) * 78; x < view.x + view.w; x += 78) {
     c.fillStyle = 'rgba(37, 33, 43, 0.15)';
     c.beginPath();
     c.ellipse(x + 5, fenceBot + 2, 8, 2.6, 0.1, 0, TAU);
@@ -627,17 +719,122 @@ function drawGrassTufts(c: Ctx, startY: number, spanY: number, count: number, se
   c.lineCap = 'butt';
 }
 
-function drawCourt(c: Ctx, s: JellyVolleyState): void {
+/** Running track, lawn, a bench and a school bag below the court. */
+function drawForeground(c: Ctx, view: View): void {
+  const bottom = view.y + view.h;
+  if (bottom <= WORLD_H + 6) return;
+  const left = view.x - 4;
+  const wide = view.w + 8;
+  box(c, left, WORLD_H - 8, wide, bottom - WORLD_H + 16, '#5d9a49', 0);
+
+  const trackTop = WORLD_H + 14;
+  const lane = Math.min(52, Math.max(30, (bottom - trackTop) * 0.14));
+  box(c, left, trackTop, wide, lane * 3, '#b9573f', 2.4);
+  c.fillStyle = CHALK;
+  for (let i = 1; i < 3; i++) c.fillRect(left, trackTop + lane * i - 2, wide, 4);
+  c.font = `800 ${Math.round(lane * 0.6)}px ${PAINT_FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) c.fillText(String(i + 1), 56, trackTop + lane * (i + 0.5));
+  c.fillRect(100, trackTop + 3, 7, lane * 3 - 6);
+
+  const lawnTop = trackTop + lane * 3;
+  const room = bottom - lawnTop;
+  drawGrassTufts(c, lawnTop + 14, Math.max(1, room - 20), Math.round(room / 6), 640, '#3e6f35', '#83c466');
+  if (room < 110) return;
+
+  const base = lawnTop + Math.min(room - 22, 40 + room * 0.55);
+  const size = Math.min(1.25, (room - 20) / 150);
+  drawBench(c, 210, base, size);
+  drawSchoolBag(c, 640, base + 8, size);
+  drawCone(c, 795, base - 40 * size, size);
+  for (let i = 0; i < 9; i++) {
+    const fx = 40 + wear(700 + i * 2) * 820;
+    const fy = lawnTop + 16 + wear(701 + i * 2) * (room - 28);
+    for (let p = 0; p < 5; p++) {
+      disc(c, fx + Math.cos((p / 5) * TAU) * 5, fy + Math.sin((p / 5) * TAU) * 4, 3.6, '#fffdf6', 0);
+    }
+    disc(c, fx, fy, 3, '#ffd452', 0);
+  }
+}
+
+function groundShadow(c: Ctx, x: number, y: number, rx: number): void {
+  c.fillStyle = 'rgba(37, 33, 43, 0.22)';
+  c.beginPath();
+  c.ellipse(x + 8, y, rx, rx * 0.13, 0, 0, TAU);
+  c.fill();
+}
+
+function drawBench(c: Ctx, x: number, y: number, size: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  groundShadow(c, 0, 0, 120);
+  box(c, -92, -82, 12, 82, '#3f4654', 2.4);
+  box(c, 80, -82, 12, 82, '#3f4654', 2.4);
+  box(c, -108, -90, 216, 20, '#b57a4c', 2.4);
+  box(c, -108, -64, 216, 16, '#9e683f', 2.4);
+  box(c, -114, -40, 228, 18, '#c48a5a', 2.4);
+  // Water bottle left on the seat
+  box(c, 56, -78, 24, 38, '#3a86c8', 2.2);
+  box(c, 60, -88, 16, 10, '#fffdf6', 2);
+  c.restore();
+}
+
+function drawSchoolBag(c: Ctx, x: number, y: number, size: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  groundShadow(c, 0, 0, 72);
+  c.strokeStyle = INK;
+  c.lineWidth = 9;
+  c.beginPath();
+  c.arc(0, -96, 24, Math.PI, 0);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(-60, 0);
+  c.lineTo(-58, -66);
+  c.quadraticCurveTo(-54, -108, 0, -108);
+  c.quadraticCurveTo(54, -108, 58, -66);
+  c.lineTo(60, 0);
+  c.closePath();
+  paint(c, '#2f6fb0', 2.6);
+  box(c, -42, -48, 84, 40, '#3f86c9', 2.4);
+  c.fillStyle = '#ffd452';
+  c.fillRect(-42, -52, 84, 8);
+  disc(c, 26, -34, 6, '#ffd452', 2);
+  // A ruler poking out of the top
+  c.translate(30, -100);
+  c.rotate(0.3);
+  box(c, -7, -38, 14, 40, '#ffe89e', 2.2);
+  c.restore();
+}
+
+function drawCone(c: Ctx, x: number, y: number, size: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  groundShadow(c, 0, 0, 36);
+  poly(c, -26, -6, 0, -78, 26, -6, '#f28a2e', 2.4);
+  c.fillStyle = '#fffdf6';
+  c.fillRect(-13, -42, 26, 10);
+  box(c, -34, -8, 68, 10, '#f28a2e', 2.4);
+  c.restore();
+}
+
+function drawCourt(c: Ctx, s: JellyVolleyState, view: View): void {
+  const left = view.x - 4;
+  const wide = view.w + 8;
   // Sunlit grass verge above the court
-  box(c, -4, VERGE_TOP_Y, WORLD_W + 8, COURT_TOP_Y - VERGE_TOP_Y, '#65a44d', 2);
+  box(c, left, VERGE_TOP_Y, wide, COURT_TOP_Y - VERGE_TOP_Y, '#65a44d', 2);
   c.fillStyle = '#79b85b';
-  c.fillRect(0, VERGE_TOP_Y + 2, WORLD_W, 8);
+  c.fillRect(left, VERGE_TOP_Y + 2, wide, 8);
   drawGrassTufts(c, VERGE_TOP_Y + 12, COURT_TOP_Y - VERGE_TOP_Y - 15, 22, 100, '#487e3d', '#82c565');
 
   // Terracotta sports surface + lower bevel + foreground turf border
-  box(c, -4, COURT_TOP_Y, WORLD_W + 8, COURT_BOT_Y - COURT_TOP_Y, '#c96c4e', 2);
+  box(c, left, COURT_TOP_Y, wide, COURT_BOT_Y - COURT_TOP_Y, '#c96c4e', 2);
   c.fillStyle = '#d37657';
-  c.fillRect(0, COURT_TOP_Y + 4, WORLD_W, 20);
+  c.fillRect(left, COURT_TOP_Y + 4, wide, 20);
 
   // Deterministic terracotta court grit specks
   for (let i = 0; i < 64; i++) {
@@ -663,8 +860,8 @@ function drawCourt(c: Ctx, s: JellyVolleyState): void {
   }
   c.lineCap = 'butt';
 
-  box(c, -4, COURT_BOT_Y, WORLD_W + 8, 12, '#b55d42', 2);
-  box(c, -4, COURT_BOT_Y + 12, WORLD_W + 8, WORLD_H - COURT_BOT_Y - 8, '#538d44', 2);
+  box(c, left, COURT_BOT_Y, wide, 12, '#b55d42', 2);
+  box(c, left, COURT_BOT_Y + 12, wide, WORLD_H - COURT_BOT_Y - 8, '#538d44', 2);
   drawGrassTufts(c, COURT_BOT_Y + 18, WORLD_H - COURT_BOT_Y - 22, 24, 420, '#3e6f35', '#6eb058');
 
   // Bold chalk-white court sidelines and center line
@@ -781,7 +978,11 @@ function traceJellyBody(c: Ctx): void {
   c.closePath();
 }
 
-function drawJelly(c: Ctx, j: JellyState, ball: BallState): void {
+function drawJelly(c: Ctx, s: JellyVolleyState, j: JellyState, still: boolean): void {
+  const ball = s.ball;
+  const scored = (s.phase === 'point' || s.phase === 'match_over') && s.pointWinner !== -1;
+  const happy = scored && s.pointWinner === j.id;
+  const sad = scored && s.pointWinner !== j.id;
   const fill = j.id === 0 ? RASPBERRY_FILL : LIME_FILL;
   const shade = j.id === 0 ? RASPBERRY_SHADE : LIME_SHADE;
   const rim = j.id === 0 ? RASPBERRY_RIM : LIME_RIM;
@@ -795,9 +996,16 @@ function drawJelly(c: Ctx, j: JellyState, ball: BallState): void {
   c.ellipse(j.x, FLOOR_Y + 3, JELLY_R * sc.sx * 0.92 * shadowScale, 8 * shadowScale, 0, 0, TAU);
   c.fill();
 
+  // Breathing at rest, leaning when it runs, hopping for joy, slumping when beaten.
+  const breath = still ? 0 : Math.sin(s.animTime * 3.4 + j.id * 2) * 0.022;
+  const lean = still ? 0 : (j.vx / 365) * 0.13;
+  const hop = happy && !still ? Math.abs(Math.sin(s.animTime * 9)) * 16 : 0;
+  const sag = sad ? 0.1 : 0;
+
   c.save();
-  c.translate(j.x, j.y);
-  c.scale(sc.sx, sc.sy);
+  c.translate(j.x, j.y - hop);
+  c.transform(1, 0, lean, 1, 0, 0);
+  c.scale(sc.sx + breath + sag, sc.sy - breath - sag);
 
   // Body fill & jewel shading clipped cleanly to the dome
   c.save();
@@ -884,7 +1092,23 @@ function drawJelly(c: Ctx, j: JellyState, ball: BallState): void {
   // Expressive mouth
   const mx = dir * 15;
   const my = -9.5;
-  if (j.happyT > 0) {
+  if (sad) {
+    c.strokeStyle = INK;
+    c.lineWidth = 2.4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(mx, my + 4, 6, 1.2 * Math.PI, 1.8 * Math.PI);
+    c.stroke();
+    // Drooping brows and one fat tear
+    c.beginPath();
+    c.moveTo(dir * 2, -31);
+    c.lineTo(dir * 11, -35);
+    c.moveTo(dir * 28, -31);
+    c.lineTo(dir * 19, -35);
+    c.stroke();
+    c.lineCap = 'butt';
+    disc(c, dir * 28, -10, 4, '#bfe6ff', 1.6);
+  } else if (happy) {
     c.beginPath();
     c.arc(mx, my - 1.5, 6.2, 0, Math.PI, false);
     c.closePath();
@@ -912,7 +1136,7 @@ function drawJelly(c: Ctx, j: JellyState, ball: BallState): void {
 
 // -------------------------------- beach ball -------------------------------
 
-function drawServeGuide(c: Ctx, s: JellyVolleyState, still: boolean): void {
+function drawServeGuide(c: Ctx, s: JellyVolleyState, view: View, still: boolean): void {
   const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(s.animTime * 8);
   const bx = s.ball.x;
   const by = s.ball.y;
@@ -937,15 +1161,16 @@ function drawServeGuide(c: Ctx, s: JellyVolleyState, still: boolean): void {
 
   // Crisp ink-outlined serve pill above the hovering ball
   const label = s.mode === 'cpu'
-    ? (s.server === 0 ? 'Your serve' : 'CPU serve')
+    ? (s.server === 0 ? 'Your serve' : 'Its serve')
     : (s.server === 0 ? 'Berry serve' : 'Lime serve');
-  c.font = `800 13px ${PAINT_FONT}`;
+  const size = fontFor(view, 14, 12.5);
+  c.font = `800 ${size}px ${PAINT_FONT}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const pw = Math.ceil(c.measureText(label).width) + 18;
-  const ph = 22;
+  const pw = Math.ceil(c.measureText(label).width) + size * 1.4;
+  const ph = size * 1.7;
   const pr = ph * 0.5;
-  const py = by - BALL_R - 20;
+  const py = by - BALL_R - ph * 0.5 - 12;
   const halfInner = Math.max(0, pw * 0.5 - pr);
 
   c.beginPath();
@@ -984,7 +1209,7 @@ function drawSpeedStreaks(c: Ctx, b: BallState): void {
   c.restore();
 }
 
-function drawBeachBall(c: Ctx, s: JellyVolleyState, still: boolean): void {
+function drawBeachBall(c: Ctx, s: JellyVolleyState, view: View, still: boolean): void {
   const b = s.ball;
 
   // Ground shadow directly beneath ball.x
@@ -996,7 +1221,7 @@ function drawBeachBall(c: Ctx, s: JellyVolleyState, still: boolean): void {
   c.fill();
 
   if (s.phase === 'serve') {
-    drawServeGuide(c, s, still);
+    drawServeGuide(c, s, view, still);
   } else if (s.phase === 'play' && s.rallySpeedMult > 1.12 && !still) {
     drawSpeedStreaks(c, b);
   }
@@ -1120,38 +1345,22 @@ function drawFx(c: Ctx, fx: Fx): void {
   }
   c.globalAlpha = 1;
 
-  // Floating ink-outlined labels
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.font = `800 22px ${PAINT_FONT}`;
-  for (let i = 0; i < fx.labels.length; i++) {
-    const l = fx.labels[i];
-    if (l.life <= 0) continue;
-    const x = Math.max(64, Math.min(WORLD_W - 64, l.x));
-    const y = Math.max(46, l.y);
-    c.globalAlpha = Math.min(1, (l.life / l.maxLife) * 2.2);
-    c.lineWidth = 5;
-    c.strokeStyle = INK;
-    c.strokeText(l.text, x, y);
-    c.fillStyle = l.color;
-    c.fillText(l.text, x, y);
-  }
-  c.globalAlpha = 1;
 }
 
 // -------------------------------- public API -------------------------------
 
-export function drawScene(c: Ctx, s: JellyVolleyState, fx: Fx, still: boolean): void {
+export function drawScene(c: Ctx, s: JellyVolleyState, fx: Fx, view: View, still: boolean): void {
   c.lineJoin = 'round';
   c.textBaseline = 'alphabetic';
 
-  drawSky(c, s, still);
-  drawSchoolAndYard(c);
-  drawCourt(c, s);
+  drawSky(c, s, view, still);
+  drawSchoolAndYard(c, view);
+  drawCourt(c, s, view);
+  drawForeground(c, view);
   drawYardProps(c);
   drawNet(c, s, still);
-  drawJelly(c, s.jellies[0], s.ball);
-  drawJelly(c, s.jellies[1], s.ball);
-  drawBeachBall(c, s, still);
+  drawJelly(c, s, s.jellies[0], still);
+  drawJelly(c, s, s.jellies[1], still);
+  drawBeachBall(c, s, view, still);
   drawFx(c, fx);
 }
