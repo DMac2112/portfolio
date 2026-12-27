@@ -14,6 +14,10 @@ that *evokes* the era. `npm run gate` enforces this on the repo + built output.
 | UI font file `public/fonts/DejaVuSans.woff2` | DejaVu Sans via @fontsource/dejavu-sans (https://dejavu-fonts.github.io/) | Bitstream Vera license (free) |
 | Game engine `../game1/vendor/kaplay.mjs` | KAPLAY 3001.0.19 (https://kaplayjs.com) | MIT |
 | Wallpaper `public/wallpaper/hills.svg` | Original SVG authored for this project | Ours |
+| Wallpaper `public/wallpaper/night.svg` (Hills at night) | Original SVG authored for this project | Ours |
+| Wallpaper `public/wallpaper/dunes.svg` (Red dunes) | Original SVG authored for this project | Ours |
+| Wallpaper `public/wallpaper/water.svg` (Deep water) | Original SVG authored for this project | Ours |
+| Wallpaper `public/wallpaper/blue.svg` (Plain blue) | Original SVG authored for this project | Ours |
 | All app icons `public/icons/*.svg` | Original SVGs authored for this project | Ours |
 | Card hub icon (`public/icons/cards.svg`) | Original felt-backed four-card fan with individually drawn spade, heart, diamond and club pips | Ours |
 | FreeCell icon (`public/icons/freecell.svg`) | Original felt-backed four-cell layout and code-drawn diamond playing card | Ours |

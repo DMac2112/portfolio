@@ -14,6 +14,33 @@
 .ss-dlg { width: min(360px, 100%); margin: auto; flex: none; outline: none; }
 .ss-dlg__body { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 2px; font: 13px/1.35 var(--font-ui); color: var(--ink); }
 
+/* the property sheet's tabs: the chosen one carries the orange edge and joins its page */
+.ss-tabs { display: flex; gap: 2px; margin: 8px 8px 0; padding: 0 2px; border-bottom: 1px solid #919b9c; align-items: flex-end; }
+.ss-dlg .ss-tabs button {
+  appearance: none; min-width: 0; min-height: 25px; margin: 0 0 -1px; padding: 2px 12px 3px;
+  border: 1px solid #919b9c; border-radius: 4px 4px 0 0; box-shadow: none; text-shadow: none;
+  background: linear-gradient(#fff, #e9e7da); color: var(--ink); cursor: default;
+}
+.ss-dlg .ss-tabs button[aria-selected="true"] {
+  position: relative; min-height: 28px; background: #fbfbf8; border-bottom-color: #fbfbf8; box-shadow: inset 0 3px 0 #ffb52d;
+}
+.ss-dlg .ss-tabs button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -5px; }
+.ss-dlg .ss-tabs + .ss-dlg__body { margin: 0 8px; padding: 12px 8px 10px; background: #fbfbf8; border: 1px solid #919b9c; border-top: 0; }
+/* both pages share one place, so the dialog keeps its size */
+.ss-panels { display: grid; min-width: 0; }
+/* the in-window stylesheet draws its own box around anything called a tab panel */
+.ss-dlg .ss-panel { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.ss-panel[data-off] { visibility: hidden; }
+
+/* a small desktop on the monitor: the picture, three icons and the taskbar */
+.ss-desk, .ss-desk img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ss-desk img { object-fit: cover; }
+.ss-desk i { position: absolute; left: 7px; width: 11px; height: 11px; border-radius: 2px; background: linear-gradient(#fff, #cfe0fb); box-shadow: 1px 1px 2px rgba(0,0,0,.6); }
+.ss-desk i:nth-of-type(1) { top: 7px; }
+.ss-desk i:nth-of-type(2) { top: 26px; }
+.ss-desk i:nth-of-type(3) { top: 45px; }
+.ss-desk b { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; background: linear-gradient(90deg, #3d9a3b 0 17%, #245edb 17%); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+
 /* the little monitor */
 .ss-monitor { display: flex; flex-direction: column; align-items: center; }
 .ss-monitor__case {
@@ -59,12 +86,22 @@
   .ss-back { background: rgba(20,30,60,.45); }
   .ss-dlg .ss-list__box input + span { padding-block: 11px; }
   .ss-row select, .ss-row button, .ss-dlg .sysdlg__buttons button { min-height: 44px; }
+  .ss-dlg .ss-tabs button { min-height: 36px; }
+  .ss-dlg .ss-tabs button[aria-selected="true"] { min-height: 39px; }
 }
 @media (max-height: 640px) {
-  .ss-monitor__screen { width: 144px; height: 108px; }
-  .ss-dlg__body { gap: 7px; padding-top: 9px; }
-  .ss-dlg .ss-list__box input + span { padding-block: 7px; }
-  .ss-dlg .sysdlg__buttons { padding-block: 8px 10px; }
+  .ss-monitor__screen { width: 120px; height: 90px; }
+  .ss-monitor__case { padding: 8px 9px 16px; }
+  .ss-monitor__led { bottom: 5px; }
+  .ss-desk i { width: 7px; height: 7px; left: 5px; }
+  .ss-desk i:nth-of-type(2) { top: 18px; }
+  .ss-desk i:nth-of-type(3) { top: 29px; }
+  .ss-desk b { height: 7px; }
+  .ss-dlg .ss-tabs { margin-top: 5px; }
+  .ss-dlg .ss-tabs + .ss-dlg__body { gap: 7px; padding-top: 9px; padding-bottom: 7px; }
+  .ss-dlg .ss-panel { gap: 7px; }
+  .ss-dlg .ss-list__box input + span { padding-block: 8px; }
+  .ss-dlg .sysdlg__buttons { padding-block: 6px 8px; }
 }
 
 /* the tray's news */
@@ -90,6 +127,12 @@
 @media (max-height: 460px) and (min-width: 560px) {
   .ss-dlg { width: 540px; }
   .ss-dlg__body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: start; }
-  .ss-monitor { grid-row: span 3; }
-  .ss-note { grid-column: 2; }
+  .ss-dlg .ss-tabs + .ss-dlg__body { padding-block: 6px; }
+  .ss-list__box { display: grid; grid-template-columns: 1fr 1fr; }
+  .ss-note { line-height: 1.2; }
+}
+/* the smallest phones on their side */
+@media (max-height: 340px) {
+  .ss-back { padding-block: 0; }
+  .ss-dlg .sysdlg__buttons { padding-block: 3px 4px; }
 }

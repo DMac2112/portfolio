@@ -106,6 +106,9 @@ describe('saved settings', () => {
   it('falls back on anything unknown', () => {
     expect(parseSettings(null)).toEqual(DEFAULTS);
     expect(parseSettings({ saver: 'x', wait: 7, cornerHits: -3 })).toEqual(DEFAULTS);
-    expect(parseSettings({ saver: 'silk', wait: 0, cornerHits: 2.9 })).toEqual({ saver: 'silk', wait: 0, cornerHits: 2 });
+    expect(parseSettings({ saver: 'silk', wait: 0, cornerHits: 2.9 })).toEqual({ wallpaper: 'hills', saver: 'silk', wait: 0, cornerHits: 2 });
+    expect(parseSettings({ wallpaper: 'dunes' }).wallpaper).toBe('dunes');
+    expect(parseSettings({ wallpaper: 'nope' }).wallpaper).toBe('hills');
+    expect(parseSettings({ wallpaper: 7 }).wallpaper).toBe('hills');
   });
 });
