@@ -83,3 +83,13 @@
 .ss-balloon p { margin: 0; }
 .ss-balloon button { position: absolute; top: 5px; right: 5px; min-width: 0; min-height: 0; width: 18px; height: 18px; padding: 0; font-size: 10px; line-height: 1; }
 :root[data-motion="reduce"] .ss-overlay { animation: none; }
+@media (pointer: coarse) {
+  .ss-dlg .win__btn--close { min-width: 32px; min-height: 32px; }
+}
+/* a phone on its side: monitor beside the choices, so OK stays on the screen */
+@media (max-height: 460px) and (min-width: 560px) {
+  .ss-dlg { width: 540px; }
+  .ss-dlg__body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .ss-monitor { grid-row: span 3; }
+  .ss-note { grid-column: 2; }
+}

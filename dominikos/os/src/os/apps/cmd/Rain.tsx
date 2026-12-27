@@ -1,6 +1,7 @@
 // Green rain over the console after `color 0a`, `rain`. Any key or tap stops it.
 import { useRef } from 'react';
 import { useGameLoop } from '../../hooks/useGameLoop';
+import { useProgramVisible } from '../../hooks/useProgramVisible';
 
 const GLYPHS = '0123456789ABCDEF<>[]{}/\\|=+*-$#%&?!';
 const CELL = 16;
@@ -14,6 +15,7 @@ export function Rain({ color, active, onStop }: { color: string; active: boolean
   const drops = useRef<number[]>([]);
   const due = useRef(0);
 
+  const seen = useProgramVisible(); // not under the screensaver either
   useGameLoop((dt) => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
@@ -42,7 +44,7 @@ export function Rain({ color, active, onStop }: { color: string; active: boolean
       drops.current[i] += 1;
       if (y > h && Math.random() > 0.94) drops.current[i] = -Math.random() * 12;
     }
-  }, active);
+  }, active && seen);
 
   return <canvas ref={ref} className="cmd__rain" aria-hidden="true" onPointerDown={onStop} />;
 }

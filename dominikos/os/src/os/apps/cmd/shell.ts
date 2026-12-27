@@ -165,7 +165,8 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
 
     case 'tree':
       {
-        const found = lookup(env.root, env.cwd, rest);
+        // tree /f was how you asked for the files too; they are always shown here
+        const found = lookup(env.root, env.cwd, args.filter((a) => !/^\/[a-z]$/i.test(a)).join(' '));
         if (!found || found.node.kind !== 'dir') return done('Invalid path.');
         return done(pathString(found.path), ...drawTree(found.node));
       }
@@ -215,13 +216,16 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
       return done('You know how it goes: color 0a, then rain.');
 
     case 'ping': {
-      const host = args.find((a) => !a.startsWith('-') && !a.startsWith('/'))?.toLowerCase();
+      // a bare number belongs to a switch, as in ping -n 10 localhost
+      const host = args.find((a) => !a.startsWith('-') && !a.startsWith('/') && !/^\d+$/.test(a))?.toLowerCase();
+      const times = args.findIndex((a) => /^[-/]n$/i.test(a));
+      const asked = times < 0 ? 4 : Math.min(100, Math.max(1, Number(args[times + 1]) || 4));
       if (!host) return done('Usage: ping localhost');
       const ip = PING_HOSTS[host];
       if (!ip) return done(`Ping request could not find host ${host}.`, 'This computer has no line out. Try: ping localhost');
       const forever = args.some((a) => /^[-/]t$/i.test(a));
       say('', `Pinging ${host} [${ip}] with 32 bytes of data:`);
-      return act({ type: 'ping', host, ip, count: forever ? Infinity : 4 });
+      return act({ type: 'ping', host, ip, count: forever ? Infinity : asked });
     }
 
     case 'tasklist':

@@ -111,6 +111,14 @@ describe('commands', () => {
     expect(await text('taskkill /im ghost')).toContain('not found');
   });
 
+  it('reads the number after ping -n as a count, not as a host', async () => {
+    expect((await run('ping -n 10 localhost')).effects[0]).toMatchObject({ host: 'localhost', count: 10 });
+  });
+
+  it('takes tree /f', async () => {
+    expect(await text('tree /f')).toContain('readme.txt');
+  });
+
   it('pings only this computer', async () => {
     expect((await run('ping localhost')).effects).toEqual([{ type: 'ping', host: 'localhost', ip: '127.0.0.1', count: 4 }]);
     expect((await run('ping -t 127.0.0.1')).effects[0]).toMatchObject({ count: Infinity });

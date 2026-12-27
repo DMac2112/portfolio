@@ -29,6 +29,8 @@ export interface Front {
   partFullscreen: boolean;
   mediaPlaying: boolean;
   frameFocused: boolean;
+  /** the field with the cursor has something written in it */
+  writing: boolean;
   /** the focused, not minimised window */
   window: { appId: string; kind: string; category: string; marked: boolean } | null;
 }
@@ -38,7 +40,7 @@ const BUSY_KINDS = new Set(['pdf', 'iframe']);
 
 export function mayAutoStart(f: Front): boolean {
   if (!f.finePointerDesktop || f.reducedMotion || f.tabHidden) return false;
-  if (f.dialogOpen || f.partFullscreen || f.mediaPlaying || f.frameFocused) return false;
+  if (f.dialogOpen || f.partFullscreen || f.mediaPlaying || f.frameFocused || f.writing) return false;
   const w = f.window;
   if (!w) return true;
   return !(w.marked || w.category === 'games' || BUSY_APPS.has(w.appId) || BUSY_KINDS.has(w.kind));
