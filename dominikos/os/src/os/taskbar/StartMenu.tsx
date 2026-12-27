@@ -93,6 +93,8 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       <div className="start-menu__cols">
         <div className="start-menu__left">
           {item('explorer', 'Browse the classic site')}
+          {item('ampdeck', 'Music player & visualiser')}
+          {item('disktidy', 'Tidy drive C:')}
           {item('notepad', 'readme.txt')}
           {item('contact', 'Say hello')}
           {item('cmd', 'Type a command')}

@@ -1,0 +1,17 @@
+{
+  "id": "disktidy",
+  "title": "Disk Tidy",
+  "kind": "react",
+  "icon": "/os/icons/disktidy.svg",
+  "category": "apps",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Programs" },
+  "window": {
+    "width": 700,
+    "height": 520,
+    "minWidth": 340,
+    "minHeight": 380,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}

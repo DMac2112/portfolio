@@ -49,6 +49,8 @@ export const componentById: Record<string, LazyApp> = {
   cmd: lazy(() => import('./apps/cmd/CommandApp')),
   run: lazy(() => import('./apps/run/RunApp')),
   taskmgr: lazy(() => import('./apps/taskmgr/TaskManagerApp')),
+  ampdeck: lazy(() => import('./apps/ampdeck/AmpDeckApp')),
+  disktidy: lazy(() => import('./apps/disktidy/DiskTidyApp')),
 };
 
 export const AppRegistry: Record<string, AppManifest> = Object.values(files).reduce<
