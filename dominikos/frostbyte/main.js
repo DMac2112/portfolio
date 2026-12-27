@@ -82,6 +82,16 @@ import { addAuroraAmbient } from './world/aurora-ambient.js';
 import { createFullscreenToggle } from './world/fullscreen-toggle.js';
 import { handleEscape } from './ui/escape-key.js';
 
+// KAPLAY keeps every Tab for itself, which locks a keyboard into the canvas. Neither game uses Tab, so it never gets there.
+// The frame shows only when the canvas was reached that way: the engine also focuses it by itself.
+const gameCanvas = document.getElementById('game');
+for (const type of ['keydown', 'keyup']) window.addEventListener(type, (event) => {
+  if (event.key !== 'Tab') return;
+  event.stopPropagation();
+  if (type === 'keyup' && event.target === gameCanvas) gameCanvas.classList.add('by-tab');
+}, true);
+for (const type of ['blur', 'pointerdown']) gameCanvas.addEventListener(type, () => gameCanvas.classList.remove('by-tab'));
+
 // ?embedded=1 -> running inside a DominikOS window: the OS chrome provides close/back.
 const embedded = new URLSearchParams(location.search).get('embedded') === '1';
 if (embedded) {
