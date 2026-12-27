@@ -1,0 +1,17 @@
+{
+  "id": "longshot",
+  "title": "Long Shot",
+  "kind": "react",
+  "icon": "/os/icons/longshot.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 920,
+    "height": 620,
+    "minWidth": 360,
+    "minHeight": 360,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
