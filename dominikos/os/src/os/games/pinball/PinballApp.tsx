@@ -16,6 +16,7 @@ import { usePageVisible } from '../../hooks/usePageVisible';
 import { useGameLoop } from '../../hooks/useGameLoop';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
 import { useSystem } from '../../context/SystemContext';
+import { backStack } from '../../mobile/backStack';
 import { tone } from '../../sound';
 import {
   createPinball, newGame, step, setFlipper, chargePlunger, releasePlunger,
@@ -421,7 +422,7 @@ const SPARK_COLORS: Partial<Record<GameEvent['type'], string>> = {
   rankmax: 'rgba(255,220,140,%a)',
 };
 
-export default function PinballApp({ windowId, focused }: AppProps) {
+export default function PinballApp({ windowId, focused, close }: AppProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const staticRef = useRef<HTMLCanvasElement | null>(null);
   const staticDirty = useRef(true);
@@ -685,16 +686,30 @@ export default function PinballApp({ windowId, focused }: AppProps) {
           D-E-V bank raises the multiplier · the warp gate<br />
           swallows the ball — brace for the ejection
         </p>
-        <button
-          type="button"
-          className="pinball__fs"
-          onClick={(e) => {
-            const host = e.currentTarget.closest('.win, .mwin') as HTMLElement | null;
-            if (host) toggleGameFullscreen(host);
-          }}
-        >
-          Full screen
-        </button>
+        <div className="pinball__actions">
+          <button
+            type="button"
+            className="pinball__fs"
+            onClick={(e) => {
+              const host = e.currentTarget.closest('.win, .mwin') as HTMLElement | null;
+              if (host) toggleGameFullscreen(host);
+            }}
+          >
+            Full screen
+          </button>
+          {/* shown on phones only: there the table has no title bar to close it from */}
+          <button
+            type="button"
+            className="pinball__close"
+            aria-label="Close"
+            onClick={() => {
+              close();
+              backStack.windowClosedByUI();
+            }}
+          >
+            ✕
+          </button>
+        </div>
       </aside>
     </div>
   );

@@ -1028,6 +1028,17 @@ body {
   .pinball__msg { margin: 0; min-height: 0; line-height: 1.2; }
 }
 .pinball__keys b { color: #cfe0fb; }
+.pinball__actions { display: flex; align-items: center; gap: 8px; }
+.pinball__actions .pinball__fs { flex: 1; }
+.mwin .pinball__actions .pinball__fs { min-height: 44px; align-self: center; justify-content: center; }
+.pinball__close { display: none; }
+.mwin .pinball__close {
+  display: block; flex: none; appearance: none; padding: 0;
+  min-width: 44px; min-height: 44px; width: 44px; height: 44px;
+  border: 1px solid rgba(255,255,255,.6); border-radius: 4px; box-shadow: none;
+  background: linear-gradient(180deg, #eba28d 0%, #d24a3a 65%, #a83226 100%);
+  color: #fff; font: bold 15px var(--font-ui); text-shadow: 1px 1px 1px rgba(10,40,100,.9);
+}
 @media (max-width: 520px) {
   .pinball { flex-direction: column; }
   .pinball__panel { flex: none; border-left: 0; border-top: 2px solid #2c4a94; flex-direction: row; flex-wrap: wrap; align-items: center; }
