@@ -61,7 +61,8 @@ export const AUTO_JUMP_EDGE_PX = 14;
 export const MAX_DT = 0.05;
 
 const FLOOR_POOL_CAP = 32;
-const FLOOR_LOOKAHEAD = VIEW_H + FLOOR_GAP * 3;
+// Tall screens show the tower above the view too, so floors are built that far ahead.
+const FLOOR_LOOKAHEAD = VIEW_H + FLOOR_GAP * 6;
 
 // --------------------------------- themes ---------------------------------
 
@@ -245,6 +246,13 @@ export function comboLabelFor(comboFloors: number): ComboLabel | '' {
   if (comboFloors < 20) return 'SUPER';
   if (comboFloors < 30) return 'AMAZING';
   return 'UNSTOPPABLE';
+}
+
+// The mean of the old and new speed gives the same jump height at every frame rate.
+function fall(p: Player, dt: number): void {
+  const before = p.vy;
+  p.vy = Math.max(MAX_FALL, p.vy - GRAVITY * dt);
+  p.y += (before + p.vy) * 0.5 * dt;
 }
 
 function findFloor(state: TowerState, index: number): Floor | null {
@@ -654,8 +662,7 @@ export function step(state: TowerState, dt: number, events: TowerEvent[]): void 
   if (state.phase === 'dead') {
     state.deadT += dt;
     if (state.player.y > state.camY - VIEW_H * 0.4) {
-      state.player.vy = Math.max(MAX_FALL, state.player.vy - GRAVITY * dt);
-      state.player.y += state.player.vy * dt;
+      fall(state.player, dt);
     }
     return;
   }
@@ -709,8 +716,7 @@ export function step(state: TowerState, dt: number, events: TowerEvent[]): void 
   // 5. Vertical integration & floor landing
   if (!state.player.onGround) {
     const prevY = state.player.y;
-    state.player.vy = Math.max(MAX_FALL, state.player.vy - GRAVITY * dt);
-    state.player.y += state.player.vy * dt;
+    fall(state.player, dt);
 
     if (state.player.spinning) {
       state.player.spinAngle += state.player.spinDir * SPIN_SPEED * dt;

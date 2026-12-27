@@ -330,7 +330,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 16px;
+  padding: 8px;
+  overflow-y: auto;
   background: rgba(9, 11, 16, 0.78);
   text-align: center;
 }
@@ -379,7 +380,9 @@
 }
 
 .curves__card {
-  width: min(320px, 92%);
+  flex: none;
+  margin: auto;
+  width: min(320px, 100%);
   background: #141822;
   border: 2px solid #3a465c;
   border-radius: 3px;
@@ -577,13 +580,18 @@
 }
 
 @media (pointer: coarse) {
-  .curves__btn {
+  .curves .curves__bar .curves__btn {
+    min-width: 32px;
     height: 32px;
     padding: 0 9px;
   }
 
-  .curves__btn--icon {
+  .curves .curves__bar .curves__btn--icon {
     width: 32px;
+  }
+
+  .curves__play-again {
+    height: 36px;
   }
 
   .curves__legend {
@@ -619,6 +627,21 @@
   }
 
   .curves__legend {
+    display: none;
+  }
+
+  /* A phone held sideways: the whole result and its button without scrolling */
+  .curves__card {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .curves__ranks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .curves__winner-kicker {
     display: none;
   }
 }

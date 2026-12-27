@@ -20,6 +20,8 @@ import {
   SUB_DT,
   MAX_DT,
   COUNTDOWN_SECONDS,
+  FIRST_COUNTDOWN_SECONDS,
+  humansOut,
   ROUND_OVER_SECONDS,
   BASE_SPEED,
   BASE_RADIUS,
@@ -55,7 +57,7 @@ function makeTwoHumansConfig(pickupsEnabled = false): MatchConfig {
 }
 
 function advanceCountdown(state: CurvesState, events: CurvesEvent[] = []): void {
-  const ticks = Math.ceil((COUNTDOWN_SECONDS + 0.05) / SUB_DT);
+  const ticks = Math.ceil((FIRST_COUNTDOWN_SECONDS + 0.05) / SUB_DT);
   for (let i = 0; i < ticks && state.phase === 'countdown'; i++) {
     step(state, SUB_DT, events);
   }
@@ -199,20 +201,20 @@ describe('spawn safety & countdown', () => {
     }
   });
 
-  it('holds players stationary for 1.1s countdown then emits go and begins moving', () => {
+  it('holds players stationary for the first countdown then emits go and begins moving', () => {
     const s = createGame(makeTwoHumansConfig(), 55);
     const ev: CurvesEvent[] = [];
     const startX = s.players[0].x;
     const startY = s.players[0].y;
 
-    for (let i = 0; i < 60; i++) step(s, SUB_DT, ev); // 1.0s
+    for (let i = 0; i < 150; i++) step(s, SUB_DT, ev); // 2.5s
     expect(s.phase).toBe('countdown');
     expect(s.players[0].x).toBe(startX);
     expect(s.players[0].y).toBe(startY);
     expect(s.stampCount).toBe(0);
     expect(ev.some((e) => e.type === 'go')).toBe(false);
 
-    for (let i = 0; i < 10; i++) step(s, SUB_DT, ev); // ~1.167s total
+    for (let i = 0; i < 10; i++) step(s, SUB_DT, ev); // ~2.67s total
     expect(s.phase).toBe('playing');
     expect(ev.filter((e) => e.type === 'go').length).toBe(1);
     expect(Math.hypot(s.players[0].x - startX, s.players[0].y - startY)).toBeGreaterThan(1);
@@ -886,5 +888,46 @@ describe('multi-player configs & 200-round bot proof', () => {
     expect(hardPoints).toBeGreaterThan(easyPoints * 1.4);
     expect(hardSurvival).toBeGreaterThan(easySurvival * 1.2);
     expect(hardWins).toBeGreaterThan(easyWins * 2);
+  });
+});
+
+describe('a match that stays fair', () => {
+  const two = () =>
+    createGame(
+      {
+        players: [
+          { name: 'P1', colorIndex: 0, kind: 'human' },
+          { name: 'Bot 1', colorIndex: 1, kind: 'bot' },
+        ],
+        pickupsEnabled: false,
+      },
+      3,
+    );
+
+  it('plays another round when the leaders are level at the target', () => {
+    const s = two();
+    s.players[0].score = s.targetScore;
+    s.players[1].score = s.targetScore;
+    s.phase = 'round_over';
+    s.phaseTimer = 0.001;
+    step(s, SUB_DT, []);
+    expect(s.phase).toBe('countdown');
+    expect(s.round).toBe(2);
+  });
+
+  it('gives only the first round the long countdown', () => {
+    const s = two();
+    expect(s.phaseTimer).toBe(FIRST_COUNTDOWN_SECONDS);
+    s.phase = 'round_over';
+    s.phaseTimer = 0.001;
+    step(s, SUB_DT, []);
+    expect(s.phaseTimer).toBe(COUNTDOWN_SECONDS);
+  });
+
+  it('knows when no human is left in the round', () => {
+    const s = two();
+    expect(humansOut(s)).toBe(false);
+    s.players[0].alive = false;
+    expect(humansOut(s)).toBe(true);
   });
 });

@@ -962,3 +962,21 @@ describe('world geometry invariants', () => {
     expect(FLOOR_GAP).toBe(84);
   });
 });
+
+describe('jump height', () => {
+  it('is the same at 30 and at 120 frames a second', () => {
+    const apex = (hz: number) => {
+      const s = newGame(7);
+      const events: TowerEvent[] = [];
+      triggerJump(s, events);
+      let top = 0;
+      for (let i = 0; i < hz; i++) {
+        step(s, 1 / hz, events);
+        top = Math.max(top, s.player.y);
+      }
+      return top;
+    };
+    expect(Math.abs(apex(30) - apex(120))).toBeLessThan(1);
+    expect(apex(30)).toBeGreaterThan(FLOOR_GAP);
+  });
+});
