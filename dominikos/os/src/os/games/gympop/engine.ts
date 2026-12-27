@@ -199,14 +199,14 @@ export type GymPopEvent =
 export const LEVELS: readonly LevelSpec[] = [
   {
     name: 'Warm-Up',
-    timeLimit: 45,
+    timeLimit: 75,
     pace: 1,
     balls: [{ size: 2, x: 210, y: 150, dir: 1 }],
     blocks: [],
   },
   {
     name: 'Double Bounce',
-    timeLimit: 50,
+    timeLimit: 65,
     pace: 0.9,
     balls: [
       { size: 2, x: 130, y: 145, dir: 1 },

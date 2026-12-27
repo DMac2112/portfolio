@@ -229,6 +229,10 @@ describe('all 10 levels & spawn safety', () => {
     expect(names.size).toBe(10);
   });
 
+  it('gives a beginner extra time on the first two levels', () => {
+    expect(LEVELS.map((l) => l.timeLimit)).toEqual([75, 65, 55, 55, 65, 60, 65, 65, 75, 80]);
+  });
+
   it('keeps all level balls inside bounds and clear of 1P/2P player spawns', () => {
     const spawnXs = [300, 400, 500];
     const playerTop = FLOOR_Y - PLAYER_H + 6;
