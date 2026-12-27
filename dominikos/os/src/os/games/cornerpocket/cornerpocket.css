@@ -112,8 +112,8 @@
 }
 
 .cp__dot {
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   border: 1px solid var(--cp-ink);
   flex: none;
@@ -371,11 +371,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0 8px 0 34px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: rgba(244, 235, 211, 0.88);
   pointer-events: none;
+}
+
+.cp__pull[data-far] .cp__pull-label {
+  padding: 0 34px 0 8px;
 }
 
 .cp__pull-knob {
@@ -589,10 +594,18 @@
     font-size: 12px;
   }
 
+  .cp__players {
+    flex-basis: 100%;
+  }
+
   .cp__status-wrap {
-    flex: 1 1 100%;
+    flex: 1 1 0;
     order: 3;
     min-width: 0;
+  }
+
+  .cp__controls {
+    order: 4;
   }
 
   .cp__status {
@@ -600,6 +613,7 @@
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
+    border-radius: 10px;
   }
 }
 
@@ -610,7 +624,18 @@
   }
 
   .cp__pull {
-    width: 96px;
+    width: 116px;
+  }
+
+  .cp__pockets {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 2px;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 1px 6px;
+    border-radius: 14px;
+    overflow: hidden auto;
   }
 
   .cp__mini-ball {
@@ -622,6 +647,22 @@
   .cp__mini-num {
     width: 12px;
     height: 12px;
+  }
+}
+
+@media (max-width: 340px) {
+  .cp__pull {
+    width: 100px;
+  }
+
+  .cp__pockets {
+    padding-inline: 3px;
+    gap: 1px;
+  }
+
+  .cornerpocket .cp__mini-ball {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -672,6 +713,14 @@
   right: 0;
   top: 0;
   bottom: auto;
+}
+
+.cornerpocket[data-side] .cp__pull-label {
+  padding: 36px 0 0;
+}
+
+.cornerpocket[data-side] .cp__pull[data-far] .cp__pull-label {
+  padding: 0 0 36px;
 }
 
 .cornerpocket[data-side] .cp__pull-knob {

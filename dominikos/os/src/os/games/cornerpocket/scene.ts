@@ -631,23 +631,19 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
     c.fill();
   }
 
-  // Warm overhead pool-lamp illumination pool over center cloth
+  // Warm light from the lamp over the table, fading out with no edge
   const cx = PLAY_W * 0.5;
   const cy = PLAY_H * 0.5;
-  c.beginPath();
-  c.ellipse(cx, cy, 385, 194, 0, 0, TAU);
-  c.fillStyle = 'rgba(248, 228, 152, 0.105)';
-  c.fill();
-
-  c.beginPath();
-  c.ellipse(cx, cy, 275, 136, 0, 0, TAU);
-  c.fillStyle = 'rgba(252, 236, 168, 0.115)';
-  c.fill();
-
-  c.beginPath();
-  c.ellipse(cx, cy, 175, 86, 0, 0, TAU);
-  c.fillStyle = 'rgba(255, 244, 190, 0.095)';
-  c.fill();
+  c.save();
+  c.translate(cx, cy);
+  c.scale(1, 0.55);
+  const lamp = c.createRadialGradient(0, 0, 0, 0, 0, 420);
+  lamp.addColorStop(0, 'rgba(255, 238, 170, 0.22)');
+  lamp.addColorStop(0.55, 'rgba(250, 230, 155, 0.12)');
+  lamp.addColorStop(1, 'rgba(248, 228, 152, 0)');
+  c.fillStyle = lamp;
+  c.fillRect(-PLAY_W * 0.5, -PLAY_H / 1.1, PLAY_W, (PLAY_H * 2) / 1.1);
+  c.restore();
 
   // Directional cushion shading & beveled pocket jaws framing the 6 pocket openings
   const halfW = PLAY_W * 0.5;
@@ -981,13 +977,17 @@ function drawAimPreview(c: CanvasRenderingContext2D, state: PoolState, preview: 
 
   const lineColor = preview.legalFirstHit ? 'rgba(247, 240, 220, 0.86)' : 'rgba(232, 98, 84, 0.9)';
 
+  // On a small table the lines are drawn thicker, so they stay readable
+  const t = c.getTransform();
+  const u = Math.max(1, (window.devicePixelRatio || 1) / Math.max(0.01, Math.hypot(t.a, t.b)));
+
   // Dotted aim line from cue center to contact center
   c.save();
   c.beginPath();
-  c.setLineDash([5, 6]);
+  c.setLineDash([5 * u, 6 * u]);
   c.moveTo(cue.x, cue.y);
   c.lineTo(preview.contactX, preview.contactY);
-  c.lineWidth = 1.6;
+  c.lineWidth = 1.6 * u;
   c.strokeStyle = lineColor;
   c.stroke();
   c.restore();
@@ -995,7 +995,7 @@ function drawAimPreview(c: CanvasRenderingContext2D, state: PoolState, preview: 
   // Ghost cue circle at contact point
   c.beginPath();
   c.arc(preview.contactX, preview.contactY, BALL_R, 0, TAU);
-  c.lineWidth = 1.6;
+  c.lineWidth = 1.6 * u;
   c.strokeStyle = lineColor;
   c.stroke();
 
@@ -1008,12 +1008,12 @@ function drawAimPreview(c: CanvasRenderingContext2D, state: PoolState, preview: 
       c.beginPath();
       c.moveTo(target.x, target.y);
       c.lineTo(ex, ey);
-      c.lineWidth = 2;
+      c.lineWidth = 2 * u;
       c.strokeStyle = lineColor;
       c.stroke();
 
       c.beginPath();
-      c.arc(ex, ey, 2.6, 0, TAU);
+      c.arc(ex, ey, 2.6 * u, 0, TAU);
       c.fillStyle = lineColor;
       c.fill();
     }

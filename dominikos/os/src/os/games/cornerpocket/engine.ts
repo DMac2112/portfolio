@@ -953,6 +953,46 @@ function solveCushionsAndJaws(state: PoolState, events: PoolEvent[]): void {
   }
 }
 
+/** A rail can push a ball back into its neighbour: move them apart until none overlap. */
+function separateBalls(state: PoolState): void {
+  const balls = state.balls;
+  const minD = BALL_R * 2;
+  const halfW = PLAY_W * 0.5;
+  for (let pass = 0; pass < 24; pass++) {
+    let clean = true;
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i];
+      if (a.pocketed) continue;
+      for (let j = i + 1; j < balls.length; j++) {
+        const b = balls[j];
+        if (b.pocketed) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq >= (minD - 0.02) * (minD - 0.02)) continue;
+        clean = false;
+        const dist = Math.sqrt(dSq);
+        const nx = dist > 1e-6 ? dx / dist : 1;
+        const ny = dist > 1e-6 ? dy / dist : 0;
+        const push = 0.5 * (minD - dist) + 0.01;
+        a.x -= nx * push;
+        a.y -= ny * push;
+        b.x += nx * push;
+        b.y += ny * push;
+      }
+    }
+    if (clean) return;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      if (b.pocketed) continue;
+      if ((b.x >= CORNER_OPEN && b.x <= halfW - SIDE_OPEN) || (b.x >= halfW + SIDE_OPEN && b.x <= PLAY_W - CORNER_OPEN)) {
+        b.y = clamp(b.y, BALL_R, PLAY_H - BALL_R);
+      }
+      if (b.y >= CORNER_OPEN && b.y <= PLAY_H - CORNER_OPEN) b.x = clamp(b.x, BALL_R, PLAY_W - BALL_R);
+    }
+  }
+}
+
 function stepPhysicsTick(state: PoolState, events: PoolEvent[]): boolean {
   const balls = state.balls;
 
@@ -982,6 +1022,7 @@ function stepPhysicsTick(state: PoolState, events: PoolEvent[]): boolean {
 
   solveBallCollisions(state, events);
   solveCushionsAndJaws(state, events);
+  separateBalls(state);
 
   // Check if any ball is still moving
   for (let i = 0; i < balls.length; i++) {
@@ -1211,7 +1252,7 @@ function resolveShot(state: PoolState, events: PoolEvent[]): void {
     }
     const lossReason = scratched
       ? `${actor} scratched while sinking the 8-ball`
-      : isFoul
+      : isFoul && !hadGroupBallsBefore
         ? `${actor} fouled on the 8-ball (${foulReason})`
         : `${actor} sank the 8-ball early`;
     state.runs[p] = 0;

@@ -118,6 +118,7 @@ function inCueCorridor(s: PoolState, clothX: number, clothY: number, maxPerp: nu
   const vy = clothY - cue.y;
   const behindProj = vx * -cosA + vy * -sinA;
   const perpDist = Math.abs(vx * -sinA + vy * cosA);
+  if (vx * vx + vy * vy <= (BALL_R * 2.5) ** 2) return true;
   return behindProj > 8 && perpDist < maxPerp;
 }
 
@@ -207,6 +208,18 @@ function groupLabel(g: BallGroup | null): string {
   if (g === 'solids') return 'Solids';
   if (g === 'stripes') return 'Stripes';
   return 'Open';
+}
+
+/** What to do right now, in the words of this kind of screen. */
+function statusLine(h: Hud, touch: boolean): string {
+  const human = h.mode === 'two' || h.turn === 0;
+  const who = h.mode === 'two' ? `Player ${h.turn + 1}: ` : '';
+  if (h.phase === 'moving') return 'Balls rolling';
+  if (human && h.phase === 'ballInHand') return `${who}place the white ball`.replace(/^p/, 'P');
+  if (human && h.phase === 'aim' && h.statusText.startsWith('Break')) {
+    return touch ? 'Drag to aim, then pull' : 'Move to aim, drag the cue back';
+  }
+  return h.statusText;
 }
 
 function winnerHeadline(mode: GameMode, winner: PlayerIndex | null): string {
@@ -947,11 +960,9 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     const dx = cloth.x - drag.startClothX;
     const dy = cloth.y - drag.startClothY;
     const proj = dx * -cosA + dy * -sinA;
-    const perpDelta = dx * -sinA + dy * cosA;
 
     if (drag.isMouse) {
-      if (drag.mode === 'pull' || (proj > 22 && Math.abs(perpDelta) < proj * 0.72)) {
-        drag.mode = 'pull';
+      if (drag.mode === 'pull') {
         drag.pullPower = clamp((proj - 10) / 130, 0, 1);
         setPullUi(drag.pullPower);
         e.currentTarget.toggleAttribute('data-cue-grab', !touch);
@@ -960,10 +971,6 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
         const ady = cloth.y - cue.y;
         if (adx * adx + ady * ady > 9) {
           setAimAngle(s, Math.atan2(ady, adx));
-        }
-        if (proj < -4) {
-          drag.startClothX = cloth.x;
-          drag.startClothY = cloth.y;
         }
       }
       draw();
@@ -980,7 +987,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
       if (adx * adx + ady * ady > 144) {
         const ang = Math.atan2(ady, adx);
         const dAng = normalizeAngle(ang - drag.lastAngle);
-        setAimAngle(s, s.aimAngle + dAng);
+        setAimAngle(s, s.aimAngle + dAng * 0.5);
         drag.lastAngle = ang;
       }
     }
@@ -1157,7 +1164,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
   const modeValue = hud.mode === 'two' ? 'two' : `cpu:${hud.cpuLevel}`;
   const pocketIds = gameRef.current!.pocketOrder;
-  const showPlaceButton = hud.phase === 'ballInHand' && (hud.mode === 'two' || hud.turn === 0);
+  const showPlaceButton = !touch && hud.phase === 'ballInHand' && (hud.mode === 'two' || hud.turn === 0);
   const knobTravelPx = touch ? 40 : 30;
 
   return (
@@ -1189,7 +1196,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
           </div>
 
           <div className="cp__status-wrap">
-            <span className="cp__status">{hud.statusText}</span>
+            <span className="cp__status">{statusLine(hud, touch)}</span>
             {showPlaceButton && (
               <button
                 type="button"
@@ -1215,7 +1222,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
               value={modeValue}
               onChange={(e) => handleModeChange(e.target.value)}
             >
-              <option value="cpu:learns">Learns</option>
+              <option value="cpu:learns">Easy</option>
               <option value="cpu:good">Good</option>
               <option value="cpu:verygood">Very good</option>
               <option value="two">2 players</option>
@@ -1281,6 +1288,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
         <div
           className="cp__pull"
+          data-far={pullUi >= 0.5 || undefined}
           tabIndex={0}
           role="slider"
           aria-label="Pull cue back to strike"

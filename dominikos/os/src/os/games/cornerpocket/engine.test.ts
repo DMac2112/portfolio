@@ -461,7 +461,7 @@ describe('Corner Pocket eight-ball engine', () => {
         events.length = 0;
         if (state.turn === 1) {
           let cpuElapsed = 0;
-          while (state.phase !== 'moving' && state.phase !== 'over' && cpuElapsed <= 4.0) {
+          while (state.phase !== 'moving' && (state.phase as string) !== 'over' && cpuElapsed <= 4.0) {
             step(state, 0.05, events);
             cpuElapsed += 0.05;
           }
