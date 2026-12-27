@@ -201,6 +201,8 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
   });
   const movePointersRef = useRef<Map<number, number>>(new Map());
   const shootPointersRef = useRef<Set<number>>(new Set());
+  // A tap shorter than one frame still fires: each press counts for at least this long.
+  const tapUntilRef = useRef<[number, number]>([0, 0]);
   const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: 0, ph: 0 });
   const sideRef = useRef(false);
   const viewRef = useRef<View>({ x0: 0, y0: 0, x1: WORLD_W, y1: WORLD_H, k: 1 });
@@ -259,6 +261,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     k.enter = false;
     movePointersRef.current.clear();
     shootPointersRef.current.clear();
+    tapUntilRef.current = [0, 0];
     updatePadVisual(0, false);
     shootBtnRef.current?.removeAttribute('data-held');
   }, [updatePadVisual]);
@@ -484,19 +487,22 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
   useGameLoop((dt) => {
     const s = gameRef.current!;
+    const now = performance.now();
+    const tap0 = now < tapUntilRef.current[0];
+    const tap1 = now < tapUntilRef.current[1];
     if (touch) {
       const moveVal = latestMoveValue();
-      const shootHeld = shootPointersRef.current.size > 0;
+      const shootHeld = tap0 || shootPointersRef.current.size > 0;
       setPlayerInput(s, 0, moveVal, shootHeld);
     } else {
       const k = keysRef.current;
       if (s.mode === '1p') {
         const move = (k.d || k.right ? 1 : 0) - (k.a || k.left ? 1 : 0);
-        const shoot = k.w || k.up || k.space;
+        const shoot = tap0 || tap1 || k.w || k.up || k.space;
         setPlayerInput(s, 0, move, shoot);
       } else {
-        setPlayerInput(s, 0, (k.d ? 1 : 0) - (k.a ? 1 : 0), k.w || k.space);
-        setPlayerInput(s, 1, (k.right ? 1 : 0) - (k.left ? 1 : 0), k.up || k.enter);
+        setPlayerInput(s, 0, (k.d ? 1 : 0) - (k.a ? 1 : 0), tap0 || k.w || k.space);
+        setPlayerInput(s, 1, (k.right ? 1 : 0) - (k.left ? 1 : 0), tap1 || k.up || k.enter);
       }
     }
 
@@ -521,6 +527,10 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       const s = gameRef.current!;
       const c = e.code;
       const ended = s.phase === 'game_over' || s.phase === 'victory';
+      if (!ended && !e.repeat) {
+        if (c === 'Space' || c === 'KeyW') tapUntilRef.current[0] = performance.now() + 50;
+        else if (c === 'ArrowUp' || (c === 'Enter' && s.mode === '2p')) tapUntilRef.current[1] = performance.now() + 50;
+      }
 
       if (c === 'ArrowLeft') {
         e.preventDefault();
@@ -633,6 +643,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     shootPointersRef.current.add(e.pointerId);
+    tapUntilRef.current[0] = performance.now() + 50;
     e.currentTarget.setAttribute('data-held', '');
   };
 
