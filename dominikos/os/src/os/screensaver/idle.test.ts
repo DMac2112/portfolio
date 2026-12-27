@@ -4,7 +4,7 @@ import { parseSettings, DEFAULTS } from './settings';
 
 const bare: Front = {
   finePointerDesktop: true, reducedMotion: false, tabHidden: false, dialogOpen: false,
-  partFullscreen: false, mediaPlaying: false, frameFocused: false, window: null,
+  partFullscreen: false, mediaPlaying: false, frameFocused: false, writing: false, window: null,
 };
 const win = (appId: string, kind = 'react', category = 'apps', marked = false) =>
   ({ ...bare, window: { appId, kind, category, marked } });
@@ -40,6 +40,7 @@ describe('who may start a saver', () => {
       { ...bare, partFullscreen: true },
       { ...bare, mediaPlaying: true },
       { ...bare, frameFocused: true },
+      { ...bare, writing: true }, // a half-written message stays on screen
       win('mines', 'react', 'games'),
       win('explorer'),
       win('dialtone'),

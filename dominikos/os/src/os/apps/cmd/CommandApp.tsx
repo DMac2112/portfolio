@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
-import { usePageVisible } from '../../hooks/usePageVisible';
 import { useFreeze } from '../../freeze/freezeStore';
 import { buildTree } from './fs';
 import { completions } from './complete';
@@ -27,7 +26,6 @@ async function readFile(url: string): Promise<string> {
 
 export default function CommandApp({ windowId, focused, close, setTitle }: AppProps) {
   const { prefs, input: inputMode } = useSystem();
-  const visible = usePageVisible();
   const minimized = useOSStore((s) => s.windows[windowId]?.state === 'minimized');
   const hung = useFreeze((s) => s.hungId === windowId);
   const root = useMemo(buildTree, []);
@@ -275,6 +273,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
       onKeyDown={onKeyDown}
       onClick={() => { if (window.getSelection()?.isCollapsed) focusField(); }}
       onContextMenu={(e) => {
+        if (inputMode === 'touch') return; // a long press selects, it must not ask for the clipboard
         if (copySelection()) return e.preventDefault();
         if (!navigator.clipboard?.readText) return;
         e.preventDefault();
@@ -326,7 +325,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
         </div>
       )}
       {raining && (
-        <Rain color={PALETTE[parseInt(color[1], 16)]} active={focused && visible && !minimized} onStop={() => { setRaining(false); focusField(); }} />
+        <Rain color={PALETTE[parseInt(color[1], 16)]} active={focused && !minimized} onStop={() => { setRaining(false); focusField(); }} />
       )}
     </div>
   );

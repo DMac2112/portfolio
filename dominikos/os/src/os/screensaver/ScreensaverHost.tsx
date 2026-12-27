@@ -30,6 +30,8 @@ function front(reducedMotion: boolean): Front {
     mediaPlaying: Array.from(document.querySelectorAll('video, audio'))
       .some((m) => !(m as HTMLMediaElement).paused),
     frameFocused: document.activeElement?.tagName === 'IFRAME',
+    writing: !!(document.activeElement as HTMLElement | null)?.closest('textarea, input:not([type="radio"], [type="checkbox"], [type="range"]), [contenteditable]')
+      && !!((document.activeElement as HTMLInputElement).value ?? document.activeElement!.textContent)?.trim(),
     // any app can hold the saver off by putting data-nosaver on something while it is busy
     window: app
       ? { appId: app.id, kind: app.kind, category: app.category, marked: !!document.querySelector('[data-nosaver]') }

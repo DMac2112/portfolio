@@ -32,3 +32,4 @@
 .dialtone__nudgenote:not(:empty) { padding-block: 4px; }
 :root[data-input="touch"] .dialtone__statusline, :root[data-input="touch"] .dialtone .dialtone__ready { min-height: var(--hit); align-items: center; }
 :root[data-input="touch"] .dialtone__statuspanel { bottom: 70px; }
+:root[data-input="touch"] .dialtone .dialtone__nudge { min-height: var(--hit); }

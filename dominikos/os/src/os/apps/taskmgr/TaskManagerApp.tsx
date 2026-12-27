@@ -6,6 +6,7 @@ import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
 import { usePageVisible } from '../../hooks/usePageVisible';
 import { useFreeze } from '../../freeze/freezeStore';
+import { useSaver } from '../../screensaver/store';
 import { SYSTEM_PROCESS } from '../cmd/processes';
 import { formatMs, frameStats, graphCeiling, pushSample } from './frames';
 import './taskmgr.css';
@@ -59,11 +60,13 @@ function paintGraph(canvas: HTMLCanvasElement) {
   ctx.stroke();
 }
 
-export default function TaskManagerApp({ windowId }: AppProps) {
-  const { prefs } = useSystem();
+export default function TaskManagerApp({ windowId, focused }: AppProps) {
+  const { prefs, input } = useSystem();
   const visible = usePageVisible();
   const windows = useOSStore((s) => s.windows);
-  const minimized = windows[windowId]?.state === 'minimized';
+  const covered = useSaver((s) => !!s.run);
+  // on a phone the window in front hides this one completely
+  const unseen = windows[windowId]?.state === 'minimized' || covered || (input === 'touch' && !focused);
   const [tab, setTab] = useState<Tab>('apps');
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -88,7 +91,7 @@ export default function TaskManagerApp({ windowId }: AppProps) {
 
   // measure every frame while the window can be seen; write the numbers a few times a second
   useEffect(() => {
-    if (!visible || minimized) return;
+    if (!visible || unseen) return;
     let raf = 0;
     let last = 0;
     let written = 0;
@@ -115,7 +118,7 @@ export default function TaskManagerApp({ windowId }: AppProps) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [visible, minimized, prefs.reducedMotion, tab]);
+  }, [visible, unseen, prefs.reducedMotion, tab]);
 
   const endTask = () => {
     if (!selected) return;
@@ -143,7 +146,9 @@ export default function TaskManagerApp({ windowId }: AppProps) {
     else if (e.key === 'Enter' && selected) switchTo(selected.id);
     else return;
     e.preventDefault();
-    if (next >= 0) setPicked(rows[next].id);
+    if (next < 0) return;
+    setPicked(rows[next].id);
+    document.getElementById(`tm-${windowId}-${rows[next].id}`)?.scrollIntoView({ block: 'nearest' });
   };
 
   return (
