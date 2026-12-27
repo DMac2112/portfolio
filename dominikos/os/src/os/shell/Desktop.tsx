@@ -12,8 +12,10 @@ import { SnapPreview } from '../window/SnapPreview';
 import { Taskbar, useStartMenuState } from '../taskbar/Taskbar';
 import type { AppManifest } from '../types';
 import { SystemDialog } from './SystemDialog';
+import { useSaver } from '../screensaver/store';
 import { sendToBin, deny } from '../desktop/binActions';
 import { isPinned, pin, unpin } from '../taskbar/quickLaunchStore';
+import { FreezeHost } from '../freeze/FreezeHost';
 
 interface Props {
   onLogOff: () => void;
@@ -40,6 +42,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
           },
         },
         { separator: true, label: '' },
+        { label: 'Properties', onPick: () => useSaver.getState().openDialog() },
         { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about'), bold: true },
       ],
     });
@@ -85,7 +88,14 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
         });
         return;
       }
-      // Win or Ctrl+Esc → Start menu
+      // Ctrl+Shift+Esc (where the computer lets it through) or Ctrl+Alt+Del → Task Manager
+      if ((e.ctrlKey && e.shiftKey && e.key === 'Escape') || (e.ctrlKey && e.altKey && e.key === 'Delete')) {
+        e.preventDefault();
+        s.open('taskmgr');
+        return;
+      }
+      // Win or Ctrl+Esc → Start menu (but not while typing: ⌘ is how a Mac pastes)
+      if (e.key === 'Meta' && (e.target as HTMLElement).closest?.('input, textarea')) return;
       if (e.key === 'Meta' || (e.ctrlKey && e.key === 'Escape')) {
         e.preventDefault();
         setStartOpen((p) => !p);
@@ -152,6 +162,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
       <ContextMenu menu={menu} onClose={() => setMenu(null)} />
       <SystemDialog />
       <AltTabSwitcher state={altTab} />
+      <FreezeHost />
       <div id="os-announce" className="sr-only" aria-live="polite" />
     </div>
   );

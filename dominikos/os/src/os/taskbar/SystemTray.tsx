@@ -1,13 +1,30 @@
 import { useSystem } from '../context/SystemContext';
+import { useNowPlaying } from '../nowPlaying';
+import { useOSStore } from '../store/osStore';
 import { Clock } from './Clock';
 import { FullscreenTray } from './FullscreenTray';
 
-/** Tray: sound toggle + decorative network glyph + live clock (§5.5). */
+/** Tray: now-playing indicator + sound toggle + decorative network glyph + live clock (§5.5). */
 export function SystemTray() {
   const { prefs, setPref } = useSystem();
+  const nowPlaying = useNowPlaying();
   const muted = prefs.muted;
   return (
     <div className="tray">
+      {nowPlaying.playing && (
+        <button
+          type="button"
+          aria-label={`Now playing: ${nowPlaying.title}. Open AmpDeck`}
+          title={`Playing: ${nowPlaying.title}`}
+          onClick={() => useOSStore.getState().open(nowPlaying.appId)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 12.2V4.5l7-1.5v7.5" fill="none" stroke="#ffcf6b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="4.4" cy="12.2" r="1.9" fill="#ffcf6b" />
+            <circle cx="11.4" cy="10.7" r="1.9" fill="#ffcf6b" />
+          </svg>
+        </button>
+      )}
       <FullscreenTray />
       <button
         type="button"

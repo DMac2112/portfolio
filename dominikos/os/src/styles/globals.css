@@ -373,6 +373,23 @@ body {
 .start-menu__item:hover, .start-menu__item:focus-visible { background: var(--select-bg); color: var(--select-ink); outline: none; }
 .start-menu__item:hover small, .start-menu__item:focus-visible small { color: #dbe7fa; }
 .start-menu__right .start-menu__item { font-weight: bold; font-size: var(--fs-ui); }
+.start-menu__subwrap { position: relative; }
+.start-menu__item--sub { justify-content: flex-start; }
+.start-menu__caret { margin-left: auto; font-size: 10px; opacity: .75; }
+.start-menu__submenu {
+  position: absolute;
+  left: calc(100% - 2px);
+  top: -4px;
+  min-width: 176px;
+  background: var(--field-bg);
+  border: 1px solid #2b60cf;
+  border-radius: 3px;
+  box-shadow: var(--shadow-menu);
+  padding: 3px 2px;
+  z-index: 99998;
+}
+.start-menu__submenu .start-menu__item { font-weight: normal; padding: 4px 8px; }
+.start-menu__submenu .start-menu__item img { width: 18px; height: 18px; }
 .start-menu__sep { height: 1px; margin: 4px 10px; background: rgba(0,0,0,.12); }
 .start-menu__right .start-menu__sep { background: #aecbee; }
 

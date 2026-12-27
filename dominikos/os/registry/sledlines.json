@@ -1,0 +1,10 @@
+{
+  "id": "sledlines",
+  "title": "Sled Lines",
+  "kind": "react",
+  "icon": "/os/icons/sledlines.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": { "width": 840, "height": 560, "minWidth": 380, "minHeight": 360, "singleton": true, "maximizedOnMobile": true }
+}

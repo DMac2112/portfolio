@@ -3,12 +3,13 @@
 // Footer: Log Off (→ login) / Turn Off Computer (→ shutdown FSM). Also carries the §11.5
 // escape hatches (classic accessible site, boot chooser).
 import { useEffect, useRef, useState } from 'react';
-import { byId } from '../registry';
+import { byCategory, byId } from '../registry';
 import { useOSStore } from '../store/osStore';
 import { storage } from '../storage';
 import { useTrash } from '../desktop/trashStore';
 import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { isPinned, pin, unpin } from './quickLaunchStore';
+import { useSaver } from '../screensaver/store';
 
 const RIGHT_DOC_IDS = ['resume', 'skills', 'testimonials'];
 const RIGHT_PLACE_IDS = ['my-projects', 'games', 'experience', 'my-computer'];
@@ -23,6 +24,11 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const trash = useTrash();
   const [menu, setMenu] = useState<CtxMenuState | null>(null);
+  const [gamesOpen, setGamesOpen] = useState(false);
+
+  const gameApps = byCategory('games')
+    .filter((a) => a.startMenu?.show && a.startMenu?.group === 'Games' && !trash.includes(a.id))
+    .sort((a, b) => a.title.localeCompare(b.title));
 
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -30,7 +36,10 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       if (!ref.current?.contains(t) && !t.closest('.start-btn, .ctx-menu')) onClose();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (gamesOpen) { setGamesOpen(false); return; }
+        onClose();
+      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('button, a') ?? []);
         const idx = items.indexOf(document.activeElement as HTMLElement);
@@ -46,7 +55,7 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('keydown', key);
     };
-  }, [onClose]);
+  }, [onClose, gamesOpen]);
 
   const launch = (id: string) => (e: React.MouseEvent<HTMLButtonElement>) => {
     useOSStore.getState().open(id, { trigger: e.currentTarget });
@@ -84,8 +93,11 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       <div className="start-menu__cols">
         <div className="start-menu__left">
           {item('explorer', 'Browse the classic site')}
+          {item('ampdeck', 'Music player & visualiser')}
+          {item('disktidy', 'Tidy drive C:')}
           {item('notepad', 'readme.txt')}
           {item('contact', 'Say hello')}
+          {item('cmd', 'Type a command')}
           <div className="start-menu__spacer" />
           <div className="start-menu__sep" />
           <button
@@ -121,7 +133,51 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
         <div className="start-menu__right">
           {RIGHT_DOC_IDS.map((id) => item(id))}
           <div className="start-menu__sep" />
-          {RIGHT_PLACE_IDS.map((id) => item(id))}
+          {RIGHT_PLACE_IDS.map((id) => {
+            if (id !== 'games') return item(id);
+            const app = byId('games');
+            if (!app || trash.includes('games')) return null;
+            return (
+              <div
+                key="games"
+                className="start-menu__subwrap"
+                onMouseEnter={() => setGamesOpen(true)}
+                onMouseLeave={() => setGamesOpen(false)}
+              >
+                <button
+                  type="button"
+                  className="start-menu__item start-menu__item--sub"
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={gamesOpen}
+                  onClick={launch('games')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight') { setGamesOpen(true); e.preventDefault(); }
+                    if (e.key === 'ArrowLeft') { setGamesOpen(false); e.preventDefault(); }
+                  }}
+                >
+                  <img src={app.icon} alt="" draggable={false} />
+                  <span>{app.title}</span>
+                  <span className="start-menu__caret" aria-hidden="true">▸</span>
+                </button>
+                {gamesOpen && gameApps.length > 0 && (
+                  <div className="start-menu__submenu" role="menu" aria-label="Games">
+                    {gameApps.map((g) => item(g.id))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="start-menu__sep" />
+          <button type="button" className="start-menu__item" role="menuitem"
+            onClick={() => {
+              useSaver.getState().openDialog(document.querySelector<HTMLElement>('.start-btn'));
+              onClose();
+            }}>
+            <img src="/os/icons/display.svg" alt="" draggable={false} />
+            <span>Display Properties</span>
+          </button>
+          {item('run')}
         </div>
       </div>
       <ContextMenu menu={menu} onClose={() => setMenu(null)} />

@@ -24,14 +24,16 @@ export function ContextMenu({ menu, onClose }: { menu: CtxMenuState | null; onCl
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      e.stopPropagation(); // only the menu closes, not the window behind it
+      onClose();
     };
     document.addEventListener('pointerdown', away, true);
-    document.addEventListener('keydown', esc);
+    window.addEventListener('keydown', esc, true);
     ref.current?.querySelector('button')?.focus();
     return () => {
       document.removeEventListener('pointerdown', away, true);
-      document.removeEventListener('keydown', esc);
+      window.removeEventListener('keydown', esc, true);
     };
   }, [menu, onClose]);
 

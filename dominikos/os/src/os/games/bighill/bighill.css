@@ -1,0 +1,556 @@
+/* BIG HILL — night-time alpine ski jumping HUD, scoreboard & responsive stage.
+ * Scoped under .bighill; resets XP.css button minimums inside the root class. */
+
+.bighill {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0c1830;
+  color: #eef5fc;
+  font-family: "Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif;
+  font-size: 12px;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bighill button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  font-family: inherit;
+}
+
+/* ------------------------------- top HUD -------------------------------- */
+
+.bighill__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #101f3d;
+  border-bottom: 1px solid #263e6b;
+}
+
+.bighill__hills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.bighill__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #2d4778;
+  border-radius: 2px;
+  background: #16294f;
+  color: #bfd2ee;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bighill__pill:hover {
+  background: #1d3566;
+  color: #ffffff;
+}
+
+.bighill__pill[aria-pressed="true"] {
+  background: #eef5fc;
+  border-color: #eef5fc;
+  color: #0c1830;
+}
+
+.bighill__pill:focus-visible,
+.bighill__icon-btn:focus-visible,
+.bighill__cta:focus-visible,
+.bighill__canvas:focus-visible {
+  outline: 2px solid #f5c136;
+  outline-offset: -2px;
+}
+
+.bighill__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #243b66;
+  border-radius: 2px;
+  background: #0d1a34;
+  color: #d7e5f8;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bighill__stat-label {
+  color: #8ea7cf;
+  font-weight: 700;
+}
+
+.bighill__wind-flag {
+  width: 32px;
+  height: 18px;
+  display: block;
+  flex: none;
+}
+
+.bighill__wind-val {
+  font-weight: 700;
+}
+
+.bighill__wind-val[data-dir="head"] {
+  color: #7ee3b8;
+}
+
+.bighill__wind-val[data-dir="tail"] {
+  color: #f6b96b;
+}
+
+.bighill__rec {
+  color: #f5c136;
+  font-weight: 700;
+}
+
+.bighill__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bighill__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bighill__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #2d4778;
+  border-radius: 2px;
+  background: #16294f;
+  color: #d7e5f8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bighill__icon-btn:hover {
+  background: #1d3566;
+  color: #ffffff;
+}
+
+/* -------------------------------- stage --------------------------------- */
+
+.bighill__stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #0c1830;
+}
+
+.bighill__canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.bighill__canvas:focus {
+  outline: none;
+}
+
+.bighill__speed {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border: 1px solid #29416e;
+  border-radius: 2px;
+  background: rgba(12, 24, 48, 0.82);
+  color: #eef5fc;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.bighill__prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+  padding: 6px 12px;
+  border: 1px solid #35548a;
+  border-radius: 2px;
+  background: rgba(12, 24, 48, 0.86);
+  color: #eef5fc;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* ------------------------------- overlays ------------------------------- */
+
+.bighill__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(8, 16, 34, 0.62);
+}
+
+.bighill__overlay--paused {
+  gap: 4px;
+  background: rgba(10, 20, 40, 0.74);
+  pointer-events: none;
+}
+
+.bighill__overlay--paused strong {
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: #eef5fc;
+}
+
+.bighill__overlay--paused span {
+  font-size: 12px;
+  color: #adc2e4;
+}
+
+.bighill__card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #385891;
+  border-top: 3px solid #f5c136;
+  border-radius: 2px;
+  background: #0d1a34;
+  color: #eef5fc;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 10px 28px rgba(4, 9, 20, 0.65);
+}
+
+.bighill__card--table {
+  width: min(460px, 100%);
+  gap: 8px;
+}
+
+.bighill__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #223862;
+  padding-bottom: 6px;
+}
+
+.bighill__card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.bighill__card-sub {
+  font-size: 12px;
+  color: #9cb5db;
+}
+
+.bighill__badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bighill__badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid #335084;
+  background: #14274c;
+  color: #d6e4f9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bighill__badge--record {
+  background: #3a2d08;
+  border-color: #f5c136;
+  color: #ffe48a;
+}
+
+.bighill__badge--good {
+  background: #113529;
+  border-color: #369e74;
+  color: #8bf0c3;
+}
+
+.bighill__badge--fall {
+  background: #3c171b;
+  border-color: #c94e58;
+  color: #ffb8be;
+}
+
+.bighill__score-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bighill__score-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  border: 1px solid #233a66;
+  border-radius: 2px;
+  background: #112244;
+}
+
+.bighill__score-cell span {
+  font-size: 12px;
+  color: #92add6;
+}
+
+.bighill__score-cell strong {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.bighill__score-cell--total strong {
+  color: #f5c136;
+}
+
+.bighill__judges {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bighill__judges-label {
+  font-size: 12px;
+  color: #92add6;
+}
+
+.bighill__judge-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.bighill__judge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 4px;
+  border: 1px solid #35548b;
+  border-radius: 2px;
+  background: #152b54;
+  color: #ffffff;
+}
+
+.bighill__judge-box span {
+  font-size: 12px;
+  color: #9cb5db;
+}
+
+.bighill__judge-box strong {
+  font-size: 13px;
+}
+
+.bighill__judge-box[data-dropped="true"] {
+  border-color: #1f3257;
+  background: #0d1a34;
+  color: #6c82a8;
+}
+
+.bighill__judge-box[data-dropped="true"] strong {
+  text-decoration: line-through;
+  color: #6c82a8;
+}
+
+.bighill__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.bighill__table th {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid #2b4474;
+  color: #92add6;
+  font-weight: 700;
+}
+
+.bighill__table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #1a2d52;
+  color: #d7e5f8;
+}
+
+.bighill__table th.num,
+.bighill__table td.num {
+  text-align: right;
+}
+
+.bighill__table tr[data-player="true"] td {
+  background: #1b3668;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.bighill__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bighill__cta {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #f5c136;
+  border-radius: 2px;
+  background: #f5c136;
+  color: #0c1830;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bighill__cta:hover {
+  background: #ffd45e;
+}
+
+.bighill__cta--ghost {
+  border-color: #35548a;
+  background: #14274c;
+  color: #eef5fc;
+}
+
+.bighill__cta--ghost:hover {
+  background: #1c3668;
+}
+
+/* ------------------------------- footer --------------------------------- */
+
+.bighill__keys {
+  flex: none;
+  padding: 4px 8px;
+  background: #101f3d;
+  border-top: 1px solid #263e6b;
+  color: #9ab2d7;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------------- responsive ------------------------------- */
+
+@container (max-width: 520px) {
+  .bighill__bar {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  /* The title bar of a phone window has this button already. */
+  .mwin .bighill__icon-btn[aria-label='Toggle full screen'] {
+    display: none;
+  }
+
+  .bighill__score-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bighill__keys {
+    display: none;
+  }
+}
+
+:root[data-text="large"] .bighill__pill,
+:root[data-text="large"] .bighill__stat,
+:root[data-text="large"] .bighill__prompt,
+:root[data-text="large"] .bighill__table,
+:root[data-text="large"] .bighill__keys {
+  font-size: 14px;
+}
+
+:root[data-text="large"] .bighill__pill,
+:root[data-text="large"] .bighill__stat,
+:root[data-text="large"] .bighill__icon-btn {
+  height: 28px;
+}
+
+@media (pointer: coarse) {
+  .bighill__pill,
+  .bighill__stat,
+  .bighill__icon-btn {
+    height: 30px;
+  }
+
+  .bighill__icon-btn {
+    width: 32px;
+  }
+
+  .bighill__cta {
+    height: 34px;
+  }
+
+  .bighill__keys {
+    display: none;
+  }
+}
+
+@media (max-height: 440px) {
+  .bighill__bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    touch-action: pan-x;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .bighill__keys {
+    display: none;
+  }
+}

@@ -38,9 +38,19 @@ export const componentById: Record<string, LazyApp> = {
   pajak: lazy(() => import('./games/pajak/SpiderApp')),
   kierki: lazy(() => import('./games/kierki/HeartsApp')),
   mines: lazy(() => import('./games/mines/MinesApp')),
+  bighill: lazy(() => import('./games/bighill/BigHillApp')),
+  grains: lazy(() => import('./games/grains/GrainsApp')),
+  sledlines: lazy(() => import('./games/sledlines/SledLinesApp')),
+  towerhop: lazy(() => import('./games/towerhop/TowerHopApp')),
+  curves: lazy(() => import('./games/curves/CurvesApp')),
   paint: lazy(() => import('./apps/paint/PaintApp')),
   dialtone: lazy(() => import('./apps/dialtone/DialtoneApp')),
   explorer: lazy(() => import('./apps/browser/BrowserApp')),
+  cmd: lazy(() => import('./apps/cmd/CommandApp')),
+  run: lazy(() => import('./apps/run/RunApp')),
+  taskmgr: lazy(() => import('./apps/taskmgr/TaskManagerApp')),
+  ampdeck: lazy(() => import('./apps/ampdeck/AmpDeckApp')),
+  disktidy: lazy(() => import('./apps/disktidy/DiskTidyApp')),
 };
 
 export const AppRegistry: Record<string, AppManifest> = Object.values(files).reduce<
