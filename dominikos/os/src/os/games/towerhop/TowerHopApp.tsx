@@ -47,6 +47,8 @@ const FONT = '"Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif';
 const PARTICLE_CAP = 48;
 const POPUP_CAP = 12;
 const DEATH_CARD_DELAY_S = 0.22;
+// Longer than the card delay, so a jump pressed during the fall does not skip the score.
+const RETRY_DELAY_S = 0.7;
 const TOUCH_SWIPE_UP_PX = 24;
 
 interface SavedStats {
@@ -690,10 +692,11 @@ function drawBackdropBand(
 function drawTowerWalls(
   ctx: CanvasRenderingContext2D,
   camY: number,
+  extra: number,
 ): void {
   const blockH = 28;
   const worldBottom = camY;
-  const worldTop = camY + VIEW_H;
+  const worldTop = camY + VIEW_H + extra;
   const firstRow = Math.floor(worldBottom / blockH) - 1;
   const lastRow = Math.ceil(worldTop / blockH) + 1;
 
@@ -758,9 +761,10 @@ function drawFloorPlatform(
   ctx: CanvasRenderingContext2D,
   f: Floor,
   camY: number,
+  extra: number,
 ): void {
   const sy = Math.round(VIEW_H - (f.y - camY));
-  if (sy < -40 || sy > VIEW_H + 40) return;
+  if (sy < -40 - extra || sy > VIEW_H + 40) return;
 
   const theme = TOWER_THEMES[f.themeIndex];
   const x = Math.round(f.x);
@@ -900,14 +904,17 @@ interface HudSnapshot {
   speedTier: number;
   hurryPulse: boolean;
   autoJump: boolean;
-  isCoarse: boolean;
   showTouchGuide: boolean;
   live: string;
 }
 
 interface TouchTrack {
   id: number;
+  move: -1 | 1;
+  /** Where the next upward swipe is measured from. */
   startY: number;
+  /** Highest point since the last swipe. */
+  peakY: number;
   swipedUp: boolean;
 }
 
@@ -937,17 +944,15 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
   });
 
   const keysRef = useRef({ left: false, right: false, jump: false });
-  const touchRef = useRef<TouchTrack | null>(null);
+  // Every finger on the tower, oldest first. The newest one steers.
+  const touchesRef = useRef<TouchTrack[]>([]);
   const autoJumpOverrideRef = useRef<boolean | null>(null);
-  const isCoarseRef = useRef(
-    typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: coarse)').matches,
-  );
-
   const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
+  const touch = input === 'touch';
+  const isTouchRef = useRef(touch);
+  isTouchRef.current = touch;
   const active = focused && visible && !minimized;
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -966,11 +971,17 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     scrollActive: false,
     speedTier: 0,
     hurryPulse: false,
-    autoJump: false,
-    isCoarse: isCoarseRef.current,
-    showTouchGuide: isCoarseRef.current,
-    live: 'Tower Hop ready. Arrows run, Space jumps.',
+    autoJump: touch,
+    showTouchGuide: touch,
+    live: touch
+      ? 'Tower Hop ready. Hold a side to run, swipe up to jump.'
+      : 'Tower Hop ready. Arrows run, Space jumps.',
   }));
+
+  // Auto-jump starts on for fingers, unless the player has chosen.
+  useEffect(() => {
+    setInput(gameRef.current!, { autoJump: autoJumpOverrideRef.current ?? touch });
+  }, [touch]);
 
   /* ------------------------- pool emitters (zero alloc) ------------------ */
 
@@ -1261,7 +1272,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     const bestCombo = Math.max(saved.bestCombo, fx.runBestCombo);
     const themeName = TOWER_THEMES[s.themeIndex].name;
     const hurryPulse = fx.hurryPulseTimer > 0;
-    const showTouchGuide = isCoarseRef.current && s.maxFloor < 1 && s.phase !== 'dead';
+    const showTouchGuide = isTouchRef.current && s.maxFloor < 1 && s.phase !== 'dead';
 
     const showCard = s.phase === 'dead' && fx.cardShown;
     const newBest = s.phase === 'dead' && s.score > 0 && s.score >= bestScore && s.score > fx.prevBestScore;
@@ -1289,7 +1300,9 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
       let live = prev.live;
       if (s.phase === 'dead' && prev.phase !== 'dead') {
-        live = `Game over on floor ${s.maxFloor}. Score ${s.score}, best ${bestScore}. Press Space, Enter, or R to retry.`;
+        live = `Game over on floor ${s.maxFloor}. Score ${s.score}, best ${bestScore}. ${
+          isTouchRef.current ? 'Tap Climb again to retry.' : 'Press Space, Enter, or R to retry.'
+        }`;
       } else if (s.phase === 'play' && prev.phase === 'ready') {
         live = 'Climb started.';
       } else if (s.speedTier > prev.speedTier) {
@@ -1313,7 +1326,6 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         speedTier: s.speedTier,
         hurryPulse,
         autoJump: s.input.autoJump,
-        isCoarse: prev.isCoarse,
         showTouchGuide,
         live,
       };
@@ -1326,7 +1338,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     keysRef.current.left = false;
     keysRef.current.right = false;
     keysRef.current.jump = false;
-    touchRef.current = null;
+    touchesRef.current.length = 0;
     const s = gameRef.current;
     if (s) setInput(s, { move: 0, jumpHeld: false });
   }, []);
@@ -1350,12 +1362,12 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     const popups = popupsRef.current;
     for (let i = 0; i < popups.length; i++) popups[i].active = false;
 
-    const keepAuto = autoJumpOverrideRef.current ?? s.input.autoJump;
+    const keepAuto = autoJumpOverrideRef.current ?? isTouchRef.current;
     setInput(s, { move: 0, jumpHeld: false, autoJump: keepAuto });
     keysRef.current.left = false;
     keysRef.current.right = false;
     keysRef.current.jump = false;
-    touchRef.current = null;
+    touchesRef.current.length = 0;
 
     syncHudFromState(s);
     canvasRef.current?.focus({ preventScroll: true });
@@ -1375,6 +1387,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
   useEffect(() => {
     if (!active) {
       resetInputs();
+      persistIfBetter(gameRef.current!);
       return;
     }
     canvasRef.current?.focus({ preventScroll: true });
@@ -1403,7 +1416,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         if (
           !e.repeat &&
           (e.code === 'Space' || e.code === 'Enter') &&
-          s.deadT >= DEATH_CARD_DELAY_S
+          s.deadT >= RETRY_DELAY_S
         ) {
           e.preventDefault();
           handleRestart();
@@ -1461,7 +1474,10 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', resetInputs);
     };
-  }, [active, handleRestart, handleEvents, resetInputs, syncHudFromState]);
+  }, [active, handleRestart, handleEvents, persistIfBetter, resetInputs, syncHudFromState]);
+
+  // Closing the window in the middle of a climb keeps the best.
+  useEffect(() => () => persistIfBetter(gameRef.current!), [persistIfBetter]);
 
   /* --------------------------- pointer / touch --------------------------- */
 
@@ -1471,6 +1487,17 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     return clientX < mid ? -1 : 1;
   }, []);
 
+  const jumpNow = useCallback(
+    (s: TowerState) => {
+      const ev = eventsRef.current;
+      ev.length = 0;
+      triggerJump(s, ev);
+      handleEvents(ev, s);
+      syncHudFromState(s);
+    },
+    [handleEvents, syncHudFromState],
+  );
+
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLCanvasElement>) => {
       e.currentTarget.focus({ preventScroll: true });
@@ -1478,78 +1505,80 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       const s = gameRef.current!;
 
       if (s.phase === 'dead') {
-        if (s.deadT >= DEATH_CARD_DELAY_S) {
+        if (s.deadT >= RETRY_DELAY_S) {
           handleRestart();
         }
         return;
       }
 
-      if (e.pointerType === 'touch') {
+      // A button released outside the canvas must still stop the run.
+      if (e.pointerType === 'touch' || e.button === 0) {
         e.currentTarget.setPointerCapture(e.pointerId);
-        touchRef.current = { id: e.pointerId, startY: e.clientY, swipedUp: false };
+      }
+
+      if (e.pointerType === 'touch') {
         const move = moveFromClientX(e.clientX, e.currentTarget);
+        touchesRef.current.push({
+          id: e.pointerId,
+          move,
+          startY: e.clientY,
+          peakY: e.clientY,
+          swipedUp: false,
+        });
         const wantAuto = autoJumpOverrideRef.current !== null ? autoJumpOverrideRef.current : true;
         setInput(s, { move, autoJump: wantAuto });
         syncHudFromState(s);
       } else if (e.button === 0) {
-        const move = moveFromClientX(e.clientX, e.currentTarget);
-        setInput(s, { move });
-        const ev = eventsRef.current;
-        ev.length = 0;
-        triggerJump(s, ev);
-        handleEvents(ev, s);
-        syncHudFromState(s);
+        setInput(s, { move: moveFromClientX(e.clientX, e.currentTarget) });
+        jumpNow(s);
       }
     },
-    [handleRestart, handleEvents, moveFromClientX, syncHudFromState],
+    [handleRestart, jumpNow, moveFromClientX, syncHudFromState],
   );
 
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLCanvasElement>) => {
       if (!activeRef.current) return;
-      const track = touchRef.current;
-      if (!track || track.id !== e.pointerId) return;
+      const touches = touchesRef.current;
+      const track = touches.find((t) => t.id === e.pointerId);
+      if (!track) return;
       const s = gameRef.current!;
       if (s.phase === 'dead') return;
 
-      const move = moveFromClientX(e.clientX, e.currentTarget);
-      setInput(s, { move });
+      track.move = moveFromClientX(e.clientX, e.currentTarget);
+      setInput(s, { move: touches[touches.length - 1].move });
 
-      const dy = e.clientY - track.startY;
-      if (!track.swipedUp && dy < -TOUCH_SWIPE_UP_PX) {
-        track.swipedUp = true;
-        const ev = eventsRef.current;
-        ev.length = 0;
-        triggerJump(s, ev);
-        handleEvents(ev, s);
-        syncHudFromState(s);
-      } else if (track.swipedUp && dy > 10) {
-        // Re-arm swipe-up if player pulls thumb back down
+      if (!track.swipedUp) {
+        if (e.clientY - track.startY < -TOUCH_SWIPE_UP_PX) {
+          track.swipedUp = true;
+          track.peakY = e.clientY;
+          jumpNow(s);
+        }
+      } else if (e.clientY < track.peakY) {
+        track.peakY = e.clientY;
+      } else if (e.clientY - track.peakY > 12) {
+        // The finger came back down a little, so the next swipe up counts again
         track.swipedUp = false;
         track.startY = e.clientY;
       }
     },
-    [handleEvents, moveFromClientX, syncHudFromState],
+    [jumpNow, moveFromClientX],
   );
 
-  const onPointerUpOrCancel = useCallback(
-    (e: ReactPointerEvent<HTMLCanvasElement>) => {
-      const s = gameRef.current!;
-      if (e.pointerType === 'touch') {
-        if (touchRef.current?.id === e.pointerId) {
-          touchRef.current = null;
-          if (!keysRef.current.left && !keysRef.current.right) {
-            setInput(s, { move: 0 });
-          }
-        }
-        return;
-      }
-      if (!touchRef.current && !keysRef.current.left && !keysRef.current.right) {
-        setInput(s, { move: 0 });
-      }
-    },
-    [],
-  );
+  const onPointerUpOrCancel = useCallback((e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const s = gameRef.current!;
+    const touches = touchesRef.current;
+    if (e.pointerType === 'touch') {
+      const i = touches.findIndex((t) => t.id === e.pointerId);
+      if (i < 0) return;
+      touches.splice(i, 1);
+    }
+    if (touches.length > 0) {
+      setInput(s, { move: touches[touches.length - 1].move });
+    } else if (!keysRef.current.left && !keysRef.current.right) {
+      setInput(s, { move: 0 });
+    }
+  }, []);
 
   /* ----------------------------- render scene ---------------------------- */
 
@@ -1571,7 +1600,12 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
       const scale = Math.min(canvas.width / TOWER_W, canvas.height / VIEW_H);
       let ox = (canvas.width - TOWER_W * scale) * 0.5;
-      let oy = (canvas.height - VIEW_H * scale) * 0.5;
+      // The bottom edge is where the fall ends; spare height shows more tower above.
+      let oy = canvas.height - VIEW_H * scale;
+      const extra = oy / scale;
+      // Canvas words stay readable when the whole tower is drawn small.
+      const cssScale = scale / dpr;
+      const textScale = Math.max(1, Math.min(1.8, 0.9 / cssScale));
 
       const fx = fxRef.current;
       if (fx.shake > 0 && !prefs.reducedMotion) {
@@ -1592,7 +1626,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       const bandH = 160;
       const parallaxY = s.camY * 0.45;
       const firstBand = Math.floor(parallaxY / bandH) - 1;
-      const lastBand = Math.ceil((parallaxY + VIEW_H) / bandH) + 1;
+      const lastBand = Math.ceil((parallaxY + VIEW_H + extra) / bandH) + 1;
       for (let b = firstBand; b <= lastBand; b++) {
         const worldBandY = (b + 1) * bandH;
         const topY = Math.round(VIEW_H - (worldBandY - parallaxY));
@@ -1602,11 +1636,11 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       }
 
       // 2. Side walls
-      drawTowerWalls(ctx, s.camY);
+      drawTowerWalls(ctx, s.camY, extra);
 
       // 3. Ledges & milestone bridges
       for (let i = 0; i < s.floors.length; i++) {
-        drawFloorPlatform(ctx, s.floors[i], s.camY);
+        drawFloorPlatform(ctx, s.floors[i], s.camY, extra);
       }
 
       // 4. Hero sprite (14x18 pixel grid, px = 2 -> 28x36)
@@ -1648,7 +1682,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         if (!pt.active) continue;
         const psx = Math.round(pt.x);
         const psy = Math.round(VIEW_H - (pt.y - s.camY));
-        if (psy < -20 || psy > VIEW_H + 20) continue;
+        if (psy < -20 - extra || psy > VIEW_H + 20) continue;
         const alpha = Math.max(0, pt.life / pt.maxLife);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = pt.color;
@@ -1664,7 +1698,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
       // 6. Floating pixel popups
       const popups = popupsRef.current;
-      ctx.font = `bold 13px ${FONT}`;
+      ctx.font = `bold ${Math.round(13 * textScale)}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let i = 0; i < popups.length; i++) {
@@ -1685,7 +1719,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       if (s.comboFloors > 0 && s.phase === 'play') {
         const ratio = Math.max(0, Math.min(1, s.comboTimer / COMBO_WINDOW));
         const meterX = PLAY_LEFT + 10;
-        const meterY = 58;
+        const meterY = 58 - extra;
         const meterW = 10;
         const meterH = 128;
 
@@ -1706,7 +1740,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
         const label = comboLabelFor(s.comboFloors);
         const comboText = label ? `${s.comboFloors}x ${label}` : `${s.comboFloors}x`;
-        ctx.font = `bold 12px ${FONT}`;
+        ctx.font = `bold ${Math.round(12 * textScale)}px ${FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = '#120f12';
@@ -1718,25 +1752,31 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       // 8. First-frame ready prompt right above the hero (no menu wall)
       if (s.phase === 'ready') {
         const promptY = Math.max(120, footScreenY - 78);
-        const line = hud.isCoarse
-          ? 'Hold left/right · Swipe up to jump'
-          : 'Arrows run · Space jump';
+        const lines = [
+          'Climb as high as you can',
+          touch ? 'Hold a side · Swipe up to jump' : 'Arrows run · Space jumps',
+        ];
+        const size = Math.round((prefs.largeText ? 14 : 12) * Math.max(1, Math.min(2, 1 / cssScale)));
+        const lineH = Math.round(size * 1.35);
         const maxTextW = PLAY_W - 32;
-        ctx.font = `bold ${prefs.largeText ? 14 : 12}px ${FONT}`;
+        ctx.font = `bold ${size}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const textW = Math.min(maxTextW, Math.ceil(ctx.measureText(line).width));
-        const metricsW = Math.min(PLAY_W - 12, textW + 20);
+        const textW = Math.max(ctx.measureText(lines[0]).width, ctx.measureText(lines[1]).width);
+        const boxW = Math.min(maxTextW, Math.ceil(textW)) + 20;
+        const boxH = lineH * 2 + 12;
+        const boxY = promptY - boxH + 14;
         ctx.fillStyle = 'rgba(18, 14, 12, 0.82)';
-        ctx.fillRect(TOWER_W * 0.5 - metricsW * 0.5, promptY - 14, metricsW, 28);
+        ctx.fillRect(TOWER_W * 0.5 - boxW * 0.5, boxY, boxW, boxH);
         ctx.strokeStyle = activeTheme.milestoneTop;
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(TOWER_W * 0.5 - metricsW * 0.5, promptY - 14, metricsW, 28);
+        ctx.strokeRect(TOWER_W * 0.5 - boxW * 0.5, boxY, boxW, boxH);
         ctx.fillStyle = '#fff5dc';
-        ctx.fillText(line, TOWER_W * 0.5, promptY, maxTextW);
+        ctx.fillText(lines[0], TOWER_W * 0.5, boxY + 6 + lineH * 0.5, maxTextW);
+        ctx.fillText(lines[1], TOWER_W * 0.5, boxY + 6 + lineH * 1.5, maxTextW);
       }
     },
-    [hud.isCoarse, prefs.largeText, prefs.reducedMotion],
+    [touch, prefs.largeText, prefs.reducedMotion],
   );
 
   /* ----------------------------- game loop ------------------------------- */
@@ -1836,18 +1876,10 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
             <span className="towerhop__stat-label">SCORE</span>
             <b>{hud.score}</b>
           </div>
-          <div className="towerhop__stat">
-            <span className="towerhop__stat-label towerhop__stat-label--hide-sm">BEST</span>
+          <div className="towerhop__stat towerhop__stat--best">
+            <span className="towerhop__stat-label">BEST</span>
             <b>{hud.bestScore}</b>
           </div>
-          {hud.scrollActive && (
-            <div
-              className={`towerhop__hurry${hud.hurryPulse ? ' towerhop__hurry--pulse' : ''}`}
-              title="Camera scroll speed tier"
-            >
-              HURRY x{hud.speedTier + 1}
-            </div>
-          )}
         </div>
 
         <span className="towerhop__spacer" />
@@ -1863,12 +1895,12 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
               toggleAutoJump();
             }}
           >
-            Auto-Jump
+            Auto-jump
           </button>
           <button
             type="button"
             className="towerhop__icon-btn"
-            title="Restart (R)"
+            title={touch ? 'Restart' : 'Restart (R)'}
             aria-label="Restart run"
             onClick={(e) => {
               e.currentTarget.blur();
@@ -1896,6 +1928,15 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       </header>
 
       <div className="towerhop__stage">
+        {/* Over the tower, so the top bar never grows a row in the middle of a climb */}
+        {hud.scrollActive && (
+          <div
+            className={`towerhop__hurry${hud.hurryPulse ? ' towerhop__hurry--pulse' : ''}`}
+            title="Camera scroll speed tier"
+          >
+            HURRY x{hud.speedTier + 1}
+          </div>
+        )}
         <canvas
           ref={canvasRef}
           className="towerhop__canvas"
@@ -1904,13 +1945,17 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUpOrCancel}
           onPointerCancel={onPointerUpOrCancel}
-          aria-label="Tower Hop vertical climber. Use Left and Right arrows to run, Space or Up to jump, and R to restart."
+          onContextMenu={(e) => e.preventDefault()}
+          aria-label={
+            touch
+              ? 'Tower Hop vertical climber. Hold the left or right side to run and swipe up to jump.'
+              : 'Tower Hop vertical climber. Use Left and Right arrows to run, Space or Up to jump, and R to restart.'
+          }
         />
 
         {active && hud.showTouchGuide && (
           <div className="towerhop__touch-guide" aria-hidden="true">
             <span className="towerhop__touch-badge">&lt; LEFT</span>
-            <span className="towerhop__touch-badge towerhop__touch-badge--up">SWIPE UP</span>
             <span className="towerhop__touch-badge">RIGHT &gt;</span>
           </div>
         )}
@@ -1918,7 +1963,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         {!active && (
           <div className="towerhop__overlay towerhop__overlay--paused">
             <strong>PAUSED</strong>
-            <span>Click the window to resume</span>
+            <span>{touch ? 'Tap the tower to resume' : 'Click the window to resume'}</span>
           </div>
         )}
 
@@ -1926,7 +1971,8 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
           <div
             className="towerhop__overlay"
             onPointerDown={(e) => {
-              if (e.target === e.currentTarget) handleRestart();
+              const s = gameRef.current!;
+              if (e.target === e.currentTarget && s.deadT >= RETRY_DELAY_S) handleRestart();
             }}
           >
             <div className="towerhop__card" role="region" aria-label="Run summary">
@@ -1962,7 +2008,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
               </div>
 
               <button type="button" className="towerhop__cta" onClick={handleRestart}>
-                Climb Again (Space / Tap)
+                {touch ? 'Climb again' : 'Climb again (Space)'}
               </button>
             </div>
           </div>

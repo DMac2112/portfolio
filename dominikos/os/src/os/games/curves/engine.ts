@@ -15,6 +15,8 @@ export const MAX_DT = 0.05;
 export const MAX_SUBSTEPS = 4;
 
 export const COUNTDOWN_SECONDS = 1.1;
+// The first round of a match leaves time to read who you are and how to steer.
+export const FIRST_COUNTDOWN_SECONDS = 2.6;
 export const ROUND_OVER_SECONDS = 1.5;
 
 export const MIN_PLAYERS = 2;
@@ -457,7 +459,7 @@ export function startNextRound(state: CurvesState, events?: CurvesEvent[]): void
   resetPickups(state);
 
   state.phase = 'countdown';
-  state.phaseTimer = COUNTDOWN_SECONDS;
+  state.phaseTimer = state.round === 1 ? FIRST_COUNTDOWN_SECONDS : COUNTDOWN_SECONDS;
   state.roundTime = 0;
   state.playTime = 0;
   state.roundTick = 1;
@@ -537,7 +539,7 @@ export function createGame(config: MatchConfig, seed?: number): CurvesState {
     round: 1,
     targetScore: config.targetScore ?? computeTargetScore(players.length),
     pickupsEnabled: config.pickupsEnabled,
-    phaseTimer: COUNTDOWN_SECONDS,
+    phaseTimer: FIRST_COUNTDOWN_SECONDS,
     roundTime: 0,
     playTime: 0,
     roundTick: 1,
@@ -589,6 +591,18 @@ export function restartMatch(state: CurvesState, seed?: number): void {
   }
 
   startNextRound(state);
+}
+
+/** True when a match has human players and every one of them has crashed this round. */
+export function humansOut(state: CurvesState): boolean {
+  let humans = false;
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    if (p.kind !== 'human') continue;
+    if (p.alive) return false;
+    humans = true;
+  }
+  return humans;
 }
 
 /** Set steering input for a player (-1 left, 0 straight, +1 right). */
@@ -1064,14 +1078,19 @@ function stepSub(state: CurvesState, dt: number, events: CurvesEvent[]): void {
     if (state.phaseTimer <= 0) {
       let topScore = -1;
       let topId = 0;
+      let tied = false;
       for (let i = 0; i < state.players.length; i++) {
         const p = state.players[i];
         if (p.score > topScore) {
           topScore = p.score;
           topId = p.id;
+          tied = false;
+        } else if (p.score === topScore) {
+          tied = true;
         }
       }
-      if (topScore >= state.targetScore) {
+      // A shared lead plays on until one player is ahead.
+      if (topScore >= state.targetScore && !tied) {
         state.phase = 'match_over';
         state.phaseTimer = 0;
         state.matchWinnerId = topId;

@@ -28,6 +28,8 @@ import {
   ARENA_H,
   SUB_DT,
   COUNTDOWN_SECONDS,
+  FIRST_COUNTDOWN_SECONDS,
+  humansOut,
   PICKUP_RADIUS,
   PLAYER_PALETTE,
   type BotStrength,
@@ -43,6 +45,10 @@ import './curves.css';
 const STORAGE_KEY = 'dmos.v1.curves';
 const SPARK_POOL_SIZE = 48;
 const MAX_POINTERS = 8;
+/** Trail pixels per court unit, so lines stay sharp on dense screens and in full screen. */
+const TRAIL_RES = 2;
+/** How much faster a round plays once every human in it has crashed. */
+const SPECTATE_STEPS = 3;
 const FONT = '"Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif';
 
 const HUMAN_COUNTS = [1, 2, 3, 4] as const;
@@ -87,6 +93,8 @@ interface PointerSlot {
   pointerId: number;
   playerIdx: number;
   turn: TurnInput;
+  /** Order of the press, so the newest finger of a player steers. */
+  seq: number;
 }
 
 interface KeyHeld {
@@ -252,7 +260,7 @@ function createSparkPool(): Spark[] {
 function createPointerPool(): PointerSlot[] {
   const pool: PointerSlot[] = new Array(MAX_POINTERS);
   for (let i = 0; i < MAX_POINTERS; i++) {
-    pool[i] = { active: false, pointerId: -1, playerIdx: 0, turn: 0 };
+    pool[i] = { active: false, pointerId: -1, playerIdx: 0, turn: 0, seq: 0 };
   }
   return pool;
 }
@@ -489,15 +497,14 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
   const eventsScratchRef = useRef<CurvesEvent[]>([]);
   const countdownPipRef = useRef<number>(0);
   const [records, setRecords] = useState<CurvesRecords>(loadRecords);
-  const [touchMode, setTouchMode] = useState<boolean>(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(pointer: coarse)').matches
-      : false,
-  );
 
   const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
+  // A screen that has been touched counts as touch, whatever the device reports.
+  const [touched, setTouched] = useState(false);
+  const touchMode = input === 'touch' || touched;
+  const pressSeqRef = useRef(0);
   const active = focused && visible && !minimized;
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -510,17 +517,23 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
   const isFullscreen = useElementFullscreen(fsHostRef);
 
   const [hud, setHud] = useState<HudSnapshot>(() =>
-    buildHudSnapshot(gameRef.current!, 'Match starting. Steer with Left and Right arrows.'),
+    buildHudSnapshot(
+      gameRef.current!,
+      input === 'touch'
+        ? 'Match starting. Hold the left or right side of the court to steer.'
+        : 'Match starting. Steer with Left and Right arrows.',
+    ),
   );
   const hudCacheRef = useRef<HudSnapshot>(hud);
 
   const ensureTrailCtx = useCallback((): CanvasRenderingContext2D | null => {
     if (!trailCanvasRef.current && typeof document !== 'undefined') {
       const c = document.createElement('canvas');
-      c.width = ARENA_W;
-      c.height = ARENA_H;
+      c.width = ARENA_W * TRAIL_RES;
+      c.height = ARENA_H * TRAIL_RES;
       trailCanvasRef.current = c;
       trailCtxRef.current = c.getContext('2d');
+      trailCtxRef.current?.setTransform(TRAIL_RES, 0, 0, TRAIL_RES, 0, 0);
     }
     return trailCtxRef.current;
   }, []);
@@ -547,6 +560,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
     for (let i = 0; i < s.players.length; i++) {
       if (s.players[i].kind !== 'human') continue;
       let turn: TurnInput = 0;
+      let newest = 0;
       if (i < 4) {
         const l = k.left[i];
         const r = k.right[i];
@@ -556,8 +570,9 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       }
       for (let p = 0; p < MAX_POINTERS; p++) {
         const slot = pointers[p];
-        if (slot.active && slot.playerIdx === i) {
+        if (slot.active && slot.playerIdx === i && slot.seq > newest) {
           turn = slot.turn;
+          newest = slot.seq;
         }
       }
       setTurn(s, i, turn);
@@ -667,6 +682,8 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
             clearTrailLayer();
             clearSparks();
             countdownPipRef.current = 0;
+            // Keys and fingers still held steer the new round from its start.
+            syncPlayerTurns();
             liveMsg = `Round ${e.round} starting.`;
             break;
           case 'go':
@@ -718,8 +735,8 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
               return next;
             });
             liveMsg = w
-              ? `Match over. ${w.name} wins with ${e.topScore} points. Press Space to play again.`
-              : `Match over. Press Space to play again.`;
+              ? `Match over. ${w.name} wins with ${e.topScore} points.`
+              : `Match over.`;
             break;
           }
           default:
@@ -729,7 +746,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
 
       syncHudIfChanged(s, liveMsg);
     },
-    [clearSparks, clearTrailLayer, playEventAudio, prefs.reducedMotion, syncHudIfChanged],
+    [clearSparks, clearTrailLayer, playEventAudio, prefs.reducedMotion, syncHudIfChanged, syncPlayerTurns],
   );
 
   const drainStamps = useCallback(
@@ -775,15 +792,26 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       canvas.height = targetH;
     }
 
-    const scale = Math.min(canvas.width / ARENA_W, canvas.height / ARENA_H);
-    const ox = (canvas.width - ARENA_W * scale) * 0.5;
-    const oy = (canvas.height - ARENA_H * scale) * 0.5;
+    // On an upright screen the court stands on end. Left and right turns stay the same.
+    const upright = ch > cw * 1.1;
+    const viewW = upright ? ARENA_H : ARENA_W;
+    const viewH = upright ? ARENA_W : ARENA_H;
+    const scale = Math.min(canvas.width / viewW, canvas.height / viewH);
+    const ox = (canvas.width - viewW * scale) * 0.5;
+    const oy = (canvas.height - viewH * scale) * 0.5;
+    // Words and hints keep a readable size when the court is drawn small.
+    const k = clampVal(dpr / scale, 1, 2) * (prefs.largeText ? 1.1 : 1);
+    const courtSpace = () => {
+      if (upright) ctx.setTransform(0, scale, -scale, 0, ox + ARENA_H * scale, oy);
+      else ctx.setTransform(scale, 0, 0, scale, ox, oy);
+    };
+    const viewSpace = () => ctx.setTransform(scale, 0, 0, scale, ox, oy);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#090b10';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.setTransform(scale, 0, 0, scale, ox, oy);
+    courtSpace();
     ctx.imageSmoothingEnabled = true;
 
     // 1. Dark graphite court + hairline coordinate ticks
@@ -816,7 +844,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
     // 2. Persistent offscreen trails
     const trailLayer = trailCanvasRef.current;
     if (trailLayer) {
-      ctx.drawImage(trailLayer, 0, 0);
+      ctx.drawImage(trailLayer, 0, 0, ARENA_W, ARENA_H);
     }
 
     // 3. Pickups
@@ -841,7 +869,12 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       ctx.arc(pk.x, pk.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      drawPickupGlyph(ctx, pk.kind, pk.x, pk.y, col);
+      // The sign stays upright when the court stands on end
+      ctx.save();
+      ctx.translate(pk.x, pk.y);
+      if (upright) ctx.rotate(-Math.PI / 2);
+      drawPickupGlyph(ctx, pk.kind, 0, 0, col);
+      ctx.restore();
     }
 
     // 4. Touch guide badges (1P left/right or 2P top/bottom split)
@@ -866,6 +899,15 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         }
       }
 
+      viewSpace();
+      const badge = (right: boolean, top: boolean, label: string, player: number, on: boolean) => {
+        ctx.save();
+        ctx.translate(right ? viewW - 12 - 78 * k : 12, top ? 12 : viewH - 12 - 24 * k);
+        ctx.scale(k, k);
+        drawTouchCornerBadge(ctx, 0, 0, label, right ? 1 : -1, PLAYER_PALETTE[player].light, on);
+        ctx.restore();
+      };
+
       if (humanCount === 1) {
         if (s.phase === 'countdown' || p1L || p1R) {
           if (s.phase === 'countdown') {
@@ -874,13 +916,13 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
             ctx.setLineDash([6, 6]);
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(ARENA_W * 0.5, 16);
-            ctx.lineTo(ARENA_W * 0.5, ARENA_H - 16);
+            ctx.moveTo(viewW * 0.5, 16);
+            ctx.lineTo(viewW * 0.5, viewH - 16);
             ctx.stroke();
             ctx.restore();
           }
-          drawTouchCornerBadge(ctx, 12, ARENA_H - 36, 'LEFT', -1, PLAYER_PALETTE[0].light, p1L);
-          drawTouchCornerBadge(ctx, ARENA_W - 90, ARENA_H - 36, 'RIGHT', 1, PLAYER_PALETTE[0].light, p1R);
+          badge(false, false, 'LEFT', 0, p1L);
+          badge(true, false, 'RIGHT', 0, p1R);
         }
       } else if (humanCount >= 2) {
         ctx.save();
@@ -888,23 +930,28 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         ctx.setLineDash([8, 8]);
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(16, ARENA_H * 0.5);
-        ctx.lineTo(ARENA_W - 16, ARENA_H * 0.5);
+        ctx.moveTo(16, viewH * 0.5);
+        ctx.lineTo(viewW - 16, viewH * 0.5);
         ctx.stroke();
         ctx.restore();
 
         if (s.phase === 'countdown' || p1L || p1R || p2L || p2R) {
-          drawTouchCornerBadge(ctx, 12, 12, 'P2', -1, PLAYER_PALETTE[1].light, p2L);
-          drawTouchCornerBadge(ctx, ARENA_W - 90, 12, 'P2', 1, PLAYER_PALETTE[1].light, p2R);
-          drawTouchCornerBadge(ctx, 12, ARENA_H - 36, 'P1', -1, PLAYER_PALETTE[0].light, p1L);
-          drawTouchCornerBadge(ctx, ARENA_W - 90, ARENA_H - 36, 'P1', 1, PLAYER_PALETTE[0].light, p1R);
+          badge(false, true, 'P2', 1, p2L);
+          badge(true, true, 'P2', 1, p2R);
+          badge(false, false, 'P1', 0, p1L);
+          badge(true, false, 'P1', 0, p1R);
         }
       }
+      courtSpace();
     }
 
     // 5. Players: spawn guides during countdown, or live nibs / dead marks
     let anyThrough = false;
     let botNum = 0;
+    let humans = 0;
+    for (let i = 0; i < s.players.length; i++) {
+      if (s.players[i].kind === 'human') humans++;
+    }
     for (let i = 0; i < s.players.length; i++) {
       const p = s.players[i];
       if (p.kind === 'bot') botNum++;
@@ -968,16 +1015,21 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         ctx.fill();
         ctx.stroke();
 
-        // Tag label opposite heading so it never hides the arrow
+        // Tag label opposite heading so it never hides the arrow, upright on screen
         const tag =
-          p.kind === 'human'
-            ? `${p.name}${touchMode ? '' : ` (${SHORT_KEY_TAGS[i] ?? ''})`}`
-            : `B${botNum}`;
-        ctx.font = `700 12px ${FONT}`;
+          p.kind !== 'human'
+            ? `B${botNum}`
+            : humans === 1
+              ? 'You'
+              : `${p.name}${touchMode ? '' : ` (${SHORT_KEY_TAGS[i] ?? ''})`}`;
+        viewSpace();
+        ctx.font = `700 ${Math.round(12 * k)}px ${FONT}`;
         const tw = Math.ceil(ctx.measureText(tag).width) + 10;
-        const th = 18;
-        const lx = clampVal(p.x - cos * 22 - tw * 0.5, 6, ARENA_W - tw - 6);
-        const ly = clampVal(p.y - sin * 22 - th * 0.5, 6, ARENA_H - th - 6);
+        const th = Math.round(18 * k);
+        const ax = p.x - cos * (14 + 10 * k);
+        const ay = p.y - sin * (14 + 10 * k);
+        const lx = clampVal((upright ? ARENA_H - ay : ax) - tw * 0.5, 6, viewW - tw - 6);
+        const ly = clampVal((upright ? ax : ay) - th * 0.5, 6, viewH - th - 6);
 
         ctx.fillStyle = 'rgba(13, 16, 22, 0.88)';
         ctx.strokeStyle = spec.hex;
@@ -990,6 +1042,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         ctx.textBaseline = 'middle';
         ctx.fillText(tag, lx + tw * 0.5, ly + th * 0.5 + 0.5);
         ctx.restore();
+        courtSpace();
       } else {
         // Active nib
         const r = Math.max(2.6, p.radius + 0.6);
@@ -1058,54 +1111,56 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       ctx.globalAlpha = 1;
     }
 
-    // 7. Countdown progress pill at top center
+    // 7. Countdown progress pill at top center, and the first round's short rules
     if (s.phase === 'countdown') {
-      const pct = clampVal(1 - s.phaseTimer / COUNTDOWN_SECONDS, 0, 1);
-      const pw = 148;
-      const px = (ARENA_W - pw) * 0.5;
-      const py = 12;
+      const length = s.round === 1 ? FIRST_COUNTDOWN_SECONDS : COUNTDOWN_SECONDS;
+      const pct = clampVal(1 - s.phaseTimer / length, 0, 1);
+      const size = Math.round(12 * k);
+      const rowH = Math.round(18 * k);
+      const pw = Math.round(148 * k);
+      const ph = Math.round(22 * k);
+      const px = (viewW - pw) * 0.5;
+      // Two players on one screen have badges along the top
+      const py = touchMode && humans >= 2 ? 24 + 24 * k : 12;
+      viewSpace();
       ctx.fillStyle = 'rgba(13, 16, 22, 0.86)';
       ctx.strokeStyle = '#3a465c';
       ctx.lineWidth = 1.5;
-      ctx.fillRect(px, py, pw, 22);
-      ctx.strokeRect(px, py, pw, 22);
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeRect(px, py, pw, ph);
 
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(px + 2, py + 20 - 2.5, (pw - 4) * pct, 2.5);
+      ctx.fillRect(px + 2, py + ph - 4.5, (pw - 4) * pct, 2.5);
 
       ctx.fillStyle = '#f8fafc';
-      ctx.font = `700 12px ${FONT}`;
+      ctx.font = `700 ${size}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`ROUND ${s.round}  READY`, ARENA_W * 0.5, py + 10);
+      ctx.fillText(`ROUND ${s.round}  READY`, viewW * 0.5, py + ph * 0.45);
 
       if (s.round === 1) {
-        let humanCount = 0;
-        for (let i = 0; i < s.players.length; i++) {
-          if (s.players[i].kind === 'human') humanCount++;
-        }
-        const hintText = touchMode
-          ? humanCount >= 2
-            ? 'Hold bottom / top halves to steer'
-            : 'Hold left / right half to steer'
-          : humanCount >= 2
-            ? 'P1 ←/→ · P2 A/D — avoid trails'
-            : 'Steer with ← / → — avoid trails';
-        ctx.font = `700 12px ${FONT}`;
-        const hw = Math.min(ARENA_W - 24, Math.ceil(ctx.measureText(hintText).width) + 20);
-        const hx = clampVal((ARENA_W - hw) * 0.5, 12, ARENA_W - hw - 12);
-        const hy = py + 28;
+        const goal = humans === 1 ? 'You are red. Do not hit any line.' : 'Do not hit any line.';
+        const how = touchMode
+          ? humans >= 2
+            ? 'Hold a side of your half to steer'
+            : 'Hold left or right to steer'
+          : humans >= 2
+            ? 'P1 ← → · P2 A D'
+            : 'Steer with ← and →';
+        const textW = Math.max(ctx.measureText(goal).width, ctx.measureText(how).width);
+        const hw = Math.min(viewW - 24, Math.ceil(textW) + 20);
+        const hx = (viewW - hw) * 0.5;
+        const hy = py + ph + 6;
         ctx.fillStyle = 'rgba(13, 16, 22, 0.88)';
-        ctx.strokeStyle = '#3a465c';
         ctx.lineWidth = 1.25;
-        ctx.fillRect(hx, hy, hw, 22);
-        ctx.strokeRect(hx, hy, hw, 22);
+        ctx.fillRect(hx, hy, hw, rowH * 2 + 8);
+        ctx.strokeRect(hx, hy, hw, rowH * 2 + 8);
 
         ctx.fillStyle = '#e2e8f0';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(hintText, hx + hw * 0.5, hy + 11);
+        ctx.fillText(goal, viewW * 0.5, hy + 4 + rowH * 0.5, hw - 12);
+        ctx.fillText(how, viewW * 0.5, hy + 4 + rowH * 1.5, hw - 12);
       }
+      courtSpace();
     }
 
     // 8. Court border (solid slate or gold dashed while any alive player has wall-wrap)
@@ -1122,7 +1177,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       ctx.strokeRect(1, 1, ARENA_W - 2, ARENA_H - 2);
     }
     ctx.restore();
-  }, [prefs.reducedMotion, touchMode]);
+  }, [prefs.largeText, prefs.reducedMotion, touchMode]);
 
   const applySetup = useCallback(
     (next: SetupState) => {
@@ -1325,15 +1380,17 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
   const onCanvasPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLCanvasElement>) => {
       e.currentTarget.focus({ preventScroll: true });
-      if (e.pointerType === 'touch' && !touchMode) {
-        setTouchMode(true);
+      if (e.pointerType === 'touch') {
+        setTouched(true);
       }
       if (!activeRef.current) return;
 
       const s = gameRef.current;
       if (s && (s.phase === 'round_over' || s.phase === 'match_over')) {
+        const matchOver = s.phase === 'match_over';
         advanceRoundOrRestart();
-        return;
+        // The finger that skips the wait also steers the round it starts
+        if (matchOver) return;
       }
 
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1364,10 +1421,11 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         slot.pointerId = e.pointerId;
         slot.playerIdx = target.playerIdx;
         slot.turn = target.turn;
+        slot.seq = ++pressSeqRef.current;
         syncPlayerTurns();
       }
     },
-    [advanceRoundOrRestart, resolvePointerTarget, syncPlayerTurns, touchMode],
+    [advanceRoundOrRestart, resolvePointerTarget, syncPlayerTurns],
   );
 
   const onCanvasPointerMove = useCallback(
@@ -1378,8 +1436,8 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
         const slot = pointers[i];
         if (slot.active && slot.pointerId === e.pointerId) {
           const target = resolvePointerTarget(e.clientX, e.clientY, e.currentTarget);
-          if (slot.playerIdx !== target.playerIdx || slot.turn !== target.turn) {
-            slot.playerIdx = target.playerIdx;
+          // A finger keeps its player, even when it slides into the other half
+          if (slot.turn !== target.turn) {
             slot.turn = target.turn;
             syncPlayerTurns();
           }
@@ -1424,6 +1482,10 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       ev.length = 0;
 
       step(s, dt, ev);
+      // With every human out, the bots finish the round quickly
+      for (let i = 1; i < SPECTATE_STEPS && s.phase === 'playing' && humansOut(s); i++) {
+        step(s, dt, ev);
+      }
 
       // Mid-countdown audio pip
       if (s.phase === 'countdown' && countdownPipRef.current === 0 && s.phaseTimer <= 0.55) {
@@ -1488,9 +1550,10 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
     <div ref={rootRef} className="curves">
       {/* Compact inline setup strip */}
       <div className="curves__bar" role="toolbar" aria-label="Match setup">
-        <div className="curves__group" aria-label="Human players">
+        <div className="curves__group" role="group" aria-label="Human players">
           <span className="curves__lbl">Humans</span>
-          {HUMAN_COUNTS.map((h) => (
+          {/* The third and fourth player need their own keys */}
+          {HUMAN_COUNTS.filter((h) => !touchMode || h <= 2).map((h) => (
             <button
               key={h}
               type="button"
@@ -1505,7 +1568,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
 
         <span className="curves__sep" aria-hidden="true" />
 
-        <div className="curves__group" aria-label="Bot count">
+        <div className="curves__group" role="group" aria-label="Bot count">
           <span className="curves__lbl">Bots</span>
           {BOT_COUNTS.map((b) => {
             const total = setup.humans + b;
@@ -1527,7 +1590,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
 
         <span className="curves__sep" aria-hidden="true" />
 
-        <div className="curves__group" aria-label="Bot skill">
+        <div className="curves__group" role="group" aria-label="Bot skill">
           <span className="curves__lbl">Skill</span>
           {BOT_STRENGTHS.map((st) => (
             <button
@@ -1560,9 +1623,9 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
           type="button"
           className="curves__btn curves__btn--accent"
           onClick={restartNow}
-          title="Start a new match (R)"
+          title={touchMode ? 'Start a new match' : 'Start a new match (R)'}
         >
-          {touchMode ? 'New Match' : 'New Match (R)'}
+          {touchMode ? 'New match' : 'New match (R)'}
         </button>
 
         <button
@@ -1613,13 +1676,18 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
             onPointerUp={onCanvasPointerUp}
             onPointerCancel={onCanvasPointerUp}
             onLostPointerCapture={onCanvasPointerUp}
-            aria-label="Curves arena. Steer P1 with Left and Right arrows, or touch left and right halves of the court."
+            onContextMenu={(e) => e.preventDefault()}
+            aria-label={
+              touchMode
+                ? 'Curves court. Hold the left or right side to steer.'
+                : 'Curves court. Steer P1 with the Left and Right arrows.'
+            }
           />
 
           {!active && (
             <div className="curves__overlay curves__overlay--passive">
               <strong className="curves__pause-title">PAUSED</strong>
-              <span className="curves__pause-sub">Click window to resume</span>
+              <span className="curves__pause-sub">{touchMode ? 'Tap the court to resume' : 'Click window to resume'}</span>
             </div>
           )}
 
@@ -1667,7 +1735,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
                 </div>
 
                 <button type="button" className="curves__play-again" onClick={restartNow}>
-                  {touchMode ? 'Play Again' : 'Play Again (Space)'}
+                  {touchMode ? 'Play again' : 'Play again (Space)'}
                 </button>
               </div>
             </div>
@@ -1692,7 +1760,9 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
                   <div className="curves__pinfo">
                     <div className="curves__pname-line">
                       <span className="curves__pname">{p.name}</span>
-                      <span className="curves__kbadge">{p.keyBadge}</span>
+                      {!(touchMode && p.kind === 'human') && (
+                        <span className="curves__kbadge">{p.keyBadge}</span>
+                      )}
                     </div>
                     {p.fxMask !== 0 && (
                       <div className="curves__fx">
