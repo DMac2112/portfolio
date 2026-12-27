@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
-import { usePageVisible } from '../../hooks/usePageVisible';
+import { ownsShortcut, useProgramVisible } from '../../hooks/useProgramVisible';
 import { useGameLoop } from '../../hooks/useGameLoop';
 import { canvasDpr } from '../../hooks/canvasDpr';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
@@ -1005,7 +1005,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
     axis: 'none' as 'none' | 'x' | 'y',
   });
 
-  const visible = usePageVisible();
+  const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
@@ -1033,7 +1033,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       competitors: standingsFor(s).map((c) => ({ ...c })),
       bestTotal: bestTotalsRef.current[s.hillId] ?? 0,
       showFlightHint: firstFlightHintRef.current,
-      liveNotice: 'Pine Ridge K90 ready. Tap or press Space to drop in.',
+      liveNotice: 'Pine Ridge K90 ready. Drop in to start.',
     };
   });
 
@@ -1181,7 +1181,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
             kCrossedRef.current = false;
             crowdExciteRef.current = 0;
             landingSpotRef.current = null;
-            notice = 'Dropped in. Tap or press Space at the red lip.';
+            notice = 'Dropped in. Jump at the red lip.';
             break;
           case 'takeoff':
             mouseRef.current.anchorY = mouseRef.current.lastY;
@@ -1285,6 +1285,8 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   const handleRestart = useCallback(() => {
     const s = gameRef.current!;
     stopAllAudio();
+    touchRef.current.pointerId = -1;
+    mouseRef.current.active = false;
     restartCompetition(s);
     kCrossedRef.current = false;
     crowdExciteRef.current = 0;
@@ -1304,6 +1306,8 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         return;
       }
       stopAllAudio();
+      touchRef.current.pointerId = -1;
+      mouseRef.current.active = false;
       selectHill(s, id);
       kCrossedRef.current = false;
       crowdExciteRef.current = 0;
@@ -1311,7 +1315,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       camRef.current.snapNext = true;
       const pool = particlesRef.current!;
       for (let i = 0; i < PARTICLE_MAX; i++) pool[i].active = false;
-      syncHudSnapshot(s, `${getHill(id).name} selected. Tap or press Space to drop in.`);
+      syncHudSnapshot(s, `${getHill(id).name} selected. Drop in to start.`);
       canvasRef.current?.focus({ preventScroll: true });
     },
     [stopAllAudio, syncHudSnapshot],
@@ -1321,6 +1325,9 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   useEffect(() => {
     if (!active) {
       keysRef.current = { left: false, right: false, up: false, down: false };
+      mouseRef.current.active = false;
+      touchRef.current.pointerId = -1;
+      setLean(gameRef.current!, 0);
       return;
     }
     canvasRef.current?.focus({ preventScroll: true });
@@ -1333,15 +1340,8 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!ownsShortcut(e, canvasRef.current) || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
-        const s = gameRef.current!;
-        if (
-          (e.target as HTMLElement | null)?.tagName === 'BUTTON' &&
-          s.phase !== 'result' &&
-          s.phase !== 'standings'
-        ) {
-          return;
-        }
         if (!e.repeat) triggerPrimaryAction();
         e.preventDefault();
         return;
@@ -1421,7 +1421,11 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         return;
       }
 
-      // Touch or pen
+      // Keep the leaning finger in control. A second finger can prepare a landing.
+      if (touchRef.current.pointerId !== -1) {
+        if (gameRef.current!.phase === 'flight') triggerPrimaryAction();
+        return;
+      }
       e.currentTarget.setPointerCapture(e.pointerId);
       // The take-off counts from the press, not from lifting the finger, and the same finger can lean right away.
       const takeOff = gameRef.current!.phase === 'inrun';
@@ -2133,7 +2137,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         );
       }
     },
-    active,
+    active && hud.phase !== 'result' && hud.phase !== 'standings',
   );
 
   // Paint static frame when mounted, state changes, or resized while paused
@@ -2246,7 +2250,8 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUpOrCancel}
           onPointerCancel={onPointerUpOrCancel}
-          aria-label="Big Hill ski jumping arena. Click or press Space to drop in, take off at the red lip, lean with Arrows or Mouse, and tap or press Space to Telemark before landing."
+          onLostPointerCapture={onPointerUpOrCancel}
+          aria-label={touch ? 'Big Hill. Tap to start and again at the red lip. Drag to lean. Tap before landing.' : "Big Hill ski jumping arena. Click or press Space to drop in, take off at the red lip, lean with Arrows or Mouse, and tap or press Space to Telemark before landing."}
         />
 
         {hud.speedKmh > 0 && (
@@ -2417,9 +2422,9 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         )}
       </div>
 
-      <footer className="bighill__keys">
+      {!touch && <footer className="bighill__keys">
         Space / Click: drop, jump, telemark · Arrows / Mouse: lean · R: restart
-      </footer>
+      </footer>}
       <div className="sr-only" aria-live="polite">
         {hud.liveNotice}
       </div>

@@ -90,6 +90,7 @@ export interface BigHillState {
   inrunT: number;
   flightT: number;
   outrunT: number;
+  landingX: number;
 
   // Jumper kinematics (meters, +x downrange, +y downward, lip at (0, 0))
   x: number;
@@ -156,8 +157,8 @@ export const HILLS: Readonly<Record<HillId, HillConfig>> = {
     inrunLen: 74,
     tableDrop: 2.6,
     maxSlopeDeg: 34.5,
-    tableSpeed: 20.6,
-    inrunDrag: 0.0110,
+    tableSpeed: 21.7,
+    inrunDrag: 0.0091,
     aeroScale: 0.0080,
     initRecord: 101.5,
     initHolder: 'T. Brzoza',
@@ -172,8 +173,8 @@ export const HILLS: Readonly<Record<HillId, HillConfig>> = {
     inrunLen: 96,
     tableDrop: 3.2,
     maxSlopeDeg: 35.5,
-    tableSpeed: 22.8,
-    inrunDrag: 0.0092,
+    tableSpeed: 23.6,
+    inrunDrag: 0.0083,
     aeroScale: 0.0077,
     initRecord: 136.0,
     initHolder: 'K. Lind',
@@ -589,6 +590,7 @@ function resetJumpFields(state: BigHillState): void {
   state.inrunT = 0;
   state.flightT = 0;
   state.outrunT = 0;
+  state.landingX = 0;
   state.x = startX;
   state.y = hillY(hill, startX);
   state.vx = 0;
@@ -627,6 +629,7 @@ export function createCompetition(
     inrunT: 0,
     flightT: 0,
     outrunT: 0,
+    landingX: 0,
     x: 0,
     y: 0,
     vx: 0,
@@ -767,7 +770,7 @@ export function standingsFor(state: BigHillState): Competitor[] {
 
 function finalizeJumpResult(state: BigHillState, events: BigHillEvent[]): void {
   const hill = HILLS[state.hillId];
-  const rawDistance = distanceAtX(hill, state.x);
+  const rawDistance = distanceAtX(hill, state.landingX);
   const distance = quantizeDistance(rawDistance);
   const distancePoints = computeDistancePoints(hill, distance);
   const { marks, stylePoints } = scoreJudges(
@@ -947,6 +950,7 @@ function stepSub(state: BigHillState, h: number, events: BigHillEvent[]): void {
         else landing = 'twofoot';
 
         state.landingResult = landing;
+        state.landingX = state.x;
         state.phase = 'outrun';
         state.outrunT = 0;
         state.speed = Math.max(8, state.speed * (fall ? 0.45 : 0.82));

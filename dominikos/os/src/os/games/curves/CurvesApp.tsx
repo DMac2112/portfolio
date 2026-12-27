@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
-import { usePageVisible } from '../../hooks/usePageVisible';
+import { ownsShortcut, useProgramVisible } from '../../hooks/useProgramVisible';
 import { useGameLoop } from '../../hooks/useGameLoop';
 import { canvasDpr } from '../../hooks/canvasDpr';
 import { toggleGameFullscreen, useElementFullscreen } from '../../hooks/useFullscreen';
@@ -495,7 +495,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
       : false,
   );
 
-  const visible = usePageVisible();
+  const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const { prefs } = useSystem();
   const active = focused && visible && !minimized;
@@ -1241,6 +1241,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!ownsShortcut(e, canvasRef.current) || e.ctrlKey || e.metaKey) return;
       const s = gameRef.current;
       if (!s) return;
 
