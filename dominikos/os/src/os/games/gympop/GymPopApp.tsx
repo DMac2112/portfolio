@@ -11,8 +11,8 @@ import { useSystem } from '../../context/SystemContext';
 import { noise, sweep, tone } from '../../sound';
 import {
   BALL_SIZES, LEVEL_COUNT, START_LIVES, WORLD_H, WORLD_W,
-  createGame, restartGame, setPlayerInput, step,
-  type GameMode, type GymPopEvent, type GymPopState, type Phase, type PickupKind,
+  createGame, releaseStart, restartGame, setPlayerInput, step,
+  type GameMode, type GymPopEvent, type GymPopState, type LossReason, type Phase, type PickupKind,
 } from './engine';
 import {
   BALL_COLORS, addLabel, addPopBurst, addRopeSparks, clearFx, createFx, drawScene, stepFx,
@@ -59,46 +59,53 @@ const PICKUP_LABELS: Record<PickupKind, string> = {
   slow: 'Whistle Slow',
 };
 
-function playSound(ev: GymPopEvent, hasVictory: boolean): void {
+function pushCancel(cancels: (() => void)[], cancel: () => void): void {
+  cancels.push(cancel);
+  if (cancels.length > 48) {
+    cancels.splice(0, cancels.length - 24);
+  }
+}
+
+function playSound(ev: GymPopEvent, hasVictory: boolean, cancels: (() => void)[]): void {
   switch (ev.type) {
     case 'shoot':
-      sweep(0, 260, 720, 0.09, 0.055, 'triangle');
+      pushCancel(cancels, sweep(0, 260, 720, 0.09, 0.055, 'triangle'));
       break;
     case 'rope_stop':
-      noise(0, 0.035, 0.04, 950, 'bandpass', 1.8);
+      pushCancel(cancels, noise(0, 0.035, 0.04, 950, 'bandpass', 1.8));
       break;
     case 'pop':
-      sweep(0, 420 - ev.size * 55 + Math.min(200, ev.combo * 35), 140, 0.09, 0.075, 'sine');
-      noise(0, 0.025, 0.04, 1800, 'highpass', 1.2);
+      pushCancel(cancels, sweep(0, 420 - ev.size * 55 + Math.min(200, ev.combo * 35), 140, 0.09, 0.075, 'sine'));
+      pushCancel(cancels, noise(0, 0.025, 0.04, 1800, 'highpass', 1.2));
       break;
     case 'pickup_collect':
-      tone(0, 660, 0.08, 0.055, 'triangle');
-      tone(0.07, 990, 0.13, 0.06, 'sine');
+      pushCancel(cancels, tone(0, 660, 0.08, 0.055, 'triangle'));
+      pushCancel(cancels, tone(0.07, 990, 0.13, 0.06, 'sine'));
       break;
     case 'shield_break':
-      sweep(0, 320, 150, 0.14, 0.065, 'triangle');
+      pushCancel(cancels, sweep(0, 320, 150, 0.14, 0.065, 'triangle'));
       break;
     case 'player_hit':
-      sweep(0, 340, 110, 0.24, 0.08, 'sawtooth');
+      pushCancel(cancels, sweep(0, 340, 110, 0.24, 0.08, 'sawtooth'));
       break;
     case 'level_clear':
       if (!hasVictory) {
-        sweep(0, 1850, 2150, 0.12, 0.045, 'sine');
-        tone(0.12, 523.25, 0.1, 0.055, 'triangle');
-        tone(0.21, 659.25, 0.1, 0.055, 'triangle');
-        tone(0.3, 783.99, 0.22, 0.065, 'triangle');
+        pushCancel(cancels, sweep(0, 1850, 2150, 0.12, 0.045, 'sine'));
+        pushCancel(cancels, tone(0.12, 523.25, 0.1, 0.055, 'triangle'));
+        pushCancel(cancels, tone(0.21, 659.25, 0.1, 0.055, 'triangle'));
+        pushCancel(cancels, tone(0.3, 783.99, 0.22, 0.065, 'triangle'));
       }
       break;
     case 'victory':
-      tone(0, 523.25, 0.12, 0.06, 'triangle');
-      tone(0.1, 659.25, 0.12, 0.06, 'triangle');
-      tone(0.2, 783.99, 0.12, 0.06, 'triangle');
-      tone(0.3, 1046.5, 0.34, 0.075, 'triangle');
+      pushCancel(cancels, tone(0, 523.25, 0.12, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.1, 659.25, 0.12, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.2, 783.99, 0.12, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.3, 1046.5, 0.34, 0.075, 'triangle'));
       break;
     case 'game_over':
-      tone(0, 440, 0.16, 0.055, 'triangle');
-      tone(0.15, 349.23, 0.16, 0.055, 'triangle');
-      tone(0.3, 293.66, 0.3, 0.06, 'triangle');
+      pushCancel(cancels, tone(0, 440, 0.16, 0.055, 'triangle'));
+      pushCancel(cancels, tone(0.15, 349.23, 0.16, 0.055, 'triangle'));
+      pushCancel(cancels, tone(0.3, 293.66, 0.3, 0.06, 'triangle'));
       break;
     default:
       break;
@@ -108,6 +115,8 @@ function playSound(ev: GymPopEvent, hasVictory: boolean): void {
 interface Hud {
   mode: GameMode;
   phase: Phase;
+  waitingStart: boolean;
+  lastLossReason: LossReason | null;
   levelIndex: number;
   levelName: string;
   timeSec: number;
@@ -123,6 +132,8 @@ function hudOf(s: GymPopState, timeBonus: number): Hud {
   return {
     mode: s.mode,
     phase: s.phase,
+    waitingStart: s.waitingStart,
+    lastLossReason: s.lastLossReason,
     levelIndex: s.levelIndex,
     levelName: s.levelName,
     timeSec: Math.max(0, Math.ceil(s.timeLeft)),
@@ -171,8 +182,12 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     space: false,
     enter: false,
   });
-  const movePointerRef = useRef<{ pointerId: number; value: number } | null>(null);
-  const shootPointerRef = useRef<number | null>(null);
+  const movePointersRef = useRef<Map<number, number>>(new Map());
+  const shootPointersRef = useRef<Set<number>>(new Set());
+  const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: 0, ph: 0 });
+  const sideRef = useRef(false);
+  const fitRef = useRef<(() => void) | null>(null);
+  const soundCancelsRef = useRef<(() => void)[]>([]);
 
   const statsRef = useRef<SavedStats>(loadStats());
   const bestScoreBeforeRef = useRef(statsRef.current.bestScore);
@@ -185,10 +200,24 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
   const active = focused && visible && !minimized;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [hud, setHud] = useState<Hud>(() => hudOf(gameRef.current!, 0));
   const [side, setSide] = useState(false);
   const [live, setLive] = useState('');
+
+  const cancelSounds = useCallback(() => {
+    const list = soundCancelsRef.current;
+    for (let i = 0; i < list.length; i++) list[i]();
+    list.length = 0;
+  }, []);
+
+  const latestMoveValue = useCallback((): number => {
+    let val = 0;
+    for (const v of movePointersRef.current.values()) val = v;
+    return val;
+  }, []);
 
   const updatePadVisual = useCallback((val: number, held: boolean) => {
     const pad = movePadRef.current;
@@ -210,8 +239,8 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     k.up = false;
     k.space = false;
     k.enter = false;
-    movePointerRef.current = null;
-    shootPointerRef.current = null;
+    movePointersRef.current.clear();
+    shootPointersRef.current.clear();
     updatePadVisual(0, false);
     shootBtnRef.current?.removeAttribute('data-held');
   }, [updatePadVisual]);
@@ -220,9 +249,17 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    const { pw, ph } = backingSizeRef.current;
+    if (pw > 0 && ph > 0 && (canvas.width !== pw || canvas.height !== ph)) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
     ctx.setTransform(canvas.width / WORLD_W, 0, 0, canvas.height / WORLD_H, 0, 0);
     drawScene(ctx, gameRef.current!, fxRef.current, prefs.reducedMotion);
   }, [prefs.reducedMotion]);
+
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
 
   const sync = useCallback(() => {
     const next = hudOf(gameRef.current!, lastTimeBonusRef.current);
@@ -242,12 +279,12 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      if (!prefs.muted) playSound(ev, hasVictory);
+      if (!prefs.muted && activeRef.current) playSound(ev, hasVictory, soundCancelsRef.current);
 
       if (ev.type === 'rope_stop') {
-        addRopeSparks(fx, ev.x, ev.y);
+        if (!prefs.reducedMotion) addRopeSparks(fx, ev.x, ev.y);
       } else if (ev.type === 'pop') {
-        addPopBurst(fx, ev.x, ev.y, BALL_SIZES[ev.size].radius, BALL_COLORS[ev.size]);
+        if (!prefs.reducedMotion) addPopBurst(fx, ev.x, ev.y, BALL_SIZES[ev.size].radius, BALL_COLORS[ev.size]);
         const label = ev.combo > 1 ? `+${ev.points} ${ev.combo}x!` : `+${ev.points}`;
         addLabel(fx, ev.x, ev.y - 12, label, '#fff6c4');
       } else if (ev.type === 'pickup_collect') {
@@ -255,7 +292,20 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       } else if (ev.type === 'shield_break') {
         addLabel(fx, ev.x, ev.y - 18, 'Shield!', '#9be0ff');
       } else if (ev.type === 'player_hit') {
-        setLive(`Hit. ${ev.livesLeft} ${ev.livesLeft === 1 ? 'life' : 'lives'} left.`);
+        const isCoop = gameRef.current!.mode === '2p';
+        const lifeWord = ev.livesLeft === 1 ? 'life' : 'lives';
+        if (ev.reason === 'timeout') {
+          setLive(
+            isCoop
+              ? `Time's up. P${ev.player + 1} has ${ev.livesLeft} ${lifeWord} left.`
+              : `Time's up. ${ev.livesLeft} ${lifeWord} left.`,
+          );
+        } else {
+          if (isCoop) {
+            addLabel(fx, ev.x, ev.y - 18, ev.player === 0 ? 'P1 Hit!' : 'P2 Hit!', '#ffd6d6');
+          }
+          setLive(`${isCoop ? `P${ev.player + 1} hit` : 'Hit'}. ${ev.livesLeft} ${lifeWord} left.`);
+        }
       } else if (ev.type === 'level_clear') {
         lastTimeBonusRef.current = ev.timeBonus;
         setLive(`Level ${ev.levelIndex + 1} cleared. Time bonus ${ev.timeBonus}. Score ${ev.totalScore}.`);
@@ -269,17 +319,19 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
           bestLevel: Math.max(statsRef.current.bestLevel, levelReached),
         };
         saveStats(statsRef.current);
-        setLive(
-          ev.type === 'victory'
-            ? `All ${LEVEL_COUNT} levels cleared! Final score ${ev.totalScore}.`
-            : `Out of lives on level ${levelReached}. Final score ${ev.totalScore}.`,
-        );
+        if (ev.type === 'victory') {
+          setLive(`All ${LEVEL_COUNT} levels cleared! Final score ${ev.totalScore}.`);
+        } else if (ev.reason === 'timeout') {
+          setLive(`Time's up on level ${levelReached}. Final score ${ev.totalScore}.`);
+        } else {
+          setLive(`Out of lives on level ${levelReached}. Final score ${ev.totalScore}.`);
+        }
       }
     }
 
     events.length = 0;
     sync();
-  }, [prefs.muted, sync]);
+  }, [prefs.muted, prefs.reducedMotion, sync]);
 
   const again = useCallback(() => {
     if (performance.now() - overAtRef.current < AGAIN_DELAY_MS) return;
@@ -308,6 +360,20 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     }
   }, [touch, resetInput, sync, draw]);
 
+  useEffect(() => {
+    if (!active || prefs.muted) cancelSounds();
+  }, [active, prefs.muted, cancelSounds]);
+
+  useEffect(() => () => cancelSounds(), [cancelSounds]);
+
+  useEffect(() => {
+    resetInput();
+  }, [side, resetInput]);
+
+  useEffect(() => {
+    draw();
+  }, [draw]);
+
   // Fit 800:500 gym cleanly across 320x568, 390x844, 844x390 and desktop windows.
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -315,12 +381,18 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     const canvas = canvasRef.current;
     if (!root || !bar || !canvas) return;
 
+    let resizeRaf = 0;
+    let paintRaf = 0;
+
     const fit = () => {
       const w = root.clientWidth;
       const h = root.clientHeight;
       if (!w || !h) return;
       const short = h < 440 && w > h * 1.3;
-      setSide(short);
+      if (sideRef.current !== short) {
+        sideRef.current = short;
+        setSide(short);
+      }
       root.toggleAttribute('data-side', short);
 
       const barH = bar.offsetHeight;
@@ -339,19 +411,28 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       const dpr = canvasDpr(canvas);
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
+      backingSizeRef.current = { pw, ph };
+
+      if (!activeRef.current) {
+        cancelAnimationFrame(paintRaf);
+        paintRaf = requestAnimationFrame(() => drawRef.current());
       }
-      draw();
     };
 
+    fitRef.current = fit;
     fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    let raf = 0;
+    drawRef.current();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        fitRef.current = null;
+        cancelAnimationFrame(paintRaf);
+      };
+    }
+
     const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(fit);
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(fit);
     });
     ro.observe(root);
     ro.observe(bar);
@@ -359,16 +440,22 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     if (leftCtrlRef.current) ro.observe(leftCtrlRef.current);
     if (rightCtrlRef.current) ro.observe(rightCtrlRef.current);
     return () => {
-      cancelAnimationFrame(raf);
+      fitRef.current = null;
+      cancelAnimationFrame(resizeRaf);
+      cancelAnimationFrame(paintRaf);
       ro.disconnect();
     };
-  }, [draw, side, touch]);
+  }, [touch]);
+
+  useLayoutEffect(() => {
+    fitRef.current?.();
+  }, [side]);
 
   useGameLoop((dt) => {
     const s = gameRef.current!;
     if (touch) {
-      const moveVal = movePointerRef.current?.value ?? 0;
-      const shootHeld = shootPointerRef.current !== null;
+      const moveVal = latestMoveValue();
+      const shootHeld = shootPointersRef.current.size > 0;
       setPlayerInput(s, 0, moveVal, shootHeld);
     } else {
       const k = keysRef.current;
@@ -489,35 +576,36 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const val = computeMoveFromPad(e.currentTarget, e.clientX);
-    movePointerRef.current = { pointerId: e.pointerId, value: val };
-    updatePadVisual(val, true);
+    movePointersRef.current.set(e.pointerId, val);
+    updatePadVisual(latestMoveValue(), true);
   };
 
   const onMoveMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!active || movePointerRef.current?.pointerId !== e.pointerId) return;
+    if (!active || !movePointersRef.current.has(e.pointerId)) return;
     const val = computeMoveFromPad(e.currentTarget, e.clientX);
-    movePointerRef.current.value = val;
-    updatePadVisual(val, true);
+    movePointersRef.current.set(e.pointerId, val);
+    updatePadVisual(latestMoveValue(), true);
   };
 
   const onMoveUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (movePointerRef.current?.pointerId !== e.pointerId) return;
-    movePointerRef.current = null;
-    updatePadVisual(0, false);
+    if (!movePointersRef.current.delete(e.pointerId)) return;
+    const has = movePointersRef.current.size > 0;
+    updatePadVisual(has ? latestMoveValue() : 0, has);
   };
 
   const onShootDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (!active) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    shootPointerRef.current = e.pointerId;
+    shootPointersRef.current.add(e.pointerId);
     e.currentTarget.setAttribute('data-held', '');
   };
 
   const onShootUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (shootPointerRef.current !== e.pointerId) return;
-    shootPointerRef.current = null;
-    e.currentTarget.removeAttribute('data-held');
+    if (!shootPointersRef.current.delete(e.pointerId)) return;
+    if (shootPointersRef.current.size === 0) {
+      e.currentTarget.removeAttribute('data-held');
+    }
   };
 
   const movePadNode = (
@@ -560,7 +648,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
   const lowTime = hud.timeSec <= 10;
 
   return (
-    <div ref={rootRef} className="gympop" data-active={active || undefined}>
+    <div ref={rootRef} className="gympop" data-active={active || undefined} data-touch={touch || undefined}>
       <header ref={barRef} className="gympop__bar">
         <div className="gympop__bar-left">
           {!touch && (
@@ -649,6 +737,14 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
                 ? 'School gymnasium court. Use the move pad and shoot button outside the court to play.'
                 : 'School gymnasium court. Move with Left and Right or A and D, and shoot ropes with Space, Up, or W.'}
               onPointerDown={() => {
+                if (active) {
+                  const s = gameRef.current!;
+                  if (s.phase === 'level_intro' && s.waitingStart) {
+                    releaseStart(s);
+                    sync();
+                    draw();
+                  }
+                }
                 if (!touch) canvasRef.current?.focus({ preventScroll: true });
               }}
             />
@@ -656,6 +752,13 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
             {active && hud.phase === 'level_intro' && (
               <div className="gympop__banner gympop__banner--intro" aria-hidden="true">
                 <strong>Level {levelNum} · {hud.levelName}</strong>
+                {hud.waitingStart && (
+                  <span className="gympop__prompt">
+                    {touch
+                      ? 'Slide left to move · Tap Shoot to split balls'
+                      : 'Move with arrows or A / D · Shoot ropes straight up'}
+                  </span>
+                )}
               </div>
             )}
 
@@ -668,7 +771,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
             {active && hud.phase === 'hit_pause' && (
               <div className="gympop__banner gympop__banner--hit" aria-hidden="true">
-                <strong>Ouch!</strong>
+                <strong>{hud.lastLossReason === 'timeout' ? "Time's up!" : 'Hit by a ball!'}</strong>
               </div>
             )}
 
@@ -707,6 +810,13 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
         <div className="gympop__over">
           <div className="gympop__card" role="dialog" aria-label={hud.phase === 'victory' ? 'Victory' : 'Game over'}>
             <h2>{hud.phase === 'victory' ? 'All 10 cleared' : 'Out of lives'}</h2>
+            {hud.phase === 'game_over' && (
+              <p className="gympop__reason">
+                {hud.lastLossReason === 'timeout'
+                  ? `Time ran out on Level ${levelNum}`
+                  : `Hit by a ball on Level ${levelNum}`}
+              </p>
+            )}
             <p className="gympop__final">{hud.totalScore}</p>
             <p className="gympop__stat">
               Level reached: <strong>Level {levelNum} of {LEVEL_COUNT}</strong>

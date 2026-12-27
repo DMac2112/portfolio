@@ -6,11 +6,14 @@
   --ls-cream-dim: #e8cfa0;
   --ls-red: #c9403a;
   --ls-blue: #3d73b8;
+  --ls-red-btn: #b3322c;
+  --ls-blue-btn: #2a5ca0;
   --ls-brass: #e0aa4b;
   --ls-walnut: #744527;
   --ls-walnut-dark: #57321a;
   --ls-dusk: #231f3d;
   position: relative;
+  container-type: size;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -129,7 +132,7 @@
 .longshot__pip--blue[data-won] { background: var(--ls-blue); }
 
 .longshot__vs {
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.72;
 }
 
@@ -220,6 +223,14 @@
   white-space: nowrap;
 }
 
+.longshot__banner-reason {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
 .longshot__paused {
   position: absolute;
   inset: 0;
@@ -306,7 +317,7 @@
 }
 
 .longshot__ammo-count {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   opacity: 0.82;
@@ -351,7 +362,7 @@
   min-width: 72px;
   min-height: 38px;
   padding: 0 16px;
-  background: var(--ls-red);
+  background: var(--ls-red-btn);
   border: 2px solid var(--ls-ink);
   border-radius: 7px;
   box-shadow: inset 0 2px 0 rgba(255, 232, 210, 0.3), 0 3px 0 var(--ls-ink);
@@ -363,7 +374,7 @@
 }
 
 .longshot button.longshot__fire[data-turn="1"] {
-  background: var(--ls-blue);
+  background: var(--ls-blue-btn);
 }
 
 .longshot button.longshot__fire:disabled {
@@ -394,7 +405,7 @@
 }
 
 .longshot[data-side] .longshot__tray {
-  width: 112px;
+  width: calc(132px + env(safe-area-inset-right, 0px));
   box-sizing: border-box;
   flex-direction: column;
   justify-content: space-between;
@@ -445,7 +456,7 @@
 
 /* ----------------------------- narrow portrait fit -------------------------- */
 
-@media (max-width: 500px) {
+@container (max-width: 500px) {
   .longshot:not([data-side]) .longshot__tray {
     flex-direction: column;
     align-items: stretch;
@@ -471,7 +482,7 @@
   }
 
   .longshot:not([data-side]) .longshot__ammo-label {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .longshot:not([data-side]) .longshot__controls {
@@ -484,7 +495,7 @@
   }
 }
 
-@media (max-width: 370px) {
+@container (max-width: 420px) {
   .longshot__bar {
     padding: 4px 5px;
     gap: 4px;
@@ -502,22 +513,6 @@
 
   .longshot__hint {
     white-space: normal;
-  }
-}
-
-@media (pointer: coarse) {
-  .longshot:not([data-side]) button.longshot__pill {
-    min-height: 36px;
-  }
-
-  .longshot:not([data-side]) button.longshot__ammo,
-  .longshot:not([data-side]) button.longshot__fire {
-    min-height: 40px;
-  }
-
-  .longshot[data-side] button.longshot__ammo,
-  .longshot[data-side] button.longshot__fire {
-    min-height: 36px;
   }
 }
 
@@ -546,9 +541,16 @@
 }
 
 .longshot__card h2 {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   font-size: 24px;
   color: var(--ls-ink);
+}
+
+.longshot__card-reason {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 .longshot__card p {
@@ -583,7 +585,7 @@
   min-width: 150px;
   min-height: 44px;
   padding: 0 22px;
-  background: var(--ls-red);
+  background: var(--ls-red-btn);
   border: 2px solid var(--ls-ink);
   border-radius: 8px;
   box-shadow: 0 4px 0 var(--ls-ink);
@@ -598,7 +600,7 @@
   box-shadow: 0 2px 0 var(--ls-ink);
 }
 
-@media (max-height: 430px) {
+@container (max-height: 430px) {
   .longshot__card {
     padding: 10px 14px 12px;
   }
@@ -614,6 +616,36 @@
   .longshot button.longshot__again {
     margin-top: 8px;
     min-height: 38px;
+  }
+}
+
+/* ----------------------------- touch target floor --------------------------- */
+
+.longshot[data-touch] button.longshot__pill,
+.longshot[data-touch] button.longshot__ammo,
+.longshot[data-touch] button.longshot__fire,
+.longshot[data-touch] button.longshot__again,
+.longshot[data-touch][data-side] button.longshot__pill,
+.longshot[data-touch][data-side] button.longshot__ammo,
+.longshot[data-touch][data-side] button.longshot__fire,
+.longshot[data-touch][data-side] button.longshot__again {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+}
+
+@media (pointer: coarse) {
+  .longshot button.longshot__pill,
+  .longshot button.longshot__ammo,
+  .longshot button.longshot__fire,
+  .longshot button.longshot__again,
+  .longshot[data-side] button.longshot__pill,
+  .longshot[data-side] button.longshot__ammo,
+  .longshot[data-side] button.longshot__fire,
+  .longshot[data-side] button.longshot__again {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
   }
 }
 

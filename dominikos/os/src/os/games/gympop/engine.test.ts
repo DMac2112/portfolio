@@ -6,7 +6,7 @@ import {
   START_LIVES, ROPE_SPEED, ROPE_HALF_W, LEVEL_COUNT,
   MAX_BALLS, MAX_ROPES, MAX_PICKUPS, MAX_BLOCKS,
   BALL_SIZES, LEVELS,
-  createGame, restartGame, setPlayerInput, step,
+  createGame, restartGame, releaseStart, setPlayerInput, step,
   bounceVy, countActiveBalls, computeJanitorBot,
   type GymPopState, type GymPopEvent, type BallSize,
 } from './engine';
@@ -48,6 +48,10 @@ function assertFiniteState(s: GymPopState): void {
 }
 
 function advanceToPlay(s: GymPopState, events: GymPopEvent[] = []): void {
+  if (s.phase === 'level_intro' && s.waitingStart) {
+    releaseStart(s);
+    return;
+  }
   for (let i = 0; i < 80 && s.phase === 'level_intro'; i++) {
     step(s, 1 / 60, events);
   }
@@ -190,6 +194,7 @@ describe('determinism, seed & fixed timestep', () => {
     }
 
     expect(ev60).toEqual(ev120);
+    expect(s60.animTime).toBe(s120.animTime);
     expect(s60.balls[0].x).toBeCloseTo(s120.balls[0].x, 10);
     expect(s60.balls[0].y).toBeCloseTo(s120.balls[0].y, 10);
     expect(s60.players[0].x).toBeCloseTo(s120.players[0].x, 10);
@@ -260,19 +265,42 @@ describe('all 10 levels & spawn safety', () => {
 /* ----------------------- intro, movement & 1P/2P ------------------------- */
 
 describe('intro, movement & 1P/2P modes', () => {
-  it('starts in level_intro and transitions to play on timer or input after 0.12s', () => {
+  it('holds Level 1 in waitingStart until input/releaseStart and auto-starts Levels 2-10 on timer', () => {
     const s1 = createGame({ seed: 1 });
     const ev1: GymPopEvent[] = [];
     expect(s1.phase).toBe('level_intro');
-    advanceToPlay(s1, ev1);
-    expect(s1.phase).toBe('play');
+    expect(s1.waitingStart).toBe(true);
 
-    const s2 = createGame({ seed: 1 });
-    const ev2: GymPopEvent[] = [];
-    for (let f = 0; f < 8; f++) step(s2, 1 / 60, ev2); // ~0.133s
-    setPlayerInput(s2, 0, 1, false);
-    step(s2, 1 / 60, ev2);
-    expect(s2.phase).toBe('play');
+    // Hold for 10 seconds with no input: Level 1 stays paused and timer never drains
+    for (let f = 0; f < 600; f++) step(s1, 1 / 60, ev1);
+    expect(s1.phase).toBe('level_intro');
+    expect(s1.waitingStart).toBe(true);
+    expect(s1.timeLeft).toBe(LEVELS[0].timeLimit);
+
+    // Any active player input starts play immediately
+    setPlayerInput(s1, 0, 1, false);
+    step(s1, 1 / 60, ev1);
+    expect(s1.phase).toBe('play');
+    expect(s1.waitingStart).toBe(false);
+
+    // releaseStart also releases Level 1 cleanly (e.g. canvas tap)
+    const sTap = createGame({ seed: 1 });
+    expect(sTap.waitingStart).toBe(true);
+    releaseStart(sTap);
+    expect(sTap.phase).toBe('play');
+    expect(sTap.waitingStart).toBe(false);
+
+    // Levels 2-10 do not wait and auto-start cleanly on the 0.65s timer
+    for (let lvl = 1; lvl < LEVEL_COUNT; lvl++) {
+      const sNext = createGame({ seed: 1, startLevel: lvl });
+      const evNext: GymPopEvent[] = [];
+      expect(sNext.phase).toBe('level_intro');
+      expect(sNext.waitingStart).toBe(false);
+      for (let f = 0; f < 45 && sNext.phase === 'level_intro'; f++) {
+        step(sNext, 1 / 60, evNext);
+      }
+      expect(sNext.phase).toBe('play');
+    }
   });
 
   it('clamps player movement to walls and updates facing & walkPhase', () => {
@@ -648,6 +676,7 @@ describe('player hits, lives, timeout & progression', () => {
     const s = createGame({ mode: '1p', seed: 40 });
     const ev: GymPopEvent[] = [];
     advanceToPlay(s, ev);
+    expect(s.lastLossReason).toBeNull();
 
     // First hit
     s.balls[0].x = 400;
@@ -655,10 +684,13 @@ describe('player hits, lives, timeout & progression', () => {
     step(s, 1 / 60, ev);
     expect(s.players[0].lives).toBe(2);
     expect(s.phase).toBe('hit_pause');
+    expect(s.lastLossReason).toBe('hit');
+    expect(ev.some((e) => e.type === 'player_hit' && e.reason === 'hit')).toBe(true);
 
-    // Wait out hit_pause (0.85s)
+    // Wait out hit_pause (0.85s) -> new attempt clears lastLossReason
     for (let f = 0; f < 60; f++) step(s, 1 / 60, ev);
     expect(s.phase).toBe('play');
+    expect(s.lastLossReason).toBeNull();
     expect(s.players[0].invulnT).toBeGreaterThan(0.8);
 
     // Lose remaining 2 lives
@@ -675,7 +707,11 @@ describe('player hits, lives, timeout & progression', () => {
 
     expect(s.players[0].lives).toBe(0);
     expect(s.phase).toBe('game_over');
-    expect(ev.some((e) => e.type === 'game_over')).toBe(true);
+    expect(s.lastLossReason).toBe('hit');
+    expect(ev.some((e) => e.type === 'game_over' && e.reason === 'hit')).toBe(true);
+
+    restartGame(s, { mode: '1p', seed: 40 });
+    expect(s.lastLossReason).toBeNull();
   });
 
   it('2P co-op keeps live play when one janitor is hit or eliminated until both hit 0', () => {
@@ -714,7 +750,7 @@ describe('player hits, lives, timeout & progression', () => {
     expect(s.phase).toBe('game_over');
   });
 
-  it('timeout costs a life and resets level if lives remain', () => {
+  it('timeout costs a life, sets timeout reason, and resets level if lives remain', () => {
     const s = createGame({ mode: '1p', seed: 42 });
     const ev: GymPopEvent[] = [];
     advanceToPlay(s, ev);
@@ -723,11 +759,24 @@ describe('player hits, lives, timeout & progression', () => {
     step(s, 1 / 60, ev);
     expect(s.players[0].lives).toBe(2);
     expect(s.phase).toBe('hit_pause');
+    expect(s.lastLossReason).toBe('timeout');
+    expect(ev.some((e) => e.type === 'player_hit' && e.reason === 'timeout')).toBe(true);
 
     for (let f = 0; f < 60; f++) step(s, 1 / 60, ev);
     expect(s.phase).toBe('play');
+    expect(s.lastLossReason).toBeNull();
     expect(s.timeLeft).toBeGreaterThan(LEVELS[0].timeLimit - 0.25);
     expect(s.timeLeft).toBeLessThanOrEqual(LEVELS[0].timeLimit);
+
+    // Run out remaining 2 lives via timeout -> game_over with reason 'timeout'
+    for (let life = 0; life < 2; life++) {
+      s.timeLeft = 0.01;
+      step(s, 1 / 60, ev);
+      for (let f = 0; f < 60 && s.phase === 'hit_pause'; f++) step(s, 1 / 60, ev);
+    }
+    expect(s.phase).toBe('game_over');
+    expect(s.lastLossReason).toBe('timeout');
+    expect(ev.some((e) => e.type === 'game_over' && e.reason === 'timeout')).toBe(true);
   });
 
   it('awards time bonus on level clear and triggers victory after level 10', () => {
@@ -836,6 +885,86 @@ describe('bot AI & multi-level full matches', () => {
       expect(s.levelIndex >= 2 || s.phase === 'victory').toBe(true);
       expect(s.totalScore).toBeGreaterThan(1500);
       expect(s.popsTotal).toBeGreaterThan(15);
+    }
+  });
+
+  it('200 seeded plays across all 10 levels (1P & 2P, random inputs + bots) stay finite and unstuck', () => {
+    const ev: GymPopEvent[] = [];
+
+    for (let run = 0; run < 200; run++) {
+      const startLevel = run % LEVEL_COUNT;
+      const mode = run % 2 === 0 ? '1p' : '2p';
+      const seed = (run + 1) * 2654435761;
+      let prng = seed >>> 0;
+      const rand = () => {
+        prng = (Math.imul(1664525, prng) + 1013904223) >>> 0;
+        return prng / 4294967296;
+      };
+
+      const s = createGame({ mode, seed, startLevel });
+      const strategy = run % 3; // 0: randomized inputs, 1: beginner bot + noise, 2: skilled bot
+      let mv0 = 0;
+      let mv1 = 0;
+      let sh0 = false;
+      let sh1 = false;
+
+      for (let f = 0; f < 720; f++) {
+        if (s.phase === 'game_over' || s.phase === 'victory') break;
+
+        if (strategy === 0) {
+          if (f % 10 === 0) {
+            mv0 = rand() * 2 - 1;
+            mv1 = rand() * 2 - 1;
+            sh0 = rand() < 0.45;
+            sh1 = rand() < 0.45;
+          }
+          setPlayerInput(s, 0, mv0, sh0);
+          if (mode === '2p') setPlayerInput(s, 1, mv1, sh1);
+        } else if (strategy === 1) {
+          const b0 = computeJanitorBot(s, 0, 'beginner');
+          setPlayerInput(s, 0, b0.move + (rand() - 0.5) * 0.25, b0.shoot || rand() < 0.05);
+          if (mode === '2p') {
+            const b1 = computeJanitorBot(s, 1, 'beginner');
+            setPlayerInput(s, 1, b1.move + (rand() - 0.5) * 0.25, b1.shoot || rand() < 0.05);
+          }
+        } else {
+          const b0 = computeJanitorBot(s, 0, 'skilled');
+          setPlayerInput(s, 0, b0.move, b0.shoot);
+          if (mode === '2p') {
+            const b1 = computeJanitorBot(s, 1, 'skilled');
+            setPlayerInput(s, 1, b1.move, b1.shoot);
+          }
+        }
+
+        ev.length = 0;
+        step(s, 1 / 60, ev);
+
+        if (f % 120 === 119) {
+          assertFiniteState(s);
+          for (let bi = 0; bi < MAX_BALLS; bi++) {
+            const b = s.balls[bi];
+            if (!b.active) continue;
+            expect(Math.abs(b.vx)).toBeGreaterThanOrEqual(BALL_SIZES[0].speedX * 0.5);
+            for (let ki = 0; ki < MAX_BLOCKS; ki++) {
+              const bl = s.blocks[ki];
+              if (!bl.active) continue;
+              const r = BALL_SIZES[b.size].radius;
+              const insideX = b.x > bl.x + 2 && b.x < bl.x + bl.w - 2;
+              const insideY = b.y > bl.y + 2 && b.y < bl.y + bl.h - 2;
+              expect(insideX && insideY && r > 4).toBe(false);
+            }
+          }
+        }
+      }
+
+      assertFiniteState(s);
+      const progressed =
+        s.phase === 'game_over' ||
+        s.phase === 'victory' ||
+        s.levelIndex > startLevel ||
+        s.popsTotal > 0 ||
+        s.timeLeft < LEVELS[startLevel].timeLimit;
+      expect(progressed).toBe(true);
     }
   });
 });

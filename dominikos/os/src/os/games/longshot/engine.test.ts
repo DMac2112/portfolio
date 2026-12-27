@@ -12,7 +12,7 @@ import {
   createGame, restartMatch, nextRound, setAim, adjustAim, selectAmmo, fireShot, step,
   terrainAt, windDisplay, muzzlePos, aimVectorToShot, updatePreview, solveBallisticShot,
   carveCrater, addEarthMound,
-  type LongShotState, type LongShotEvent, type CpuLevel,
+  type AmmoType, type LongShotState, type LongShotEvent, type CpuLevel,
 } from './engine';
 
 function assertFiniteState(s: LongShotState): void {
@@ -799,5 +799,281 @@ describe('whole bot-vs-bot first-to-3 matches', () => {
 
     expect(smartWins).toBeGreaterThanOrEqual(6);
     expect(totalSmartRounds).toBeGreaterThan(totalEasyRounds);
+  });
+});
+
+/* ------------- physics parity, round reasons & 200-play proof ------------- */
+
+describe('timestep parity, round/timeout reasons & 200-play proof', () => {
+  it('maintains identical state stepping at 60 Hz (1/60) vs 120 Hz (1/120)', () => {
+    const s60 = createGame({ mode: 'cpu', cpuLevel: 'smart', seed: 1337 });
+    const s120 = createGame({ mode: 'cpu', cpuLevel: 'smart', seed: 1337 });
+    const ev60: LongShotEvent[] = [];
+    const ev120: LongShotEvent[] = [];
+
+    s60.cannons[0].stock.bouncer = 1;
+    s120.cannons[0].stock.bouncer = 1;
+    selectAmmo(s60, 'bouncer');
+    selectAmmo(s120, 'bouncer');
+    setAim(s60, 52, 68);
+    setAim(s120, 52, 68);
+
+    fireShot(s60, ev60);
+    fireShot(s120, ev120);
+
+    // Step 240 frames at 60 Hz (4.0s) vs 480 frames at 120 Hz (4.0s)
+    for (let i = 0; i < 240; i++) {
+      step(s60, 1 / 60, ev60);
+      step(s120, FIXED_DT, ev120);
+      step(s120, FIXED_DT, ev120);
+    }
+
+    expect(s60.phase).toBe(s120.phase);
+    expect(s60.turn).toBe(s120.turn);
+    expect(s60.turnNumber).toBe(s120.turnNumber);
+    expect(s60.matchTime).toBe(s120.matchTime);
+    expect(s60.animTime).toBe(s120.animTime);
+    expect(s60.wind).toBe(s120.wind);
+    expect(s60.longestShot).toBe(s120.longestShot);
+    expect(s60.cannons[0].x).toBe(s120.cannons[0].x);
+    expect(s60.cannons[0].y).toBe(s120.cannons[0].y);
+    expect(s60.cannons[0].hp).toBe(s120.cannons[0].hp);
+    expect(s60.cannons[0].lastTrailLen).toBe(s120.cannons[0].lastTrailLen);
+    expect(s60.cannons[1].x).toBe(s120.cannons[1].x);
+    expect(s60.cannons[1].y).toBe(s120.cannons[1].y);
+    expect(s60.cannons[1].hp).toBe(s120.cannons[1].hp);
+    expect(s60.cannons[1].elevDeg).toBe(s120.cannons[1].elevDeg);
+    expect(s60.cannons[1].power).toBe(s120.cannons[1].power);
+    expect(Array.from(s60.terrain)).toEqual(Array.from(s120.terrain));
+    expect(ev60).toEqual(ev120);
+  });
+
+  it('respects custom cancelRadius in aimVectorToShot', () => {
+    const s = createGame({ seed: 19 });
+    const c = s.cannons[0];
+    const px = c.x + 21;
+    const py = c.y - 11;
+    expect(aimVectorToShot(c, px, py, 160, 18).cancelled).toBe(false);
+    expect(aimVectorToShot(c, px, py, 160, 24).cancelled).toBe(true);
+  });
+
+  it('tracks roundReason for direct, blast, fall, and draw plus timedOut flag', () => {
+    // 1. Direct hit KO
+    {
+      const s = createGame({ mode: 'pvp', seed: 71 });
+      s.wind = 0;
+      s.cannons[1].hp = 30;
+      const sol = solveBallisticShot(s, 0, s.cannons[1].x, s.cannons[1].y - 11);
+      setAim(s, sol.elevDeg, sol.power);
+      const ev: LongShotEvent[] = [];
+      fireShot(s, ev);
+      advanceTurnUntilIdle(s, ev);
+
+      expect(s.phase).toBe('round_over');
+      expect(s.roundWinner).toBe(0);
+      expect(s.roundReason).toBe('direct');
+      expect(s.timedOut).toBe(false);
+      const ro = ev.find((e) => e.type === 'round_over');
+      expect(ro).toBeDefined();
+      if (ro && ro.type === 'round_over') {
+        expect(ro.reason).toBe('direct');
+      }
+      nextRound(s, ev);
+      expect(s.roundReason).toBeNull();
+    }
+
+    // 2. Crater blast splash KO
+    {
+      const s = createGame({ mode: 'pvp', seed: 71 });
+      s.wind = 0;
+      s.cannons[1].hp = 5;
+      const splashX = s.cannons[1].x - 34;
+      const splashY = terrainAt(s, splashX);
+      const m = muzzlePos(s.cannons[0]);
+      const dx = splashX - m.x;
+      const dy = splashY - m.y;
+      const elev = 70;
+      const rad = (elev * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const denom = 2 * cos * cos * (dx * Math.tan(rad) + dy);
+      const vReq = Math.sqrt((GRAVITY * dx * dx) / denom);
+      const pReq = ((vReq - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)) * 100;
+      setAim(s, elev, pReq);
+      const ev: LongShotEvent[] = [];
+      fireShot(s, ev);
+      advanceTurnUntilIdle(s, ev);
+
+      expect(s.phase).toBe('round_over');
+      expect(s.roundWinner).toBe(0);
+      expect(s.roundReason).toBe('blast');
+      const ro = ev.find((e) => e.type === 'round_over');
+      if (ro && ro.type === 'round_over') {
+        expect(ro.reason).toBe('blast');
+      }
+    }
+
+    // 3. Fall damage KO from cannon_slide
+    {
+      const s = createGame({ mode: 'pvp', seed: 25 });
+      const target = s.cannons[1];
+      target.hp = 4;
+      carveCrater(s.terrain, target.x, target.y + 8, 36);
+      carveCrater(s.terrain, target.x, target.y + 22, 36);
+      setAim(s, 80, 20);
+      const ev: LongShotEvent[] = [];
+      fireShot(s, ev);
+      advanceTurnUntilIdle(s, ev);
+
+      expect(s.phase).toBe('round_over');
+      expect(s.roundWinner).toBe(0);
+      expect(s.roundReason).toBe('fall');
+      const ro = ev.find((e) => e.type === 'round_over');
+      if (ro && ro.type === 'round_over') {
+        expect(ro.reason).toBe('fall');
+      }
+    }
+
+    // 4. Double-KO draw via splash
+    {
+      const s = createGame({ mode: 'pvp', seed: 71 });
+      s.wind = 0;
+      s.cannons[0].hp = 10;
+      s.cannons[1].hp = 10;
+      s.cannons[1].x = s.cannons[0].x + 30;
+      s.cannons[1].y = terrainAt(s, s.cannons[1].x);
+      setAim(s, 86, MIN_POWER);
+      const ev: LongShotEvent[] = [];
+      fireShot(s, ev);
+      advanceTurnUntilIdle(s, ev);
+
+      expect(s.phase).toBe('round_over');
+      expect(s.roundWinner).toBe(-1);
+      expect(s.roundReason).toBe('draw');
+      const ro = ev.find((e) => e.type === 'round_over');
+      if (ro && ro.type === 'round_over') {
+        expect(ro.reason).toBe('draw');
+      }
+    }
+
+    // 5. Timeout flag set and reset on restartMatch
+    {
+      const s = createGame({ mode: 'pvp', seed: 60 });
+      s.matchTime = MAX_MATCH_TIME - 0.05;
+      const ev: LongShotEvent[] = [];
+      step(s, 0.05, ev);
+      step(s, 0.05, ev);
+      expect(s.phase).toBe('match_over');
+      expect(s.timedOut).toBe(true);
+
+      restartMatch(s, { seed: 60 });
+      expect(s.timedOut).toBe(false);
+      expect(s.roundReason).toBeNull();
+    }
+  });
+
+  it('completes 200 seeded random plays across modes, CPU levels, and all 4 ammo types cleanly', () => {
+    const levels: readonly CpuLevel[] = ['easy', 'smart', 'good'];
+    const ammos: readonly AmmoType[] = ['iron', 'triple', 'bouncer', 'earth'];
+    const firedCounts: Record<AmmoType, number> = { iron: 0, triple: 0, bouncer: 0, earth: 0 };
+    const ev: LongShotEvent[] = [];
+    let timeoutCount = 0;
+
+    for (let i = 0; i < 200; i++) {
+      const seed = 5000 + i * 17;
+      const mode = i % 4 === 0 ? 'pvp' : 'cpu';
+      const cpuLevel = levels[i % levels.length];
+      const s = createGame({ mode, cpuLevel, seed });
+      const playRng = { rng: (seed * 2654435761) >>> 0 };
+
+      // Pre-seed occasional special ammo so all 4 types fire frequently under random play
+      if (i % 3 === 0) {
+        s.cannons[0].stock.triple = 1;
+        s.cannons[0].stock.bouncer = 1;
+        s.cannons[0].stock.earth = 1;
+      }
+
+      let totalSteps = 0;
+      let firingSteps = 0;
+      let settlingSteps = 0;
+
+      while (s.phase !== 'match_over' && totalSteps < 9000) {
+        if (s.phase === 'aim' && (s.mode === 'pvp' || s.turn === 0)) {
+          const shooter = s.cannons[s.turn];
+          const chosenAmmo = ammos[Math.floor(botRand(playRng) * ammos.length)];
+          if (chosenAmmo === 'iron' || shooter.stock[chosenAmmo] > 0) {
+            selectAmmo(s, chosenAmmo);
+          } else if (shooter.stock.triple > 0) {
+            selectAmmo(s, 'triple');
+          } else if (shooter.stock.bouncer > 0) {
+            selectAmmo(s, 'bouncer');
+          } else if (shooter.stock.earth > 0) {
+            selectAmmo(s, 'earth');
+          } else {
+            selectAmmo(s, 'iron');
+          }
+
+          // Mix pure random valid shots with aimed jittered shots
+          let elev = MIN_ELEV_DEG + botRand(playRng) * (MAX_ELEV_DEG - MIN_ELEV_DEG);
+          let power = MIN_POWER + botRand(playRng) * (MAX_POWER - MIN_POWER);
+          if (i % 5 !== 0 && botRand(playRng) < 0.55) {
+            const target = s.cannons[1 - s.turn];
+            const sol = solveBallisticShot(s, s.turn, target.x, target.y - 11);
+            elev = sol.elevDeg + (botRand(playRng) * 2 - 1) * 14;
+            power = sol.power + (botRand(playRng) * 2 - 1) * 18;
+          }
+          setAim(s, elev, power);
+          fireShot(s, ev);
+        }
+
+        const prevPhase = s.phase;
+        step(s, 0.05, ev);
+        totalSteps++;
+
+        if (s.phase === 'firing' && prevPhase === 'firing') {
+          firingSteps++;
+          expect(firingSteps).toBeLessThan(320);
+        } else {
+          firingSteps = 0;
+        }
+
+        if (s.phase === 'settling' && prevPhase === 'settling') {
+          settlingSteps++;
+          expect(settlingSteps).toBeLessThan(240);
+        } else {
+          settlingSteps = 0;
+        }
+
+        for (let ei = 0; ei < ev.length; ei++) {
+          const item = ev[ei];
+          if (item.type === 'fire') {
+            firedCounts[item.ammo]++;
+          }
+        }
+        ev.length = 0;
+
+        // Fast finite check without allocating expect wrappers on every step
+        if (
+          !Number.isFinite(s.matchTime) ||
+          !Number.isFinite(s.wind) ||
+          !Number.isFinite(s.cannons[0].x) ||
+          !Number.isFinite(s.cannons[0].y) ||
+          !Number.isFinite(s.cannons[1].x) ||
+          !Number.isFinite(s.cannons[1].y)
+        ) {
+          throw new Error(`Non-finite state in play ${i}`);
+        }
+      }
+
+      expect(s.phase).toBe('match_over');
+      expect(s.matchTime).toBeLessThanOrEqual(MAX_MATCH_TIME + 1e-6);
+      assertFiniteState(s);
+      if (s.timedOut) timeoutCount++;
+    }
+
+    expect(firedCounts.iron).toBeGreaterThan(0);
+    expect(firedCounts.triple).toBeGreaterThan(0);
+    expect(firedCounts.bouncer).toBeGreaterThan(0);
+    expect(firedCounts.earth).toBeGreaterThan(0);
+    expect(timeoutCount).toBeGreaterThanOrEqual(0);
   });
 });

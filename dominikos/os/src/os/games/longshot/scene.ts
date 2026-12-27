@@ -37,6 +37,7 @@ export interface DragGuide {
   cancelled: boolean;
   worldX: number;
   worldY: number;
+  touch?: boolean;
 }
 
 // ------------------------------- effects pools ------------------------------
@@ -254,7 +255,10 @@ export function stepFx(fx: Fx, dt: number, wind: number, still: boolean): void {
     const p = fx.puffs[i];
     if (p.life > 0) {
       p.life = Math.max(0, p.life - dt);
-      p.y -= 18 * dt;
+      if (!still) {
+        p.x += wind * 0.28 * dt;
+        p.y -= 18 * dt;
+      }
     }
   }
   for (let i = 0; i < fx.bursts.length; i++) {
@@ -274,7 +278,9 @@ export function stepFx(fx: Fx, dt: number, wind: number, still: boolean): void {
     const l = fx.labels[i];
     if (l.life > 0) {
       l.life = Math.max(0, l.life - dt);
-      l.y -= 28 * dt;
+      if (!still) {
+        l.y -= 28 * dt;
+      }
     }
   }
 }
@@ -361,6 +367,24 @@ function drawSky(c: Ctx, s: LongShotState, still: boolean): void {
     }
   }
 
+  // Subtle deterministic paper-grain flecks across sky cardstock bands
+  c.fillStyle = CREAM;
+  c.globalAlpha = 0.065;
+  for (let i = 0; i < 64; i++) {
+    const gx = wear(i * 37 + 3) * WORLD_W;
+    const gy = wear(i * 53 + 9) * 390;
+    const gw = i % 3 === 0 ? 3 : 1.8;
+    c.fillRect(gx, gy, gw, 1.4);
+  }
+  c.fillStyle = INK;
+  c.globalAlpha = 0.075;
+  for (let i = 0; i < 40; i++) {
+    const gx = wear(i * 43 + 17) * WORLD_W;
+    const gy = 100 + wear(i * 61 + 21) * 310;
+    c.fillRect(gx, gy, 2, 1.3);
+  }
+  c.globalAlpha = 1;
+
   // Subtle pinned paper stars in upper band
   const t = still ? 0 : s.animTime;
   for (let i = 0; i < 16; i++) {
@@ -418,19 +442,109 @@ function drawPineSilhouette(c: Ctx, x: number, baseY: number, h: number): void {
   c.fill();
 }
 
+function drawWatchtowerRuin(c: Ctx, x: number, baseY: number): void {
+  const w = 22;
+  const h = 54;
+  const left = x - w * 0.5;
+  const top = baseY - h;
+
+  // Soft cut-paper shadow behind ruin
+  c.fillStyle = 'rgba(18, 10, 24, 0.25)';
+  c.fillRect(left + 3, top + 3, w, h);
+
+  // Broken crenellated watchtower silhouette
+  c.beginPath();
+  c.moveTo(left, baseY + 6);
+  c.lineTo(left + 1.5, top + 7);
+  c.lineTo(left + 6, top + 7);
+  c.lineTo(left + 6, top);
+  c.lineTo(left + 12, top);
+  c.lineTo(left + 12, top + 9);
+  c.lineTo(left + 17.5, top + 9);
+  c.lineTo(left + 18, top + 3);
+  c.lineTo(left + w, top + 3);
+  c.lineTo(left + w, baseY + 6);
+  c.closePath();
+  paint(c, '#35243d', 1.7);
+
+  // Left cardstock bevel highlight
+  c.fillStyle = '#4c3556';
+  c.fillRect(left + 2.5, top + 8.5, 4.5, h - 10);
+
+  // Warm glowing amber lancet window
+  const wx = x + 1.5;
+  const wy = top + 16;
+  c.save();
+  c.globalAlpha = 0.26;
+  disc(c, wx, wy + 4, 9.5, '#f5b555', 0);
+  c.globalAlpha = 1;
+  c.beginPath();
+  c.moveTo(wx - 2.6, wy + 8);
+  c.lineTo(wx - 2.6, wy + 1.5);
+  c.arc(wx, wy + 1.5, 2.6, Math.PI, 0, false);
+  c.lineTo(wx + 2.6, wy + 8);
+  c.closePath();
+  paint(c, '#ffd670', 1.3);
+  c.restore();
+}
+
 function drawBackgroundHills(c: Ctx): void {
-  // Far ridge (#523956) with tiny folded pine silhouettes
+  // Far ridge (#523956) smoothed every 16px with 4px drop shadow + pale-violet 2px paper rim (#6e4f73)
   const farBase = 342;
+  c.beginPath();
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+    const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
+    if (x === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.lineWidth = 8;
+  c.strokeStyle = 'rgba(18, 10, 26, 0.24)';
+  c.stroke();
+
   c.beginPath();
   c.moveTo(-4, WORLD_H);
   c.lineTo(-4, farBase);
-  for (let x = 0; x <= WORLD_W + 40; x += 40) {
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
     const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
     c.lineTo(x, y);
   }
   c.lineTo(WORLD_W + 4, WORLD_H);
   c.closePath();
-  paint(c, '#523956', 2);
+  c.fillStyle = '#523956';
+  c.fill();
+
+  // Subtle paper-grain flecks on far ridge
+  c.fillStyle = '#75577a';
+  c.globalAlpha = 0.1;
+  for (let i = 0; i < 36; i++) {
+    const gx = wear(i * 29 + 11) * WORLD_W;
+    const ridgeY = farBase - 34 * Math.sin(gx * 0.0068 + 0.7) - 18 * Math.cos(gx * 0.015);
+    const gy = ridgeY + 8 + wear(i * 47 + 5) * 60;
+    c.fillRect(gx, gy, 2.2, 1.4);
+  }
+  c.globalAlpha = 1;
+
+  // Crisp 2px pale-violet paper rim (#6e4f73)
+  c.beginPath();
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+    const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
+    if (x === 0) c.moveTo(x, y + 2);
+    else c.lineTo(x, y + 2);
+  }
+  c.lineWidth = 2.2;
+  c.strokeStyle = '#6e4f73';
+  c.stroke();
+
+  // Far ridge ink edge
+  c.beginPath();
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+    const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
+    if (x === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.lineWidth = 2;
+  c.strokeStyle = INK;
+  c.stroke();
 
   for (let i = 0; i < 11; i++) {
     const px = 48 + i * 86 + (wear(i * 3) - 0.5) * 24;
@@ -438,12 +552,28 @@ function drawBackgroundHills(c: Ctx): void {
     drawPineSilhouette(c, px, py, 20 + wear(i * 7) * 14);
   }
 
-  // Mid ridge (#3d2c46) with crisp 2px pale-rose upper paper rim (#7c5875)
+  // Watchtower ruin seated on mid ridge crest
   const midBase = 390;
+  const towerX = 676;
+  const towerBaseY = midBase - 30 * Math.sin(towerX * 0.0085 + 2.2) - 14 * Math.sin(towerX * 0.021);
+  drawWatchtowerRuin(c, towerX, towerBaseY + 4);
+
+  // Soft 4px cut-paper drop shadow along mid ridge overlap
+  c.beginPath();
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+    const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
+    if (x === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.lineWidth = 8;
+  c.strokeStyle = 'rgba(18, 10, 26, 0.3)';
+  c.stroke();
+
+  // Mid ridge (#3d2c46) with crisp 2px pale-rose upper paper rim (#7c5875)
   c.beginPath();
   c.moveTo(-4, WORLD_H);
   c.lineTo(-4, midBase);
-  for (let x = 0; x <= WORLD_W + 24; x += 24) {
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
     c.lineTo(x, y);
   }
@@ -452,9 +582,20 @@ function drawBackgroundHills(c: Ctx): void {
   c.fillStyle = '#3d2c46';
   c.fill();
 
+  // Subtle paper-grain flecks on mid ridge
+  c.fillStyle = '#6b4d73';
+  c.globalAlpha = 0.09;
+  for (let i = 0; i < 34; i++) {
+    const gx = wear(i * 31 + 19) * WORLD_W;
+    const ridgeY = midBase - 30 * Math.sin(gx * 0.0085 + 2.2) - 14 * Math.sin(gx * 0.021);
+    const gy = ridgeY + 6 + wear(i * 59 + 13) * 44;
+    c.fillRect(gx, gy, 2, 1.3);
+  }
+  c.globalAlpha = 1;
+
   // Pale-rose cardstock rim
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 24; x += 24) {
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
     if (x === 0) c.moveTo(x, y + 2);
     else c.lineTo(x, y + 2);
@@ -465,7 +606,7 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Ink edge
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 24; x += 24) {
+  for (let x = 0; x <= WORLD_W + 16; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
     if (x === 0) c.moveTo(x, y);
     else c.lineTo(x, y);
@@ -488,7 +629,19 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
   const ter = s.terrain;
   const base = s.baseTerrain;
 
+  // Soft 4px cut-paper drop shadow along overlapping playable hill crest
+  c.beginPath();
+  c.moveTo(0, ter[0]);
+  for (let px = 2; px < WORLD_W; px += 2) {
+    c.lineTo(px, ter[px]);
+  }
+  c.lineTo(WORLD_W - 1, ter[WORLD_W - 1]);
+  c.lineWidth = 9;
+  c.strokeStyle = 'rgba(16, 9, 22, 0.34)';
+  c.stroke();
+
   // Main dusk-plum earth body
+  c.save();
   c.beginPath();
   c.moveTo(0, WORLD_H);
   for (let x = 0; x < WORLD_W; x += 2) {
@@ -499,6 +652,19 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
   c.closePath();
   c.fillStyle = EARTH_BODY;
   c.fill();
+  c.clip();
+
+  // Diagonal paper-cut strata inside foreground earth cross-section
+  c.fillStyle = '#362740';
+  for (let sx = -180; sx < WORLD_W + 240; sx += 76) {
+    c.beginPath();
+    c.moveTo(sx, 220);
+    c.lineTo(sx + 34, 220);
+    c.lineTo(sx - 120, WORLD_H + 10);
+    c.lineTo(sx - 154, WORLD_H + 10);
+    c.closePath();
+    c.fill();
+  }
 
   // Deeper plum paper strata band near bottom
   c.beginPath();
@@ -512,6 +678,52 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
   c.closePath();
   c.fillStyle = EARTH_DEEP;
   c.fill();
+
+  // Subtle paper-grain flecks inside earth cross-section
+  c.fillStyle = '#b89488';
+  c.globalAlpha = 0.07;
+  for (let i = 0; i < 64; i++) {
+    const gx = wear(i * 41 + 7) * WORLD_W;
+    const gy = 250 + wear(i * 67 + 13) * (WORLD_H - 256);
+    c.fillRect(gx, gy, 2.2, 1.4);
+  }
+  c.globalAlpha = 1;
+
+  // Subtle root ticks tucked beneath intact turf
+  c.strokeStyle = '#533f4a';
+  c.lineWidth = 1.2;
+  for (let rx = 22; rx < WORLD_W - 22; rx += 28) {
+    if (surfaceType(ter, base, rx) !== 0) continue;
+    if (wear(rx * 0.53) < 0.42) continue;
+    const ry = ter[rx] + 10;
+    const len = 7 + wear(rx * 0.91) * 9;
+    const fork = (wear(rx * 1.13) - 0.5) * 6;
+    c.beginPath();
+    c.moveTo(rx, ry);
+    c.lineTo(rx + fork * 0.4, ry + len);
+    c.moveTo(rx + fork * 0.25, ry + len * 0.55);
+    c.lineTo(rx + fork + (fork >= 0 ? 3.5 : -3.5), ry + len * 0.85);
+    c.stroke();
+  }
+
+  // Buried pebbles inside cross-section
+  for (let i = 0; i < 28; i++) {
+    const px = 18 + wear(i * 73 + 3) * (WORLD_W - 36);
+    const groundY = ter[Math.min(WORLD_W - 1, Math.max(0, Math.round(px)))];
+    const py = groundY + 26 + wear(i * 89 + 19) * Math.max(12, WORLD_H - groundY - 38);
+    if (py >= WORLD_H - 8) continue;
+    const rx = 3.2 + wear(i * 23 + 7) * 3.6;
+    const ry = 2 + wear(i * 31 + 11) * 2.2;
+    c.save();
+    c.translate(px, py);
+    c.rotate((wear(i * 17) - 0.5) * 0.7);
+    c.beginPath();
+    c.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    paint(c, i % 2 === 0 ? '#463550' : '#55405f', 1.1);
+    c.restore();
+  }
+
+  c.restore();
 
   // Contiguous surface ribbons by type (0 = turf, 1 = clay crater, 2 = ochre mound)
   let x = 0;
@@ -632,13 +844,75 @@ function drawLeaves(c: Ctx, fx: Fx): void {
   }
 }
 
+// --------------------------- shelf props (crates & bags) -----------------
+
+function findOriginalShelfX(base: Float32Array, minX: number, maxX: number): number {
+  let bestX = (minX + maxX) * 0.5;
+  let bestDiff = Infinity;
+  for (let x = minX; x <= maxX; x++) {
+    const d = Math.abs(base[x + 6] - base[x - 6]) + Math.abs(base[x + 2] - base[x - 2]);
+    if (d < bestDiff) {
+      bestDiff = d;
+      bestX = x;
+    }
+  }
+  return bestX;
+}
+
+function drawSandbag(c: Ctx, x: number, y: number, fill: string): void {
+  c.beginPath();
+  c.moveTo(x - 6.5, y);
+  c.quadraticCurveTo(x - 7, y - 5.5, x, y - 5.5);
+  c.quadraticCurveTo(x + 7, y - 5.5, x + 6.5, y);
+  c.closePath();
+  paint(c, fill, 1.3);
+}
+
+function drawShelfCluster(c: Ctx, s: LongShotState, cx: number, side: 0 | 1): void {
+  const dir = side === 0 ? -1 : 1;
+  const crateX = Math.max(20, Math.min(WORLD_W - 20, cx + dir * 32));
+  const crateY = terrainAt(s, crateX);
+  const bagX = Math.max(16, Math.min(WORLD_W - 16, crateX + dir * 13));
+  const bagY = terrainAt(s, bagX);
+
+  // Small stacked sandbags
+  drawSandbag(c, bagX - dir * 3, bagY + 1, '#b09368');
+  drawSandbag(c, bagX + dir * 4, bagY + 1, '#c9ae82');
+  drawSandbag(c, bagX + dir * 0.5, bagY - 3.8, '#d4bc92');
+
+  // Timber ammo crate
+  c.save();
+  c.translate(crateX, crateY + 1);
+  c.beginPath();
+  c.rect(-7, -10, 14, 10);
+  paint(c, WALNUT, 1.5);
+  c.strokeStyle = WALNUT_DARK;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(-6, -9);
+  c.lineTo(6, -1);
+  c.moveTo(6, -9);
+  c.lineTo(-6, -1);
+  c.stroke();
+  c.fillStyle = BRASS;
+  c.fillRect(-2, -10, 4, 2);
+  c.restore();
+}
+
+function drawShelfProps(c: Ctx, s: LongShotState): void {
+  const x0 = findOriginalShelfX(s.baseTerrain, 125, 195);
+  const x1 = findOriginalShelfX(s.baseTerrain, 765, 835);
+  drawShelfCluster(c, s, x0, 0);
+  drawShelfCluster(c, s, x1, 1);
+}
+
 // -------------------------------- cannons ----------------------------------
 
 function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boolean, still: boolean): void {
   const coat = cn.id === 0 ? RED_COAT : BLUE_COAT;
   const defeated = cn.hp <= 0;
   const m = muzzlePos(cn);
-  const kick = cn.recoil * 7;
+  const kick = still ? 0 : cn.recoil * 7;
 
   // Turn halo/chevron above active cannon during 'aim'
   if (activeTurn && s.phase === 'aim' && !defeated) {
@@ -685,7 +959,7 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
   paint(c, IRON_LIT, 1.6);
 
   // Tiny coiled cotton smoke ring when firing
-  if (cn.recoil > 0.25 && !defeated) {
+  if (!still && cn.recoil > 0.25 && !defeated) {
     const k = 1 - cn.recoil;
     c.globalAlpha = cn.recoil * 0.85;
     c.strokeStyle = CREAM;
@@ -697,6 +971,41 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
   }
 
   c.restore();
+
+  // Gentle smoke curl & small white surrender pennant on defeated cannon
+  if (defeated) {
+    const sway = still ? 0 : Math.sin(s.animTime * 2.4 + cn.id * 2) * 3;
+    const windDrift = still ? 0 : Math.max(-10, Math.min(10, s.wind * 0.08));
+    c.save();
+    c.globalAlpha = 0.56;
+    disc(c, cn.x + windDrift * 0.35 + sway * 0.35, cn.y - 24, 5.2, '#d8cad6', 1.2);
+    c.globalAlpha = 0.4;
+    disc(c, cn.x + windDrift * 0.7 + sway * 0.7, cn.y - 34, 6.4, '#e3d6df', 1.2);
+    c.globalAlpha = 0.25;
+    disc(c, cn.x + windDrift + sway, cn.y - 44, 4.8, '#efe4ec', 1);
+    c.restore();
+
+    // Small white surrender pennant
+    const pDir = cn.id === 0 ? -1 : 1;
+    const px = cn.x + pDir * 10;
+    const py = cn.y - 10;
+    const ripple = still ? 0 : Math.sin(s.animTime * 4.2) * 1.4;
+    c.save();
+    c.beginPath();
+    c.moveTo(px, py);
+    c.lineTo(px + pDir * 3, py - 24);
+    c.lineWidth = 2;
+    c.strokeStyle = WALNUT_DARK;
+    c.stroke();
+
+    c.beginPath();
+    c.moveTo(px + pDir * 3, py - 23);
+    c.quadraticCurveTo(px + pDir * 11, py - 21 + ripple, px + pDir * 18, py - 18 + ripple);
+    c.lineTo(px + pDir * 3, py - 14);
+    c.closePath();
+    paint(c, '#f7f1e3', 1.4);
+    c.restore();
+  }
 
   // Walnut carriage & spoked timber wheel seated on terrain slope
   c.save();
@@ -724,21 +1033,35 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
   c.closePath();
   paint(c, coat, 1.5);
 
-  // Spoked timber wheel (r = 10)
+  // Brass trunnion bolt securing barrel pivot
+  disc(c, 0, -11, 3.1, BRASS, 1.4);
+  disc(c, 0, -11, 1.1, INK, 0);
+
+  // Spoked timber wheel with iron rim (r = 10.6 outer iron tire)
   const wx = 0;
   const wy = -10;
-  disc(c, wx, wy, 10, WALNUT, 2);
-  disc(c, wx, wy, 7.2, WALNUT_DARK, 1.3);
+  disc(c, wx, wy, 10.6, IRON, 1.8);
+  disc(c, wx, wy, 8.6, WALNUT, 1.3);
+  disc(c, wx, wy, 6.2, WALNUT_DARK, 1.2);
 
   c.strokeStyle = WALNUT;
-  c.lineWidth = 2;
+  c.lineWidth = 1.9;
   c.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
     c.moveTo(wx, wy);
-    c.lineTo(wx + Math.cos(a) * 7.2, wy + Math.sin(a) * 7.2);
+    c.lineTo(wx + Math.cos(a) * 6.2, wy + Math.sin(a) * 6.2);
   }
   c.stroke();
+
+  // Iron rim rivets
+  c.fillStyle = IRON_LIT;
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + 0.25;
+    c.beginPath();
+    c.arc(wx + Math.cos(a) * 9.6, wy + Math.sin(a) * 9.6, 0.9, 0, TAU);
+    c.fill();
+  }
 
   // Brass hub
   disc(c, wx, wy, 3.2, BRASS, 1.4);
@@ -802,7 +1125,7 @@ function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
   }
   c.globalAlpha = 1;
 
-  // Live drag compass ring + readout tag while dragging
+  // Live drag compass ring + top-center sky readout pill while dragging
   if (drag?.active) {
     const px = cn.x;
     const py = cn.y - 11;
@@ -811,14 +1134,15 @@ function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
     const dist = Math.hypot(dx, dy);
     const clampedDist = Math.min(175, dist);
     const angle = Math.atan2(dy, dx);
+    const cancelR = drag.touch ? 24 : 18;
 
     c.save();
-    // Cancel circle (r = 18)
+    // Cancel circle
     c.setLineDash([4, 4]);
     c.strokeStyle = drag.cancelled ? '#ff8b78' : 'rgba(250, 234, 198, 0.55)';
     c.lineWidth = 1.6;
     c.beginPath();
-    c.arc(px, py, 18, 0, TAU);
+    c.arc(px, py, cancelR, 0, TAU);
     c.stroke();
 
     // Outer compass ring
@@ -828,11 +1152,11 @@ function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
     c.arc(px, py, 64, 0, TAU);
     c.stroke();
 
-    if (!drag.cancelled && dist > 18) {
+    if (!drag.cancelled && dist > cancelR) {
       c.strokeStyle = 'rgba(246, 207, 107, 0.72)';
       c.lineWidth = 2;
       c.beginPath();
-      c.moveTo(px + Math.cos(angle) * 18, py + Math.sin(angle) * 18);
+      c.moveTo(px + Math.cos(angle) * cancelR, py + Math.sin(angle) * cancelR);
       c.lineTo(px + Math.cos(angle) * clampedDist, py + Math.sin(angle) * clampedDist);
       c.stroke();
       c.setLineDash([]);
@@ -848,29 +1172,23 @@ function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
       c.setLineDash([]);
     }
 
-    // Offset readout tag upward above cannon so thumb never covers it
-    const tagText = drag.cancelled
+    // Unobstructed readout pill pinned at top center of the sky (x = WORLD_W * 0.5, y = 26)
+    const pillText = drag.cancelled
       ? 'Cancel'
-      : `${Math.round(cn.elevDeg)}° · ${Math.round(cn.power)}%`;
-    const subText = drag.cancelled ? '' : 'Let go to fire';
-    const tagW = drag.cancelled ? 64 : 98;
-    const tagH = drag.cancelled ? 24 : 34;
-    const tx = Math.max(8, Math.min(WORLD_W - tagW - 8, px - tagW * 0.5));
-    const ty = Math.max(14, py - 68);
+      : `${Math.round(cn.elevDeg)}° · ${Math.round(cn.power)}% · Let go to fire`;
+    const tagW = drag.cancelled ? 90 : 246;
+    const tagH = 32;
+    const tx = WORLD_W * 0.5 - tagW * 0.5;
+    const ty = 10;
 
-    roundRectPath(c, tx, ty, tagW, tagH, 6);
-    paint(c, drag.cancelled ? '#422832' : CREAM, 1.8);
+    roundRectPath(c, tx, ty, tagW, tagH, 8);
+    paint(c, drag.cancelled ? '#422832' : CREAM, 2);
 
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = drag.cancelled ? '#ffd0c7' : INK;
-    c.font = `700 13px ${PAINT_FONT}`;
-    c.fillText(tagText, tx + tagW * 0.5, ty + (subText ? 12 : 12.5));
-    if (subText) {
-      c.fillStyle = '#6d4733';
-      c.font = `600 10px ${PAINT_FONT}`;
-      c.fillText(subText, tx + tagW * 0.5, ty + 25);
-    }
+    c.font = `700 14px ${PAINT_FONT}`;
+    c.fillText(pillText, WORLD_W * 0.5, 26);
     c.restore();
   }
 }
@@ -878,6 +1196,21 @@ function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
 // ------------------------------- projectiles -------------------------------
 
 function drawProjectile(c: Ctx, p: Projectile, animTime: number, still: boolean): void {
+  // Tiny 3-dot wake behind active projectile
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed > 1) {
+    const bx = -p.vx / speed;
+    const by = -p.vy / speed;
+    c.save();
+    for (let i = 0; i < 3; i++) {
+      const dist = 9 + i * 7;
+      const rad = 2.3 - i * 0.55;
+      c.globalAlpha = 0.72 - i * 0.22;
+      disc(c, p.x + bx * dist, p.y + by * dist, rad, MOON_FILL, 0);
+    }
+    c.restore();
+  }
+
   c.save();
   c.translate(p.x, p.y);
 
@@ -928,62 +1261,72 @@ function drawProjectile(c: Ctx, p: Projectile, animTime: number, still: boolean)
 
 // ----------------------------------- FX ------------------------------------
 
-function drawFx(c: Ctx, fx: Fx): void {
-  // Paper-cut blast bursts
-  for (let i = 0; i < fx.bursts.length; i++) {
-    const b = fx.bursts[i];
-    if (b.life <= 0) continue;
-    const k = 1 - b.life / b.maxLife;
-    const rOuter = b.radius * (0.45 + k * 0.65);
-    const rInner = rOuter * 0.48;
-    c.save();
-    c.translate(b.x, b.y);
-    c.globalAlpha = 1 - k * 0.9;
-    c.beginPath();
-    for (let j = 0; j < 14; j++) {
-      const a = (j / 14) * TAU;
-      const rad = j % 2 === 0 ? rOuter : rInner;
-      const px = Math.cos(a) * rad;
-      const py = Math.sin(a) * rad;
-      if (j === 0) c.moveTo(px, py);
-      else c.lineTo(px, py);
+function drawFx(c: Ctx, fx: Fx, still: boolean): void {
+  // Paper-cut blast bursts (skipped under reduced motion)
+  if (!still) {
+    for (let i = 0; i < fx.bursts.length; i++) {
+      const b = fx.bursts[i];
+      if (b.life <= 0) continue;
+      const k = 1 - b.life / b.maxLife;
+      const rOuter = b.radius * (0.45 + k * 0.65);
+      const rInner = rOuter * 0.48;
+      c.save();
+      c.translate(b.x, b.y);
+      c.globalAlpha = 1 - k * 0.9;
+      c.beginPath();
+      for (let j = 0; j < 14; j++) {
+        const a = (j / 14) * TAU;
+        const rad = j % 2 === 0 ? rOuter : rInner;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (j === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      paint(c, k < 0.45 ? '#fae5b0' : '#e8874a', 1.8);
+      c.restore();
     }
-    c.closePath();
-    paint(c, k < 0.45 ? '#fae5b0' : '#e8874a', 1.8);
-    c.restore();
+    c.globalAlpha = 1;
   }
-  c.globalAlpha = 1;
 
-  // Smoke puffs (coiled cotton puffs)
+  // Multi-lobed cotton smoke puffs
   for (let i = 0; i < fx.puffs.length; i++) {
     const p = fx.puffs[i];
     if (p.life <= 0) continue;
     const k = 1 - p.life / p.maxLife;
+    const r = p.r * (0.65 + k * 1.15);
     c.globalAlpha = (1 - k) * 0.85;
-    disc(c, p.x, p.y, p.r * (0.65 + k * 1.15), CREAM, 1.4);
+    c.beginPath();
+    c.arc(p.x - r * 0.45, p.y + r * 0.12, r * 0.68, Math.PI * 0.45, Math.PI * 1.65);
+    c.arc(p.x, p.y - r * 0.25, r * 0.82, Math.PI * 1.05, Math.PI * 1.95);
+    c.arc(p.x + r * 0.48, p.y + r * 0.1, r * 0.65, Math.PI * 1.35, Math.PI * 0.55);
+    c.closePath();
+    paint(c, CREAM, 1.4);
   }
   c.globalAlpha = 1;
 
-  // Terracotta dirt clods, ochre soil clumps, bounce sparks
-  for (let i = 0; i < fx.clods.length; i++) {
-    const cl = fx.clods[i];
-    if (cl.life <= 0) continue;
-    c.save();
-    c.translate(cl.x, cl.y);
-    c.rotate(cl.rot);
-    c.globalAlpha = Math.min(1, (cl.life / cl.maxLife) * 1.6);
-    const s = cl.size;
-    c.beginPath();
-    c.moveTo(-s, -s * 0.6);
-    c.lineTo(s * 0.8, -s);
-    c.lineTo(s, s * 0.7);
-    c.lineTo(-s * 0.7, s);
-    c.closePath();
-    const fill = cl.kind === 'spark' ? GOLD_HALO : cl.kind === 'soil' ? OCHRE_LIT : CLAY_LIT;
-    paint(c, fill, 1.1);
-    c.restore();
+  // Terracotta dirt clods, ochre soil clumps, bounce sparks (skipped under reduced motion)
+  if (!still) {
+    for (let i = 0; i < fx.clods.length; i++) {
+      const cl = fx.clods[i];
+      if (cl.life <= 0) continue;
+      c.save();
+      c.translate(cl.x, cl.y);
+      c.rotate(cl.rot);
+      c.globalAlpha = Math.min(1, (cl.life / cl.maxLife) * 1.6);
+      const s = cl.size;
+      c.beginPath();
+      c.moveTo(-s, -s * 0.6);
+      c.lineTo(s * 0.8, -s);
+      c.lineTo(s, s * 0.7);
+      c.lineTo(-s * 0.7, s);
+      c.closePath();
+      const fill = cl.kind === 'spark' ? GOLD_HALO : cl.kind === 'soil' ? OCHRE_LIT : CLAY_LIT;
+      paint(c, fill, 1.1);
+      c.restore();
+    }
+    c.globalAlpha = 1;
   }
-  c.globalAlpha = 1;
 
   // Floating ink-outlined labels
   c.textAlign = 'center';
@@ -1026,6 +1369,7 @@ export function drawScene(
   drawBackgroundHills(c);
   drawLeaves(c, fx);
   drawPlayableTerrain(c, s);
+  drawShelfProps(c, s);
   drawWindFlag(c, s, still);
   drawAimGuides(c, s, drag);
 
@@ -1037,6 +1381,6 @@ export function drawScene(
     if (p.active) drawProjectile(c, p, s.animTime, still);
   }
 
-  drawFx(c, fx);
+  drawFx(c, fx, still);
   c.restore();
 }

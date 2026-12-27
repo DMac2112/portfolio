@@ -101,6 +101,7 @@ export interface JellyVolleyState {
   cpuLevel: CpuLevel;
   phase: Phase;
   phaseTimer: number;
+  firstServe: boolean;
   server: 0 | 1;
   pointWinner: -1 | 0 | 1;
   pointReason: PointReason | null;
@@ -186,6 +187,7 @@ function resetJellyForServe(j: JellyState, resetScore: boolean): void {
 function resetForServe(s: JellyVolleyState): void {
   s.phase = 'serve';
   s.phaseTimer = SERVE_WAIT_S;
+  s.firstServe = false;
   s.pointWinner = -1;
   s.pointReason = null;
   s.sideTouches = 0;
@@ -254,6 +256,19 @@ function writeBotInput(
   const maxX = side === 0 ? LEFT_MAX_X : RIGHT_MAX_X;
   const homeX = side === 0 ? LEFT_START_X : RIGHT_START_X;
   const outward = side === 0 ? -1 : 1;
+
+  if (s.phase === 'serve' && s.firstServe && side === s.server) {
+    brain.thinkTimer += dt;
+    if (brain.thinkTimer >= 0.05) {
+      brain.thinkTimer = 0;
+      out.move = side === 0 ? 0.45 : -0.45;
+      out.jump = false;
+    } else {
+      out.move = 0;
+      out.jump = false;
+    }
+    return;
+  }
 
   if (s.phase !== 'play') {
     brain.targetX = homeX;
@@ -555,11 +570,26 @@ function resolveJellyCollision(
     if (launchNx === 0) launchNy = -1;
   }
 
-  let vx = launchNx * BALL_BASE_HIT_SPEED * s.rallySpeedMult + j.vx * 0.42;
-  let vy = launchNy * BALL_BASE_HIT_SPEED * s.rallySpeedMult + j.vy * 0.34;
+  if (s.rallyHits >= 24) {
+    // Late in epic rallies, drive sharper angled shots into open court so rallies always resolve cleanly
+    const over = Math.min(1, (s.rallyHits - 24) / 20);
+    const opp = s.jellies[1 - j.id];
+    const oppMid = j.id === 0 ? RIGHT_START_X : LEFT_START_X;
+    const nudgeDir = opp.x < oppMid ? 1 : opp.x > oppMid ? -1 : (j.id === 0 ? 1 : -1);
+    launchNx = clamp(launchNx + nudgeDir * (0.22 + over * 0.28), -0.94, 0.94);
+    const rem = Math.sqrt(Math.max(0.08, 1 - launchNx * launchNx));
+    launchNy = launchNy < 0 ? -Math.max(0.32, rem * (1 - over * 0.25)) : rem;
+    const nLen = Math.hypot(launchNx, launchNy);
+    launchNx /= nLen;
+    launchNy /= nLen;
+  }
+
+  const lateBoost = s.rallyHits >= 24 ? 1 + Math.min(0.24, (s.rallyHits - 24) * 0.012) : 1;
+  let vx = launchNx * BALL_BASE_HIT_SPEED * s.rallySpeedMult * lateBoost + j.vx * 0.42;
+  let vy = launchNy * BALL_BASE_HIT_SPEED * s.rallySpeedMult * lateBoost + j.vy * 0.34;
   let speed = Math.hypot(vx, vy);
   const minSpd = BALL_MIN_HIT_SPEED * s.rallySpeedMult;
-  const maxSpd = BALL_MAX_SPEED * s.rallySpeedMult;
+  const maxSpd = BALL_MAX_SPEED * s.rallySpeedMult * lateBoost;
 
   if (speed < 1e-4) {
     vx = 0;
@@ -735,8 +765,25 @@ function stepFixed(s: JellyVolleyState, dt: number, events: JellyVolleyEvent[]):
     s.ball.y = SERVE_BALL_Y;
     s.ball.vx = 0;
     s.ball.vy = 0;
-    s.phaseTimer -= dt;
 
+    if (s.firstServe) {
+      s.phaseTimer = SERVE_WAIT_S;
+      const inp0 = s.inputs[0];
+      const inp1 = s.inputs[1];
+      const p0Active = Math.abs(inp0.move) > 0.12 || inp0.jump;
+      const p1Active =
+        (s.mode === 'pvp' || s.server === 1) &&
+        (Math.abs(inp1.move) > 0.12 || inp1.jump);
+      if (p0Active || p1Active) {
+        s.firstServe = false;
+        s.phase = 'play';
+        s.phaseTimer = 0;
+        events.push({ type: 'serve_drop', server: s.server });
+      }
+      return;
+    }
+
+    s.phaseTimer -= dt;
     const serverInp = s.inputs[s.server];
     const serveElapsed = SERVE_WAIT_S - s.phaseTimer;
     const earlyDrop = serveElapsed >= 0.15 && (Math.abs(serverInp.move) > 0.15 || serverInp.jump);
@@ -805,6 +852,7 @@ export function createGame(opts?: {
     cpuLevel,
     phase: 'serve',
     phaseTimer: SERVE_WAIT_S,
+    firstServe: true,
     server: 0,
     pointWinner: -1,
     pointReason: null,
@@ -867,6 +915,7 @@ export function restartMatch(
 
   s.phase = 'serve';
   s.phaseTimer = SERVE_WAIT_S;
+  s.firstServe = true;
   s.server = 0;
   s.pointWinner = -1;
   s.pointReason = null;
@@ -902,6 +951,20 @@ export function restartMatch(
   s.cpu.targetX = RIGHT_START_X;
   s.cpu.wantJump = false;
   s.cpu.aimOffset = 0;
+}
+
+export function releaseFirstServe(
+  s: JellyVolleyState,
+  events: JellyVolleyEvent[],
+): boolean {
+  if (s.phase !== 'serve' || !s.firstServe) return false;
+  s.firstServe = false;
+  s.phase = 'play';
+  s.phaseTimer = 0;
+  s.ball.vx = 0;
+  s.ball.vy = 0;
+  events.push({ type: 'serve_drop', server: s.server });
+  return true;
 }
 
 export function setPlayerInput(

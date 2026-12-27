@@ -9,10 +9,11 @@
   --gp-wood: #8a5934;
   --gp-wood-deep: #5e3a1f;
   --gp-maple: #cf9455;
-  --gp-crimson: #d94545;
+  --gp-crimson: #b83232;
   --gp-cobalt: #2e67a8;
   --gp-green: #3b8554;
   --gp-amber: #f0b83a;
+  container-type: size;
   position: relative;
   height: 100%;
   min-height: 0;
@@ -73,7 +74,10 @@
   min-width: 0;
 }
 
-.gympop__bar-left,
+.gympop__bar-left {
+  flex: 0 1 auto;
+}
+
 .gympop__bar-right {
   flex: none;
 }
@@ -101,6 +105,8 @@
   font-size: 12px;
   color: var(--gp-cream);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gympop__lvl b {
@@ -124,11 +130,11 @@
 }
 
 .gympop__label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  opacity: 0.78;
+  color: #e8dfc7;
 }
 
 .gympop__val {
@@ -154,10 +160,9 @@
 }
 
 .gympop__tag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--gp-cream);
-  opacity: 0.9;
 }
 
 .gympop__pip {
@@ -229,7 +234,8 @@
   box-shadow: inset 0 0 0 2.5px var(--gp-wood), 0 4px 0 rgba(35, 30, 36, 0.42);
   line-height: 1.2;
   text-align: center;
-  white-space: nowrap;
+  max-width: calc(100% - 16px);
+  white-space: normal;
   pointer-events: none;
 }
 
@@ -242,6 +248,11 @@
   font-size: 13px;
   font-weight: 700;
   color: #2a633d;
+}
+
+.gympop__banner span.gympop__prompt {
+  font-size: 12px;
+  color: var(--gp-navy);
 }
 
 .gympop__banner--clear {
@@ -325,13 +336,17 @@
 }
 
 .gympop__movehint {
-  position: relative;
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.52;
+  color: #e8dfc7;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -339,7 +354,7 @@
   position: absolute;
   left: 16px;
   right: 16px;
-  top: 50%;
+  top: 62%;
   height: 12px;
   transform: translateY(-50%);
   border-radius: 999px;
@@ -350,6 +365,7 @@
 
 .gympop__thumb {
   position: absolute;
+  z-index: 3;
   top: 50%;
   left: calc(50% + var(--gp-move, 0) * 34%);
   width: 40px;
@@ -371,8 +387,8 @@
   min-width: 96px;
   border: 2px solid var(--gp-ink);
   border-radius: 14px;
-  background: var(--gp-crimson);
-  box-shadow: inset 0 3px 0 rgba(255, 225, 200, 0.42), 0 4px 0 var(--gp-ink);
+  background: #b83232;
+  box-shadow: inset 0 3px 0 rgba(255, 225, 200, 0.36), 0 4px 0 var(--gp-ink);
   color: #fffaf2;
   font-size: 18px;
   font-weight: 800;
@@ -384,8 +400,8 @@
 .gympop button.gympop__shootbtn[data-held],
 .gympop button.gympop__shootbtn:active {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 0 rgba(255, 225, 200, 0.28), 0 2px 0 var(--gp-ink);
-  background: #bf3636;
+  box-shadow: inset 0 2px 0 rgba(255, 225, 200, 0.22), 0 2px 0 var(--gp-ink);
+  background: #992626;
 }
 
 /* ----------------------------- desktop key strip ---------------------------- */
@@ -414,7 +430,7 @@
 .gympop[data-side] button.gympop__pill {
   height: 24px;
   padding: 0 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .gympop[data-side] .gympop__plate {
@@ -463,6 +479,7 @@
 .gympop[data-side] .gympop__track {
   left: 10px;
   right: 10px;
+  top: 50%;
 }
 
 .gympop[data-side] .gympop__thumb {
@@ -477,16 +494,16 @@
   font-size: 17px;
 }
 
-/* ----------------------------- narrow portrait fit -------------------------- */
+/* ----------------------------- narrow container fit ------------------------- */
 
-@media (max-width: 520px) {
+@container (max-width: 520px) {
   .gympop__lvlname,
   .gympop__label {
     display: none;
   }
 }
 
-@media (max-width: 375px) {
+@container (max-width: 390px) {
   .gympop__bar {
     padding: 4px 6px;
     gap: 4px;
@@ -512,12 +529,6 @@
 
   .gympop__banner strong {
     font-size: 15px;
-  }
-}
-
-@media (pointer: coarse) {
-  .gympop:not([data-side]) button.gympop__pill {
-    min-height: 34px;
   }
 }
 
@@ -556,6 +567,12 @@
   margin: 4px 0;
 }
 
+.gympop__reason {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e8dfc7;
+}
+
 .gympop__final {
   font-size: 38px;
   font-weight: 800;
@@ -586,7 +603,7 @@
   min-width: 146px;
   min-height: 44px;
   padding: 0 22px;
-  background: var(--gp-crimson);
+  background: #b83232;
   border: 2px solid var(--gp-ink);
   border-radius: 8px;
   box-shadow: 0 4px 0 var(--gp-ink);
@@ -599,9 +616,10 @@
 .gympop button.gympop__again:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--gp-ink);
+  background: #992626;
 }
 
-@media (max-height: 430px) {
+@container (max-height: 430px) {
   .gympop__card {
     padding: 10px 14px 12px;
   }
@@ -616,7 +634,23 @@
 
   .gympop button.gympop__again {
     margin-top: 8px;
-    min-height: 38px;
+    min-height: 44px;
+  }
+}
+
+.gympop[data-touch] button.gympop__pill,
+.gympop[data-touch] button.gympop__again,
+.gympop[data-touch][data-side] button.gympop__pill {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .gympop button.gympop__pill,
+  .gympop button.gympop__again,
+  .gympop[data-side] button.gympop__pill {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

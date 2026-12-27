@@ -11,8 +11,8 @@ import { useSystem } from '../../context/SystemContext';
 import { noise, sweep, tone } from '../../sound';
 import {
   FLOOR_Y, POINTS_TO_WIN, WORLD_H, WORLD_W,
-  createGame, restartMatch, setPlayerInput, step,
-  type CpuLevel, type GameMode, type JellyVolleyEvent, type JellyVolleyState, type Phase,
+  createGame, releaseFirstServe, restartMatch, setPlayerInput, step,
+  type CpuLevel, type GameMode, type JellyVolleyEvent, type JellyVolleyState, type Phase, type PointReason,
 } from './engine';
 import {
   LIME_FILL, RASPBERRY_FILL,
@@ -51,54 +51,71 @@ function saveStats(stats: SavedStats): void {
   }
 }
 
-function playSound(ev: JellyVolleyEvent, hasMatchOver: boolean): void {
+function playSound(
+  ev: JellyVolleyEvent,
+  hasMatchOver: boolean,
+  cancels: Array<() => void>,
+): void {
   switch (ev.type) {
     case 'jump':
-      sweep(0, 210, 460, 0.11, 0.06, 'sine');
+      cancels.push(sweep(0, 210, 460, 0.11, 0.06, 'sine'));
       break;
     case 'land':
-      sweep(0, 170, 95, 0.08, 0.045, 'triangle');
+      cancels.push(sweep(0, 170, 95, 0.08, 0.045, 'triangle'));
       break;
     case 'touch':
-      sweep(
-        0,
-        240 + Math.min(180, ev.rallyHits * 14),
-        420 + Math.min(220, ev.rallyHits * 18),
-        0.09,
-        0.075,
-        'sine',
+      cancels.push(
+        sweep(
+          0,
+          240 + Math.min(180, ev.rallyHits * 14),
+          420 + Math.min(220, ev.rallyHits * 18),
+          0.09,
+          0.075,
+          'sine',
+        ),
+        noise(0, 0.035, 0.025, 1100, 'bandpass', 1.4),
       );
-      noise(0, 0.035, 0.025, 1100, 'bandpass', 1.4);
       break;
     case 'net':
-      tone(0, 190, 0.09, 0.045, 'triangle');
-      noise(0, 0.04, 0.03, 1400, 'bandpass', 2);
+      cancels.push(
+        tone(0, 190, 0.09, 0.045, 'triangle'),
+        noise(0, 0.04, 0.03, 1400, 'bandpass', 2),
+      );
       break;
     case 'wall':
-      tone(0, 280, 0.06, 0.035, 'sine');
+      cancels.push(tone(0, 280, 0.06, 0.035, 'sine'));
       break;
     case 'point':
       if (ev.reason === 'four_touches') {
-        sweep(0, 190, 110, 0.16, 0.055, 'sawtooth');
+        cancels.push(sweep(0, 190, 110, 0.16, 0.055, 'sawtooth'));
       }
       if (!hasMatchOver) {
         if (ev.winner === 0) {
-          tone(0, 587, 0.11, 0.06, 'triangle');
-          tone(0.09, 880, 0.18, 0.065, 'sine');
+          cancels.push(
+            tone(0, 587, 0.11, 0.06, 'triangle'),
+            tone(0.09, 880, 0.18, 0.065, 'sine'),
+          );
         } else {
-          tone(0, 440, 0.12, 0.055, 'triangle');
-          tone(0.1, 330, 0.2, 0.055, 'triangle');
+          cancels.push(
+            tone(0, 440, 0.12, 0.055, 'triangle'),
+            tone(0.1, 330, 0.2, 0.055, 'triangle'),
+          );
         }
       }
       break;
     case 'match_over':
-      tone(0, 523.25, 0.13, 0.06, 'triangle');
-      tone(0.1, 659.25, 0.13, 0.06, 'triangle');
-      tone(0.2, 783.99, 0.13, 0.06, 'triangle');
-      tone(0.3, 1046.5, 0.32, 0.075, 'triangle');
+      cancels.push(
+        tone(0, 523.25, 0.13, 0.06, 'triangle'),
+        tone(0.1, 659.25, 0.13, 0.06, 'triangle'),
+        tone(0.2, 783.99, 0.13, 0.06, 'triangle'),
+        tone(0.3, 1046.5, 0.32, 0.075, 'triangle'),
+      );
       break;
     default:
       break;
+  }
+  if (cancels.length > 48) {
+    cancels.splice(0, cancels.length - 48);
   }
 }
 
@@ -106,12 +123,14 @@ interface Hud {
   mode: GameMode;
   cpuLevel: CpuLevel;
   phase: Phase;
+  firstServe: boolean;
   server: 0 | 1;
   score0: number;
   score1: number;
   rallyHits: number;
   bestRally: number;
   matchWinner: -1 | 0 | 1;
+  lastPointReason: PointReason | null;
 }
 
 function hudOf(s: JellyVolleyState): Hud {
@@ -119,12 +138,14 @@ function hudOf(s: JellyVolleyState): Hud {
     mode: s.mode,
     cpuLevel: s.cpuLevel,
     phase: s.phase,
+    firstServe: s.firstServe,
     server: s.server,
     score0: s.jellies[0].score,
     score1: s.jellies[1].score,
     rallyHits: s.rallyHits,
     bestRally: s.bestRally,
     matchWinner: s.matchWinner,
+    lastPointReason: s.pointReason,
   };
 }
 
@@ -173,8 +194,11 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     up: false,
     space: false,
   });
-  const movePointerRef = useRef<{ pointerId: number; value: number } | null>(null);
-  const jumpPointerRef = useRef<number | null>(null);
+  const movePointersRef = useRef<Map<number, number>>(new Map());
+  const jumpPointersRef = useRef<Set<number>>(new Set());
+  const soundCancelsRef = useRef<Array<() => void>>([]);
+  const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: WORLD_W, ph: WORLD_H });
+  const sideRef = useRef(false);
 
   const statsRef = useRef<SavedStats>(loadStats());
   const bestRallyBeforeRef = useRef(statsRef.current.bestRally);
@@ -186,10 +210,24 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
   const active = focused && visible && !minimized;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [hud, setHud] = useState<Hud>(() => hudOf(gameRef.current!));
   const [side, setSide] = useState(false);
   const [live, setLive] = useState('');
+
+  const announce = useCallback((msg: string) => {
+    setLive((prev) => (prev === msg ? `${msg}\u200B` : msg));
+  }, []);
+
+  const cancelAllSounds = useCallback(() => {
+    const cancels = soundCancelsRef.current;
+    for (let i = 0; i < cancels.length; i++) {
+      cancels[i]();
+    }
+    cancels.length = 0;
+  }, []);
 
   const updatePadVisual = useCallback((val: number, held: boolean) => {
     const pad = movePadRef.current;
@@ -210,16 +248,22 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     k.right = false;
     k.up = false;
     k.space = false;
-    movePointerRef.current = null;
-    jumpPointerRef.current = null;
+    movePointersRef.current.clear();
+    jumpPointersRef.current.clear();
     updatePadVisual(0, false);
     jumpBtnRef.current?.removeAttribute('data-held');
   }, [updatePadVisual]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
+    if (!canvas) return;
+    const { pw, ph } = backingSizeRef.current;
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     ctx.setTransform(canvas.width / WORLD_W, 0, 0, canvas.height / WORLD_H, 0, 0);
     drawScene(ctx, gameRef.current!, fxRef.current, prefs.reducedMotion);
   }, [prefs.reducedMotion]);
@@ -243,23 +287,32 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
 
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      if (!prefs.muted) playSound(ev, hasMatchOver);
+      if (!prefs.muted && activeRef.current) {
+        playSound(ev, hasMatchOver, soundCancelsRef.current);
+      }
 
       if (ev.type === 'land') {
-        const col = ev.side === 0 ? RASPBERRY_FILL : LIME_FILL;
-        addDroplets(fx, ev.x, FLOOR_Y - 4, col, 5);
-        addDust(fx, ev.x, FLOOR_Y, 4);
+        if (!prefs.reducedMotion) {
+          const col = ev.side === 0 ? RASPBERRY_FILL : LIME_FILL;
+          addDroplets(fx, ev.x, FLOOR_Y - 4, col, 5);
+          addDust(fx, ev.x, FLOOR_Y, 4);
+        }
       } else if (ev.type === 'touch') {
-        const col = ev.side === 0 ? RASPBERRY_FILL : LIME_FILL;
-        addDroplets(fx, ev.x, ev.y, col, 7);
+        if (!prefs.reducedMotion) {
+          const col = ev.side === 0 ? RASPBERRY_FILL : LIME_FILL;
+          addDroplets(fx, ev.x, ev.y, col, 7);
+        }
         if (ev.rallyHits >= 6 && ev.rallyHits % 6 === 0) {
           addLabel(fx, WORLD_W * 0.5, 114, 'Nice Rally!', '#ffe678');
         }
       } else if (ev.type === 'net') {
-        addNetSparks(fx, ev.x, ev.y, s.netRippleDir);
+        if (!prefs.reducedMotion) {
+          addNetSparks(fx, ev.x, ev.y, s.netRippleDir);
+        }
       } else if (ev.type === 'point') {
         if (ev.reason === 'floor') {
-          addDust(fx, ev.x, FLOOR_Y, 9);
+          if (!prefs.reducedMotion) addDust(fx, ev.x, FLOOR_Y, 9);
+          addLabel(fx, ev.x, FLOOR_Y - 28, 'Dropped!', '#ffe89e');
         } else {
           addLabel(fx, ev.x, Math.max(96, ev.y - 26), '4 Touches!', '#ff9c8a');
         }
@@ -267,7 +320,8 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
         const leftName = s.mode === 'cpu' ? 'You' : 'Berry';
         const rightName = s.mode === 'cpu' ? 'Computer' : 'Lime';
         const scorer = ev.winner === 0 ? leftName : rightName;
-        setLive(`${scorer} scored. ${ev.scores[0]} to ${ev.scores[1]}.`);
+        const reasonText = ev.reason === 'floor' ? 'Ball hit the floor' : '4 touches fault';
+        announce(`${scorer} scored. ${reasonText}. ${ev.scores[0]} to ${ev.scores[1]}.`);
       } else if (ev.type === 'match_over') {
         overAtRef.current = performance.now();
         const prevBest = bestRallyBeforeRef.current;
@@ -278,13 +332,17 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
           bestRally: Math.max(prevBest, ev.bestRally),
         };
         saveStats(statsRef.current);
-        setLive(`Match over. Score ${ev.scores[0]} to ${ev.scores[1]}. Longest rally ${ev.bestRally} hits.`);
+        const overWinner = s.mode === 'cpu'
+          ? (ev.winner === 0 ? 'You win' : 'Computer wins')
+          : (ev.winner === 0 ? 'Berry wins' : 'Lime wins');
+        const overReason = s.pointReason === 'four_touches' ? 'Won on 4-touch fault' : 'Won on floor drop';
+        announce(`${overWinner}. ${overReason}. Score ${ev.scores[0]} to ${ev.scores[1]}. Longest rally ${ev.bestRally} hits.`);
       }
     }
 
     events.length = 0;
     sync();
-  }, [prefs.muted, sync]);
+  }, [announce, prefs.muted, prefs.reducedMotion, sync]);
 
   const again = useCallback(() => {
     if (performance.now() - overAtRef.current < AGAIN_DELAY_MS) return;
@@ -311,6 +369,20 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     }
   }, [touch, resetInput, sync, draw]);
 
+  // Clear held inputs on orientation / side-panel layout flips.
+  useEffect(() => {
+    resetInput();
+  }, [side, resetInput]);
+
+  // Cancel all scheduled WebAudio cues when inactive, muted, or unmounted.
+  useEffect(() => {
+    if (!active || prefs.muted) {
+      cancelAllSounds();
+    }
+  }, [active, prefs.muted, cancelAllSounds]);
+
+  useEffect(() => cancelAllSounds, [cancelAllSounds]);
+
   // Fit 900:500 court cleanly across 320x568, 390x844, 844x390 and desktop windows.
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -318,12 +390,16 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     const canvas = canvasRef.current;
     if (!root || !bar || !canvas) return;
 
+    let resizeDrawRaf = 0;
     const fit = () => {
       const w = root.clientWidth;
       const h = root.clientHeight;
       if (!w || !h) return;
       const short = h < 440 && w > h * 1.3;
-      setSide(short);
+      if (sideRef.current !== short) {
+        sideRef.current = short;
+        setSide(short);
+      }
       root.toggleAttribute('data-side', short);
 
       const barH = bar.offsetHeight;
@@ -342,15 +418,21 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
       const dpr = canvasDpr(canvas);
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
+      backingSizeRef.current.pw = pw;
+      backingSizeRef.current.ph = ph;
+
+      if (!activeRef.current) {
+        cancelAnimationFrame(resizeDrawRaf);
+        resizeDrawRaf = requestAnimationFrame(() => draw());
       }
-      draw();
     };
 
     fit();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        cancelAnimationFrame(resizeDrawRaf);
+      };
+    }
     let raf = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(raf);
@@ -363,15 +445,18 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     if (rightCtrlRef.current) ro.observe(rightCtrlRef.current);
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(resizeDrawRaf);
       ro.disconnect();
     };
-  }, [draw, side, touch]);
+  }, [draw, touch]);
 
   useGameLoop((dt) => {
     const s = gameRef.current!;
     if (touch) {
-      const moveVal = movePointerRef.current?.value ?? 0;
-      const jumpHeld = jumpPointerRef.current !== null;
+      const map = movePointersRef.current;
+      let moveVal = 0;
+      for (const v of map.values()) moveVal = v;
+      const jumpHeld = jumpPointersRef.current.size > 0;
       setPlayerInput(s, 0, moveVal, jumpHeld);
     } else {
       const k = keysRef.current;
@@ -495,35 +580,48 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const val = computeMoveFromPad(e.currentTarget, e.clientX);
-    movePointerRef.current = { pointerId: e.pointerId, value: val };
+    const map = movePointersRef.current;
+    map.delete(e.pointerId);
+    map.set(e.pointerId, val);
     updatePadVisual(val, true);
   };
 
   const onMoveMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!active || movePointerRef.current?.pointerId !== e.pointerId) return;
+    const map = movePointersRef.current;
+    if (!active || !map.has(e.pointerId)) return;
     const val = computeMoveFromPad(e.currentTarget, e.clientX);
-    movePointerRef.current.value = val;
-    updatePadVisual(val, true);
+    map.set(e.pointerId, val);
+    let latest = val;
+    for (const v of map.values()) latest = v;
+    updatePadVisual(latest, true);
   };
 
   const onMoveUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (movePointerRef.current?.pointerId !== e.pointerId) return;
-    movePointerRef.current = null;
-    updatePadVisual(0, false);
+    const map = movePointersRef.current;
+    if (!map.delete(e.pointerId)) return;
+    if (map.size === 0) {
+      updatePadVisual(0, false);
+    } else {
+      let latest = 0;
+      for (const v of map.values()) latest = v;
+      updatePadVisual(latest, true);
+    }
   };
 
   const onJumpDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (!active) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    jumpPointerRef.current = e.pointerId;
+    jumpPointersRef.current.add(e.pointerId);
     e.currentTarget.setAttribute('data-held', '');
   };
 
   const onJumpUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (jumpPointerRef.current !== e.pointerId) return;
-    jumpPointerRef.current = null;
-    e.currentTarget.removeAttribute('data-held');
+    const set = jumpPointersRef.current;
+    if (!set.delete(e.pointerId)) return;
+    if (set.size === 0) {
+      e.currentTarget.removeAttribute('data-held');
+    }
   };
 
   const leftName = hud.mode === 'cpu' ? 'You' : 'Berry';
@@ -568,7 +666,12 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
   );
 
   return (
-    <div ref={rootRef} className="jellyvolley" data-active={active || undefined}>
+    <div
+      ref={rootRef}
+      className="jellyvolley"
+      data-active={active || undefined}
+      data-touch={touch || undefined}
+    >
       <header ref={barRef} className="jellyvolley__bar">
         <div className="jellyvolley__bar-left">
           {!touch && (
@@ -652,8 +755,23 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
                 : 'Sunlit school-yard court. Move with Left and Right or A and D, and jump with Up, W, or Space.'}
               onPointerDown={() => {
                 if (!touch) canvasRef.current?.focus({ preventScroll: true });
+                const s = gameRef.current!;
+                if (active && s.phase === 'serve' && s.firstServe) {
+                  if (releaseFirstServe(s, eventsRef.current)) {
+                    flush();
+                    draw();
+                  }
+                }
               }}
             />
+
+            {active && hud.phase === 'serve' && hud.firstServe && (
+              <div className="jellyvolley__prompt" aria-hidden="true">
+                {touch
+                  ? 'Slide left to move · Tap Jump to serve'
+                  : 'Move with arrows or A / D · Jump to start'}
+              </div>
+            )}
 
             {!active && hud.phase !== 'match_over' && (
               <div className="jellyvolley__paused">
@@ -691,6 +809,9 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
           <div className="jellyvolley__card" role="dialog" aria-label="Match over">
             <h2>{winnerHeadline}</h2>
             <p className="jellyvolley__final">{hud.score0} – {hud.score1}</p>
+            <p className="jellyvolley__reason">
+              {`First to ${POINTS_TO_WIN} · ${hud.lastPointReason === 'four_touches' ? 'Won on 4-touch fault' : 'Won on floor drop'}`}
+            </p>
             <p className="jellyvolley__stat">
               Longest rally: <strong>{hud.bestRally} {hud.bestRally === 1 ? 'hit' : 'hits'}</strong>
             </p>

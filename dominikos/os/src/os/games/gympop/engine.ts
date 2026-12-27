@@ -60,6 +60,7 @@ export type GameMode = '1p' | '2p';
 export type BallSize = 0 | 1 | 2 | 3;
 export type PickupKind = 'double' | 'shield' | 'slow';
 export type Phase = 'level_intro' | 'play' | 'hit_pause' | 'level_clear' | 'game_over' | 'victory';
+export type LossReason = 'hit' | 'timeout';
 
 export interface BallSizeSpec {
   readonly radius: number;
@@ -154,6 +155,8 @@ export interface GymPopState {
   mode: GameMode;
   phase: Phase;
   phaseTimer: number;
+  waitingStart: boolean;
+  lastLossReason: LossReason | null;
   levelIndex: number;
   levelName: string;
   timeLeft: number;
@@ -184,9 +187,9 @@ export type GymPopEvent =
   | { type: 'pickup_spawn'; kind: PickupKind; x: number; y: number }
   | { type: 'pickup_collect'; owner: 0 | 1; kind: PickupKind; x: number; y: number }
   | { type: 'shield_break'; player: 0 | 1; x: number; y: number }
-  | { type: 'player_hit'; player: 0 | 1; x: number; y: number; livesLeft: number }
+  | { type: 'player_hit'; player: 0 | 1; x: number; y: number; livesLeft: number; reason: LossReason }
   | { type: 'level_clear'; levelIndex: number; timeBonus: number; totalScore: number }
-  | { type: 'game_over'; totalScore: number; levelReached: number }
+  | { type: 'game_over'; totalScore: number; levelReached: number; reason: LossReason }
   | { type: 'victory'; totalScore: number };
 
 // --------------------------------- levels ---------------------------------
@@ -422,6 +425,7 @@ function loadLevel(s: GymPopState, index: number): void {
   s.levelIndex = clamped;
   s.levelName = spec.name;
   s.timeLeft = spec.timeLimit;
+  s.lastLossReason = null;
   s.slowT = 0;
   s.combo = 0;
   s.comboT = 0;
@@ -496,6 +500,8 @@ export function createGame(opts?: {
     mode: opts?.mode ?? '1p',
     phase: 'level_intro',
     phaseTimer: FIRST_INTRO_DURATION,
+    waitingStart: true,
+    lastLossReason: null,
     levelIndex: 0,
     levelName: LEVELS[0].name,
     timeLeft: LEVELS[0].timeLimit,
@@ -579,8 +585,18 @@ export function restartGame(
 
   const startLevel = opts?.startLevel ?? 0;
   loadLevel(s, startLevel);
+  s.lastLossReason = null;
   s.phase = 'level_intro';
-  s.phaseTimer = FIRST_INTRO_DURATION;
+  s.waitingStart = s.levelIndex === 0;
+  s.phaseTimer = s.waitingStart ? FIRST_INTRO_DURATION : NEXT_INTRO_DURATION;
+}
+
+export function releaseStart(s: GymPopState): void {
+  if (s.phase === 'level_intro' && s.waitingStart) {
+    s.waitingStart = false;
+    s.phase = 'play';
+    s.phaseTimer = 0;
+  }
 }
 
 export function setPlayerInput(
@@ -889,12 +905,14 @@ function checkPlayerHits(s: GymPopState, events: GymPopEvent[]): boolean {
       }
 
       p.lives = Math.max(0, p.lives - 1);
+      s.lastLossReason = 'hit';
       events.push({
         type: 'player_hit',
         player: p.id,
         x: p.x,
         y: PLAYER_TOP_Y + 14,
         livesLeft: p.lives,
+        reason: 'hit',
       });
 
       if (s.mode === '1p') {
@@ -904,6 +922,7 @@ function checkPlayerHits(s: GymPopState, events: GymPopEvent[]): boolean {
             type: 'game_over',
             totalScore: s.totalScore,
             levelReached: s.levelIndex + 1,
+            reason: 'hit',
           });
         } else {
           s.phase = 'hit_pause';
@@ -922,6 +941,7 @@ function checkPlayerHits(s: GymPopState, events: GymPopEvent[]): boolean {
             type: 'game_over',
             totalScore: s.totalScore,
             levelReached: s.levelIndex + 1,
+            reason: 'hit',
           });
           return true;
         }
@@ -933,6 +953,7 @@ function checkPlayerHits(s: GymPopState, events: GymPopEvent[]): boolean {
 }
 
 function handleTimeout(s: GymPopState, events: GymPopEvent[]): void {
+  s.lastLossReason = 'timeout';
   for (let i = 0; i < 2; i++) {
     const p = s.players[i];
     if (!p.active) continue;
@@ -943,6 +964,7 @@ function handleTimeout(s: GymPopState, events: GymPopEvent[]): void {
       x: p.x,
       y: PLAYER_TOP_Y + 14,
       livesLeft: p.lives,
+      reason: 'timeout',
     });
     if (p.lives <= 0 && s.mode === '2p') {
       p.active = false;
@@ -955,6 +977,7 @@ function handleTimeout(s: GymPopState, events: GymPopEvent[]): void {
       type: 'game_over',
       totalScore: s.totalScore,
       levelReached: s.levelIndex + 1,
+      reason: 'timeout',
     });
   } else {
     s.phase = 'hit_pause';
@@ -963,28 +986,48 @@ function handleTimeout(s: GymPopState, events: GymPopEvent[]): void {
 }
 
 function stepFixed(s: GymPopState, dt: number, events: GymPopEvent[]): void {
+  s.animTime += FIXED_DT;
   if (s.phase === 'game_over' || s.phase === 'victory') return;
 
   if (s.phase === 'level_intro') {
-    s.phaseTimer -= dt;
-    const introDur = s.levelIndex === 0 ? FIRST_INTRO_DURATION : NEXT_INTRO_DURATION;
-    const elapsed = introDur - s.phaseTimer;
-    let skipIntro = false;
-    if (elapsed >= INTRO_SKIP_GRACE) {
+    if (s.waitingStart) {
+      let startNow = false;
       for (let i = 0; i < 2; i++) {
         if (!s.players[i].active) continue;
         const inp = s.inputs[i];
         if (Math.abs(inp.move) > 0.01 || inp.shoot) {
-          skipIntro = true;
+          startNow = true;
           break;
         }
       }
-    }
-    if (s.phaseTimer <= 0 || skipIntro) {
-      s.phase = 'play';
-      s.phaseTimer = 0;
+      if (startNow) {
+        s.waitingStart = false;
+        s.phase = 'play';
+        s.phaseTimer = 0;
+      } else {
+        return;
+      }
     } else {
-      return;
+      s.phaseTimer -= dt;
+      const introDur = s.levelIndex === 0 ? FIRST_INTRO_DURATION : NEXT_INTRO_DURATION;
+      const elapsed = introDur - s.phaseTimer;
+      let skipIntro = false;
+      if (elapsed >= INTRO_SKIP_GRACE) {
+        for (let i = 0; i < 2; i++) {
+          if (!s.players[i].active) continue;
+          const inp = s.inputs[i];
+          if (Math.abs(inp.move) > 0.01 || inp.shoot) {
+            skipIntro = true;
+            break;
+          }
+        }
+      }
+      if (s.phaseTimer <= 0 || skipIntro) {
+        s.phase = 'play';
+        s.phaseTimer = 0;
+      } else {
+        return;
+      }
     }
   }
 
@@ -1004,6 +1047,7 @@ function stepFixed(s: GymPopState, dt: number, events: GymPopEvent[]): void {
     if (s.phaseTimer <= 0) {
       loadLevel(s, s.levelIndex + 1);
       resetPlayersForLevel(s, 0);
+      s.waitingStart = false;
       s.phase = 'level_intro';
       s.phaseTimer = NEXT_INTRO_DURATION;
     }
@@ -1053,7 +1097,6 @@ function stepFixed(s: GymPopState, dt: number, events: GymPopEvent[]): void {
 export function step(s: GymPopState, dt: number, events: GymPopEvent[]): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
   const clampedDt = dt > MAX_DT ? MAX_DT : dt;
-  s.animTime += clampedDt;
   s.accum += clampedDt;
 
   while (s.accum >= FIXED_DT) {
@@ -1129,6 +1172,9 @@ export function computeJanitorBot(
   const p = s.players[playerIdx];
   if (!p.active || (s.phase !== 'play' && s.phase !== 'level_intro')) {
     return { move: 0, shoot: false };
+  }
+  if (s.phase === 'level_intro' && s.waitingStart) {
+    return { move: playerIdx === 0 ? 0.1 : -0.1, shoot: false };
   }
 
   if (skill === 'beginner') {

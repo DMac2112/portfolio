@@ -34,7 +34,7 @@ const CANNON_PIVOT_Y = 11;
 const DIRECT_HIT_RADIUS = CANNON_RADIUS + 4;
 const PROJECTILE_POOL_SIZE = 4;
 const TRAIL_SAMPLE_DT = 0.045;
-const PREVIEW_SIM_DT = 1 / 60;
+const PREVIEW_SIM_DT = FIXED_DT;
 const PREVIEW_MAX_TIME = 4.5;
 const CPU_THINK_DURATION = 0.65;
 const ROUND_OVER_DURATION = 1.6;
@@ -49,6 +49,7 @@ export type GameMode = 'cpu' | 'pvp';
 export type CpuLevel = 'easy' | 'smart' | 'good';
 export type AmmoType = 'iron' | 'triple' | 'bouncer' | 'earth';
 export type Phase = 'aim' | 'firing' | 'settling' | 'round_over' | 'match_over';
+export type RoundReason = 'direct' | 'blast' | 'fall' | 'draw';
 
 export interface TrailPoint {
   x: number;
@@ -64,6 +65,7 @@ export interface CannonState {
   fallStartY: number;
   slope: number;
   hp: number;
+  fatalReason: RoundReason | null;
   wins: number;
   elevDeg: number;
   power: number;
@@ -129,7 +131,9 @@ export interface LongShotState {
   cpu: CpuMemory;
   longestShot: number;
   roundWinner: 0 | 1 | -1;
+  roundReason: RoundReason | null;
   matchWinner: 0 | 1 | -1;
+  timedOut: boolean;
   hitDealtThisTurn: boolean;
   directHitThisTurn: boolean;
   seed: number;
@@ -147,7 +151,7 @@ export type LongShotEvent =
   | { type: 'cannon_slide'; target: 0 | 1; drop: number; fallDamage: number }
   | { type: 'wind_change'; wind: number }
   | { type: 'turn_start'; turn: 0 | 1; wind: number }
-  | { type: 'round_over'; round: number; winner: 0 | 1 | -1; scores: [number, number] }
+  | { type: 'round_over'; round: number; winner: 0 | 1 | -1; reason: RoundReason; scores: [number, number] }
   | { type: 'match_over'; winner: 0 | 1 | -1; scores: [number, number]; longestShot: number; timedOut: boolean };
 
 // ------------------------------- math & rng -------------------------------
@@ -216,11 +220,12 @@ export function aimVectorToShot(
   worldX: number,
   worldY: number,
   maxDrag = 160,
+  cancelRadius = 18,
 ): { elevDeg: number; power: number; cancelled: boolean } {
   const dx = worldX - c.x;
   const dy = worldY - (c.y - CANNON_PIVOT_Y);
   const dist = Math.hypot(dx, dy);
-  if (!Number.isFinite(dist) || dist < 18) {
+  if (!Number.isFinite(dist) || dist < cancelRadius) {
     return { elevDeg: c.elevDeg, power: c.power, cancelled: true };
   }
   const dir = c.id === 0 ? 1 : -1;
@@ -231,8 +236,8 @@ export function aimVectorToShot(
   } else {
     elevDeg = (Math.atan2(-dy, forwardX) * 180) / Math.PI;
   }
-  const span = Math.max(1, maxDrag - 18);
-  const t = clamp((dist - 18) / span, 0, 1);
+  const span = Math.max(1, maxDrag - cancelRadius);
+  const t = clamp((dist - cancelRadius) / span, 0, 1);
   return {
     elevDeg: clamp(elevDeg, MIN_ELEV_DEG, MAX_ELEV_DEG),
     power: clamp(MIN_POWER + t * (MAX_POWER - MIN_POWER), MIN_POWER, MAX_POWER),
@@ -435,7 +440,7 @@ function simulateCandidate(
   let direct = false;
   let blockedEarly = false;
 
-  const dt = 1 / 60;
+  const dt = FIXED_DT;
   while (age < 5.5) {
     vx += s.wind * dt;
     vy += GRAVITY * dt;
@@ -552,6 +557,7 @@ function makeCannon(id: 0 | 1): CannonState {
     fallStartY: 350,
     slope: 0,
     hp: MAX_HP,
+    fatalReason: null,
     wins: 0,
     elevDeg: DEFAULT_ELEV_DEG,
     power: DEFAULT_POWER,
@@ -575,6 +581,7 @@ function resetCannonForRound(s: LongShotState, c: CannonState, x: number): void 
   c.fallStartY = c.y;
   c.slope = slopeAt(s, x);
   c.hp = MAX_HP;
+  c.fatalReason = null;
   c.elevDeg = DEFAULT_ELEV_DEG;
   c.power = DEFAULT_POWER;
   c.recoil = 0;
@@ -661,7 +668,9 @@ export function createGame(opts?: {
     },
     longestShot: 0,
     roundWinner: -1,
+    roundReason: null,
     matchWinner: -1,
+    timedOut: false,
     hitDealtThisTurn: false,
     directHitThisTurn: false,
     seed,
@@ -709,7 +718,9 @@ export function restartMatch(
   s.accum = 0;
   s.longestShot = 0;
   s.roundWinner = -1;
+  s.roundReason = null;
   s.matchWinner = -1;
+  s.timedOut = false;
   s.hitDealtThisTurn = false;
   s.directHitThisTurn = false;
   clearProjectiles(s);
@@ -1081,7 +1092,11 @@ function resolveProjectileImpact(
     }
 
     if (dmg > 0) {
+      const prevHp = c.hp;
       c.hp = Math.max(0, c.hp - dmg);
+      if (prevHp > 0 && c.hp === 0) {
+        c.fatalReason = direct ? 'direct' : 'blast';
+      }
       events.push({
         type: 'damage',
         target: c.id,
@@ -1118,6 +1133,7 @@ function finishTimedOutMatch(s: LongShotState, events: LongShotEvent[]): void {
     winner = c0.hp > c1.hp ? 0 : 1;
   }
   s.matchWinner = winner;
+  s.timedOut = true;
   s.phase = 'match_over';
   s.previewLen = 0;
   events.push({
@@ -1137,14 +1153,20 @@ function resolveEndOfTurn(s: LongShotState, events: LongShotEvent[]): void {
 
   if (dead0 || dead1) {
     const rw: 0 | 1 | -1 = dead0 && dead1 ? -1 : dead0 ? 1 : 0;
+    const reason: RoundReason =
+      rw === -1
+        ? 'draw'
+        : (rw === 1 ? c0.fatalReason : c1.fatalReason) ?? 'blast';
     if (rw !== -1) {
       s.cannons[rw].wins += 1;
     }
     s.roundWinner = rw;
+    s.roundReason = reason;
     events.push({
       type: 'round_over',
       round: s.round,
       winner: rw,
+      reason,
       scores: [c0.wins, c1.wins],
     });
 
@@ -1193,6 +1215,7 @@ export function nextRound(s: LongShotState, events: LongShotEvent[]): void {
 
   s.round += 1;
   s.roundWinner = -1;
+  s.roundReason = null;
   s.turn = s.round % 2 === 1 ? 0 : 1;
   s.turnNumber = 1;
   s.hitDealtThisTurn = false;
@@ -1402,7 +1425,11 @@ function stepFixed(s: LongShotState, events: LongShotEvent[]): void {
         const drop = Math.max(0, c.y - c.fallStartY);
         const fallDamage = drop > 20 ? Math.min(12, Math.floor((drop - 20) * 0.25)) : 0;
         if (fallDamage > 0) {
+          const prevHp = c.hp;
           c.hp = Math.max(0, c.hp - fallDamage);
+          if (prevHp > 0 && c.hp === 0) {
+            c.fatalReason = 'fall';
+          }
         }
         events.push({ type: 'cannon_slide', target: c.id, drop, fallDamage });
       } else {

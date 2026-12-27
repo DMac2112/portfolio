@@ -2,7 +2,7 @@
 import {
   BALL_SIZES, CEIL_Y, FLOOR_Y, MAX_BALLS, MAX_BLOCKS, MAX_PICKUPS, MAX_ROPES,
   PLAY_LEFT, PLAY_RIGHT, PLAYER_H, PLAYER_HALF_W, WALL_PAD, WORLD_H, WORLD_W,
-  type Ball, type BallSize, type Block, type GymPopState, type Pickup, type PlayerState, type Rope,
+  type Ball, type BallSize, type Block, type GymPopState, type Phase, type Pickup, type PlayerState, type Rope,
 } from './engine';
 
 export const INK = '#231e24';
@@ -263,6 +263,12 @@ function roundBox(c: Ctx, x: number, y: number, w: number, h: number, r: number,
   paint(c, fill, line);
 }
 
+/** Deterministic pseudo-random number for weathered gym surfaces. */
+function wear(i: number): number {
+  const v = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
 // ------------------------------- gym backdrop ------------------------------
 
 function drawClerestoryWindow(c: Ctx, x: number, y: number, w: number, h: number): void {
@@ -397,12 +403,186 @@ function drawGymMats(c: Ctx): void {
   }
 }
 
-function drawCeilingAndWalls(c: Ctx): void {
+function drawPennants(c: Ctx): void {
+  const startX = 192;
+  const endX = 304;
+  const cordY = 128;
+
+  // Taut hanging cord & brass tacks
+  c.strokeStyle = INK;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(startX - 8, cordY);
+  c.quadraticCurveTo((startX + endX) * 0.5, cordY + 5, endX + 8, cordY);
+  c.stroke();
+  disc(c, startX - 8, cordY, 2.2, BRASS, 1.1);
+  disc(c, endX + 8, cordY, 2.2, BRASS, 1.1);
+
+  for (let i = 0; i < 3; i++) {
+    const px = startX + i * 38;
+    const py = cordY + (i === 1 ? 3.5 : 2);
+    const fill = i === 0 ? '#b83232' : i === 1 ? '#2e67a8' : '#e6b647';
+
+    // Wall shadow
+    c.fillStyle = 'rgba(35, 30, 36, 0.1)';
+    c.beginPath();
+    c.moveTo(px + 2, py + 3);
+    c.lineTo(px + 32, py + 3);
+    c.lineTo(px + 17, py + 43);
+    c.closePath();
+    c.fill();
+
+    // Triangular school pennant
+    c.beginPath();
+    c.moveTo(px, py);
+    c.lineTo(px + 30, py);
+    c.lineTo(px + 15, py + 40);
+    c.closePath();
+    paint(c, fill, 1.5);
+
+    // Cream header stripe
+    c.fillStyle = SHIRT_CREAM;
+    c.fillRect(px + 2, py + 1.5, 26, 4.5);
+  }
+}
+
+function drawWallClock(c: Ctx): void {
+  const cx = 552;
+  const cy = 156;
+  const r = 19;
+
+  // Soft wall shadow
+  c.fillStyle = 'rgba(35, 30, 36, 0.11)';
+  c.beginPath();
+  c.arc(cx + 3, cy + 4, r + 3, 0, TAU);
+  c.fill();
+
+  // Dark bezel & cream clock face
+  disc(c, cx, cy, r, '#4b535e', 1.6);
+  disc(c, cx, cy, r - 3, '#fbf6e8', 1.2);
+
+  // Quarter-hour ticks
+  c.strokeStyle = INK;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(cx, cy - r + 4.5);
+  c.lineTo(cx, cy - r + 7.5);
+  c.moveTo(cx, cy + r - 4.5);
+  c.lineTo(cx, cy + r - 7.5);
+  c.moveTo(cx - r + 4.5, cy);
+  c.lineTo(cx - r + 7.5, cy);
+  c.moveTo(cx + r - 4.5, cy);
+  c.lineTo(cx + r - 7.5, cy);
+  c.stroke();
+
+  // Hour & minute hands
+  c.lineCap = 'round';
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(cx, cy);
+  c.lineTo(cx - 5, cy - 5.5);
+  c.moveTo(cx, cy);
+  c.lineTo(cx + 8, cy - 3);
+  c.stroke();
+  c.lineCap = 'butt';
+  disc(c, cx, cy, 1.8, '#b83232', 0);
+
+  // Protective wire gym cage
+  c.strokeStyle = 'rgba(72, 78, 88, 0.72)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.arc(cx, cy, r + 2.5, 0, TAU);
+  c.moveTo(cx - r - 2, cy);
+  c.quadraticCurveTo(cx, cy - 4, cx + r + 2, cy);
+  c.moveTo(cx, cy - r - 2);
+  c.quadraticCurveTo(cx + 4, cy, cx, cy + r + 2);
+  c.stroke();
+}
+
+function drawMopBucket(c: Ctx): void {
+  const bx = 755;
+  const by = FLOOR_Y;
+
+  // Mop handle leaning neatly against right wall pillar
+  c.strokeStyle = INK;
+  c.lineWidth = 4.2;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(bx + 12, by - 4);
+  c.lineTo(bx + 18, by - 56);
+  c.stroke();
+  c.strokeStyle = OAK_LIGHT;
+  c.lineWidth = 2.2;
+  c.stroke();
+  c.lineCap = 'butt';
+
+  // Cotton mop head resting inside bucket
+  roundBox(c, bx + 4, by - 25, 11, 7, 3, '#efe6cf', 1.3);
+
+  // Caster wheels
+  disc(c, bx + 4, by - 2.5, 2.5, '#3b4048', 1.1);
+  disc(c, bx + 18, by - 2.5, 2.5, '#3b4048', 1.1);
+
+  // Yellow janitor bucket body + steel wringer rim
+  c.beginPath();
+  c.moveTo(bx, by - 21);
+  c.lineTo(bx + 22, by - 21);
+  c.lineTo(bx + 19.5, by - 4);
+  c.lineTo(bx + 2.5, by - 4);
+  c.closePath();
+  paint(c, '#e6b647', 1.6);
+
+  box(c, bx - 1, by - 23, 24, 4, '#8d96a3', 1.3);
+  box(c, bx + 13, by - 27, 8, 5, '#727b88', 1.3);
+}
+
+function drawDustMotes(c: Ctx, animTime: number, still: boolean): void {
+  const t = still ? 0 : animTime;
+  c.fillStyle = 'rgba(255, 250, 224, 0.55)';
+  for (let w = 0; w < 4; w++) {
+    const winX = w === 0 ? 52 : w === 1 ? 224 : w === 2 ? 448 : 610;
+    const winW = w === 0 || w === 3 ? 138 : 128;
+    for (let m = 0; m < 4; m++) {
+      const idx = w * 4 + m;
+      const fracY = (wear(idx * 5 + 1) + t * (0.015 + wear(idx * 7) * 0.01)) % 1;
+      const my = 102 + fracY * 255;
+      const driftX = Math.sin(t * 0.9 + idx * 1.7) * 5;
+      const mx = winX + 18 + wear(idx * 3 + 2) * (winW - 24) + fracY * 46 + driftX;
+      const mr = 1.1 + wear(idx * 9) * 1.2;
+      c.beginPath();
+      c.arc(mx, my, mr, 0, TAU);
+      c.fill();
+    }
+  }
+}
+
+function drawCeilingAndWalls(c: Ctx, animTime: number, still: boolean): void {
   // Cream upper cinderblock wall & lower warm wainscot
   c.fillStyle = CREAM_WALL;
   c.fillRect(PLAY_LEFT, CEIL_Y, PLAY_RIGHT - PLAY_LEFT, 310 - CEIL_Y);
   c.fillStyle = WAINSCOT;
   c.fillRect(PLAY_LEFT, 310, PLAY_RIGHT - PLAY_LEFT, FLOOR_Y - 310);
+
+  // Subtle masonry tonal variation across cinderblocks
+  let blockIdx = 0;
+  for (let y = 26; y < FLOOR_Y; y += 26) {
+    const rowShift = ((y / 26) | 0) % 2 === 0 ? 0 : 28;
+    const bh = Math.min(26, FLOOR_Y - y);
+    for (let x = PLAY_LEFT - 28 + rowShift; x < PLAY_RIGHT; x += 56) {
+      blockIdx++;
+      const wv = wear(blockIdx * 3 + 11);
+      if (wv < 0.22) {
+        c.fillStyle = 'rgba(176, 158, 126, 0.13)';
+      } else if (wv > 0.8) {
+        c.fillStyle = 'rgba(255, 252, 240, 0.18)';
+      } else {
+        continue;
+      }
+      const bx = Math.max(PLAY_LEFT, x);
+      const bw = Math.min(PLAY_RIGHT, x + 56) - bx;
+      if (bw > 0) c.fillRect(bx, y, bw, bh);
+    }
+  }
 
   // Subtle cinderblock courses
   c.strokeStyle = 'rgba(130, 114, 88, 0.17)';
@@ -428,6 +608,10 @@ function drawCeilingAndWalls(c: Ctx): void {
   drawClerestoryWindow(c, 448, 42, 128, 48);
   drawClerestoryWindow(c, 610, 42, 138, 48);
 
+  // School pennants & caged wall clock on upper bays
+  drawPennants(c);
+  drawWallClock(c);
+
   // Swedish Wall Bars (ribstalls) on left & right bays
   drawWallBars(c, 76, 92);
   drawWallBars(c, 632, 92);
@@ -435,8 +619,12 @@ function drawCeilingAndWalls(c: Ctx): void {
   // Center-back basketball backboard
   drawBackboard(c);
 
-  // Green folding gym mats resting on the floor baseboard
+  // Green folding gym mats resting on the floor baseboard + janitor's mop bucket
   drawGymMats(c);
+  drawMopBucket(c);
+
+  // Floating dust motes inside the clerestory sunbeams
+  drawDustMotes(c, animTime, still);
 
   // Top timber ceiling beam (0..CEIL_Y) with iron girder plates & brass gym lamps
   box(c, 0, 0, WORLD_W, CEIL_Y, BEAM_WOOD, 2);
@@ -486,11 +674,32 @@ function drawFloor(c: Ctx): void {
   // Honey-maple parquet floor
   box(c, -2, FLOOR_Y, WORLD_W + 4, fh + 2, '#cf9455', 2);
 
-  // Plank rows
+  // Plank rows + deterministic maple wood-grain variation
   c.fillStyle = '#bf8446';
   c.fillRect(0, FLOOR_Y + 13, WORLD_W, 13);
   c.fillStyle = '#d9a060';
   c.fillRect(0, FLOOR_Y + 26, WORLD_W, 14);
+
+  for (let row = 0; row < 3; row++) {
+    const y0 = FLOOR_Y + row * 13;
+    const rh = row === 2 ? fh - 26 : 13;
+    const shift = row * 38;
+    let seg = 0;
+    for (let x = shift - 92; x < WORLD_W; x += 92) {
+      seg++;
+      const wv = wear(row * 43 + seg * 7);
+      if (wv < 0.35) {
+        c.fillStyle = 'rgba(138, 84, 38, 0.14)';
+      } else if (wv > 0.72) {
+        c.fillStyle = 'rgba(246, 214, 158, 0.16)';
+      } else {
+        continue;
+      }
+      const px = Math.max(PLAY_LEFT, x);
+      const pw = Math.min(PLAY_RIGHT, x + 92) - px;
+      if (pw > 0) c.fillRect(px, y0, pw, rh);
+    }
+  }
 
   // Top gloss sheen strip
   c.fillStyle = 'rgba(255, 240, 200, 0.35)';
@@ -514,6 +723,22 @@ function drawFloor(c: Ctx): void {
     }
   }
   c.stroke();
+
+  // Subtle maple floor sneaker scuff curves
+  c.strokeStyle = 'rgba(72, 42, 20, 0.18)';
+  c.lineWidth = 1.5;
+  c.lineCap = 'round';
+  c.beginPath();
+  for (let s = 0; s < 6; s++) {
+    const sx = PLAY_LEFT + 70 + wear(s * 17 + 3) * (PLAY_RIGHT - PLAY_LEFT - 140);
+    const sy = FLOOR_Y + 9 + wear(s * 23 + 5) * 23;
+    const len = 14 + wear(s * 11) * 14;
+    const curve = (wear(s * 19) - 0.5) * 10;
+    c.moveTo(sx, sy);
+    c.quadraticCurveTo(sx + len * 0.5, sy + curve, sx + len, sy + 2);
+  }
+  c.stroke();
+  c.lineCap = 'butt';
 
   // Painted navy-blue gym court arc & center mark
   c.strokeStyle = '#274973';
@@ -554,10 +779,40 @@ function drawBlock(c: Ctx, bl: Block): void {
   c.fillStyle = MAT_LIGHT;
   c.fillRect(bl.x + 1, bl.y, bl.w - 2, 2);
 
+  // Tier seam line & numbered tier marks
+  const tierY = bl.y + padH + (bl.h - padH) * 0.45;
+  c.strokeStyle = 'rgba(84, 48, 22, 0.55)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(bl.x + 2, tierY);
+  c.lineTo(bl.x + bl.w - 2, tierY);
+  c.stroke();
+
+  // Side hand-cutout slots
+  const slotY = bl.y + bl.h * 0.56;
+  roundBox(c, bl.x + 12, slotY - 1.5, 11, 3.6, 1.8, '#4a2c15', 1);
+  roundBox(c, bl.x + bl.w - 23, slotY - 1.5, 11, 3.6, 1.8, '#4a2c15', 1);
+
+  // Painted tier numbers near center-right
+  c.fillStyle = '#5a361a';
+  c.font = `800 6.5px ${PAINT_FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('1', bl.x + bl.w - 30, bl.y + padH + (tierY - bl.y - padH) * 0.5 + 0.5);
+  c.fillText('2', bl.x + bl.w - 30, tierY + (bl.y + bl.h - tierY) * 0.5);
+
+  // Subtle chalk scuffs on top leather pad & oak face
+  c.fillStyle = 'rgba(252, 249, 238, 0.36)';
+  for (let i = 0; i < 4; i++) {
+    const sx = bl.x + 16 + wear(bl.x + i * 13) * (bl.w - 34);
+    const sy = i < 2 ? bl.y + 1.5 : bl.y + padH + 2 + wear(bl.y + i * 9) * 3;
+    c.fillRect(sx, sy, 6 + wear(i * 5) * 7, 1.4);
+  }
+
   // Corner iron rivets
   const midY = bl.y + bl.h * 0.65;
-  disc(c, bl.x + 7, midY, 1.8, '#535b66', 0);
-  disc(c, bl.x + bl.w - 7, midY, 1.8, '#535b66', 0);
+  disc(c, bl.x + 6, midY, 1.6, '#535b66', 0);
+  disc(c, bl.x + bl.w - 6, midY, 1.6, '#535b66', 0);
 }
 
 // ---------------------------------- ropes ----------------------------------
@@ -601,10 +856,13 @@ function drawRope(c: Ctx, r: Rope): void {
 
 // ----------------------------- janitor players -----------------------------
 
-function drawJanitor(c: Ctx, p: PlayerState, animTime: number, still: boolean): void {
+function drawJanitor(c: Ctx, p: PlayerState, phase: Phase, animTime: number, still: boolean): void {
   const overalls = p.id === 0 ? P1_BLUE : P2_GREEN;
   const overallsDark = p.id === 0 ? P1_BLUE_DARK : P2_GREEN_DARK;
   const capColor = p.id === 0 ? P1_CAP : P2_CAP;
+  const celebrating = phase === 'level_clear' || phase === 'victory';
+  const wincing = phase === 'hit_pause';
+  const dizzy = phase === 'game_over';
 
   // Ground contact shadow
   c.fillStyle = 'rgba(35, 30, 36, 0.25)';
@@ -658,23 +916,41 @@ function drawJanitor(c: Ctx, p: PlayerState, animTime: number, still: boolean): 
   disc(c, 5.9, -24.5, 1.4, BRASS, 0);
   box(c, -2.5, -18, 5, 3, BRASS, 1);
 
-  // Arms: lift upward holding rope coil when shootAnimT > 0
+  // Arms: lift upward holding rope coil when shootAnimT > 0 or celebrating
   const shooting = p.shootAnimT > 0;
+  const armsUp = shooting || celebrating;
   c.lineWidth = 4.2;
   c.lineCap = 'round';
-  if (shooting) {
+  if (armsUp) {
+    const armY = celebrating ? -41 : -37;
+    const armX = celebrating ? 7 : 5;
     c.strokeStyle = INK;
     c.beginPath();
     c.moveTo(-9, -26);
-    c.lineTo(-5, -37);
+    c.lineTo(-armX, armY);
     c.moveTo(9, -26);
-    c.lineTo(5, -37);
+    c.lineTo(armX, armY);
     c.stroke();
     c.strokeStyle = SHIRT_CREAM;
     c.lineWidth = 2.4;
     c.stroke();
-    disc(c, -5, -38, 2.8, '#f7c9a6', 1.4);
-    disc(c, 5, -38, 2.8, '#f7c9a6', 1.4);
+    disc(c, -armX, armY - 1, 2.8, '#f7c9a6', 1.4);
+    disc(c, armX, armY - 1, 2.8, '#f7c9a6', 1.4);
+
+    if (shooting) {
+      // Braided hemp rope coil held in hand
+      const coilX = p.facing * 5;
+      const coilY = -39;
+      roundBox(c, coilX - 4.2, coilY - 2.6, 8.4, 5.2, 2.4, '#a8743e', 1.4);
+      c.strokeStyle = '#f0d39c';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(coilX - 2, coilY - 1.5);
+      c.lineTo(coilX - 2, coilY + 1.5);
+      c.moveTo(coilX + 1.2, coilY - 1.5);
+      c.lineTo(coilX + 1.2, coilY + 1.5);
+      c.stroke();
+    }
   } else {
     c.strokeStyle = INK;
     c.beginPath();
@@ -699,21 +975,77 @@ function drawJanitor(c: Ctx, p: PlayerState, animTime: number, still: boolean): 
   c.arc(4.5, -34.5, 2.1, 0, TAU);
   c.fill();
 
-  // Eyes looking upward toward the bouncing balls
+  // Facial expression based on game phase
   const lookX = p.facing * 0.9;
-  disc(c, -3.1 + lookX, -37.2, 2.1, '#ffffff', 1.1);
-  disc(c, 3.1 + lookX, -37.2, 2.1, '#ffffff', 1.1);
-  disc(c, -3.1 + lookX, -38.0, 1.05, INK, 0);
-  disc(c, 3.1 + lookX, -38.0, 1.05, INK, 0);
+  if (wincing) {
+    // Tightly pinched >< wincing eyes & tense mouth + sweat drop
+    c.strokeStyle = INK;
+    c.lineWidth = 1.4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-4.6, -38.4);
+    c.lineTo(-2.1, -37.2);
+    c.lineTo(-4.6, -36.0);
+    c.moveTo(4.6, -38.4);
+    c.lineTo(2.1, -37.2);
+    c.lineTo(4.6, -36.0);
+    c.moveTo(-2.6, -33.6);
+    c.lineTo(-1, -34.4);
+    c.lineTo(1, -33.6);
+    c.lineTo(2.6, -34.4);
+    c.stroke();
+    c.lineCap = 'butt';
+    disc(c, 7.2, -39, 1.5, '#7cc8f0', 0.8);
+  } else if (dizzy) {
+    // Dizzy / tired x eyes & flat mouth
+    c.strokeStyle = INK;
+    c.lineWidth = 1.3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-4.2, -38.3);
+    c.lineTo(-1.8, -35.9);
+    c.moveTo(-1.8, -38.3);
+    c.lineTo(-4.2, -35.9);
+    c.moveTo(1.8, -38.3);
+    c.lineTo(4.2, -35.9);
+    c.moveTo(4.2, -38.3);
+    c.lineTo(1.8, -35.9);
+    c.moveTo(-2.4, -33.8);
+    c.quadraticCurveTo(0, -34.8, 2.4, -33.8);
+    c.stroke();
+    c.lineCap = 'butt';
+  } else if (celebrating) {
+    // Happy curved ^ ^ eyes & big grin
+    c.strokeStyle = INK;
+    c.lineWidth = 1.4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(-3, -36.4, 2, Math.PI * 1.1, Math.PI * 1.9);
+    c.stroke();
+    c.beginPath();
+    c.arc(3, -36.4, 2, Math.PI * 1.1, Math.PI * 1.9);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, -34.6, 3.1, 0.08 * Math.PI, 0.92 * Math.PI);
+    c.closePath();
+    paint(c, '#ffffff', 1.2);
+    c.lineCap = 'butt';
+  } else {
+    // Eyes looking upward toward the bouncing balls
+    disc(c, -3.1 + lookX, -37.2, 2.1, '#ffffff', 1.1);
+    disc(c, 3.1 + lookX, -37.2, 2.1, '#ffffff', 1.1);
+    disc(c, -3.1 + lookX, -38.0, 1.05, INK, 0);
+    disc(c, 3.1 + lookX, -38.0, 1.05, INK, 0);
 
-  // Cheerful smile
-  c.strokeStyle = INK;
-  c.lineWidth = 1.4;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.arc(0, -34.5, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
-  c.stroke();
-  c.lineCap = 'butt';
+    // Cheerful smile
+    c.strokeStyle = INK;
+    c.lineWidth = 1.4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(0, -34.5, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+    c.stroke();
+    c.lineCap = 'butt';
+  }
 
   // Billed janitor cap
   c.beginPath();
@@ -760,7 +1092,7 @@ function drawJanitor(c: Ctx, p: PlayerState, animTime: number, still: boolean): 
 
 // ---------------------------------- balls ----------------------------------
 
-function drawBall(c: Ctx, b: Ball): void {
+function drawBall(c: Ctx, b: Ball, still: boolean): void {
   const r = BALL_SIZES[b.size].radius;
   const fill = BALL_COLORS[b.size];
   const shade = BALL_SHADE[b.size];
@@ -777,8 +1109,12 @@ function drawBall(c: Ctx, b: Ball): void {
   c.fill();
   c.restore();
 
+  // Gentle brief floor-impact squash near FLOOR_Y (!still only)
+  const squash = !still && alt < 8 ? (1 - alt / 8) * 0.14 : 0;
+
   c.save();
-  c.translate(b.x, b.y);
+  c.translate(b.x, b.y + r * squash * 0.85);
+  if (squash > 0) c.scale(1 + squash, 1 - squash);
 
   // Molded rubber fill + crescent shade clipped to ball circle
   c.save();
@@ -799,7 +1135,7 @@ function drawBall(c: Ctx, b: Ball): void {
   c.arc(-r * 0.14, -r * 0.18, r * 0.94, 0, TAU);
   c.fill();
 
-  // Rotating molded rubber seam stripes & valve dimple
+  // Rotating molded rubber seam stripes, grip stippling & valve dimple
   c.save();
   c.rotate(b.rot);
   c.strokeStyle = shade;
@@ -810,6 +1146,22 @@ function drawBall(c: Ctx, b: Ball): void {
   c.beginPath();
   c.arc(r * 0.52, 0, r * 0.72, Math.PI - 0.95, Math.PI + 0.95);
   c.stroke();
+
+  // Subtle stippled playground-ball grip dots
+  if (r >= 18) {
+    c.fillStyle = shade;
+    c.globalAlpha = 0.45;
+    const dotR = Math.max(1.0, r * 0.042);
+    for (let d = 0; d < 8; d++) {
+      const a = (d / 8) * TAU + 0.3;
+      const dist = r * (d % 2 === 0 ? 0.54 : 0.32);
+      c.beginPath();
+      c.arc(Math.cos(a) * dist, Math.sin(a) * dist, dotR, 0, TAU);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
   // Tiny inflation valve dimple
   disc(c, 0, r * 0.42, Math.max(1.5, r * 0.075), shade, 0);
   c.restore();
@@ -1004,7 +1356,7 @@ export function drawScene(c: Ctx, s: GymPopState, fx: Fx, still: boolean): void 
   c.lineJoin = 'round';
   c.textBaseline = 'alphabetic';
 
-  drawCeilingAndWalls(c);
+  drawCeilingAndWalls(c, s.animTime, still);
   drawFloor(c);
 
   for (let i = 0; i < MAX_BLOCKS; i++) {
@@ -1020,11 +1372,11 @@ export function drawScene(c: Ctx, s: GymPopState, fx: Fx, still: boolean): void 
   }
 
   for (let i = 0; i < 2; i++) {
-    if (s.players[i].active) drawJanitor(c, s.players[i], s.animTime, still);
+    if (s.players[i].active) drawJanitor(c, s.players[i], s.phase, s.animTime, still);
   }
 
   for (let i = 0; i < MAX_BALLS; i++) {
-    if (s.balls[i].active) drawBall(c, s.balls[i]);
+    if (s.balls[i].active) drawBall(c, s.balls[i], still);
   }
 
   drawSlowOverlay(c, s.slowT);

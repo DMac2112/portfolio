@@ -14,6 +14,7 @@ import {
   adjustAim, aimVectorToShot, createGame, fireShot, nextRound, restartMatch,
   selectAmmo, setAim, step, windDisplay,
   type AmmoType, type CpuLevel, type GameMode, type LongShotEvent, type LongShotState, type Phase,
+  type RoundReason,
 } from './engine';
 import {
   addBurst, addClods, addLabel, addPuff, addShake, clearFx, createFx, drawScene, stepFx,
@@ -53,45 +54,50 @@ function saveStats(stats: SavedStats): void {
   }
 }
 
-function playSound(ev: LongShotEvent, suppressRoundOver: boolean): void {
+function pushCancel(cancels: (() => void)[], cancel: () => void): void {
+  if (cancels.length >= 32) cancels.shift();
+  cancels.push(cancel);
+}
+
+function playSound(ev: LongShotEvent, suppressRoundOver: boolean, cancels: (() => void)[]): void {
   switch (ev.type) {
     case 'fire':
-      sweep(0, 175, 48, 0.22, 0.12, 'triangle');
-      noise(0, 0.14, 0.09, 420, 'lowpass', 0.9);
+      pushCancel(cancels, sweep(0, 175, 48, 0.22, 0.12, 'triangle'));
+      pushCancel(cancels, noise(0, 0.14, 0.09, 420, 'lowpass', 0.9));
       break;
     case 'bounce':
-      sweep(0, 260, 520, 0.09, 0.065, 'triangle');
+      pushCancel(cancels, sweep(0, 260, 520, 0.09, 0.065, 'triangle'));
       break;
     case 'impact':
-      noise(0, 0.24, 0.11, 560, 'lowpass', 0.8);
-      sweep(0, 140, 42, 0.22, 0.09, 'sine');
+      pushCancel(cancels, noise(0, 0.24, 0.11, 560, 'lowpass', 0.8));
+      pushCancel(cancels, sweep(0, 140, 42, 0.22, 0.09, 'sine'));
       break;
     case 'earth_build':
-      noise(0, 0.16, 0.07, 900, 'bandpass', 1.1);
-      sweep(0, 160, 95, 0.11, 0.05, 'triangle');
+      pushCancel(cancels, noise(0, 0.16, 0.07, 900, 'bandpass', 1.1));
+      pushCancel(cancels, sweep(0, 160, 95, 0.11, 0.05, 'triangle'));
       break;
     case 'damage':
-      tone(0, 620, 0.16, 0.07, 'triangle');
-      tone(0.01, 1280, 0.11, 0.04, 'square');
+      pushCancel(cancels, tone(0, 620, 0.16, 0.07, 'triangle'));
+      pushCancel(cancels, tone(0.01, 1280, 0.11, 0.04, 'square'));
       break;
     case 'ammo_earned':
-      tone(0, 587, 0.09, 0.05, 'triangle');
-      tone(0.08, 880, 0.14, 0.055, 'sine');
+      pushCancel(cancels, tone(0, 587, 0.09, 0.05, 'triangle'));
+      pushCancel(cancels, tone(0.08, 880, 0.14, 0.055, 'sine'));
       break;
     case 'cannon_slide':
-      noise(0, 0.12, 0.05, 750, 'bandpass', 1.3);
+      pushCancel(cancels, noise(0, 0.12, 0.05, 750, 'bandpass', 1.3));
       break;
     case 'round_over':
       if (!suppressRoundOver) {
-        tone(0, 392, 0.14, 0.055, 'triangle');
-        tone(0.11, 494, 0.14, 0.055, 'triangle');
-        tone(0.22, 587, 0.28, 0.065, 'triangle');
+        pushCancel(cancels, tone(0, 392, 0.14, 0.055, 'triangle'));
+        pushCancel(cancels, tone(0.11, 494, 0.14, 0.055, 'triangle'));
+        pushCancel(cancels, tone(0.22, 587, 0.28, 0.065, 'triangle'));
       }
       break;
     case 'match_over':
-      tone(0, 392, 0.15, 0.06, 'triangle');
-      tone(0.12, 494, 0.15, 0.06, 'triangle');
-      tone(0.24, 587, 0.34, 0.07, 'triangle');
+      pushCancel(cancels, tone(0, 392, 0.15, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.12, 494, 0.15, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.24, 587, 0.34, 0.07, 'triangle'));
       break;
     default:
       break;
@@ -114,7 +120,9 @@ interface Hud {
   elevDeg: number;
   power: number;
   roundWinner: 0 | 1 | -1;
+  roundReason: RoundReason | null;
   matchWinner: 0 | 1 | -1;
+  timedOut: boolean;
   longestShot: number;
 }
 
@@ -136,10 +144,19 @@ function hudOf(s: LongShotState): Hud {
     elevDeg: Math.round(c.elevDeg),
     power: Math.round(c.power),
     roundWinner: s.roundWinner,
+    roundReason: s.roundReason,
     matchWinner: s.matchWinner,
+    timedOut: s.timedOut,
     longestShot: s.longestShot,
   };
 }
+
+const ROUND_REASON_TEXT: Record<RoundReason, string> = {
+  direct: 'Direct hit',
+  blast: 'Crater blast',
+  fall: 'Slid into crater',
+  draw: 'Both cannons down',
+};
 
 function isHumanAim(s: LongShotState): boolean {
   return s.phase === 'aim' && (s.mode === 'pvp' || s.turn === 0);
@@ -219,8 +236,11 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   const fxRef = useRef(createFx());
   const eventsRef = useRef<LongShotEvent[]>([]);
   const dragRef = useRef<DragState | null>(null);
-  const dragGuideRef = useRef<DragGuide>({ active: false, cancelled: false, worldX: 0, worldY: 0 });
+  const dragGuideRef = useRef<DragGuide>({ active: false, cancelled: false, worldX: 0, worldY: 0, touch: false });
   const keysRef = useRef({ left: false, right: false, up: false, down: false });
+  const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: WORLD_W, ph: WORLD_H });
+  const sideRef = useRef(false);
+  const soundCancelsRef = useRef<(() => void)[]>([]);
   const statsRef = useRef<SavedStats>(loadStats());
   const bestBeforeRef = useRef(statsRef.current.bestShot);
   const newBestRef = useRef(false);
@@ -231,16 +251,34 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
   const active = focused && visible && !minimized;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [hud, setHud] = useState<Hud>(() => hudOf(gameRef.current!));
-  const [side, setSide] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
-  const [live, setLive] = useState('');
+  const [live, setLive] = useState<{ text: string; seq: number }>({ text: '', seq: 0 });
+
+  const announce = useCallback((text: string) => {
+    setLive((prev) => ({ text, seq: prev.seq + 1 }));
+  }, []);
+
+  const cancelAllSounds = useCallback(() => {
+    const list = soundCancelsRef.current;
+    for (let i = 0; i < list.length; i++) {
+      list[i]();
+    }
+    list.length = 0;
+  }, []);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    const { pw, ph } = backingSizeRef.current;
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
     const s = gameRef.current!;
     const dg = dragGuideRef.current;
     const curDrag = dragRef.current;
@@ -249,12 +287,13 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       dg.cancelled = curDrag.cancelled;
       dg.worldX = curDrag.worldX;
       dg.worldY = curDrag.worldY;
+      dg.touch = touch;
     } else {
       dg.active = false;
     }
     ctx.setTransform(canvas.width / WORLD_W, 0, 0, canvas.height / WORLD_H, 0, 0);
     drawScene(ctx, s, fxRef.current, prefs.reducedMotion, dg);
-  }, [prefs.reducedMotion]);
+  }, [prefs.reducedMotion, touch]);
 
   const sync = useCallback(() => {
     const next = hudOf(gameRef.current!);
@@ -275,7 +314,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      if (!prefs.muted) playSound(ev, hasMatchOver);
+      if (!prefs.muted) playSound(ev, hasMatchOver, soundCancelsRef.current);
 
       if (ev.type === 'fire') {
         addPuff(fx, ev.x, ev.y, 1.0);
@@ -298,7 +337,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
         const sideName = s.mode === 'cpu'
           ? (ev.target === 0 ? 'You' : 'Computer')
           : (ev.target === 0 ? 'Red' : 'Blue');
-        setLive(`${sideName} took ${ev.amount} damage.`);
+        announce(`${sideName} took ${ev.amount} damage.`);
       } else if (ev.type === 'ammo_earned') {
         const cn = s.cannons[ev.owner];
         const tag = ev.ammo === 'triple' ? '+Triple' : ev.ammo === 'bouncer' ? '+Bouncer' : '+Earth';
@@ -308,15 +347,20 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
         addClods(fx, cn.x, cn.y, 'soil', 6);
         if (ev.fallDamage > 0) {
           addLabel(fx, cn.x, cn.y - 28, `-${ev.fallDamage}`, '#ff9c8a');
+          const sideName = s.mode === 'cpu'
+            ? (ev.target === 0 ? 'You' : 'Computer')
+            : (ev.target === 0 ? 'Red' : 'Blue');
+          announce(`${sideName} slid into crater for ${ev.fallDamage} fall damage.`);
         }
       } else if (ev.type === 'round_over') {
         const w = ev.winner;
+        const reasonText = ROUND_REASON_TEXT[ev.reason];
         const msg = w === -1
-          ? `Round ${ev.round} drawn.`
+          ? `Round ${ev.round} drawn. ${reasonText}.`
           : s.mode === 'cpu'
-            ? (w === 0 ? `You won round ${ev.round}.` : `Computer won round ${ev.round}.`)
-            : (w === 0 ? `Red won round ${ev.round}.` : `Blue won round ${ev.round}.`);
-        setLive(msg);
+            ? (w === 0 ? `You won round ${ev.round}. ${reasonText}.` : `Computer won round ${ev.round}. ${reasonText}.`)
+            : (w === 0 ? `Red won round ${ev.round}. ${reasonText}.` : `Blue won round ${ev.round}. ${reasonText}.`);
+        announce(msg);
       } else if (ev.type === 'match_over') {
         overAtRef.current = performance.now();
         const prevBest = bestBeforeRef.current;
@@ -328,14 +372,20 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
           wins: statsRef.current.wins + (wonCpu ? 1 : 0),
         };
         saveStats(statsRef.current);
-        setLive(`Match over. Score ${ev.scores[0]} to ${ev.scores[1]}. Longest shot ${ev.longestShot} meters.`);
+        const winnerName = ev.winner === -1
+          ? 'Match drawn'
+          : s.mode === 'cpu'
+            ? (ev.winner === 0 ? 'You win' : 'Computer wins')
+            : (ev.winner === 0 ? 'Red wins' : 'Blue wins');
+        const overReason = ev.timedOut ? '4-minute clock ran out' : `First to ${ROUNDS_TO_WIN} rounds`;
+        announce(`Match over. ${winnerName}. ${overReason}. Score ${ev.scores[0]} to ${ev.scores[1]}. Longest shot ${ev.longestShot} meters.`);
       }
     }
 
     events.length = 0;
     sync();
     draw();
-  }, [draw, prefs.muted, sync]);
+  }, [announce, draw, prefs.muted, sync]);
 
   const resetInput = useCallback(() => {
     dragRef.current = null;
@@ -366,12 +416,15 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     const canvas = canvasRef.current;
     if (!root || !bar || !tray || !canvas) return;
 
-    const fit = () => {
+    let resizeRaf = 0;
+    let drawRaf = 0;
+
+    const fit = (fromObserver: boolean) => {
       const w = root.clientWidth;
       const h = root.clientHeight;
       if (!w || !h) return;
       const short = h < 440 && w > h * 1.3;
-      setSide(short);
+      sideRef.current = short;
       root.toggleAttribute('data-side', short);
 
       const barH = bar.offsetHeight;
@@ -386,28 +439,51 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       const dpr = canvasDpr(canvas);
       const pw = Math.max(1, Math.round(cssW * dpr));
       const ph = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
+      const prev = backingSizeRef.current;
+      const dimsChanged = prev.pw !== pw || prev.ph !== ph;
+      prev.pw = pw;
+      prev.ph = ph;
+
+      if (!fromObserver) {
+        if (!activeRef.current) {
+          cancelAnimationFrame(drawRaf);
+          drawRaf = requestAnimationFrame(draw);
+        } else {
+          draw();
+        }
+      } else if (dimsChanged && !activeRef.current) {
+        cancelAnimationFrame(drawRaf);
+        drawRaf = requestAnimationFrame(draw);
       }
-      draw();
     };
 
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    let raf = 0;
+    fit(false);
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        cancelAnimationFrame(drawRaf);
+      };
+    }
     const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(fit);
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => fit(true));
     });
     ro.observe(root);
     ro.observe(bar);
     ro.observe(tray);
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(resizeRaf);
+      cancelAnimationFrame(drawRaf);
       ro.disconnect();
     };
-  }, [draw, side]);
+  }, [draw]);
+
+  useEffect(() => {
+    if (!active || prefs.muted) {
+      cancelAllSounds();
+    }
+  }, [active, prefs.muted, cancelAllSounds]);
+
+  useEffect(() => cancelAllSounds, [cancelAllSounds]);
 
   useGameLoop((dt) => {
     const s = gameRef.current!;
@@ -439,8 +515,10 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || !ownsShortcut(e, canvasRef.current)) return;
-      const s = gameRef.current!;
       const c = e.code;
+      const isArrow = c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' || c === 'ArrowDown';
+      if (isArrow && e.target instanceof Element && e.target.closest('button, a')) return;
+      const s = gameRef.current!;
 
       if (c === 'ArrowLeft' || c === 'KeyA') {
         e.preventDefault();
@@ -543,7 +621,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     if (!isHumanAim(s)) return;
 
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD);
+    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
     dragRef.current = {
       pointerId: e.pointerId,
       worldX: wx,
@@ -568,7 +646,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD);
+    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
     cur.worldX = wx;
     cur.worldY = wy;
     cur.cancelled = res.cancelled;
@@ -593,7 +671,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD);
+    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
     if (!res.cancelled) {
       setAim(s, res.elevDeg, res.power);
       setHintDismissed(true);
@@ -680,7 +758,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       : (hud.matchWinner === 0 ? 'Red wins' : 'Blue wins');
 
   return (
-    <div ref={rootRef} className="longshot" data-active={active || undefined}>
+    <div ref={rootRef} className="longshot" data-active={active || undefined} data-touch={touch || undefined}>
       <header ref={barRef} className="longshot__bar">
         <div className="longshot__bar-left">
           <button
@@ -766,6 +844,9 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
             {hud.phase === 'round_over' && (
               <div className="longshot__banner">
                 <strong>{roundBanner}</strong>
+                {hud.roundReason && (
+                  <span className="longshot__banner-reason">{ROUND_REASON_TEXT[hud.roundReason]}</span>
+                )}
               </div>
             )}
 
@@ -829,6 +910,9 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
         <div className="longshot__over">
           <div className="longshot__card" role="dialog" aria-label="Match over">
             <h2>{matchTitle}</h2>
+            <p className="longshot__card-reason">
+              {hud.timedOut ? '4-minute clock ran out' : `First to ${ROUNDS_TO_WIN} rounds`}
+            </p>
             <p className="longshot__final-score">{hud.wins0} – {hud.wins1}</p>
             <p className="longshot__stat">Longest shot: <strong>{hud.longestShot} m</strong></p>
             <p className="longshot__best">
@@ -841,7 +925,9 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
         </div>
       )}
 
-      <div className="sr-only" aria-live="polite">{live}</div>
+      <div className="sr-only" aria-live="polite">
+        {live.text ? (live.seq % 2 === 1 ? live.text : `${live.text}\u00A0`) : ''}
+      </div>
     </div>
   );
 }

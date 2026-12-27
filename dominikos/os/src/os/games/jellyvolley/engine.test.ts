@@ -34,6 +34,7 @@ import {
   TOUCH_COOLDOWN_S,
   createGame,
   restartMatch,
+  releaseFirstServe,
   setPlayerInput,
   step,
   jellyScale,
@@ -137,6 +138,7 @@ describe('initial state & constants', () => {
     expect(s.cpuLevel).toBe('medium');
     expect(s.phase).toBe('serve');
     expect(s.phaseTimer).toBe(SERVE_WAIT_S);
+    expect(s.firstServe).toBe(true);
     expect(s.server).toBe(0);
     expect(s.jellies[0].x).toBe(LEFT_START_X);
     expect(s.jellies[1].x).toBe(RIGHT_START_X);
@@ -215,6 +217,7 @@ describe('determinism & restartMatch', () => {
     const snapshotBall = { ...s.ball };
     restartMatch(s, { mode: 'cpu', cpuLevel: 'medium', seed: 99 });
     expect(s.phase).toBe('serve');
+    expect(s.firstServe).toBe(true);
     expect(s.jellies[0].score).toBe(0);
     expect(s.jellies[1].score).toBe(0);
     expect(s.bestRally).toBe(0);
@@ -291,6 +294,7 @@ describe('fixed-timestep accumulator invariance', () => {
 describe('jelly movement, bounds & jump height', () => {
   it('left jelly accelerates to JELLY_SPEED, decelerates to 0, and stays in [LEFT_MIN_X, LEFT_MAX_X]', () => {
     const s = createGame({ mode: 'pvp', seed: 1 });
+    s.firstServe = false;
     const ev: JellyVolleyEvent[] = [];
 
     setPlayerInput(s, 0, 1, false);
@@ -313,6 +317,7 @@ describe('jelly movement, bounds & jump height', () => {
 
   it('right jelly clamps strictly to [RIGHT_MIN_X, RIGHT_MAX_X]', () => {
     const s = createGame({ mode: 'pvp', seed: 2 });
+    s.firstServe = false;
     const ev: JellyVolleyEvent[] = [];
 
     setPlayerInput(s, 1, -1, false);
@@ -455,13 +460,61 @@ describe('squash-stretch spring & helpers', () => {
 /* --------------------------- serve & early drop --------------------------- */
 
 describe('serve & early drop flow', () => {
-  it('hovers ball during serve while allowing jellies to move, then drops after SERVE_WAIT_S', () => {
+  it('holds firstServe patiently without input (preventing instant 4-touch fault) and ignores deadzone', () => {
+    const s = createGame({ mode: 'cpu', cpuLevel: 'hard', seed: 10 });
+    const ev: JellyVolleyEvent[] = [];
+
+    // Wait 3 full seconds with zero human input and tiny deadzone drift (<= 0.12)
+    for (let i = 0; i < 180; i++) {
+      setPlayerInput(s, 0, i % 2 === 0 ? 0.12 : -0.1, false);
+      step(s, 1 / 60, ev);
+    }
+
+    expect(s.phase).toBe('serve');
+    expect(s.firstServe).toBe(true);
+    expect(s.phaseTimer).toBe(SERVE_WAIT_S);
+    expect(s.ball.x).toBe(LEFT_START_X);
+    expect(s.ball.y).toBe(SERVE_BALL_Y);
+    expect(ev.length).toBe(0);
+    expect(s.jellies[0].score).toBe(0);
+    expect(s.jellies[1].score).toBe(0);
+  });
+
+  it('drops firstServe immediately on human move (> 0.12), jump, or releaseFirstServe()', () => {
+    const sMove = createGame({ mode: 'cpu', seed: 101 });
+    const evMove: JellyVolleyEvent[] = [];
+    setPlayerInput(sMove, 0, 0.2, false);
+    step(sMove, FIXED_DT, evMove);
+    expect(sMove.phase).toBe('play');
+    expect(sMove.firstServe).toBe(false);
+    expect(evMove.some((e) => e.type === 'serve_drop' && e.server === 0)).toBe(true);
+
+    const sJump = createGame({ mode: 'pvp', seed: 102 });
+    const evJump: JellyVolleyEvent[] = [];
+    setPlayerInput(sJump, 1, 0, true);
+    step(sJump, FIXED_DT, evJump);
+    expect(sJump.phase).toBe('play');
+    expect(sJump.firstServe).toBe(false);
+    expect(evJump.some((e) => e.type === 'serve_drop' && e.server === 0)).toBe(true);
+
+    const sTap = createGame({ mode: 'cpu', seed: 103 });
+    const evTap: JellyVolleyEvent[] = [];
+    expect(releaseFirstServe(sTap, evTap)).toBe(true);
+    expect(releaseFirstServe(sTap, evTap)).toBe(false);
+    expect(sTap.phase).toBe('play');
+    expect(sTap.firstServe).toBe(false);
+    expect(evTap).toEqual([{ type: 'serve_drop', server: 0 }]);
+  });
+
+  it('post-point serve (!firstServe) hovers while jellies move and auto-drops after SERVE_WAIT_S', () => {
     const s = createGame({ mode: 'pvp', seed: 10 });
+    s.firstServe = false;
     const ev: JellyVolleyEvent[] = [];
 
     setPlayerInput(s, 1, 1, false);
     for (let i = 0; i < 60; i++) step(s, FIXED_DT, ev);
     expect(s.phase).toBe('serve');
+    expect(s.firstServe).toBe(false);
     expect(s.ball.x).toBe(LEFT_START_X);
     expect(s.ball.y).toBe(SERVE_BALL_Y);
     expect(s.jellies[1].x).toBeGreaterThan(RIGHT_START_X);
@@ -472,8 +525,9 @@ describe('serve & early drop flow', () => {
     expect(s.ball.y).toBeGreaterThan(SERVE_BALL_Y);
   });
 
-  it('drops serve early when server moves after 0.15s grace, but not before 0.15s', () => {
+  it('post-point serve drops early when server moves after 0.15s grace, but not before 0.15s', () => {
     const s = createGame({ mode: 'pvp', seed: 11 });
+    s.firstServe = false;
     const ev: JellyVolleyEvent[] = [];
 
     setPlayerInput(s, 0, 1, true);
@@ -485,8 +539,9 @@ describe('serve & early drop flow', () => {
     expect(ev.filter((e) => e.type === 'serve_drop').length).toBe(1);
   });
 
-  it('does not drop serve early when only the non-server moves', () => {
+  it('post-point serve does not drop early when only the non-server moves', () => {
     const s = createGame({ mode: 'pvp', seed: 12 });
+    s.firstServe = false;
     const ev: JellyVolleyEvent[] = [];
     setPlayerInput(s, 1, -1, true);
     for (let i = 0; i < 40; i++) step(s, FIXED_DT, ev); // 0.33s < SERVE_WAIT_S
@@ -854,5 +909,102 @@ describe('whole bot-vs-bot matches to 11', () => {
 
     expect(medWins).toBeGreaterThanOrEqual(4);
     expect(bestRallySeen).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/* ----------------------- 200-random-plays proof --------------------------- */
+
+describe('200-random-plays proof', () => {
+  it('completes 200 mixed seeded plays cleanly with zero NaN, zero stuck balls, and zero endless rallies', () => {
+    const dt = 1 / 60;
+    const maxPlaySteps = 60 * 45; // 45s hard ceiling per single point
+    const ev: JellyVolleyEvent[] = [];
+
+    for (let p = 0; p < 200; p++) {
+      const bucket = p % 4;
+      const seed = 70000 + p * 17;
+      let rng = (seed ^ 0x9e3779b9) >>> 0;
+      const nextRand = () => {
+        rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+        return rng / 4294967296;
+      };
+
+      const isHumanMix = bucket === 3;
+      const cpuLevels: readonly CpuLevel[] = ['easy', 'medium', 'hard'];
+      const s = createGame({
+        mode: isHumanMix ? 'cpu' : 'pvp',
+        cpuLevel: cpuLevels[p % 3],
+        seed,
+      });
+
+      if (((p >> 2) & 1) === 1) {
+        s.server = 1;
+        s.ball.x = RIGHT_START_X;
+      }
+      if (p % 5 === 0) {
+        s.firstServe = false;
+      }
+
+      const level0: CpuLevel = bucket === 0 ? 'hard' : bucket === 1 ? 'medium' : 'hard';
+      const level1: CpuLevel = bucket === 0 ? 'hard' : bucket === 1 ? 'medium' : 'easy';
+      const brain0 = makeBrain(LEFT_START_X);
+      const brain1 = makeBrain(RIGHT_START_X);
+
+      let scored = false;
+      let steps = 0;
+      let stuckSteps = 0;
+      let prevBallX = s.ball.x;
+      let prevBallY = s.ball.y;
+      let humanHoldTicks = 0;
+      let humanMove = 0;
+
+      while (!scored && steps < maxPlaySteps) {
+        if (isHumanMix) {
+          if (humanHoldTicks <= 0) {
+            humanHoldTicks = 4 + Math.floor(nextRand() * 14);
+            humanMove = nextRand() * 2 - 1;
+          }
+          humanHoldTicks--;
+          const humanJump = nextRand() < 0.08;
+          setPlayerInput(s, 0, humanMove, humanJump);
+        } else {
+          const in0 = computeBotInput(s, 0, level0, brain0, dt);
+          const in1 = computeBotInput(s, 1, level1, brain1, dt);
+          setPlayerInput(s, 0, in0.move, in0.jump);
+          setPlayerInput(s, 1, in1.move, in1.jump);
+        }
+
+        ev.length = 0;
+        step(s, dt, ev);
+        steps++;
+
+        if (s.phase === 'play') {
+          const disp = Math.hypot(s.ball.x - prevBallX, s.ball.y - prevBallY);
+          const speed = Math.hypot(s.ball.vx, s.ball.vy);
+          const nearNetOrCorner =
+            Math.abs(s.ball.x - NET_X) < BALL_R + NET_HALF_W + 4 ||
+            s.ball.x < BALL_R + 4 ||
+            s.ball.x > WORLD_W - BALL_R - 4;
+          if (nearNetOrCorner && disp < 0.25 && speed < 20) {
+            stuckSteps++;
+          } else {
+            stuckSteps = 0;
+          }
+          expect(stuckSteps).toBeLessThan(30);
+        }
+        prevBallX = s.ball.x;
+        prevBallY = s.ball.y;
+
+        for (let i = 0; i < ev.length; i++) {
+          if (ev[i].type === 'point') {
+            scored = true;
+          }
+        }
+      }
+
+      assertFiniteState(s);
+      expect(scored).toBe(true);
+      expect(s.rallyHits).toBeLessThan(120);
+    }
   });
 });

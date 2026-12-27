@@ -6,11 +6,14 @@
   --jv-board: #2c4a39;
   --jv-board-deep: #21382b;
   --jv-berry: #e8485e;
+  --jv-berry-btn: #b92942;
+  --jv-berry-active: #9c1f35;
   --jv-lime: #4ec45a;
   --jv-amber: #ffd452;
   --jv-turf: #4c8644;
   --jv-turf-deep: #3a6b35;
   --jv-terra: #c96c4e;
+  container-type: size;
   position: relative;
   height: 100%;
   min-height: 0;
@@ -160,7 +163,7 @@
   background: rgba(247, 243, 227, 0.12);
   border: 1.5px solid rgba(247, 243, 227, 0.32);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--jv-chalk);
@@ -196,6 +199,26 @@
 .jellyvolley__canvas {
   display: block;
   touch-action: none;
+}
+
+.jellyvolley__prompt {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  padding: 4px 11px;
+  border: 1.5px solid var(--jv-ink);
+  border-radius: 999px;
+  background: rgba(33, 56, 43, 0.88);
+  color: var(--jv-chalk);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 .jellyvolley__paused {
@@ -305,8 +328,8 @@
   min-width: 96px;
   border: 2px solid var(--jv-ink);
   border-radius: 14px;
-  background: var(--jv-berry);
-  box-shadow: inset 0 3px 0 rgba(255, 220, 225, 0.42), 0 4px 0 var(--jv-ink);
+  background: var(--jv-berry-btn);
+  box-shadow: inset 0 3px 0 rgba(255, 220, 225, 0.32), 0 4px 0 var(--jv-ink);
   color: #fff9f9;
   font-size: 18px;
   font-weight: 800;
@@ -318,8 +341,8 @@
 .jellyvolley button.jellyvolley__jumpbtn[data-held],
 .jellyvolley button.jellyvolley__jumpbtn:active {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 0 rgba(255, 220, 225, 0.3), 0 2px 0 var(--jv-ink);
-  background: #d4374c;
+  box-shadow: inset 0 2px 0 rgba(255, 220, 225, 0.24), 0 2px 0 var(--jv-ink);
+  background: var(--jv-berry-active);
 }
 
 /* ----------------------------- desktop key strip ---------------------------- */
@@ -346,9 +369,9 @@
 }
 
 .jellyvolley[data-side] button.jellyvolley__pill {
-  height: 24px;
-  padding: 0 7px;
-  font-size: 11px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 .jellyvolley[data-side] .jellyvolley__board {
@@ -409,31 +432,60 @@
 
 /* ----------------------------- narrow portrait fit -------------------------- */
 
-@media (max-width: 460px) {
+@container (max-width: 460px) {
   .jellyvolley__bar-right {
     display: none;
   }
 }
 
-@media (max-width: 375px) {
+@container (max-width: 375px) {
   .jellyvolley__bar {
-    padding: 4px 6px;
+    padding: 3px 4px;
     gap: 4px;
+  }
+
+  .jellyvolley__bar-left {
+    gap: 3px;
+  }
+
+  .jellyvolley button.jellyvolley__pill {
+    padding: 0 6px;
   }
 
   .jellyvolley__name {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .jellyvolley__board {
-    padding: 2px 6px;
+    padding: 2px 5px;
     gap: 4px;
+  }
+
+  .jellyvolley__side {
+    gap: 3px;
+  }
+
+  .jellyvolley__pts {
+    min-width: 15px;
+    font-size: 16px;
   }
 }
 
+.jellyvolley[data-touch] button.jellyvolley__pill,
+.jellyvolley[data-touch][data-side] button.jellyvolley__pill,
+.jellyvolley[data-touch] button.jellyvolley__again {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+}
+
 @media (pointer: coarse) {
-  .jellyvolley:not([data-side]) button.jellyvolley__pill {
-    min-height: 34px;
+  .jellyvolley button.jellyvolley__pill,
+  .jellyvolley[data-side] button.jellyvolley__pill,
+  .jellyvolley button.jellyvolley__again {
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
   }
 }
 
@@ -480,6 +532,13 @@
   color: #fffdf5;
 }
 
+.jellyvolley__reason {
+  margin: 4px 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e4eed8;
+}
+
 .jellyvolley__stat {
   margin-top: 8px;
   font-size: 14px;
@@ -502,7 +561,7 @@
   min-width: 146px;
   min-height: 44px;
   padding: 0 22px;
-  background: var(--jv-berry);
+  background: var(--jv-berry-btn);
   border: 2px solid var(--jv-ink);
   border-radius: 8px;
   box-shadow: 0 4px 0 var(--jv-ink);
@@ -515,9 +574,10 @@
 .jellyvolley button.jellyvolley__again:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--jv-ink);
+  background: var(--jv-berry-active);
 }
 
-@media (max-height: 430px) {
+@container (max-height: 430px) {
   .jellyvolley__card {
     padding: 10px 14px 12px;
   }
@@ -532,7 +592,7 @@
 
   .jellyvolley button.jellyvolley__again {
     margin-top: 8px;
-    min-height: 38px;
+    min-height: 44px;
   }
 }
 
@@ -544,12 +604,25 @@
 
 :root[data-text="large"] .jellyvolley button.jellyvolley__pill,
 :root[data-text="large"] .jellyvolley__name,
-:root[data-text="large"] .jellyvolley__keystrip {
+:root[data-text="large"] .jellyvolley__keystrip,
+:root[data-text="large"] .jellyvolley__prompt,
+:root[data-text="large"] .jellyvolley__reason {
   font-size: 14px;
 }
 
 :root[data-text="large"] .jellyvolley__pts {
   font-size: 19px;
+}
+
+@container (max-width: 375px) {
+  :root[data-text="large"] .jellyvolley button.jellyvolley__pill,
+  :root[data-text="large"] .jellyvolley__name {
+    font-size: 13px;
+  }
+
+  :root[data-text="large"] .jellyvolley__pts {
+    font-size: 17px;
+  }
 }
 
 :root[data-text="large"] .jellyvolley__card {
