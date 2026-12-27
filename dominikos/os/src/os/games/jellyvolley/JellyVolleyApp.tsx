@@ -187,6 +187,8 @@ function computeMoveFromPad(el: HTMLElement, clientX: number): number {
   return val < -1 ? -1 : val > 1 ? 1 : val;
 }
 
+const JUMP_TAP = 0.05;
+
 export default function JellyVolleyApp({ windowId, focused }: AppProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -214,6 +216,8 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
   });
   const movePointersRef = useRef<Map<number, number>>(new Map());
   const jumpPointersRef = useRef<Set<number>>(new Set());
+  // Seconds a jump still counts as pressed, so a tap shorter than one frame is not lost.
+  const jumpTapRef = useRef<[number, number]>([0, 0]);
   const soundCancelsRef = useRef<Array<() => void>>([]);
   const stageRef = useRef<HTMLDivElement>(null);
   const sizeRef = useRef({ pw: 900, ph: 500, view: computeView(900, 500) });
@@ -269,6 +273,7 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     k.space = false;
     movePointersRef.current.clear();
     jumpPointersRef.current.clear();
+    jumpTapRef.current = [0, 0];
     updatePadVisual(0, false);
     jumpBtnRef.current?.removeAttribute('data-held');
   }, [updatePadVisual]);
@@ -440,25 +445,28 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
 
   useGameLoop((dt) => {
     const s = gameRef.current!;
+    const tap = jumpTapRef.current;
     if (touch) {
       const map = movePointersRef.current;
       let moveVal = 0;
       for (const v of map.values()) moveVal = v;
-      const jumpHeld = jumpPointersRef.current.size > 0;
+      const jumpHeld = jumpPointersRef.current.size > 0 || tap[0] > 0;
       setPlayerInput(s, 0, moveVal, jumpHeld);
     } else {
       const k = keysRef.current;
       if (s.mode === 'cpu') {
         const move = (k.d || k.right ? 1 : 0) - (k.a || k.left ? 1 : 0);
-        const jump = k.w || k.up || k.space;
+        const jump = k.w || k.up || k.space || tap[0] > 0 || tap[1] > 0;
         setPlayerInput(s, 0, move, jump);
       } else {
-        setPlayerInput(s, 0, (k.d ? 1 : 0) - (k.a ? 1 : 0), k.w);
-        setPlayerInput(s, 1, (k.right ? 1 : 0) - (k.left ? 1 : 0), k.up);
+        setPlayerInput(s, 0, (k.d ? 1 : 0) - (k.a ? 1 : 0), k.w || tap[0] > 0);
+        setPlayerInput(s, 1, (k.right ? 1 : 0) - (k.left ? 1 : 0), k.up || tap[1] > 0);
       }
     }
 
     step(s, dt, eventsRef.current);
+    tap[0] -= dt;
+    tap[1] -= dt;
     stepFx(fxRef.current, dt, prefs.reducedMotion);
     if (eventsRef.current.length) flush();
     else sync();
@@ -488,18 +496,21 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
       } else if (c === 'ArrowUp') {
         e.preventDefault();
         keysRef.current.up = true;
+        if (!e.repeat) jumpTapRef.current[1] = JUMP_TAP;
       } else if (c === 'KeyA') {
         keysRef.current.a = true;
       } else if (c === 'KeyD') {
         keysRef.current.d = true;
       } else if (c === 'KeyW') {
         keysRef.current.w = true;
+        if (!e.repeat) jumpTapRef.current[0] = JUMP_TAP;
       } else if (c === 'Space') {
         e.preventDefault();
         if (s.phase === 'match_over') {
           if (!e.repeat) again();
         } else {
           keysRef.current.space = true;
+          if (!e.repeat) jumpTapRef.current[0] = JUMP_TAP;
         }
       } else if (c === 'Enter' && s.phase === 'match_over' && !e.repeat) {
         e.preventDefault();
@@ -597,6 +608,7 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     jumpPointersRef.current.add(e.pointerId);
+    jumpTapRef.current[0] = JUMP_TAP;
     e.currentTarget.setAttribute('data-held', '');
   };
 
