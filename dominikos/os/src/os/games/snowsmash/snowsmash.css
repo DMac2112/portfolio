@@ -426,7 +426,13 @@
 /* ----------------------------- responsive ------------------------------- */
 
 @container (max-width: 520px) {
+  /* The title bar of a phone window has this button already. */
+  .mwin .snowsmash__icon-btn[aria-label='Toggle full screen'] {
+    display: none;
+  }
+
   .snowsmash__bar {
+    flex-wrap: wrap;
     gap: 4px;
     padding: 4px 6px;
   }

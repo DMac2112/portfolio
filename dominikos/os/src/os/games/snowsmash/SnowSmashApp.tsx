@@ -2542,8 +2542,8 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
             }}
           >
             <RestartSvg />
-            <span className="snowsmash__btn-word">Restart</span>
-            <span>(R)</span>
+            <span className={isTouch ? undefined : 'snowsmash__btn-word'}>Restart</span>
+            {!isTouch && <span>(R)</span>}
           </button>
           <button
             type="button"
