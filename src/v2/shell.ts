@@ -127,10 +127,41 @@ if (dialog) {
       setTimeout(() => removeEventListener('resize', onResize), 600);
     }, { once: true });
   };
+  // One step of history while the window is open, so that Back closes it and leaves the page where it is.
+  let pushed = false;
+  let leaving = false;
+  let restoration = history.scrollRestoration;
+  const step = () => {
+    restoration = history.scrollRestoration;
+    // The page does not move under the window, so the browser must not move it on the way back.
+    history.scrollRestoration = 'manual';
+    history.pushState({ ...history.state, contact: true }, '');
+    pushed = true;
+  };
+  addEventListener('popstate', () => {
+    if (!pushed && !leaving) return;
+    const closedHere = leaving;
+    pushed = leaving = false;
+    // A moment later: some browsers only move the page after this event.
+    const previous = restoration;
+    setTimeout(() => { if (!pushed) history.scrollRestoration = previous; });
+    if (!dialog.open) return;
+    if (closedHere) step(); // opened again before the step back had happened
+    else dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    if (!pushed || dialog.open) return;
+    pushed = false;
+    leaving = true;
+    history.back();
+  });
+  // A link in the window leads away: coming back to this step, the browser may restore the place again.
+  addEventListener('pagehide', () => { if (pushed) history.scrollRestoration = 'auto'; });
   const openContact = () => {
     if (dialog.open) return;
     if (matchMedia('(pointer: coarse)').matches) keepSpot();
     dialog.showModal();
+    if (!leaving) step();
     if (!reducedMotion.matches) {
       dialog.animate(
         [
