@@ -4,6 +4,7 @@ import { useOSStore } from '../store/osStore';
 import { storage } from '../storage';
 import { useTrash } from '../desktop/trashStore';
 import { fullscreenElement, requestOSFullscreen, useFullscreen } from '../hooks/useFullscreen';
+import { useSaver } from '../screensaver/store';
 
 interface Props {
   onClose: () => void;
@@ -40,6 +41,16 @@ export function MobileStartLauncher({ onClose, onLogOff, onShutDown }: Props) {
             <span>{a.desktop?.label ?? a.title}</span>
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            useSaver.getState().openDialog();
+            onClose();
+          }}
+        >
+          <img src="/os/icons/display.svg" alt="" />
+          <span>Display Properties</span>
+        </button>
       </div>
       <footer className="mlauncher__foot">
         {supported && <button type="button" onClick={() => {

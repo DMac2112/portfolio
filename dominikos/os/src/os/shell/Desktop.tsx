@@ -12,6 +12,7 @@ import { SnapPreview } from '../window/SnapPreview';
 import { Taskbar, useStartMenuState } from '../taskbar/Taskbar';
 import type { AppManifest } from '../types';
 import { SystemDialog } from './SystemDialog';
+import { useSaver } from '../screensaver/store';
 import { sendToBin, deny } from '../desktop/binActions';
 import { isPinned, pin, unpin } from '../taskbar/quickLaunchStore';
 
@@ -40,6 +41,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
           },
         },
         { separator: true, label: '' },
+        { label: 'Properties', onPick: () => useSaver.getState().openDialog() },
         { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about'), bold: true },
       ],
     });
