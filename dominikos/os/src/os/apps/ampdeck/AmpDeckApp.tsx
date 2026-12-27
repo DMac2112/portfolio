@@ -315,12 +315,14 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
   const { prefs, setPref, device, input } = useSystem();
   const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const visualActive = focused && visible && !minimized;
   const throttle30 = input === 'touch' || device === 'phone';
 
   const [deck, setDeck] = useState<DeckState>(() => createDeckState(loadSavedPrefs()));
   const [highlightedIdx, setHighlightedIdx] = useState<number>(deck.trackIndex);
   const [playing, setPlaying] = useState(false);
+  // Music goes on while another window is in front, so its clock and picture do too. A phone shows one window at a time.
+  const visualActive = visible && !minimized && (focused || (playing && device !== 'phone'));
+  const shortcutsActive = visualActive && focused;
   const [displayTimeSec, setDisplayTimeSec] = useState(0);
   const [showRemaining, setShowRemaining] = useState(false);
   const [eqOpen, setEqOpen] = useState(() => device !== 'phone');
@@ -647,9 +649,9 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
     [startPlaybackAt],
   );
 
-  // Keyboard shortcuts active ONLY when focused && visible && !minimized
+  // Keyboard shortcuts belong to the window in front.
   useEffect(() => {
-    if (!visualActive) return;
+    if (!shortcutsActive) return;
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (!ownsShortcut(e, canvasRef.current)) return;
@@ -712,7 +714,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [visualActive, handlePlayPause, handleNext, handlePrev, handleSeek]);
+  }, [shortcutsActive, handlePlayPause, handleNext, handlePrev, handleSeek]);
 
   // -------------------------------------------------------------------------
   // Canvas Visualiser Renderer (zero per-frame heap allocations)
@@ -1098,7 +1100,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
     [ensureOffscreen, throttle30],
   );
 
-  // Run rAF loop ONLY when window is focused, tab visible, and not minimized
+  // The loop stops when the window is minimised, the tab is hidden or nothing plays behind another window.
   useGameLoop((dt) => {
     renderVisualFrame(dt, false);
   }, visualActive);
