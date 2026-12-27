@@ -1,0 +1,17 @@
+{
+  "id": "ampdeck",
+  "title": "AmpDeck",
+  "kind": "react",
+  "icon": "/os/icons/ampdeck.svg",
+  "category": "apps",
+  "desktop": { "show": true, "order": 9, "label": "AmpDeck" },
+  "startMenu": { "show": true, "group": "Programs" },
+  "window": {
+    "width": 380,
+    "height": 540,
+    "minWidth": 300,
+    "minHeight": 420,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
