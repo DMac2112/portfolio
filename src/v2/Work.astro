@@ -64,7 +64,8 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
 <script is:inline>
   {
     const root = document.documentElement;
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
     const topEl = document.getElementById('top');
     const handoff = (topEl ? topEl.offsetHeight : innerHeight) - 56;
     if ((id && id !== 'top' && document.getElementById(id)) || ['experience', 'about', 'dominikos'].includes(id) || (handoff > 0 && scrollY >= handoff)) {

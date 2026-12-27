@@ -148,6 +148,12 @@
   /* One pixel under the menu, where the two lines become one. */
   .v2-roll .wk-sheet { position: sticky; top: min(calc(var(--nav-offset) - 1px), calc(100svh - var(--h))); }
 }
+/* With its bars, a phone shows less than a whole project. Its name stays under the menu while the rest is read. */
+@media (max-width: 599px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+  .v2-roll .wk-stage { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; padding-top: 0; }
+  .v2-roll .wk-stage .wk-name { position: sticky; z-index: 1; top: calc(var(--nav-offset) - 1px); align-self: stretch; padding-block: 18px 20px; background: var(--accent); }
+  .v2-roll .wk-stage .wk-frame { flex: 1 0 auto; align-self: center; height: auto; margin-top: auto; }
+}
 
 /* The contact goes through the journey, the client's page moves in its frame and the covered sheet fades, all as far as the
    fingers move. */
@@ -164,6 +170,8 @@
       --tall: calc(max(var(--screen-h), var(--h)) + var(--rest, 0px));
       display: block; flex: none; height: var(--tall); margin-bottom: calc(-1 * var(--tall)); visibility: hidden; pointer-events: none;
       view-timeline: var(--t) block; view-timeline-inset: var(--nav-offset) 0px;
+      /* A phone's bars slide away and leave more screen, but a sheet still rests on the smaller one. */
+      view-timeline-inset: var(--nav-offset) max(0px, calc(100% - 100svh));
     }
     /* The sheet lies still for a moment before the next one starts, and the fingers move the client's page. */
     .v2-roll .wk-site { margin-bottom: var(--rest); }
@@ -174,6 +182,12 @@
     .v2-roll .wk-site:last-of-type .wk-text { animation-range: entry 0% entry 16%; }
     .v2-roll .wk-site .wk-name { animation: wk-hush linear both; animation-timeline: var(--next); animation-range: entry 4% entry 62%; }
     .v2-roll .wk-site .wk-stage { animation: wk-dim linear both; animation-timeline: var(--next); animation-range: entry 4% entry 90%; }
+  }
+  @media (max-width: 599px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+    /* The buttons are the first thing the next sheet reaches: they leave before it cuts through them. */
+    .v2-roll .wk-site .wk-acts { animation: wk-hush linear both; animation-timeline: var(--next); animation-range: entry 0% entry 64px; }
+    /* The name covers what scrolls under it, so only its letters go. */
+    .v2-roll .wk-site .wk-name { animation-name: wk-fade; }
   }
   /* Text beside the picture stands where the next text comes in, so it goes sooner. */
   @media (min-width: 1000px) and (min-aspect-ratio: 5/6) and (prefers-reduced-motion: no-preference) {
@@ -194,6 +208,7 @@
 /* What can no longer be read can no longer be clicked by mistake. The Tab key still finds it and brings its sheet back. */
 @keyframes wk-hush { 60% { pointer-events: auto; } to { opacity: 0; pointer-events: none; } }
 @keyframes wk-dim { to { opacity: .22; } }
+@keyframes wk-fade { to { color: transparent; } }
 
 @media (forced-colors: active) {
   .wk-ma, .wk-stage { forced-color-adjust: none; }

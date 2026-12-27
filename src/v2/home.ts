@@ -93,7 +93,8 @@ let frame = '';
 function render() {
   const y = Math.max(0, scrollY);
   const p = Math.min(1, y / dock.handoff);
-  const docked = p >= 1;
+  // Zoomed in, a jump to the first section can come to rest a fraction of a pixel short of it.
+  const docked = y >= dock.handoff - 1;
 
   if (reduced.matches) {
     const { x, y: up, scale } = dock.name;
@@ -234,6 +235,11 @@ new ResizeObserver(() => {
 
 // ---------------------------------------------------------------- links that jump
 
+/** An address can carry anything after its #. */
+function fragment(hash: string) {
+  try { return decodeURIComponent(hash.slice(1)); } catch { return ''; }
+}
+
 function go(target: HTMLElement, smooth = true) {
   jumpTo(place(target), smooth);
 }
@@ -241,12 +247,13 @@ function go(target: HTMLElement, smooth = true) {
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const href = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]')?.getAttribute('href');
-  const target = href && href !== '#' ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+  const target = href && href !== '#' ? document.getElementById(fragment(href)) : null;
   if (!href || !target) return;
   event.preventDefault();
   // The address first, then the move: Back then returns to the line that was being read.
   if (location.hash !== href) {
-    history.replaceState({ seen: true, y: scrollY }, '');
+    noteSpot(scrollY);
+    history.replaceState({ seen: true, y: scrollY, at: spot }, '');
     history.pushState({ seen: true }, '', href);
   }
   // The keyboard goes along, so the next Tab starts in that section and not back in the menu.
@@ -261,13 +268,18 @@ document.addEventListener('click', (event) => {
 // and Chrome, which goes back to the start of a section instead of the line that was being read in it.
 const markSeen = () => history.replaceState({ ...history.state, seen: true }, '');
 addEventListener('hashchange', () => {
-  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  if (!target) return;
-  const { seen, y } = history.state ?? {};
-  if (!seen) {
+  const target = document.getElementById(fragment(location.hash));
+  const { seen, y, at } = history.state ?? {};
+  if (at) {
+    // Kept as "this far into that section": the page may have been zoomed or turned since.
+    if (Math.abs(scrollY - y) < 2 || (target && Math.abs(scrollY - place(target)) < 2)) {
+      spot = at;
+      jumpTo(spotNow());
+    }
+  } else if (target && !seen) {
     markSeen();
     go(target);
-  } else if (y !== undefined && Math.abs(scrollY - place(target)) < 2) jumpTo(y);
+  }
 });
 
 // With the Tab key: a sheet that another one covers comes to the front, and nothing stays hidden behind the menu.
@@ -402,6 +414,8 @@ if (tour) {
     sync();
   };
   large.addEventListener('click', resize);
+  // Turned upright, a phone has no large window, and nothing to make it small again.
+  matchMedia('(min-width: 600px)').addEventListener('change', ({ matches }) => { if (!matches && tour.classList.contains('is-max')) resize(); });
   tour.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
 
   // Its title bar moves it, as far as the desktop goes, and a double click makes it large.
@@ -463,7 +477,7 @@ measureStops();
 if (ahead) jumpTo(spotNow());
 const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 if (location.hash && entry?.type !== 'reload' && entry?.type !== 'back_forward') {
-  const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const target = document.getElementById(fragment(location.hash));
   // On a slow connection the visitor may have scrolled on by now: leave them where they are.
   if (target && !window.v2Early?.moved) go(target, false);
 }

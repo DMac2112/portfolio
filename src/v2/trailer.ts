@@ -39,7 +39,7 @@ export function createTrailer(root: HTMLElement, still: boolean): Trailer | unde
     .to(q('[data-icon="folder-games"] .tr-selection'), { opacity: 1, duration: .08 }, 4.94)
     .to(desktop, { opacity: 0, duration: .18 }, 5.32)
     .to(games, { opacity: 1, duration: .18 }, 5.4)
-    .to(q('.tr-rays'), { rotation: 28, duration: 4.15, ease: 'none' }, 5.4)
+    .to(q('.tr-rays'), { rotation: 37, duration: 5.55, ease: 'none' }, 5.4)
     .to(q('.tr-games-title span'), { y: 0, opacity: 1, duration: .5, stagger: .05, ease: 'bounce.out', rotation: (i) => i % 2 ? 4 : -4 }, 5.47);
 
   const starts = [6, 7.65];
@@ -56,12 +56,12 @@ export function createTrailer(root: HTMLElement, still: boolean): Trailer | unde
   });
   timeline.to(q('.tr-classics'), { opacity: 1, duration: .16 }, 8.9)
     .to(q('.tr-classic-icons img'), { scale: 1, duration: .3, stagger: .033, ease: 'back.out(2.5)' }, 8.92)
-    .to(games, { opacity: 0, duration: .18 }, 9.47)
-    .to(outro, { opacity: 1, duration: .18 }, 9.55)
-    .to(q('.tr-outro strong'), { scale: 1, duration: .4, ease: 'back.out(2)' }, 9.63)
-    .fromTo(q('.tr-outro-ring'), { opacity: .8, scale: .7 }, { opacity: 0, scale: 1.4, duration: .65 }, 9.83)
-    .to(outro, { opacity: 0, duration: .2 }, 10.55)
-    .set(boot, { opacity: 1 }, 10.75);
+    .to(games, { opacity: 0, duration: .18 }, 10.87)
+    .to(outro, { opacity: 1, duration: .18 }, 10.95)
+    .to(q('.tr-outro strong'), { scale: 1, duration: .4, ease: 'back.out(2)' }, 11.03)
+    .fromTo(q('.tr-outro-ring'), { opacity: .8, scale: .7 }, { opacity: 0, scale: 1.4, duration: .65 }, 11.23)
+    .to(outro, { opacity: 0, duration: .2 }, 12.95)
+    .set(boot, { opacity: 1 }, 13.15);
 
   if (still) timeline.time(4.3);
   return {
