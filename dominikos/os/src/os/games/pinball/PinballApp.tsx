@@ -433,7 +433,7 @@ export default function PinballApp({ windowId, focused }: AppProps) {
 
   const visible = usePageVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
   const active = focused && visible && !minimized;
 
   const [panel, setPanel] = useState<Panel>(() => ({
@@ -675,13 +675,15 @@ export default function PinballApp({ windowId, focused }: AppProps) {
           <dt>Rank</dt><dd>{RANKS[panel.rank]}</dd>
           <dt>Beacons</dt><dd>{'◆'.repeat(panel.lit)}{'◇'.repeat(3 - panel.lit)}</dd>
         </dl>
-        <p className="pinball__msg">{panel.message}</p>
+        <p className="pinball__msg">
+          {panel.message}
+          {input === 'touch' && panel.phase === 'ready' && <><br />Tap the left or right side to flip</>}
+        </p>
         <p className="pinball__keys">
           <b>Z / ←</b> left flipper · <b>/ / →</b> right flipper<br />
           hold <b>Space</b> to charge, release to launch<br />
           D-E-V bank raises the multiplier · the warp gate<br />
-          swallows the ball — brace for the ejection<br />
-          touch: tap left/right half of the table
+          swallows the ball — brace for the ejection
         </p>
         <button
           type="button"
