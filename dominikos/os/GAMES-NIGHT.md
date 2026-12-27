@@ -27,3 +27,22 @@
   - Frame 1 life on `Volcano Oasis` (lava forging stone + rising steam + coastal seeds sprouting) and `Alchemist's Bench` (acid eating wood + lit gunpowder fuse).
   - Holding finger/mouse still to pour sand through water or oil onto water (oil floats, sand sinks) without scrolling the page on a phone.
   - Brush preview reticle accuracy, Clear + Undo restoration, and smooth 60 FPS on a phone in portrait and landscape.
+
+---
+
+## Sled Lines
+
+- **What it is**: A warm drafting-paper sled-physics sketchbook where you sketch normal, boost, and scenery lines and launch a small Verlet-simulated wooden-sled rider with a fluttering crimson scarf down your track. Opens immediately alive on **First Drop**, includes **Twin Loop** and **Alpine Slalom** showcase tracks, saves locally, and packs tracks into `#sled=...` share links.
+- **Controls**:
+  - Mouse / Touch: drag to draw connected track segments (even live while playing!); right-drag, middle-drag, `Space`+drag, or Pan tool pans; wheel or two-finger pinch zooms.
+  - Keyboard: `1` Track, `2` Boost, `3` Scenery, `4`/`E` Erase, `5`/`H` Pan, `Space` Play/Stop, `R` Back to Flag, `Ctrl+Z`/`Z` Undo, `Ctrl+Y`/`Y` Redo, `+`/`-` Zoom.
+- **Key numbers**:
+  - Fixed `40 Hz` Verlet physics (`FIXED_DT = 1/40`, `6` constraint iterations per step), `10`-point sled + rider body (`6` rigid sled sticks, `8` body sticks, `6` breakable mount sticks) + `5`-node trailing scarf, zero per-frame allocations.
+  - Uniform spatial hash grid (`CELL_SIZE = 32` with DDA insertion and integer `seenStamp` deduplication) — tested at `3,000` lines with zero snagging and fast frame times.
+  - `60`-step undo/redo stack, URL-safe base64 delta-quantized binary `#sled=` codec, `33` headless Vitest tests (all 3 built-in tracks verified end-to-end + 3,000-line perf test + 200-round Beginner vs Skilled builder bot proof).
+- **Round 1 & Round 2 tuning**:
+  - Round 1: Re-tuned `Twin Loop` exit pullouts (`95` units below loop bottoms to eliminate loop re-capture) and broadened `Alpine Slalom` valley curvature; added clickable one-tap `Restart (R)` pill on dismount, single-row horizontally scrollable phone toolbar, Space-vs-button focus guard, and idle redraw gating when no boost lines exist.
+  - Round 2: *(pending full pass after all six games are built)*
+- **What a tester should look at**:
+  - Opening frame glides smoothly down **First Drop**; test switching to **Twin Loop** and **Alpine Slalom**, drawing live ramps ahead of the rider, erasing, undo/redo, Save/Load, and Share link `#sled=` round-trip.
+  - Phone pinch-to-zoom, single-row toolbar scroll, and one-tap dismount restart without page scroll.
