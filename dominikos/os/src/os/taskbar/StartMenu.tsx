@@ -37,6 +37,7 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation(); // Esc puts the menu away, not the window behind it
         if (gamesOpen) { setGamesOpen(false); return; }
         onClose();
       }
@@ -50,12 +51,13 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
     };
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', key);
-    ref.current?.querySelector('button')?.focus();
     return () => {
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('keydown', key);
     };
   }, [onClose, gamesOpen]);
+
+  useEffect(() => { ref.current?.querySelector('button')?.focus(); }, []);
 
   const launch = (id: string) => (e: React.MouseEvent<HTMLButtonElement>) => {
     useOSStore.getState().open(id, { trigger: e.currentTarget });
@@ -152,7 +154,12 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
                   aria-expanded={gamesOpen}
                   onClick={launch('games')}
                   onKeyDown={(e) => {
-                    if (e.key === 'ArrowRight') { setGamesOpen(true); e.preventDefault(); }
+                    if (e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      const row = e.currentTarget;
+                      setGamesOpen(true);
+                      requestAnimationFrame(() => row.parentElement?.querySelector<HTMLElement>('.start-menu__submenu button')?.focus());
+                    }
                     if (e.key === 'ArrowLeft') { setGamesOpen(false); e.preventDefault(); }
                   }}
                 >
@@ -161,7 +168,17 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
                   <span className="start-menu__caret" aria-hidden="true">▸</span>
                 </button>
                 {gamesOpen && gameApps.length > 0 && (
-                  <div className="start-menu__submenu" role="menu" aria-label="Games">
+                  <div
+                    className="start-menu__submenu"
+                    role="menu"
+                    aria-label="Games"
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowLeft') return;
+                      e.preventDefault();
+                      e.currentTarget.parentElement?.querySelector<HTMLElement>('.start-menu__item--sub')?.focus();
+                      setGamesOpen(false);
+                    }}
+                  >
                     {gameApps.map((g) => item(g.id))}
                   </div>
                 )}

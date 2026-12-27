@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useSystem } from '../context/SystemContext';
 import { isFreeFloat, prefersReducedMotion } from '../env';
+import { getNowPlaying } from '../nowPlaying';
 import { byId } from '../registry';
 import { useOSStore } from '../store/osStore';
 import { IdleClock, mayAutoStart, type Front } from './idle';
@@ -13,7 +14,7 @@ const Overlay = lazy(loadOverlay);
 const Balloon = lazy(() => loadOverlay().then((m) => ({ default: m.Balloon })));
 const DisplayProperties = lazy(() => import('./DisplayProperties'));
 
-const INPUT = ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'scroll'];
+const INPUT = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'scroll'];
 
 function front(reducedMotion: boolean): Front {
   const os = useOSStore.getState();
@@ -25,9 +26,9 @@ function front(reducedMotion: boolean): Front {
     finePointerDesktop: isFreeFloat(),
     reducedMotion: reducedMotion || prefersReducedMotion(),
     tabHidden: document.visibilityState !== 'visible',
-    dialogOpen: !!os.dialog || os.resourceAlert || useSaver.getState().open,
+    dialogOpen: !!os.dialog || os.resourceAlert || useSaver.getState().open || !!document.querySelector('.start-menu, .ctx-menu'),
     partFullscreen: !!full && full !== document.documentElement && !full.classList.contains('os-root'),
-    mediaPlaying: Array.from(document.querySelectorAll('video, audio'))
+    mediaPlaying: getNowPlaying().playing || Array.from(document.querySelectorAll('video, audio'))
       .some((m) => !(m as HTMLMediaElement).paused),
     frameFocused: document.activeElement?.tagName === 'IFRAME',
     writing: !!(document.activeElement as HTMLElement | null)?.closest('textarea, input:not([type="radio"], [type="checkbox"], [type="range"]), [contenteditable]')
@@ -51,9 +52,11 @@ export default function ScreensaverHost() {
     const clock = new IdleClock(Date.now());
     let loading = false;
     let gone = false;
+    let held = false; // a button is down: somebody is holding a window still
     const seen = (e: Event) => {
       if (e.type.startsWith('pointer')) {
-        const { clientX, clientY } = e as PointerEvent;
+        const { clientX, clientY, buttons } = e as PointerEvent;
+        held = buttons > 0;
         // some browsers report a move when only the page moved under a still pointer
         if (e.type === 'pointermove' && pointer.seen && clientX === pointer.x && clientY === pointer.y) return;
         pointer.x = clientX;
@@ -62,7 +65,10 @@ export default function ScreensaverHost() {
       }
       clock.reset(Date.now());
     };
-    const back = () => clock.reset(Date.now());
+    const back = () => {
+      held = false;
+      clock.reset(Date.now());
+    };
     const opts = { capture: true, passive: true } as const;
     for (const type of INPUT) window.addEventListener(type, seen, opts);
     document.addEventListener('visibilitychange', back);
@@ -71,7 +77,7 @@ export default function ScreensaverHost() {
     const ready = () => {
       const s = useSaver.getState();
       if (s.run) return false;
-      if (!mayAutoStart(front(reduced.current))) {
+      if (held || !mayAutoStart(front(reduced.current))) {
         clock.reset(Date.now()); // the wait starts over once the way is clear
         return false;
       }

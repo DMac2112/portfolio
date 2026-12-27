@@ -160,6 +160,7 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
         <input
           id={`addr-${windowId}`}
           type="text"
+          aria-label="Address"
           value={addr}
           spellCheck={false}
           autoComplete="off"

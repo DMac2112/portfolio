@@ -119,6 +119,13 @@ describe('commands', () => {
     expect(await text('tree /f')).toContain('readme.txt');
   });
 
+  it('knows no program or host by the names JavaScript carries around', async () => {
+    for (const name of ['constructor', '__proto__', 'tostring', 'valueof']) {
+      expect((await run(`ping ${name}`)).effects, name).toEqual([]);
+      expect((await run(`start ${name}`)).effects, name).toEqual([]);
+    }
+  });
+
   it('pings only this computer', async () => {
     expect((await run('ping localhost')).effects).toEqual([{ type: 'ping', host: 'localhost', ip: '127.0.0.1', count: 4 }]);
     expect((await run('ping -t 127.0.0.1')).effects[0]).toMatchObject({ count: Infinity });

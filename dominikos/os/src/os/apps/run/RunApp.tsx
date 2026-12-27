@@ -6,6 +6,7 @@ import { resolveApp } from '../cmd/launch';
 import './run.css';
 
 let lastTyped = '';
+window.addEventListener('dmos:logoff', () => { lastTyped = ''; });
 
 export default function RunApp({ close }: AppProps) {
   const [name, setName] = useState(lastTyped);

@@ -264,10 +264,17 @@ export default function TinBirdsApp({ windowId, focused }: AppProps) {
     };
     fit();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(fit);
+    let raf = 0;
+    const ro = new ResizeObserver(() => { // next frame: fitting changes what is being observed
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
     ro.observe(root);
     ro.observe(counter);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [draw, side]);
 
   useGameLoop((dt) => {

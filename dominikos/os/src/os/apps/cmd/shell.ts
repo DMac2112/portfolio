@@ -73,9 +73,9 @@ export function pingSummary(ip: string, sent: number): string[] {
   return ['', `Ping statistics for ${ip}:`, `    Packets: Sent = ${sent}, Received = ${sent}, Lost = 0 (0% loss)`];
 }
 
-const PING_HOSTS: Record<string, string> = {
-  localhost: '127.0.0.1', '127.0.0.1': '127.0.0.1', '::1': '::1', dominikos: '127.0.0.1',
-};
+const PING_HOSTS = new Map([
+  ['localhost', '127.0.0.1'], ['127.0.0.1', '127.0.0.1'], ['::1', '::1'], ['dominikos', '127.0.0.1'],
+]);
 
 const split = (args: string): string[] => args.match(/"[^"]*"|\S+/g)?.map((t) => t.replace(/^"(.*)"$/, '$1')) ?? [];
 
@@ -222,7 +222,7 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
       const times = args.findIndex((a) => /^[-/]n$/i.test(a));
       const asked = times < 0 ? 4 : Math.min(100, Math.max(1, Number(args[times + 1]) || 4));
       if (!host) return done('Usage: ping localhost');
-      const ip = PING_HOSTS[host];
+      const ip = PING_HOSTS.get(host);
       if (!ip) return done(`Ping request could not find host ${host}.`, 'This computer has no line out. Try: ping localhost');
       const forever = args.some((a) => /^[-/]t$/i.test(a));
       say('', `Pinging ${host} [${ip}] with 32 bytes of data:`);

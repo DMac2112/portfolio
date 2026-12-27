@@ -57,7 +57,7 @@ export const componentById: Record<string, LazyApp> = {
 
 export const AppRegistry: Record<string, AppManifest> = Object.values(files).reduce<
   Record<string, AppManifest>
->((acc, m) => ((acc[m.id] = m), acc), {});
+>((acc, m) => ((acc[m.id] = m), acc), Object.create(null)); // no inherited names: ?open=constructor is not a program
 
 export const byId = (id: string): AppManifest | undefined => AppRegistry[id];
 export const byCategory = (c: AppManifest['category']): AppManifest[] =>

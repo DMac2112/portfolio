@@ -15,8 +15,9 @@ import './cmd.css';
 
 const KEEP_LINES = 500;
 
-// survives closing the window, the way you would expect the up arrow to
+// survives closing the window, the way you would expect the up arrow to, but not logging off
 let past: string[] = [];
+window.addEventListener('dmos:logoff', () => { past = []; });
 
 async function readFile(url: string): Promise<string> {
   const r = await fetch(url);
@@ -71,7 +72,10 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
     print(...pingSummary(j.ip, j.sent), ...(interrupted ? ['Control-C', '^C'] : ['']));
   }, [print]);
 
-  useEffect(() => () => { if (job.current) window.clearTimeout(job.current.timer); }, []);
+  useEffect(() => () => {
+    queue.current = [];
+    if (job.current) window.clearTimeout(job.current.timer);
+  }, []);
 
   const startPing = (ip: string, count: number) => {
     setPinging(true);
@@ -89,7 +93,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
     const os = useOSStore.getState();
     switch (effect.type) {
       case 'clear': setLines([]); break;
-      case 'exit': close(); break;
+      case 'exit': queue.current = []; close(); break; // whatever was pasted after it stays unread
       case 'open': os.open(effect.appId, { trigger: field.current ?? undefined }); break;
       case 'kill': os.close(effect.windowId); requestAnimationFrame(focusField); break;
       case 'hang': useFreeze.getState().hang(windowId); break;
@@ -116,6 +120,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
       processes: processList(useOSStore.getState().windows),
       read: readFile,
     });
+    if (!box.current) return; // closed while the file was on its way
     cwdRef.current = res.cwd;
     setCwd(res.cwd);
     if (res.out.length) print(...res.out);
@@ -146,11 +151,12 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
   const complete = (back: boolean) => {
     let t = tab.current;
     if (!t || t.shown !== value) t = { list: completions(value, root, cwd), at: back ? 0 : -1, shown: value };
-    if (!t.list.length) return;
+    if (!t.list.length) return false;
     t.at = (t.at + (back ? -1 : 1) + t.list.length) % t.list.length;
     t.shown = t.list[t.at];
     tab.current = t;
     put(t.shown);
+    return true;
   };
 
   const step = (dir: -1 | 1) => {
@@ -213,12 +219,13 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
       e.preventDefault();
       put(past[past.length - 1] ?? '');
     } else if (e.key === 'Tab' && value) {
-      e.preventDefault();
-      complete(e.shiftKey);
+      // nothing to complete: Tab stays, as at any prompt, and Shift+Tab is the way out
+      if (complete(e.shiftKey) || !e.shiftKey) e.preventDefault();
     }
   };
 
   const onPaste = (text: string) => {
+    if (job.current) return;
     const el = field.current;
     const from = el?.selectionStart ?? value.length;
     const to = el?.selectionEnd ?? from;
@@ -301,6 +308,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
+            readOnly={pinging}
             onChange={(e) => {
               if (raining) setRaining(false);
               setValue(e.target.value);

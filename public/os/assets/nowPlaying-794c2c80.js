@@ -1,1 +1,0 @@
-import{r as o}from"./vendor-1cf99640.js";let t={playing:!1,title:"",appId:"ampdeck"};const r=new Set;function p(e){const n={...t,...e};if(!(n.playing===t.playing&&n.title===t.title&&n.appId===t.appId)){t=n;for(const i of r)i()}}function a(){return t}function s(e){return r.add(e),()=>{r.delete(e)}}function u(){return o.useSyncExternalStore(s,a,a)}export{p as s,u};

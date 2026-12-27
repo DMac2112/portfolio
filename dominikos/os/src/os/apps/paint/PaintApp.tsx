@@ -127,8 +127,10 @@ export default function PaintApp({ focused, windowId }: AppProps) {
   useLayoutEffect(() => {
     const art = artRef.current!, prev = previewRef.current!;
     const area = canvasAreaRef.current!;
-    const w = area.clientWidth ? Math.max(120, Math.min(DEFAULT_W, area.clientWidth - 16 - 6)) : DEFAULT_W;
-    const h = area.clientHeight ? Math.max(120, Math.min(DEFAULT_H, area.clientHeight - 16 - 6)) : DEFAULT_H;
+    // on a phone the sheet fills the screen; in a window it starts at a size worth enlarging
+    const whole = area.closest('.mwin') !== null;
+    const w = area.clientWidth ? Math.max(120, Math.min(whole ? 1200 : DEFAULT_W, area.clientWidth - 16 - 6)) : DEFAULT_W;
+    const h = area.clientHeight ? Math.max(120, Math.min(whole ? 1200 : DEFAULT_H, area.clientHeight - 16 - 6)) : DEFAULT_H;
     art.width = w; art.height = h; prev.width = w; prev.height = h;
     const a = art.getContext('2d')!, p = prev.getContext('2d')!;
     a.imageSmoothingEnabled = false; p.imageSmoothingEnabled = false;

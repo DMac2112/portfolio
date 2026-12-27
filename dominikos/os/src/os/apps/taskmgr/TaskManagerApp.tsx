@@ -142,7 +142,7 @@ export default function TaskManagerApp({ windowId, focused }: AppProps) {
     else if (e.key === 'ArrowUp') next = Math.max(0, at - 1);
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = rows.length - 1;
-    else if (e.key === 'Delete') endTask();
+    else if (e.key === 'Delete') { if (!e.repeat) endTask(); } // one press, one program
     else if (e.key === 'Enter' && selected) switchTo(selected.id);
     else return;
     e.preventDefault();

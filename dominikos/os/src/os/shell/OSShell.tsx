@@ -85,6 +85,7 @@ function Shell({ entry, bootApp }: SessionInput) {
   };
   const logOff = () => {
     useOSStore.getState().closeAll();
+    window.dispatchEvent(new Event('dmos:logoff')); // what was typed goes with the visitor
     send({ type: 'LOGOFF' });
   };
 

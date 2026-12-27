@@ -390,41 +390,45 @@ export default function MinesApp({ windowId, focused }: AppProps) {
           onKeyDown={onBoardKey}
           style={{ gridTemplateColumns: `repeat(${s.w}, ${tile}px)`, gridAutoRows: `${tile}px`, fontSize: Math.round(tile * 0.72) }}
         >
-          {s.cells.map((cell, i) => {
-            const r = Math.floor(i / s.w), c = i % s.w;
-            const open = cell.state === 'revealed';
-            const misflag = over && cell.state === 'flagged' && !cell.mine;
-            const cls = ['mines__cell'];
-            if (open) cls.push('is-open');
-            if (i === s.boom) cls.push('is-boom');
-            if (i === cursor) cls.push('is-cursor');
-            let content: JSX.Element | string = '';
-            if (cell.state === 'flagged') content = misflag ? <span className="mines__misflag"><MineIco /></span> : <FlagIco />;
-            else if (cell.state === 'question') content = '?';
-            else if (open && cell.mine) content = <MineIco />;
-            else if (open && cell.adj > 0) content = <Num n={cell.adj} />;
-            return (
-              <button
-                key={i}
-                id={`mines-c-${i}`}
-                type="button"
-                role="gridcell"
-                aria-label={cellLabel(i)}
-                tabIndex={-1}
-                className={cls.join(' ')}
-                onClick={() => onCellClick(r, c, i)}
-                onContextMenu={(e) => onCellContextMenu(e, r, c, i)}
-                onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); setCursor(i); if (game.current!.cells[i].state === 'revealed') doReveal(r, c); } }}
-                onPointerDown={(e) => onCellPointerDown(e, r, c, i)}
-                onPointerMove={onCellPointerMove}
-                onPointerUp={endPress}
-                onPointerCancel={endPress}
-                onPointerLeave={endPress}
-              >
-                {content}
-              </button>
-            );
-          })}
+          {Array.from({ length: s.h }, (_, r) => (
+            <div key={r} role="row" style={{ display: 'contents' }}>
+              {s.cells.slice(r * s.w, (r + 1) * s.w).map((cell, c) => {
+                const i = r * s.w + c;
+                const open = cell.state === 'revealed';
+                const misflag = over && cell.state === 'flagged' && !cell.mine;
+                const cls = ['mines__cell'];
+                if (open) cls.push('is-open');
+                if (i === s.boom) cls.push('is-boom');
+                if (i === cursor) cls.push('is-cursor');
+                let content: JSX.Element | string = '';
+                if (cell.state === 'flagged') content = misflag ? <span className="mines__misflag"><MineIco /></span> : <FlagIco />;
+                else if (cell.state === 'question') content = '?';
+                else if (open && cell.mine) content = <MineIco />;
+                else if (open && cell.adj > 0) content = <Num n={cell.adj} />;
+                return (
+                  <button
+                    key={i}
+                    id={`mines-c-${i}`}
+                    type="button"
+                    role="gridcell"
+                    aria-label={cellLabel(i)}
+                    tabIndex={-1}
+                    className={cls.join(' ')}
+                    onClick={() => onCellClick(r, c, i)}
+                    onContextMenu={(e) => onCellContextMenu(e, r, c, i)}
+                    onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); setCursor(i); if (game.current!.cells[i].state === 'revealed') doReveal(r, c); } }}
+                    onPointerDown={(e) => onCellPointerDown(e, r, c, i)}
+                    onPointerMove={onCellPointerMove}
+                    onPointerUp={endPress}
+                    onPointerCancel={endPress}
+                    onPointerLeave={endPress}
+                  >
+                    {content}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 

@@ -128,6 +128,9 @@ export default function FreezeOverlay({ instanceId }: { instanceId: string }) {
     const end = window.setTimeout(recover, FREEZE_MS);
     const offer = window.setTimeout(() => setAsk(true), 4000);
     const onKey = (e: KeyboardEvent) => {
+      // a window opened during the freeze keeps its own keys
+      const other = e.target instanceof Element ? e.target.closest('.win') : null;
+      if (other && other.getAttribute('aria-labelledby') !== `win-${instanceId}-title`) return;
       if (e.key === 'Escape') recover();
       else if (e.altKey && e.key === 'F4') setAsk(true);
       else return;
@@ -145,9 +148,9 @@ export default function FreezeOverlay({ instanceId }: { instanceId: string }) {
     };
   }, [recover]);
 
-  // the program was closed under us (log off, shut down, taskbar): nothing left to hang
+  // the program was closed or put away under us (log off, shut down, taskbar): nothing left to hang
   useEffect(() => {
-    if (!win) useFreeze.getState().recover();
+    if (!win || win.state === 'minimized') useFreeze.getState().recover();
   }, [win]);
 
   const startCascade = (vx: number) => {

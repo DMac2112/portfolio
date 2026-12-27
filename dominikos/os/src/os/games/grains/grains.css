@@ -100,7 +100,7 @@
   padding: 0;
 }
 
-.grains__btn--size {
+.grains .grains__btn--size {
   min-width: 24px;
   padding: 0 5px;
   font-variant-numeric: tabular-nums;

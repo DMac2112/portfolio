@@ -179,5 +179,6 @@ export default function DocWindow({ manifest }: AppProps) {
         <p>The document could not be opened ({manifest.content}).</p>
       </div>
     );
-  return <div className="doc">{body}</div>;
+  // a page without a single link still has to scroll from the keyboard
+  return <div className="doc" tabIndex={layout === 'testimonials' ? 0 : undefined}>{body}</div>;
 }
