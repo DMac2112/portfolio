@@ -26,6 +26,7 @@ const STORAGE_KEY = 'dmos.v1.longshot';
 const AGAIN_DELAY_MS = 650;
 /** Full power takes a drag of this share of the shorter side of the stage. */
 const FULL_DRAG_SHARE = 0.45;
+const MISS_MS = 2000;
 const MIN_CANCEL_PX = 22;
 /** On a narrow screen the outer edges of the valley are left out so the field can be bigger. */
 const NARROW_WORLD_W = 840;
@@ -175,6 +176,13 @@ export function dragToShot(c: CannonState, dx: number, dy: number, v: View) {
   return aimVectorToShot(c, c.x + dx, c.y - 11 + dy, reach.max, reach.cancel);
 }
 
+/** The word for a shot that did no harm; dir is +1 when the enemy is to the right. */
+export function missWord(landX: number, enemyX: number, dir: 1 | -1): string {
+  const past = dir * (landX - enemyX);
+  if (Math.abs(past) <= 70) return 'Close!';
+  return past > 0 ? 'Too far' : 'Too short';
+}
+
 function isHumanAim(s: LongShotState): boolean {
   return s.phase === 'aim' && (s.mode === 'pvp' || s.turn === 0);
 }
@@ -283,6 +291,14 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   hintRef.current = !hintDismissed;
   const [live, setLive] = useState<{ text: string; seq: number }>({ text: '', seq: 0 });
 
+  const shotRef = useRef<{ owner: 0 | 1; hit: boolean; lands: number[][] } | null>(null);
+  const [miss, setMiss] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!miss) return;
+    const t = window.setTimeout(() => setMiss(null), MISS_MS);
+    return () => window.clearTimeout(t);
+  }, [miss]);
+
   const announce = useCallback((text: string) => {
     setLive((prev) => ({ text, seq: prev.seq + 1 }));
   }, []);
@@ -346,6 +362,34 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       if (!prefs.muted) playSound(ev, hasMatchOver, soundCancelsRef.current);
+
+      const shot = shotRef.current;
+      if (ev.type === 'fire') {
+        setMiss(null);
+        shotRef.current = s.mode === 'pvp' || ev.owner === 0 ? { owner: ev.owner, hit: false, lands: [] } : null;
+      } else if (shot && ev.type === 'impact') {
+        shot.lands.push([ev.x, ev.y]);
+      } else if (shot && (ev.type === 'damage' || ev.type === 'cannon_slide') && ev.target !== shot.owner) {
+        shot.hit ||= ev.type === 'damage' || ev.fallDamage > 0;
+      } else if (shot && ev.type === 'earth_build') {
+        shot.hit = true; // a wall is not a miss
+      } else if (shot && (ev.type === 'turn_start' || ev.type === 'round_over' || ev.type === 'match_over')) {
+        shotRef.current = null;
+        const own = s.cannons[shot.owner];
+        const enemy = s.cannons[shot.owner === 0 ? 1 : 0];
+        const end = own.lastTrail[own.lastTrailLen - 1];
+        const lands = shot.lands.length || !end ? shot.lands : [[end.x, end.y]];
+        if (!shot.hit && ev.type === 'turn_start' && lands.length) {
+          const near = (p: number[]) => Math.abs(p[0] - enemy.x);
+          const [x, y] = lands.reduce((a, b) => (near(b) < near(a) ? b : a));
+          const text = missWord(x, enemy.x, shot.owner === 0 ? 1 : -1);
+          const v = viewRef.current;
+          const pct = (value: number, lo: number, hi: number, edge: number) =>
+            Math.max(edge, Math.min(100 - edge, ((value - lo) / (hi - lo)) * 100));
+          setMiss({ text, x: pct(x, v.left, v.right, 12), y: pct(y - 46, v.top, v.bottom, 8) });
+          announce(text);
+        }
+      }
 
       if (ev.type === 'fire') {
         addPuff(fx, ev.x, ev.y, 1.0);
@@ -420,6 +464,8 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
   const resetInput = useCallback(() => {
     dragRef.current = null;
+    shotRef.current = null;
+    setMiss(null);
     keysRef.current.left = false;
     keysRef.current.right = false;
     keysRef.current.up = false;
@@ -865,6 +911,12 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
               onPointerCancel={dropDrag}
               onLostPointerCapture={dropDrag}
             />
+
+            {miss && (
+              <div className="longshot__miss" aria-hidden="true" style={{ left: `${miss.x}%`, top: `${miss.y}%` }}>
+                {miss.text}
+              </div>
+            )}
 
             {!hintDismissed && hud.phase === 'aim' && hud.turn === 0 && (
               <div className="longshot__hint" aria-hidden="true">

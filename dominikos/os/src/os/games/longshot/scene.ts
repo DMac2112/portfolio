@@ -1042,9 +1042,22 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
   drawCannonBody(c, s, cn, activeTurn, still);
   c.restore();
 
+  // Health bar: 8 screen pixels plus a dark edge on every screen size
+  const barW = Math.max(40 * v.boost, 52 / v.k);
+  const barH = 8 / v.k;
+  const barY = cn.y + 8 * v.boost;
+  if (cn.hp > 0) {
+    const bx = Math.max(v.left + 2 / v.k, Math.min(v.right - barW - 2 / v.k, cn.x - barW / 2));
+    c.beginPath();
+    c.rect(bx - 1 / v.k, barY - 1 / v.k, barW + 2 / v.k, barH + 2 / v.k);
+    paint(c, CREAM, 2 / v.k);
+    c.fillStyle = cn.id === 0 ? RED_COAT : BLUE_COAT;
+    c.fillRect(bx, barY, barW * Math.max(0.04, Math.min(1, cn.hp / MAX_HP)), barH);
+  }
+
   // Who is who, in text that stays readable on any screen
   const px = Math.max(14, 12.5 / v.k);
-  const y = Math.min(v.bottom - px, cn.y + 13 * v.boost + px * 0.75);
+  const y = Math.min(v.bottom - px / 2, barY + barH + px * 0.75);
   c.font = `700 ${px}px ${PAINT_FONT}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -1216,23 +1229,6 @@ function drawCannonBody(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: b
   disc(c, wx, wy, 3.2, BRASS, 1.4);
 
   c.restore();
-
-  // Compact HP bar tucked beneath wheel base (40 x 5 px paper slip)
-  if (!defeated) {
-    const bw = 40;
-    const bh = 5;
-    const bx = cn.x - bw * 0.5;
-    const by = cn.y + 7;
-    const ratio = Math.max(0, Math.min(1, cn.hp / MAX_HP));
-
-    c.beginPath();
-    c.rect(bx, by, bw, bh);
-    paint(c, CREAM, 1.5);
-    if (ratio > 0) {
-      c.fillStyle = coat;
-      c.fillRect(bx + 1, by + 1, Math.max(2, (bw - 2) * ratio), bh - 2);
-    }
-  }
 }
 
 // --------------------------- trails & drag guide ---------------------------

@@ -205,6 +205,20 @@
   box-shadow: none;
 }
 
+.longshot__miss {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 3px 10px;
+  background: var(--ls-cream);
+  color: var(--ls-ink);
+  border: 2px solid var(--ls-ink);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
 .longshot__hint {
   position: absolute;
   top: 10px;

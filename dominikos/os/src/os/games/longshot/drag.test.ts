@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from './engine';
-import { dragToShot } from './LongShotApp';
+import { dragToShot, missWord } from './LongShotApp';
 import type { View } from './scene';
 
 const view: View = { k: 1, left: 0, right: 960, top: 0, bottom: 600, boost: 1, names: ['You', 'Computer'], showArrow: false };
@@ -26,5 +26,12 @@ describe('Long Shot drag aiming', () => {
   it('needs 45 % of the shorter side for full power', () => {
     expect(dragToShot(red, 270, 0, view).power).toBe(100);
     expect(dragToShot(red, 135, 0, view).power).toBeLessThan(60);
+  });
+
+  it('names a miss from the side of the shooter', () => {
+    expect(missWord(900, 700, 1)).toBe('Too far');
+    expect(missWord(400, 700, 1)).toBe('Too short');
+    expect(missWord(40, 250, -1)).toBe('Too far');
+    expect(missWord(730, 700, 1)).toBe('Close!');
   });
 });
