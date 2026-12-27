@@ -1222,9 +1222,9 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
               value={modeValue}
               onChange={(e) => handleModeChange(e.target.value)}
             >
-              <option value="cpu:learns">Easy</option>
-              <option value="cpu:good">Good</option>
-              <option value="cpu:verygood">Very good</option>
+              <option value="cpu:learns">Computer: easy</option>
+              <option value="cpu:good">Computer: good</option>
+              <option value="cpu:verygood">Computer: very good</option>
               <option value="two">2 players</option>
             </select>
             <button type="button" className="cp__btn" onClick={startNewRack}>
