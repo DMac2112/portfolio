@@ -369,6 +369,12 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
   }, [nudgeOwed, active, rattle, note]);
 
   useEffect(() => setNudgeNote(''), [view]);
+  // the "try again" line goes once it is no longer true
+  useEffect(() => {
+    if (!nudgeNote) return;
+    const t = window.setTimeout(() => setNudgeNote(''), nudgeWait(lastNudge.current, performance.now()));
+    return () => window.clearTimeout(t);
+  }, [nudgeNote]);
 
   useEffect(() => {
     if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight;

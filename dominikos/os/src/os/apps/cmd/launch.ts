@@ -18,7 +18,7 @@ const NAMES: Record<string, string[]> = {
   run: ['run'],
   games: ['games'],
   'my-projects': ['projects', 'my-projects'],
-  'my-computer': ['computer', 'mycomputer'],
+  'my-computer': ['computer', 'mycomputer', 'c:', 'c:\\'],
   'recycle-bin': ['recyclebin', 'bin'],
   pinball: ['pinball'],
   mines: ['mines', 'minesweeper', 'winmine'],

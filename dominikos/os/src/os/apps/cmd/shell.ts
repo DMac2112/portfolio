@@ -273,6 +273,13 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
     case 'net':
       return done('No messages can be sent from here. The messenger on this computer is Skajp: start skajp');
 
+    case 'winver':
+      return done('', 'DominikOS [Version 0.1]');
+    case 'regedit':
+      return done('The registry is closed for stocktaking. Nothing in there needs changing.');
+    case 'calc':
+      return done('There is no calculator on this computer. Fingers still work.');
+
     case 'c:':
       return result;
     case 'd:':
@@ -286,7 +293,8 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
       ? act({ type: 'open', appId: found.node.appId })
       : done(...(await contents(found.node, env.read)));
   }
-  const appId = resolveApp(text.trim());
+  // `notepad readme.txt`: the program opens even though it takes no file
+  const appId = resolveApp(text.trim()) ?? resolveApp(word);
   if (appId) return act({ type: 'open', appId });
   return done(`'${word}' is not recognized as a command or a program.`, 'Type help for the list.');
 }

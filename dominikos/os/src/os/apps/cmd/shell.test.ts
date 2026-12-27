@@ -95,6 +95,8 @@ describe('commands', () => {
     expect(await opened('start cv')).toEqual({ type: 'open', appId: 'resume' });
     expect(await opened('START "" cv.pdf')).toEqual({ type: 'open', appId: 'resume' });
     expect(await opened('notepad')).toEqual({ type: 'open', appId: 'notepad' });
+    expect(await opened('start c:\\')).toEqual({ type: 'open', appId: 'my-computer' });
+    expect(await opened('notepad readme.txt')).toEqual({ type: 'open', appId: 'notepad' });
     expect(await opened('taskmgr.exe')).toEqual({ type: 'open', appId: 'taskmgr' });
     expect(await opened('cv.pdf')).toEqual({ type: 'open', appId: 'resume' });
     expect(await text('start nothing')).toContain('cannot find');

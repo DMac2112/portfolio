@@ -179,6 +179,12 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
       setRaining(false);
       return;
     }
+    if (e.altKey && e.key === 'Enter') { // the old way to fill the screen
+      e.preventDefault();
+      const os = useOSStore.getState();
+      os.setState(windowId, os.windows[windowId]?.state === 'maximized' ? 'normal' : 'maximized');
+      return;
+    }
     const selection = !window.getSelection()?.isCollapsed;
     if (e.ctrlKey && e.key.toLowerCase() === 'c') {
       if (selection) return;
