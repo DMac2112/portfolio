@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Sled Lines drafting-paper icon authored for DominikOS. -->
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="#f7f4ec" stroke="#8c96a4" stroke-width="1.5"/>
+  <!-- subtle drafting grid -->
+  <path d="M14 4 V44 M25 4 V44 M36 4 V44 M4 14 H44 M4 25 H44 M4 36 H44" stroke="#dde4ed" stroke-width="0.9"/>
+  <!-- sweeping ink track & vermilion boost segment -->
+  <path d="M6 17 Q17 28 28 31" fill="none" stroke="#1b2430" stroke-width="3" stroke-linecap="round"/>
+  <path d="M28 31 Q36 33 43 26" fill="none" stroke="#d9402a" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- start flag -->
+  <line x1="9" y1="18" x2="9" y2="9" stroke="#1b2430" stroke-width="1.5" stroke-linecap="round"/>
+  <polygon points="9,9 16,11.5 9,14" fill="#d9402a"/>
+  <!-- tiny wooden sled + scarfed rider -->
+  <g transform="translate(23 24) rotate(20)">
+    <path d="M-7 4 L6 4 Q9 4 9 1" fill="none" stroke="#8a4f24" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="1" cy="-4.5" r="2.6" fill="#1b2430"/>
+    <line x1="-1" y1="-2" x2="-1" y2="3" stroke="#1b2430" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M-2 -2 Q-8 -4 -12 -1" fill="none" stroke="#d9402a" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

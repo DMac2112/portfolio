@@ -4,7 +4,7 @@
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 
-function ac(): AudioContext | null {
+export function ac(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;

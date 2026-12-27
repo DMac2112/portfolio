@@ -1,18 +1,11 @@
 import gsap from 'gsap';
 
-export function createTrailer(root: HTMLElement): { play(): void; pause(): void } {
-  const q = (selector: string) => root.querySelectorAll<HTMLElement>(selector);
-  const toggle = root.querySelector<HTMLButtonElement>('.tr-toggle')!;
-  if (!CSS.supports('width', '1cqw')) return { play() {}, pause() {} };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.set(q('.tr-scene'), { opacity: 0 });
-    gsap.set(q('.tr-desktop'), { opacity: 1 });
-    gsap.set(q('.tr-desktop-cursor'), { display: 'none' });
-    return { play() {}, pause() {} };
-  }
-  // Hidden until there is a film to pause.
-  toggle.hidden = false;
+export interface Trailer { play(): void; pause(): void; restart(): void }
 
+/** `still` is where the film waits for people who asked for less motion: at the desktop, until they press Play. */
+export function createTrailer(root: HTMLElement, still: boolean): Trailer | undefined {
+  const q = (selector: string) => root.querySelectorAll<HTMLElement>(selector);
+  if (!CSS.supports('width', '1cqw')) return undefined;
   const boot = q('.tr-boot');
   const welcome = q('.tr-welcome');
   const desktop = q('.tr-desktop');
@@ -70,8 +63,10 @@ export function createTrailer(root: HTMLElement): { play(): void; pause(): void 
     .to(outro, { opacity: 0, duration: .2 }, 10.55)
     .set(boot, { opacity: 1 }, 10.75);
 
+  if (still) timeline.time(4.3);
   return {
     play() { timeline.play(); },
-    pause() { timeline.pause(); }
+    pause() { timeline.pause(); },
+    restart() { timeline.time(0); }
   };
 }

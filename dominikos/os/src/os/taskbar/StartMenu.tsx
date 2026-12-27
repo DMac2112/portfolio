@@ -9,6 +9,7 @@ import { storage } from '../storage';
 import { useTrash } from '../desktop/trashStore';
 import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { isPinned, pin, unpin } from './quickLaunchStore';
+import { useSaver } from '../screensaver/store';
 
 const RIGHT_DOC_IDS = ['resume', 'skills', 'testimonials'];
 const RIGHT_PLACE_IDS = ['my-projects', 'games', 'experience', 'my-computer'];
@@ -92,8 +93,11 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       <div className="start-menu__cols">
         <div className="start-menu__left">
           {item('explorer', 'Browse the classic site')}
+          {item('ampdeck', 'Music player & visualiser')}
+          {item('disktidy', 'Tidy drive C:')}
           {item('notepad', 'readme.txt')}
           {item('contact', 'Say hello')}
+          {item('cmd', 'Type a command')}
           <div className="start-menu__spacer" />
           <div className="start-menu__sep" />
           <button
@@ -164,6 +168,16 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
               </div>
             );
           })}
+          <div className="start-menu__sep" />
+          <button type="button" className="start-menu__item" role="menuitem"
+            onClick={() => {
+              useSaver.getState().openDialog(document.querySelector<HTMLElement>('.start-btn'));
+              onClose();
+            }}>
+            <img src="/os/icons/display.svg" alt="" draggable={false} />
+            <span>Display Properties</span>
+          </button>
+          {item('run')}
         </div>
       </div>
       <ContextMenu menu={menu} onClose={() => setMenu(null)} />

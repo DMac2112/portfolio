@@ -510,10 +510,17 @@
 
 @media (max-width: 600px) {
   .curves__bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    touch-action: pan-x;
     padding: 5px 6px;
+  }
+
+  /* The title bar of a phone window has this button already. */
+  .mwin .curves__btn--icon {
+    display: none;
+  }
+
+  /* No keys on a phone, and the skill of the bots stands in the bar above. */
+  .curves__kbadge {
+    display: none;
   }
 
   .curves__body {

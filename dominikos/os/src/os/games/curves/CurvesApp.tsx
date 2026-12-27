@@ -1561,7 +1561,7 @@ export default function CurvesApp({ windowId, focused }: AppProps) {
           onClick={restartNow}
           title="Start a new match (R)"
         >
-          New Match (R)
+          {touchMode ? 'New Match' : 'New Match (R)'}
         </button>
 
         <button

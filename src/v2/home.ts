@@ -1,4 +1,5 @@
 import './shell';
+import type { Trailer } from './trailer';
 
 // The page scrolls by itself, no library in between: it moves exactly as far as the fingers do.
 // This file only docks the big name into the menu, runs the links that jump, and keeps the reader's place.
@@ -60,6 +61,7 @@ function tie() {
 }
 
 function measure() {
+  measureSheets();
   for (const animation of tied) animation.cancel();
   tied = [];
   name.style.transform = 'none';
@@ -128,7 +130,26 @@ function place(target: HTMLElement): number {
   return Math.max(0, target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0));
 }
 
-const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-site, .wk-ma, #experience, #about, #dominikos')];
+const sheets = [...document.querySelectorAll<HTMLElement>('.wk-sheet')];
+const list = document.querySelector<HTMLElement>('.wk-list')!;
+/** Only where the old words can also fade away under the fingers. Everywhere else the projects follow each other like any page. */
+const rolls = CSS.supports('animation-timeline', 'view()') && CSS.supports('timeline-scope', '--a');
+/** Switches the roll on. A sheet taller than the screen is read to its end before the next one covers it, so the styles
+ *  need to know how tall each is, and how far the client's page can move in its frame. */
+function measureSheets() {
+  const picture = matchMedia('(max-width: 599px)').matches ? 1300 / 780 : 1900 / 1280;
+  const sizes = sheets.map((sheet) => {
+    const page = sheet.querySelector<HTMLElement>('.wk-page');
+    return [sheet.offsetHeight, page ? Math.max(0, Math.floor(page.offsetWidth * picture - page.offsetHeight)) : 0];
+  });
+  sizes.forEach(([height, travel], i) => {
+    list.style.setProperty(`--h${i}`, `${height}px`);
+    list.style.setProperty(`--r${i}`, `min(var(--rest-max), ${travel}px)`);
+  });
+  root.classList.toggle('v2-roll', rolls);
+}
+
+const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-at, #experience, #about, #dominikos')];
 let starts: number[] = [];
 const measureStops = () => {
   starts = [...stops.map(place), Math.max(1, root.scrollHeight)];
@@ -191,7 +212,17 @@ function refresh() {
 
 addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', onShape);
-reduced.addEventListener('change', refresh);
+// Without the roll the page is shorter: the reader stays in the same section. Chrome shortens it in two steps.
+reduced.addEventListener('change', () => {
+  const there = spot;
+  const settle = () => {
+    refresh();
+    spot = there;
+    jumpTo(spotNow());
+  };
+  settle();
+  setTimeout(settle, 120);
+});
 // Text that wraps differently, or the strip beside a phone's camera, moves what is below without any resize event.
 let seen = false;
 new ResizeObserver(() => {
@@ -239,15 +270,26 @@ addEventListener('hashchange', () => {
   } else if (y !== undefined && Math.abs(scrollY - place(target)) < 2) jumpTo(y);
 });
 
-// With the Tab key: nothing stays hidden behind the menu.
-document.addEventListener('keyup', (event) => {
-  if (event.key !== 'Tab') return;
+// With the Tab key: a sheet that another one covers comes to the front, and nothing stays hidden behind the menu.
+document.addEventListener('focusin', () => requestAnimationFrame(() => {
   const control = document.activeElement?.closest<HTMLElement>('main :is(a, button, input, textarea, summary)');
-  if (!control) return;
-  const { top, height: h } = control.getBoundingClientRect();
+  if (!control?.matches(':focus-visible')) return;
   const clear = nav.offsetHeight + 12;
+  const sheet = control.closest<HTMLElement>('.wk-sheet');
+  if (sheet && getComputedStyle(sheet).position === 'sticky') {
+    // Where the page has to be for this control to lie open: its own sheet in place, scrolled down as far as the control needs.
+    const start = place(document.getElementById(sheet.dataset.at!)!);
+    const inside = control.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+    const reach = start + Math.max(0, inside + clear - innerHeight);
+    const last = start + Math.max(0, sheet.offsetHeight - (innerHeight - nav.offsetHeight));
+    const next = sheets[sheets.indexOf(sheet) + 1];
+    const covered = next && next.getBoundingClientRect().top < innerHeight - 1;
+    if (covered || scrollY < reach - 1 || control.getBoundingClientRect().top < clear - 13) jumpTo(Math.min(reach, last));
+    return;
+  }
+  const { top, height: h } = control.getBoundingClientRect();
   if (top < clear - 1 && h < innerHeight - clear) scrollBy({ top: top - clear, behavior: 'instant' });
-});
+}));
 
 // ---------------------------------------------------------------- printing
 
@@ -270,48 +312,155 @@ addEventListener('afterprint', () => requestAnimationFrame(() => requestAnimatio
 // In case a browser never sends afterprint: the page can only be touched again once printing is over.
 for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) addEventListener(type, endPrinting, { capture: true, passive: true });
 
-// ---------------------------------------------------------------- the desktop's little film
+// ---------------------------------------------------------------- the desktop, its window and its film
 
-const film = document.querySelector<HTMLElement>('#dominikos .tr');
-if (film) {
-  let trailer: { play(): void; pause(): void } | undefined;
-  let wanted = false;
-  let paused = false;
-  let near = false;
-  const toggle = film.querySelector<HTMLButtonElement>('.tr-toggle')!;
+const tour = document.querySelector<HTMLElement>('.fin-win');
+if (tour) {
+  const desktop = tour.closest<HTMLElement>('.fin-desktop')!;
+  const icon = desktop.querySelector<HTMLElement>('.fin-tour')!;
+  const tip = desktop.querySelector<HTMLElement>('.fin-tip')!;
+  const bar = tour.querySelector<HTMLElement>('.fin-titlebar')!;
+  const large = tour.querySelector<HTMLButtonElement>('.fin-max')!;
+  const task = document.querySelector<HTMLButtonElement>('.fin-task')!;
+  const icons = desktop.querySelector<HTMLElement>('.fin-icons')!;
+  const film = tour.querySelector<HTMLElement>('.tr')!;
+  const toggle = tour.querySelector<HTMLButtonElement>('.fin-pause')!;
+  let trailer: Trailer | undefined;
+  let loading: Promise<void> | undefined;
+  let paused = reduced.matches;
+  let inView = false;
+  let greeting = 0;
+
   const sync = () => {
-    if (wanted && !paused && !document.hidden && !reduced.matches) trailer?.play();
+    if (!tour.hidden && inView && !paused && !document.hidden) trailer?.play();
     else trailer?.pause();
     toggle.textContent = paused ? 'Play preview' : 'Pause preview';
+    task.setAttribute('aria-pressed', String(!tour.hidden));
+    // The Tab key does not go where the window hides everything.
+    icons.inert = !tour.hidden && tour.classList.contains('is-max');
   };
+  // Its animation code is the heaviest part of the page, so it only comes when somebody reaches for it. Without a connection
+  // the film keeps its first picture, and the next try loads it again.
+  const load = () => loading ??= import('./trailer')
+    .then(({ createTrailer }) => {
+      trailer = createTrailer(film, paused);
+      // Hidden until there is a film to pause.
+      toggle.hidden = !trailer;
+    })
+    .catch(() => { loading = undefined; })
+    .then(sync);
+
+  const open = () => {
+    clearTimeout(greeting);
+    greeter.disconnect();
+    tip.hidden = true;
+    const fresh = task.hidden;
+    if (fresh) {
+      tour.style.removeProperty('--dx');
+      tour.style.removeProperty('--dy');
+      if (!paused) trailer?.restart();
+    }
+    tour.hidden = task.hidden = false;
+    tour.focus({ preventScroll: true });
+    // Asked for while the desktop is only halfway up the screen: it comes into view.
+    tour.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
+    void load();
+    sync();
+  };
+  /** Closed for good, or put away in the taskbar. */
+  const close = (away = false) => {
+    tour.hidden = true;
+    task.hidden = !away;
+    sync();
+    (away ? task : icon).focus({ preventScroll: true });
+  };
+  // The balloon comes up once, when the desktop is really being looked at, and never after the window was open.
+  const greeter = new IntersectionObserver((entries) => {
+    clearTimeout(greeting);
+    if (entries.at(-1)!.intersectionRatio < 0.6) return;
+    greeting = window.setTimeout(() => {
+      tip.hidden = false;
+      greeter.disconnect();
+    }, 700);
+  }, { threshold: 0.6 });
+  icon.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    open();
+  });
+  tip.querySelector('.fin-tip-go')!.addEventListener('click', open);
+  tip.querySelector('.fin-tip-close')!.addEventListener('click', () => {
+    tip.hidden = true;
+    icon.focus({ preventScroll: true });
+  });
+  for (const way of [icon, tip]) for (const type of ['pointerenter', 'focusin']) way.addEventListener(type, load, { once: true });
+  tour.querySelector('.fin-close')!.addEventListener('click', () => close());
+  tour.querySelector('.fin-min')!.addEventListener('click', () => close(true));
+  task.addEventListener('click', () => tour.hidden ? open() : close(true));
+  const resize = () => {
+    large.setAttribute('aria-label', tour.classList.toggle('is-max') ? 'Restore' : 'Maximise');
+    sync();
+  };
+  large.addEventListener('click', resize);
+  tour.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+
+  // Its title bar moves it, as far as the desktop goes, and a double click makes it large.
+  bar.addEventListener('dblclick', (event) => { if (!(event.target as Element).closest('button') && getComputedStyle(large).display !== 'none') resize(); });
+  // Safari would select the names on the desktop along the way.
+  bar.addEventListener('mousedown', (event) => { if (!(event.target as Element).closest('button')) event.preventDefault(); });
+  bar.addEventListener('pointerdown', (event) => {
+    if (event.button || event.pointerType === 'touch' || (event.target as Element).closest('button') || tour.classList.contains('is-max')) return;
+    const box = tour.getBoundingClientRect(), room = desktop.getBoundingClientRect();
+    const [x, y] = ['--dx', '--dy'].map((name) => parseFloat(tour.style.getPropertyValue(name)) || 0);
+    const between = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
+    const move = (to: PointerEvent) => {
+      // The button was let go outside the browser.
+      if (!to.buttons) return drop();
+      tour.style.setProperty('--dx', `${x + between(to.clientX - event.clientX, room.left - box.left, room.right - box.right)}px`);
+      tour.style.setProperty('--dy', `${y + between(to.clientY - event.clientY, room.top - box.top, room.bottom - box.bottom)}px`);
+    };
+    const drop = () => {
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('lostpointercapture', drop);
+    };
+    bar.setPointerCapture(event.pointerId);
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('lostpointercapture', drop);
+  });
+
   toggle.addEventListener('click', () => {
     paused = !paused;
     sync();
   });
   document.addEventListener('visibilitychange', sync);
-  reduced.addEventListener('change', sync);
-  new IntersectionObserver(([entry]) => {
-    wanted = entry.isIntersecting;
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) paused = true;
+    sync();
+  });
+  new IntersectionObserver((entries) => {
+    inView = entries.at(-1)!.intersectionRatio >= 0.25;
     sync();
   }, { threshold: 0.25 }).observe(film);
-  // Its animation code is the heaviest part of the page, so it only loads on the way down to it.
-  new IntersectionObserver(async ([entry], observer) => {
-    if (!entry.isIntersecting || near) return;
-    near = true;
-    observer.disconnect();
-    // Leaving the page or losing the connection cuts this short: the film then keeps its still picture.
-    const loaded = await import('./trailer').catch(() => null);
-    if (!loaded) return;
-    trailer = loaded.createTrailer(film);
-    sync();
-  }, { rootMargin: '1200px 0px' }).observe(film);
+  // Another size of desktop, for example after turning a tablet: the window goes back to the middle.
+  new ResizeObserver(() => {
+    tour.style.removeProperty('--dx');
+    tour.style.removeProperty('--dy');
+  }).observe(desktop);
+  greeter.observe(desktop);
 }
 
 // ---------------------------------------------------------------- start
 
 nav.style.transition = 'none';
+// The roll makes the page longer. Whoever scrolled on before this code arrived stays in the same section.
+const ahead = window.v2Early?.moved && scrollY > 0;
+if (ahead) {
+  measureStops();
+  noteSpot(scrollY);
+}
 measure();
 measureStops();
+if (ahead) jumpTo(spotNow());
 const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 if (location.hash && entry?.type !== 'reload' && entry?.type !== 'back_forward') {
   const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));

@@ -1007,7 +1007,8 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
 
   const visible = usePageVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
+  const touch = input === 'touch';
   const active = focused && visible && !minimized;
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -1032,7 +1033,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       competitors: standingsFor(s).map((c) => ({ ...c })),
       bestTotal: bestTotalsRef.current[s.hillId] ?? 0,
       showFlightHint: firstFlightHintRef.current,
-      liveNotice: 'Pine Ridge K90 ready. Click or press Space to drop in.',
+      liveNotice: 'Pine Ridge K90 ready. Tap or press Space to drop in.',
     };
   });
 
@@ -1180,7 +1181,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
             kCrossedRef.current = false;
             crowdExciteRef.current = 0;
             landingSpotRef.current = null;
-            notice = 'Dropped in. Click or press Space at the red lip.';
+            notice = 'Dropped in. Tap or press Space at the red lip.';
             break;
           case 'takeoff':
             mouseRef.current.anchorY = mouseRef.current.lastY;
@@ -1310,7 +1311,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       camRef.current.snapNext = true;
       const pool = particlesRef.current!;
       for (let i = 0; i < PARTICLE_MAX; i++) pool[i].active = false;
-      syncHudSnapshot(s, `${getHill(id).name} selected. Click or press Space to drop in.`);
+      syncHudSnapshot(s, `${getHill(id).name} selected. Tap or press Space to drop in.`);
       canvasRef.current?.focus({ preventScroll: true });
     },
     [stopAllAudio, syncHudSnapshot],
@@ -1422,13 +1423,16 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
 
       // Touch or pen
       e.currentTarget.setPointerCapture(e.pointerId);
+      // The take-off counts from the press, not from lifting the finger, and the same finger can lean right away.
+      const takeOff = gameRef.current!.phase === 'inrun';
       touchRef.current = {
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        isDrag: false,
-        axis: 'none',
+        isDrag: takeOff,
+        axis: takeOff ? 'y' : 'none',
       };
+      if (takeOff) triggerPrimaryAction();
     },
     [triggerPrimaryAction],
   );
@@ -2155,11 +2159,11 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   let promptLine: string | null = null;
   if (active) {
     if (hud.phase === 'gate') {
-      promptLine = 'Click or press Space to drop in';
+      promptLine = touch ? 'Tap to drop in' : 'Click or press Space to drop in';
     } else if (hud.phase === 'inrun') {
-      promptLine = 'Click or press Space at the red lip to take off';
+      promptLine = touch ? 'Tap at the red lip to take off' : 'Click or press Space at the red lip to take off';
     } else if (hud.phase === 'flight' && hud.showFlightHint) {
-      promptLine = 'Lean with Arrows or Mouse · Click / Space to Telemark';
+      promptLine = touch ? 'Drag up or down to lean · Tap to land' : 'Lean with Arrows or Mouse · Click / Space to Telemark';
     }
   }
 
@@ -2256,7 +2260,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         {!active && (
           <div className="bighill__overlay bighill__overlay--paused">
             <strong>PAUSED</strong>
-            <span>Click the window to resume</span>
+            <span>{touch ? 'Tap to resume' : 'Click the window to resume'}</span>
           </div>
         )}
 
@@ -2341,7 +2345,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
                     canvasRef.current?.focus({ preventScroll: true });
                   }}
                 >
-                  Standings (Space)
+                  {touch ? 'Standings' : 'Standings (Space)'}
                 </button>
               </div>
             </div>
@@ -2405,7 +2409,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
                     canvasRef.current?.focus({ preventScroll: true });
                   }}
                 >
-                  {hud.competitionOver ? 'Jump Again (Space)' : 'Round 2 (Space)'}
+                  {(hud.competitionOver ? 'Jump Again' : 'Round 2') + (touch ? '' : ' (Space)')}
                 </button>
               </div>
             </div>

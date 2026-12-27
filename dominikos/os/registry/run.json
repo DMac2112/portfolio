@@ -1,0 +1,9 @@
+{
+  "id": "run",
+  "title": "Run",
+  "kind": "react",
+  "icon": "/os/icons/run.svg",
+  "category": "system",
+  "startMenu": { "show": false },
+  "window": { "width": 390, "height": 210, "minWidth": 340, "minHeight": 210, "singleton": true, "resizable": false, "maximizable": false }
+}

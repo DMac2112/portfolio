@@ -7,8 +7,9 @@ import { deny } from '../desktop/binActions';
 import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { RelicIcon } from '../shell/SystemDialog';
 import type { AppProps } from '../types';
+import { useFreeze } from '../freeze/freezeStore';
 
-export default function RecycleBinApp(_props: AppProps) {
+export default function RecycleBinApp({ windowId }: AppProps) {
   const [showNote, setShowNote] = useState(false);
   const [menu, setMenu] = useState<CtxMenuState | null>(null);
   const trash = useTrash();
@@ -63,6 +64,17 @@ export default function RecycleBinApp(_props: AppProps) {
           <img src="/os/icons/ie-doc.svg" alt="" />
           <span>old-portfolio.html</span>
         </button>
+        <button
+          type="button"
+          className="folder-item"
+          title="Original location: C:\Desktop"
+          onDoubleClick={() => useFreeze.getState().hang(windowId)}
+          onClick={input === 'touch' ? () => useFreeze.getState().hang(windowId) : undefined}
+          onKeyDown={(e) => e.key === 'Enter' && useFreeze.getState().hang(windowId)}
+        >
+          <img src="/os/icons/cmd.svg" alt="" />
+          <span>do_not_open.bat</span>
+        </button>
         {trash.map((id) => {
           const app = byId(id);
           return app && (
@@ -87,7 +99,7 @@ export default function RecycleBinApp(_props: AppProps) {
         </div>
       ) : null}
       <div className="status-bar">
-        <p className="status-bar-field">{trash.length + 2} objects</p>
+        <p className="status-bar-field">{trash.length + 3} objects</p>
       </div>
     </div>
   );

@@ -489,19 +489,12 @@
 
 @container (max-width: 520px) {
   .bighill__bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    touch-action: pan-x;
-    scrollbar-width: none;
     gap: 4px;
     padding: 4px 6px;
   }
 
-  .bighill__bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .bighill__stat-label--hide-sm {
+  /* The title bar of a phone window has this button already. */
+  .mwin .bighill__icon-btn[aria-label='Toggle full screen'] {
     display: none;
   }
 
