@@ -44,6 +44,11 @@ import {
   toggleEq,
   toggleShuffle,
   type TrackSpec,
+  limiterCurve,
+  scheduleWindow,
+  LIMIT_RANGE,
+  LOOKAHEAD_SEC,
+  HIDDEN_LOOKAHEAD_SEC,
 } from './engine';
 
 function sectionDensity(track: TrackSpec, sectionName: string): number {
@@ -626,5 +631,32 @@ describe('200-session randomized user-bot stress test', () => {
         }
       }
     }
+  });
+});
+
+describe('AmpDeck output and scheduling', () => {
+  it('leaves quiet samples alone and never passes full scale', () => {
+    const n = 4097;
+    const curve = limiterCurve(n);
+    const at = (x: number) => curve[Math.round(((x / LIMIT_RANGE + 1) / 2) * (n - 1))];
+    expect(at(0)).toBe(0);
+    expect(at(0.5)).toBeCloseTo(0.5, 2);
+    expect(at(-0.5)).toBeCloseTo(-0.5, 2);
+    for (let i = 0; i < n; i++) expect(Math.abs(curve[i])).toBeLessThanOrEqual(1);
+    for (let i = 1; i < n; i++) expect(curve[i]).toBeGreaterThanOrEqual(curve[i - 1]);
+  });
+
+  it('queues only a short way ahead, however often it is asked', () => {
+    let upTo = 0;
+    for (let t = 0; t < 10; t += 0.035) {
+      upTo = scheduleWindow(t, upTo, 60, false)?.to ?? upTo;
+      expect(upTo - t).toBeLessThanOrEqual(LOOKAHEAD_SEC + 1e-9);
+    }
+  });
+
+  it('drops what a stall skipped instead of playing it all at once', () => {
+    expect(scheduleWindow(12, 5, 60, false)).toEqual({ from: 11.95, to: 12 + LOOKAHEAD_SEC });
+    expect(scheduleWindow(12, 12.2, 60, true)?.to).toBeCloseTo(12 + HIDDEN_LOOKAHEAD_SEC);
+    expect(scheduleWindow(59.99, 60, 60, false)).toBeNull();
   });
 });

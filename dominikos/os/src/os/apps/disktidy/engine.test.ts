@@ -6,7 +6,6 @@ import {
   DESKTOP_ROWS,
   MAX_DT,
   MOVES_PER_SEC_1X,
-  MOVES_PER_SEC_4X,
   PHONE_COLS,
   PHONE_ROWS,
   REDUCED_MOTION_JUMPS,
@@ -24,6 +23,8 @@ import {
   togglePause,
   type DiskEvent,
   type DiskState,
+  MIN_TIDY_SEC,
+  MAX_TIDY_SEC,
 } from './engine';
 
 function snapshotUnmovables(state: DiskState): number[] {
@@ -461,10 +462,10 @@ describe('Disk Tidy engine', () => {
       stepDisk(s4, 0.05, e4);
     }
 
-    // 2.0 seconds at 1x = 80 moves; at 4x = 320 moves
-    expect(s1.totalMoves).toBe(MOVES_PER_SEC_1X * 2);
-    expect(s4.totalMoves).toBe(MOVES_PER_SEC_4X * 2);
-    expect(s4.totalMoves).toBe(s1.totalMoves * 4);
+    // A full desktop disk is spread over MAX_TIDY_SEC, so 2.0 seconds is a tenth of it.
+    const perSec = s1.plannedMoves / MAX_TIDY_SEC;
+    expect(Math.abs(s1.totalMoves - perSec * 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(s4.totalMoves - s1.totalMoves * 4)).toBeLessThanOrEqual(8);
   });
 
   it('reducedMotion mode finishes in <= 10 jumps with zero reading/writing flashes', () => {
@@ -524,7 +525,7 @@ describe('Disk Tidy engine', () => {
 
     expect(a.tidyElapsed).toBeCloseTo(MAX_DT, 6);
     expect(a.totalMoves).toBe(b.totalMoves);
-    expect(a.totalMoves).toBe(MOVES_PER_SEC_1X * MAX_DT);
+    expect(a.totalMoves).toBe(Math.floor((a.plannedMoves / MAX_TIDY_SEC) * MAX_DT));
   });
 
   it('stepDisk is a safe no-op in idle, paused, and done phases', () => {
@@ -700,13 +701,30 @@ describe('Disk Tidy engine', () => {
       if (preset === 'desktop' && completedRuns === 0 && speed === 1 && !reducedMotion) {
         desktop1xRun0Count++;
         desktop1xRun0DurationSum += state.tidyElapsed;
-        expect(state.tidyElapsed).toBeGreaterThanOrEqual(40);
+        expect(state.tidyElapsed).toBeGreaterThanOrEqual(MAX_TIDY_SEC - 0.5);
       }
     }
 
     expect(desktop1xRun0Count).toBeGreaterThan(10);
     const avgDuration = desktop1xRun0DurationSum / desktop1xRun0Count;
-    expect(avgDuration).toBeGreaterThanOrEqual(42);
-    expect(avgDuration).toBeLessThanOrEqual(75);
+    expect(avgDuration).toBeLessThanOrEqual(MAX_TIDY_SEC + 0.5);
+  });
+});
+
+describe('Disk Tidy run length', () => {
+  it('a 1x tidy lasts between 5 and 20 seconds on every visit', () => {
+    for (const preset of ['desktop', 'phone'] as const) {
+      for (const completedRuns of [0, 1, 2]) {
+        const state = createDiskState({ preset, completedRuns });
+        startTidy(state);
+        let seconds = 0;
+        while (state.phase === 'tidying' && seconds < 120) {
+          stepDisk(state, 1 / 60, []);
+          seconds += 1 / 60;
+        }
+        expect(seconds).toBeGreaterThan(MIN_TIDY_SEC - 0.2);
+        expect(seconds).toBeLessThan(MAX_TIDY_SEC + 0.2);
+      }
+    }
   });
 });

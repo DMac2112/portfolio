@@ -419,6 +419,12 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
     }
   }, [prefs.muted, showMuteBanner]);
 
+  // A track tapped far down the list must not leave the sound question out of sight.
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (showMuteBanner) bannerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [showMuteBanner, deck.trackIndex]);
+
   // Keep playlist cursor aligned when active track advances or changes
   useEffect(() => {
     setHighlightedIdx(deck.trackIndex);
@@ -447,6 +453,12 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
       if (!synth) return;
 
       if (!bypassMuteCheck && mutedRef.current) {
+        // A change of track while muted must not leave the old one running underneath.
+        if (playingRef.current) {
+          synth.stop();
+          setPlaying(false);
+          setDisplayTimeSec(startSec);
+        }
         setShowMuteBanner(true);
         return;
       }
@@ -754,9 +766,10 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
         }
       }
 
-      // Throttle canvas drawing to ~30 fps on phone/touch
+      // Draw at ~30 fps on phone/touch, ~60 fps elsewhere
       vis.fpsAccum += dt;
-      if (!forceDraw && throttle30 && vis.fpsAccum < 1 / 30) {
+      // The waterfall and tunnel move per drawn frame, so cap fast screens too.
+      if (!forceDraw && vis.fpsAccum < (throttle30 ? 1 / 30 : 1 / 60) - 0.002) {
         return;
       }
       const stepDt = forceDraw ? dt : vis.fpsAccum;
@@ -1210,7 +1223,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
             className="ampdeck__btn"
             onClick={() => setDeck((d) => cycleVisualMode(d, 1))}
             title="Cycle visualiser mode (V)"
-            aria-label={`Visualiser mode ${deck.visualMode}. Click to switch.`}
+            aria-label={`Visualiser mode ${deck.visualMode}. Changes the mode.`}
           >
             VIS:{deck.visualMode.toUpperCase()}
           </button>
@@ -1248,7 +1261,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
                 className="ampdeck__time-btn"
                 onClick={() => setShowRemaining((r) => !r)}
                 title="Click to toggle elapsed or remaining time"
-                aria-label={`Playback time ${mainTimeStr}, click to toggle elapsed or remaining`}
+                aria-label={`Playback time ${mainTimeStr}, switches between elapsed and remaining`}
               >
                 {mainTimeStr}
               </button>
@@ -1284,7 +1297,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
               ref={canvasRef}
               className="ampdeck__canvas"
               role="img"
-              aria-label={`Audio visualiser in ${activeSpec?.isModem ? 'modem spectrogram' : deck.visualMode} mode. Click or swipe to switch mode.`}
+              aria-label={`Audio visualiser in ${activeSpec?.isModem ? 'modem spectrogram' : deck.visualMode} mode. Changes the mode.`}
               onPointerDown={handleCanvasPointerDown}
               onPointerUp={handleCanvasPointerUp}
               onClick={handleCanvasClick}
@@ -1294,7 +1307,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
               className="ampdeck__vis-mode-btn"
               onClick={() => setDeck((d) => cycleVisualMode(d, 1))}
               title="Switch visualiser mode (V)"
-              aria-label={`Visualiser mode: ${activeSpec?.isModem ? '56k spectrogram' : deck.visualMode}. Click to switch mode.`}
+              aria-label={`Visualiser mode: ${activeSpec?.isModem ? '56k spectrogram' : deck.visualMode}. Changes the mode.`}
             >
               {activeSpec?.isModem ? '56K SPEC' : deck.visualMode}
             </button>
@@ -1303,7 +1316,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
 
         {/* OS Mute Gate Banner */}
         {showMuteBanner && (
-          <div className="ampdeck__mute-banner" role="alert">
+          <div ref={bannerRef} className="ampdeck__mute-banner" role="alert">
             <span className="ampdeck__mute-msg">Sound is off</span>
             <div className="ampdeck__mute-actions">
               <button
@@ -1341,6 +1354,9 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
               scrubbingRef.current = true;
             }}
             onPointerUp={() => {
+              scrubbingRef.current = false;
+            }}
+            onPointerCancel={() => {
               scrubbingRef.current = false;
             }}
             onChange={(e) => {
@@ -1600,7 +1616,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
         <div className="ampdeck__hint-bar">
           {input === 'touch'
             ? 'Tap track to play · Swipe visualiser to switch'
-            : 'Space Play · ←/→ ±5s · ↑/↓ Vol · V Visual · N/P Track'}
+            : 'Double-click a track to play · Space Play · ←/→ ±5s · ↑/↓ Vol · V Visual · N/P Track'}
         </div>
       </section>
     </div>

@@ -11,6 +11,9 @@ export const PHONE_ROWS = 20;
 export const MOVES_PER_SEC_1X = 40;
 export const MOVES_PER_SEC_4X = 160;
 export const ANALYSE_DURATION_SEC = 2.4;
+/** A 1x tidy is long enough to watch and short enough to see to the end. */
+export const MIN_TIDY_SEC = 5;
+export const MAX_TIDY_SEC = 20;
 export const REDUCED_MOTION_JUMPS = 10;
 export const MAX_DT = 0.05;
 
@@ -1115,7 +1118,8 @@ export function stepDisk(
     return;
   }
 
-  const rate = state.speed === 4 ? MOVES_PER_SEC_4X : MOVES_PER_SEC_1X;
+  const seconds = Math.min(MAX_TIDY_SEC, Math.max(MIN_TIDY_SEC, state.plannedMoves / MOVES_PER_SEC_1X));
+  const rate = (state.plannedMoves / seconds) * (state.speed === 4 ? MOVES_PER_SEC_4X / MOVES_PER_SEC_1X : 1);
   state.moveAccum += clampedDt * rate;
   const movesToRun = Math.floor(state.moveAccum);
   state.moveAccum -= movesToRun;

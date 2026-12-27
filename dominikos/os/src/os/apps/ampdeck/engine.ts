@@ -659,6 +659,46 @@ export function stepBarPeaks(
   }
 }
 
+/** Loudest sample the output shaper accepts before it flattens. */
+export const LIMIT_RANGE = 2.5;
+const LIMIT_KNEE = 0.75;
+
+/**
+ * Soft limiter for the last stage: untouched below the knee, rounded off above it and
+ * never past full scale. Index 0..n-1 stands for an input of -LIMIT_RANGE..LIMIT_RANGE.
+ */
+export function limiterCurve(n = 4097): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(n);
+  const room = 1 - LIMIT_KNEE;
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * LIMIT_RANGE;
+    const a = Math.abs(x);
+    const y = a <= LIMIT_KNEE ? a : LIMIT_KNEE + room * Math.tanh((a - LIMIT_KNEE) / room);
+    curve[i] = Math.sign(x) * y;
+  }
+  return curve;
+}
+
+export const LOOKAHEAD_SEC = 0.2;
+/** A hidden tab may only wake its timers once a second. */
+export const HIDDEN_LOOKAHEAD_SEC = 1.6;
+
+/**
+ * The next stretch of the track to hand to the audio clock, or null when enough is queued.
+ * It stays a fixed distance ahead of the playhead, and notes a stall has already passed
+ * are dropped instead of all sounding at once.
+ */
+export function scheduleWindow(
+  elapsedSec: number,
+  scheduledUpToSec: number,
+  durationSec: number,
+  hidden: boolean,
+): { from: number; to: number } | null {
+  const from = Math.max(scheduledUpToSec, elapsedSec - 0.05);
+  const to = Math.min(durationSec, elapsedSec + (hidden ? HIDDEN_LOOKAHEAD_SEC : LOOKAHEAD_SEC));
+  return to > from ? { from, to } : null;
+}
+
 /** Master output gain multiplier — strictly 0 whenever OS is muted or deck is paused. */
 export function effectiveGain(playing: boolean, osMuted: boolean, volume: number): number {
   if (osMuted || !playing) return 0;

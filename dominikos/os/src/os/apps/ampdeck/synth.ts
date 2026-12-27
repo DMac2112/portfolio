@@ -1,7 +1,7 @@
 /**
  * AmpDeck WebAudio synthesis & routing engine.
  * Signal chain:
- *   voiceBus -> preampGain -> 10 peaking EQ filters -> masterGain -> analyser -> destination
+ *   voiceBus -> preampGain -> 10 peaking EQ filters -> masterGain -> analyser -> soft limiter -> destination
  * Local <audio> element connects once via MediaElementAudioSourceNode into preampGain.
  */
 
@@ -12,7 +12,10 @@ import {
   clampSeek,
   clampVolume,
   effectiveGain,
+  limiterCurve,
+  LIMIT_RANGE,
   midiToFreq,
+  scheduleWindow,
   sliceDrums,
   sliceNotes,
   type ScheduledDrum,
@@ -30,8 +33,8 @@ export interface SynthAudioParams {
 }
 
 const SCHEDULER_INTERVAL_MS = 35;
-const LOOKAHEAD_SEC = 0.11;
 const NOISE_DURATION_SEC = 1.5;
+const FADE_SEC = 0.012;
 
 const DTMF_TONES: Readonly<Record<string, readonly [number, number]>> = {
   '1': [697, 1209],
@@ -150,7 +153,14 @@ export class AmpDeckSynth {
     voiceBus.connect(preampGain);
     prevNode.connect(masterGain);
     masterGain.connect(analyser);
-    analyser.connect(context.destination);
+    // Ten boosted bands on a busy bar add up past full scale; round the peaks off.
+    const trim = context.createGain();
+    trim.gain.value = 1 / LIMIT_RANGE;
+    const limiter = context.createWaveShaper();
+    limiter.curve = limiterCurve();
+    analyser.connect(trim);
+    trim.connect(limiter);
+    limiter.connect(context.destination);
 
     this.voiceBus = voiceBus;
     this.preampGain = preampGain;
@@ -194,22 +204,24 @@ export class AmpDeckSynth {
 
   private killSessionVoices(): void {
     const context = this.ctx;
-    if (this.sessionBus && context) {
+    const bus = this.sessionBus;
+    this.sessionBus = null;
+    const now = context ? context.currentTime : 0;
+    // A very short fade: cutting a waveform mid-swing is an audible click.
+    if (bus && context) {
       try {
-        this.sessionBus.gain.cancelScheduledValues(context.currentTime);
-        this.sessionBus.gain.setValueAtTime(0, context.currentTime);
-        this.sessionBus.disconnect();
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(1, now);
+        bus.gain.linearRampToValueAtTime(0, now + FADE_SEC);
       } catch {
         /* ignore */
       }
-      this.sessionBus = null;
+      window.setTimeout(() => bus.disconnect(), 100);
     }
 
     for (const src of this.activeSources) {
       try {
-        src.onended = null;
-        src.stop();
-        src.disconnect();
+        src.stop(now + FADE_SEC);
       } catch {
         /* already stopped */
       }
@@ -254,7 +266,11 @@ export class AmpDeckSynth {
     return this.audioEl;
   }
 
+  // The last short slice must be topped up the moment the tab goes into the background.
+  private readonly handleVisibility = (): void => this.scheduleTick(false);
+
   private clearScheduler(): void {
+    document.removeEventListener('visibilitychange', this.handleVisibility);
     if (this.schedulerTimer !== null) {
       window.clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -267,7 +283,9 @@ export class AmpDeckSynth {
     const now = context.currentTime;
 
     if (this.preampGain) {
-      const preampLinear = Math.pow(10, clampDb(this.params.preamp) / 20);
+      // The preamp is part of the equaliser, so "off" bypasses it too.
+      const preampDb = this.params.eqEnabled ? clampDb(this.params.preamp) : 0;
+      const preampLinear = Math.pow(10, preampDb / 20);
       this.preampGain.gain.setTargetAtTime(preampLinear, now, 0.012);
     }
 
@@ -284,11 +302,15 @@ export class AmpDeckSynth {
     if (!context || !this.masterGain) return;
     const now = context.currentTime;
     const target = effectiveGain(this.playing, this.params.osMuted, this.params.volume);
+    const gain = this.masterGain.gain;
+    const from = gain.value;
+    // Drop a fade that is still queued, or it would override the new level.
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(from, now);
     if (target === 0) {
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(0, now);
+      gain.linearRampToValueAtTime(0, now + FADE_SEC);
     } else {
-      this.masterGain.gain.setTargetAtTime(target, now, 0.012);
+      gain.setTargetAtTime(target, now, FADE_SEC);
     }
   }
 
@@ -341,6 +363,7 @@ export class AmpDeckSynth {
     this.updateMasterGain();
 
     this.scheduleTick(true);
+    document.addEventListener('visibilitychange', this.handleVisibility);
     this.schedulerTimer = window.setInterval(() => {
       this.scheduleTick(false);
     }, SCHEDULER_INTERVAL_MS);
@@ -589,12 +612,11 @@ export class AmpDeckSynth {
       return;
     }
 
-    const horizonSec = Math.min(track.durationSec, Math.max(elapsed, this.scheduledUpToSec) + LOOKAHEAD_SEC);
-    if (horizonSec <= this.scheduledUpToSec) return;
+    const next = scheduleWindow(elapsed, this.scheduledUpToSec, track.durationSec, document.hidden);
+    if (!next) return;
 
-    const fromSec = this.scheduledUpToSec;
-    const toSec = horizonSec;
-    this.scheduledUpToSec = horizonSec;
+    const { from: fromSec, to: toSec } = next;
+    this.scheduledUpToSec = toSec;
 
     if (track.isModem) {
       this.scheduleModemWindow(context, fromSec, toSec, isInitialSlice);

@@ -7,8 +7,8 @@
   "desktop": { "show": true, "order": 9, "label": "AmpDeck" },
   "startMenu": { "show": true, "group": "Programs" },
   "window": {
-    "width": 380,
-    "height": 540,
+    "width": 720,
+    "height": 656,
     "minWidth": 300,
     "minHeight": 420,
     "singleton": true,

@@ -421,7 +421,8 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
   useEffect(() => {
     const disk = diskRef.current;
     if (!disk || disk.preset === preset) return;
-    if (disk.phase === 'idle' || disk.phase === 'done') {
+    // A turned phone must not throw away a result or a half-tidied disk.
+    if (disk.phase === 'idle' && disk.totalMoves === 0) {
       diskRef.current = createDiskState({
         preset,
         completedRuns: disk.completedRuns,
@@ -489,7 +490,9 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
       repaint();
       return;
     }
-    if (disk.phase === 'done') {
+    if (disk.phase === 'analysing' || disk.phase === 'tidying') return;
+    // Nothing left to move (also after analysing a finished disk): scatter it first.
+    if (disk.phase === 'done' || disk.scanCursor >= disk.totalClusters) {
       setShowCompleteBanner(false);
       scatterDisk(disk);
       startTidy(disk);
@@ -497,7 +500,6 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
       repaint();
       return;
     }
-    if (disk.phase === 'analysing' || disk.phase === 'tidying') return;
     setShowCompleteBanner(false);
     startTidy(disk);
     syncHud();
@@ -562,6 +564,8 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
     repaint();
   }, [repaint, syncHud]);
 
+  const hudAccumRef = useRef(0);
+
   // Simulation tick — only scheduled when active (focused && visible && !minimized)
   const tick = useCallback(
     (dt: number) => {
@@ -596,9 +600,15 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
         setShowCompleteBanner(true);
       }
 
-      if (events.length > 0 || disk.phase !== prevPhase || disk.scanIndex !== prevScanIndex) {
+      // The map is painted as it changes; the numbers around it ten times a second.
+      hudAccumRef.current += dt;
+      const phaseChanged = disk.phase !== prevPhase;
+      if (events.length > 0 || phaseChanged || disk.scanIndex !== prevScanIndex) {
         repaint();
-        syncHud();
+        if (phaseChanged || hudAccumRef.current >= 0.1) {
+          hudAccumRef.current = 0;
+          syncHud();
+        }
       }
     },
     [repaint, syncHud],
@@ -1054,6 +1064,7 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
               <button
                 type="button"
                 className="disktidy__btn"
+                autoFocus
                 onClick={() => setShowCompleteBanner(false)}
               >
                 Close
@@ -1137,6 +1148,7 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
               <button
                 type="button"
                 className="disktidy__btn disktidy__btn--primary"
+                autoFocus
                 onClick={() => setShowReport(false)}
               >
                 Close
