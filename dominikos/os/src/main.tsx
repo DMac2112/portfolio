@@ -23,7 +23,11 @@ const launchFor = (mode: 'desktop' | 'game'): Launch =>
   mode === 'game' ? { entry: 'desktop', bootApp: 'game1' } : { entry: 'boot' };
 
 function initialLaunch(): Launch | null {
-  const boot = new URLSearchParams(window.location.search).get('boot');
+  const params = new URLSearchParams(window.location.search);
+  // ?open=bighill lands on the desktop with that program in front; an unknown name is just the desktop
+  const open = params.get('open');
+  if (open) return { entry: 'desktop', bootApp: open };
+  const boot = params.get('boot');
   if (boot === 'resume') {
     window.location.replace('/');
     return null;
