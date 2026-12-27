@@ -13,7 +13,7 @@ import {
   ROUNDS_TO_WIN, WORLD_H, WORLD_W,
   adjustAim, aimVectorToShot, createGame, fireShot, nextRound, restartMatch,
   selectAmmo, setAim, step, windDisplay,
-  type AmmoType, type CpuLevel, type GameMode, type LongShotEvent, type LongShotState, type Phase,
+  type AmmoType, type CannonState, type CpuLevel, type GameMode, type LongShotEvent, type LongShotState, type Phase,
   type RoundReason,
 } from './engine';
 import {
@@ -24,8 +24,8 @@ import './longshot.css';
 
 const STORAGE_KEY = 'dmos.v1.longshot';
 const AGAIN_DELAY_MS = 650;
-const MAX_DRAG_WORLD = 175;
-const MIN_DRAG_PX = 120;
+/** Full power takes a drag of this share of the shorter side of the stage. */
+const FULL_DRAG_SHARE = 0.45;
 const MIN_CANCEL_PX = 22;
 /** On a narrow screen the outer edges of the valley are left out so the field can be bigger. */
 const NARROW_WORLD_W = 840;
@@ -162,8 +162,17 @@ const ROUND_REASON_TEXT: Record<RoundReason, string> = {
   draw: 'Both cannons down',
 };
 
-function dragReach(k: number): { max: number; cancel: number } {
-  return { max: Math.max(MAX_DRAG_WORLD, MIN_DRAG_PX / k), cancel: Math.max(18, MIN_CANCEL_PX / k) };
+export function dragReach(v: View): { max: number; cancel: number } {
+  return {
+    max: Math.min(v.right - v.left, v.bottom - v.top) * FULL_DRAG_SHARE,
+    cancel: Math.max(18, MIN_CANCEL_PX / v.k),
+  };
+}
+
+/** The shot a drag stands for: only its direction and length count, not where it started. */
+export function dragToShot(c: CannonState, dx: number, dy: number, v: View) {
+  const reach = dragReach(v);
+  return aimVectorToShot(c, c.x + dx, c.y - 11 + dy, reach.max, reach.cancel);
 }
 
 function isHumanAim(s: LongShotState): boolean {
@@ -226,8 +235,11 @@ function AmmoGlyph({ id }: { id: AmmoType }) {
 
 interface DragState {
   pointerId: number;
-  worldX: number;
-  worldY: number;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+  moved: boolean;
   cancelled: boolean;
 }
 
@@ -244,7 +256,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   const eventsRef = useRef<LongShotEvent[]>([]);
   const dragRef = useRef<DragState | null>(null);
   const dragGuideRef = useRef<DragGuide>({
-    active: false, cancelled: false, worldX: 0, worldY: 0, maxDrag: MAX_DRAG_WORLD, cancelR: 18,
+    active: false, cancelled: false, length: 0, moved: false, maxDrag: 0, cancelR: 18,
   });
   const viewRef = useRef<View>({
     k: 1, left: 0, right: WORLD_W, top: 0, bottom: WORLD_H, boost: 1, names: ['You', 'Computer'], showArrow: true,
@@ -298,10 +310,10 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     if (curDrag && isHumanAim(s)) {
       dg.active = true;
       dg.cancelled = curDrag.cancelled;
-      dg.worldX = curDrag.worldX;
-      dg.worldY = curDrag.worldY;
-      dg.maxDrag = dragReach(viewRef.current.k).max;
-      dg.cancelR = dragReach(viewRef.current.k).cancel;
+      dg.moved = curDrag.moved;
+      dg.length = Math.hypot(curDrag.dx, curDrag.dy);
+      dg.maxDrag = dragReach(viewRef.current).max;
+      dg.cancelR = dragReach(viewRef.current).cancel;
     } else {
       dg.active = false;
     }
@@ -624,9 +636,13 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     };
   };
 
-  const aimAt = (s: LongShotState, wx: number, wy: number) => {
-    const reach = dragReach(viewRef.current.k);
-    return aimVectorToShot(s.cannons[s.turn], wx, wy, reach.max, reach.cancel);
+  const aimAt = (s: LongShotState, drag: DragState, wx: number, wy: number) => {
+    drag.dx = wx - drag.startX;
+    drag.dy = wy - drag.startY;
+    const res = dragToShot(s.cannons[s.turn], drag.dx, drag.dy, viewRef.current);
+    drag.cancelled = res.cancelled;
+    drag.moved ||= !res.cancelled;
+    return res;
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -643,17 +659,16 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     if (!isHumanAim(s)) return;
 
     const { wx, wy } = toWorld(e);
-    const res = aimAt(s, wx, wy);
     dragRef.current = {
       pointerId: e.pointerId,
-      worldX: wx,
-      worldY: wy,
-      cancelled: res.cancelled,
+      startX: wx,
+      startY: wy,
+      dx: 0,
+      dy: 0,
+      moved: false,
+      cancelled: true,
     };
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    if (!res.cancelled) {
-      setAim(s, res.elevDeg, res.power);
-    }
     sync();
     draw();
   };
@@ -668,10 +683,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimAt(s, wx, wy);
-    cur.worldX = wx;
-    cur.worldY = wy;
-    cur.cancelled = res.cancelled;
+    const res = aimAt(s, cur, wx, wy);
     if (!res.cancelled) {
       setAim(s, res.elevDeg, res.power);
     }
@@ -693,7 +705,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimAt(s, wx, wy);
+    const res = aimAt(s, cur, wx, wy);
     if (!res.cancelled) {
       setAim(s, res.elevDeg, res.power);
       hintRef.current = false;
@@ -845,8 +857,8 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
               tabIndex={0}
               role="application"
               aria-label={touch
-                ? 'Dusk hillside artillery valley. Drag from your cannon to aim and let go to fire.'
-                : 'Dusk hillside artillery valley. Drag from your cannon to aim and release to fire, or use arrow keys and Space.'}
+                ? 'Dusk hillside artillery valley. Drag to aim, let go to fire.'
+                : 'Dusk hillside artillery valley. Drag to aim, let go to fire, or use arrow keys and Space.'}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -857,7 +869,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
             {!hintDismissed && hud.phase === 'aim' && hud.turn === 0 && (
               <div className="longshot__hint" aria-hidden="true">
                 <strong>{hud.mode === 'cpu' ? 'Hit the blue cannon' : 'Red shoots first'}</strong>
-                <span>Drag from your cannon and let go{touch ? '' : ', or use arrows and Space'}</span>
+                <span>Drag to aim, let go to fire{touch ? '' : ', or use arrows and Space'}</span>
               </div>
             )}
 

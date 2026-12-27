@@ -233,16 +233,14 @@ export function aimVectorToShot(
   }
   const dir = c.id === 0 ? 1 : -1;
   const forwardX = dir * dx;
-  let elevDeg: number;
-  if (dy > 0) {
-    elevDeg = forwardX >= 0 ? MIN_ELEV_DEG : MAX_ELEV_DEG;
-  } else {
-    elevDeg = (Math.atan2(-dy, forwardX) * 180) / Math.PI;
-  }
+  // A drag toward the enemy shoots along the drag, a drag back or down is a
+  // slingshot and shoots the opposite way: a drag can never fire backwards.
+  let elevDeg = (Math.atan2(-dy, forwardX) * 180) / Math.PI;
+  if (elevDeg > 120 || elevDeg < -60) elevDeg += elevDeg > 0 ? -180 : 180;
   const span = Math.max(1, maxDrag - cancelRadius);
   const t = clamp((dist - cancelRadius) / span, 0, 1);
   return {
-    elevDeg: clamp(elevDeg, MIN_ELEV_DEG, MAX_ELEV_DEG),
+    elevDeg: clamp(elevDeg, MIN_ELEV_DEG, 90),
     power: clamp(MIN_POWER + t * (MAX_POWER - MIN_POWER), MIN_POWER, MAX_POWER),
     cancelled: false,
   };

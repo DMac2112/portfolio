@@ -50,8 +50,9 @@ export interface DragGuide {
   cancelR: number;
   active: boolean;
   cancelled: boolean;
-  worldX: number;
-  worldY: number;
+  /** Length of the drag so far, in world units. */
+  length: number;
+  moved: boolean;
   touch?: boolean;
 }
 
@@ -1304,11 +1305,11 @@ function drawAimGuides(c: Ctx, s: LongShotState, v: View, drag?: DragGuide): voi
   if (drag?.active) {
     const px = cn.x;
     const py = cn.y - 11;
-    const dx = drag.worldX - px;
-    const dy = drag.worldY - py;
-    const dist = Math.hypot(dx, dy);
+    // The line shows where the shot really goes, however the drag was made
+    const rad = (cn.elevDeg * Math.PI) / 180;
+    const angle = cn.id === 0 ? -rad : rad - Math.PI;
+    const dist = drag.length;
     const clampedDist = Math.min(drag.maxDrag, dist);
-    const angle = Math.atan2(dy, dx);
     const cancelR = drag.cancelR;
 
     c.save();
@@ -1336,21 +1337,35 @@ function drawAimGuides(c: Ctx, s: LongShotState, v: View, drag?: DragGuide): voi
       c.lineTo(tx, ty);
       c.stroke();
       disc(c, tx, ty, 4.5 * k, GOLD_HALO, 1.5);
+
+      // Power next to the end of the line, in screen pixels
+      const pct = `${Math.round(cn.power)}%`;
+      const u = 1 / v.k;
+      const lx = Math.max(v.left + 30 * u, Math.min(v.right - 30 * u, tx + Math.cos(angle) * 30 * u));
+      const ly = Math.max(v.top + 60 * u, Math.min(v.bottom - 16 * u, ty + Math.sin(angle) * 22 * u));
+      c.font = `700 ${15 * u}px ${PAINT_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineWidth = 4 * u;
+      c.strokeStyle = INK;
+      c.strokeText(pct, lx, ly);
+      c.fillStyle = CREAM;
+      c.fillText(pct, lx, ly);
     }
 
     // Read-out pinned at the top of the sky, drawn in screen pixels
     const text = drag.cancelled
-      ? 'Let go to cancel'
+      ? (drag.moved ? 'Let go to cancel' : 'Drag to aim, let go to fire')
       : `${Math.round(cn.elevDeg)}° · ${Math.round(cn.power)}% · Let go to fire`;
     c.translate((v.left + v.right) / 2, v.top);
     c.scale(1 / v.k, 1 / v.k);
     c.font = `700 14px ${PAINT_FONT}`;
     const w = c.measureText(text).width + 28;
     roundRectPath(c, -w / 2, 10, w, 32, 8);
-    paint(c, drag.cancelled ? '#422832' : CREAM, 2);
+    paint(c, drag.cancelled && drag.moved ? '#422832' : CREAM, 2);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillStyle = drag.cancelled ? '#ffd0c7' : INK;
+    c.fillStyle = drag.cancelled && drag.moved ? '#ffd0c7' : INK;
     c.fillText(text, 0, 26.5);
     c.restore();
   }
