@@ -1,0 +1,34 @@
+/* Status line and nudge, in the messenger's own blue. */
+.dialtone { position: relative; }
+.dialtone__me .dialtone__who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.dialtone__who > span { font-weight: 600; }
+.dialtone .dialtone__statusline {
+  appearance: none; min-width: 0; min-height: 0; max-width: 100%; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  font-size: 11px; color: var(--sk-ink-soft); text-align: left; cursor: text;
+  display: flex;
+}
+.dialtone__statusline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px dotted transparent; }
+.dialtone__statusline:hover span, .dialtone__statusline:focus-visible span { border-bottom-color: var(--sk-blue); }
+.dialtone__statusline.is-empty { font-style: italic; }
+.dialtone__statuspanel {
+  position: absolute; left: 8px; right: 8px; bottom: 50px; z-index: 3;
+  max-width: 340px; display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  background: #fff; border: 1px solid var(--sk-line); border-radius: 6px; box-shadow: 0 8px 22px rgba(10, 40, 60, .25);
+}
+.dialtone__statusrow { display: flex; gap: 6px; margin-bottom: 4px; }
+.dialtone .dialtone__statusrow input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; font-size: 12.5px; border: 1px solid var(--sk-line); border-radius: 4px; background: #fff; box-shadow: none; }
+.dialtone .dialtone__statusrow button { min-width: 0; flex: none; }
+.dialtone .dialtone__ready {
+  appearance: none; min-width: 0; min-height: 0; width: 100%; margin: 0; padding: 6px 8px;
+  border: 0; border-radius: 4px; background: none; box-shadow: none;
+  font-size: 12px; text-align: left; color: inherit; cursor: pointer;
+}
+.dialtone .dialtone__ready:hover, .dialtone .dialtone__ready:focus-visible { background: var(--sk-blue-pale); }
+.dialtone .dialtone__ready--clear { color: var(--sk-ink-soft); border-top: 1px solid var(--sk-line); border-radius: 0; }
+.dialtone .dialtone__nudge { flex: none; min-width: 0; display: inline-flex; align-items: center; gap: 5px; }
+.dialtone__nudged { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0; font-size: 11.5px; font-weight: 600; color: #a56300; }
+.dialtone__nudgenote { margin: 0; padding: 0 10px; font-size: 11px; color: var(--sk-ink-soft); background: #fff; }
+.dialtone__nudgenote:not(:empty) { padding-block: 4px; }
+:root[data-input="touch"] .dialtone__statusline, :root[data-input="touch"] .dialtone .dialtone__ready { min-height: var(--hit); align-items: center; }
+:root[data-input="touch"] .dialtone__statuspanel { bottom: 70px; }

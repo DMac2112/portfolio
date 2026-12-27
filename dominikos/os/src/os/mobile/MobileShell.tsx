@@ -16,6 +16,7 @@ import { MobileStartLauncher } from '../taskbar/MobileStartLauncher';
 import { backStack } from './backStack';
 import { useStartMenuState } from '../taskbar/Taskbar';
 import { SystemDialog } from '../shell/SystemDialog';
+import { FreezeHost } from '../freeze/FreezeHost';
 
 interface Props {
   onLogOff: () => void;
@@ -139,6 +140,7 @@ export default function MobileShell({ onLogOff, onShutDown }: Props) {
       )}
       {resourceAlert && <ResourceAlert onClose={() => useOSStore.getState().dismissResourceAlert()} />}
       <SystemDialog />
+      <FreezeHost />
       <div id="os-announce" className="sr-only" aria-live="polite" />
     </div>
   );

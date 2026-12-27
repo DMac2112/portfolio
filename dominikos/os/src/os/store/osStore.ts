@@ -145,7 +145,8 @@ export const useOSStore = create<OSStore>((set, get) => ({
     // phone/tablet: hold at MOBILE_WINDOW_CAP so the dock never side-scrolls. Refuse the open (never
     // evict — a game in progress would vanish) and raise the "resources low" alert instead. The
     // singleton re-focus above already returned, so re-opening an app that's already up is unaffected.
-    if (!free && s.order.length >= MOBILE_WINDOW_CAP) {
+    // Task Manager is exempt: it is how you get out of a full dock.
+    if (!free && s.order.length >= MOBILE_WINDOW_CAP && appId !== 'taskmgr') {
       set({ resourceAlert: true });
       announce('System resources are low. Close a program before opening another.');
       return null;

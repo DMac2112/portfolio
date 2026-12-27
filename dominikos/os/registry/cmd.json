@@ -1,0 +1,9 @@
+{
+  "id": "cmd",
+  "title": "Command Prompt",
+  "kind": "react",
+  "icon": "/os/icons/cmd.svg",
+  "category": "apps",
+  "startMenu": { "show": true, "group": "Programs" },
+  "window": { "width": 660, "height": 430, "minWidth": 360, "minHeight": 240, "maximizedOnMobile": true }
+}

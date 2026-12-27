@@ -12,10 +12,14 @@ import { usePageVisible } from '../../hooks/usePageVisible';
 import { tone } from '../../sound';
 import { newCall, dial, tick, hangup, type CallState } from './callMachine';
 import { CONTACTS, contactById, initials, avatarColor, PRESENCE_LABEL, type Contact, type Presence } from './contacts';
+import { nudgeReply, nudgeWait } from './nudge';
+import { StatusLine } from './StatusLine';
+import { NudgeGlyph, shakeWindow } from './shake';
+import './extras.css';
 
 type View = { kind: 'roster' } | { kind: 'card'; id: string } | { kind: 'chat'; id: string };
-interface Msg { from: 'me' | 'sys'; text: string; }
-type SfxKind = 'blip' | 'ring' | 'busy' | 'hangup' | 'send' | 'recv';
+interface Msg { from: 'me' | 'sys' | 'nudge'; text: string; }
+type SfxKind = 'blip' | 'ring' | 'busy' | 'hangup' | 'send' | 'recv' | 'nudge';
 
 const DOT: Record<Presence, string> = { online: '#3fbf3f', away: '#e8b23c', busy: '#d24545', offline: '#9a9a9a' };
 
@@ -154,6 +158,9 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
       case 'hangup': tone(0, 520, 0.12, 0.06); tone(0.14, 380, 0.18, 0.05); break;
       case 'send': tone(0, 900, 0.05, 0.04, 'square'); break;
       case 'recv': tone(0, 600, 0.06, 0.04, 'square'); tone(0.07, 500, 0.06, 0.035, 'square'); break;
+      case 'nudge':
+        for (let i = 0; i < 5; i++) tone(i * 0.07, i % 2 ? 150 : 185, 0.07, 0.11, 'sawtooth');
+        break;
     }
   }, [prefs.muted]);
 
@@ -312,6 +319,57 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
     setOwed((o) => ({ id, n: (o?.n ?? 0) + 1 }));
   };
 
+  /* --------------------------------- nudge -------------------------------- */
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastNudge = useRef<number | null>(null);
+  const nudgedBack = useRef(new Set<string>());
+  const [nudgeOwed, setNudgeOwed] = useState<string | null>(null);
+  const [nudgeNote, setNudgeNote] = useState('');
+
+  const note = useCallback((id: string, msg: Msg) => {
+    setChats((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), msg] }));
+    setLive(msg.text);
+  }, []);
+
+  /** Shake and buzz; with reduced motion, the buzz and the line of text are all there is. */
+  const rattle = useCallback(() => {
+    sfx('nudge');
+    if (!prefs.reducedMotion) shakeWindow(rootRef.current);
+  }, [sfx, prefs.reducedMotion]);
+
+  const nudge = (c: Contact) => {
+    const now = performance.now();
+    const wait = nudgeWait(lastNudge.current, now);
+    if (wait > 0) {
+      setNudgeNote(`One nudge every 10 seconds. Try again in ${Math.ceil(wait / 1000)}.`);
+      return;
+    }
+    lastNudge.current = now;
+    setNudgeNote('');
+    rattle();
+    note(c.id, { from: 'nudge', text: `You nudged ${c.name}.` });
+    if (nudgeReply(c.id, nudgedBack.current)) setNudgeOwed(c.id);
+  };
+
+  useEffect(() => {
+    if (!nudgeOwed || !active) return;
+    const t = window.setTimeout(() => {
+      const c = contactById(nudgeOwed);
+      const line = nudgeReply(nudgeOwed, nudgedBack.current);
+      if (c && line) {
+        nudgedBack.current.add(c.id);
+        rattle();
+        note(c.id, { from: 'nudge', text: `${c.name} nudged you back.` });
+        note(c.id, { from: 'sys', text: line });
+      }
+      setNudgeOwed(null);
+    }, 1800);
+    return () => window.clearTimeout(t);
+  }, [nudgeOwed, active, rattle, note]);
+
+  useEffect(() => setNudgeNote(''), [view]);
+
   useEffect(() => {
     if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight;
   }, [chats, view]);
@@ -352,7 +410,7 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
   const msgs = chatContact ? chats[chatContact.id] ?? [] : [];
 
   return (
-    <div className="dialtone">
+    <div className="dialtone" ref={rootRef}>
       <div className="dialtone__head">
         <span>Everyone’s here. Nobody answers.</span>
       </div>
@@ -391,7 +449,10 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
           </div>
           <div className="dialtone__me">
             <Avatar c={me} size={28} badge />
-            <span>You — Dominik</span>
+            <span className="dialtone__who">
+              <span>You — Dominik</span>
+              <StatusLine />
+            </span>
             <select value={myStatus} aria-label="Your status (cosmetic — calls stay unanswered either way)" onChange={(e) => setMyStatus(e.target.value as Presence)}>
               <option value="online">Online</option>
               <option value="away">Away</option>
@@ -436,12 +497,16 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
           <div className="dialtone__msgs" ref={msgsRef}>
             {msgs.length === 0 && <p className="dialtone__chathint">Say hi. (Don’t expect much back.)</p>}
             {msgs.map((m, i) =>
-              m.from === 'me'
-                ? <div key={i} className="dialtone__bubble">{m.text}</div>
-                : <p key={i} className="dialtone__sys"><em>{m.text}</em></p>,
+              m.from === 'me' ? <div key={i} className="dialtone__bubble">{m.text}</div>
+                : m.from === 'nudge' ? <p key={i} className="dialtone__nudged"><NudgeGlyph /> {m.text}</p>
+                  : <p key={i} className="dialtone__sys"><em>{m.text}</em></p>,
             )}
           </div>
+          <p className="dialtone__nudgenote" role="status">{nudgeNote}</p>
           <form className="dialtone__compose" onSubmit={send}>
+            <button type="button" className="dialtone__btn dialtone__nudge" onClick={() => nudge(chatContact)}>
+              <NudgeGlyph /> Nudge
+            </button>
             <input
               ref={composeRef}
               value={draft}

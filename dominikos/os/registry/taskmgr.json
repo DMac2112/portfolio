@@ -1,0 +1,9 @@
+{
+  "id": "taskmgr",
+  "title": "Task Manager",
+  "kind": "react",
+  "icon": "/os/icons/taskmgr.svg",
+  "category": "system",
+  "startMenu": { "show": true },
+  "window": { "width": 420, "height": 440, "minWidth": 340, "minHeight": 340, "singleton": true, "maximizedOnMobile": true }
+}

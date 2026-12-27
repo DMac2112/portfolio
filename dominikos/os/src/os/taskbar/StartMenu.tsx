@@ -86,6 +86,7 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
           {item('explorer', 'Browse the classic site')}
           {item('notepad', 'readme.txt')}
           {item('contact', 'Say hello')}
+          {item('cmd', 'Type a command')}
           <div className="start-menu__spacer" />
           <div className="start-menu__sep" />
           <button
@@ -122,6 +123,8 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
           {RIGHT_DOC_IDS.map((id) => item(id))}
           <div className="start-menu__sep" />
           {RIGHT_PLACE_IDS.map((id) => item(id))}
+          <div className="start-menu__sep" />
+          {item('run')}
         </div>
       </div>
       <ContextMenu menu={menu} onClose={() => setMenu(null)} />
