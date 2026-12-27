@@ -83,3 +83,21 @@
   - Round 2: *(pending full pass after all six games are built)*
 - **What a tester should look at**:
   - Building run momentum to chain wall-bounce spin jumps skipping 2–4 floors at once, combo banner glow and rising arpeggio tones, crisp biome shifts at floor 50 / 100 / 150 / 200, and smooth tilt-free two-thumb play on a phone.
+
+---
+
+## Curves
+
+- **What it is**: A crisp graphite-court trail-survival multiplayer arcade game where everyone leaves a glowing colored ribbon with periodic gaps and the last rider alive scores. Supports 1 player against 1–5 bots across three skill levels (`Easy`, `Medium`, `Hard`), 2–4 players on one keyboard, or 1–2 players on a touch screen, plus 6 toggleable pick-ups (`Thin`, `Thick`, `Fast`, `Slow`, `Erase`, `Wall-Wrap`).
+- **Controls**:
+  - Desktop keyboard: P1 `←`/`→`, P2 `A`/`D`, P3 `J`/`L`, P4 `N`/`M`; `Space`/`Enter` next round or play again; `R` restart match.
+  - Phone / Touch: 1P holds left or right half of the court to steer; 2P splits bottom half (P1) and top half (P2) with simultaneous multi-touch support (`touch-action: none`).
+- **Key numbers**:
+  - `640 × 480` arena backed by flat `Uint8Array` occupancy + `Uint32Array` tick-age grids (`307,200` cells) and a preallocated `512`-slot stamp ring buffer (zero per-frame heap allocation in `step()`).
+  - `60 Hz` fixed-step physics (`BASE_SPEED = 108 px/s`, `BASE_TURN_RATE = 3.2 rad/s`, periodic `0.26 s` gaps every `2.3–4.1 s`), score target `10 * (players - 1)` with exact-lead tiebreak, `110 px` wall spawn clearance (`>= 95 px` between spawns), `1.1 s` directional spawn countdown.
+  - 7-raycast bots (`-70°..+70°`) with three ranges (`76 / 130 / 195 px`) and human-like reaction/mistake cadence (`12% / 4% / 0.8%`); `33` headless Vitest tests including 200-round Easy vs Hard bot proof.
+- **Round 1 & Round 2 tuning**:
+  - Round 1: Aligned fullscreen target with the enclosing DominikOS window (`.win`/`.mwin`), added a plain Round 1 countdown control hint inside the court for both desktop and phone players, fixed narrow-landscape `flex-direction` override so scoreboard rail stays side-by-side, and added `:root[data-text="large"]` typography support.
+  - Round 2: *(pending full pass after all six games are built)*
+- **What a tester should look at**:
+  - First second opens immediately on a live 1P vs 3 Medium bots Round 1 countdown with clear spawn arrows and control hint; verify no unfair early wall deaths, smooth gap threading, pick-up toggle On/Off, 2P–4P simultaneous keys, and 2P multi-touch halves on a phone.

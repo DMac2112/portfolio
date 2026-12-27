@@ -1,0 +1,17 @@
+{
+  "id": "curves",
+  "title": "Curves",
+  "kind": "react",
+  "icon": "/os/icons/curves.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 860,
+    "height": 580,
+    "minWidth": 380,
+    "minHeight": 380,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
