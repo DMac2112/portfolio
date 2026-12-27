@@ -1,0 +1,10 @@
+{
+  "id": "bighill",
+  "title": "Big Hill",
+  "kind": "react",
+  "icon": "/os/icons/bighill.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": { "width": 820, "height": 560, "minWidth": 380, "minHeight": 360, "singleton": true, "maximizedOnMobile": true }
+}

@@ -10,6 +10,25 @@
 
 ---
 
+## Big Hill
+
+- **What it is**: Night-time alpine ski jumping across three floodlit hills (**Pine Ridge K90**, **Eagle Peak K120**, **Cloud Giant K185**) with shifting wind gusts, half-meter distance measurement, five style judges (dropping high and low), hill records, and a two-round competition against 8 invented jumpers (`T. Brzoza`, `K. Lind`, `H. Vogt`, `J. Novak`, `M. Soren`, `L. Kemppa`, `D. Kral`, `A. Halvor`).
+- **Controls**:
+  - Mouse: click to drop in, take off at the red lip, set telemark before touchdown, and advance scoreboards; move mouse vertically in flight to lean.
+  - Keyboard: `Space` / `Enter` drop, jump, telemark, advance; `←`/`→` or `↑`/`↓` lean; `R` restart competition.
+  - Phone: tap to drop/jump/telemark; slide thumb along canvas in flight to lean (`14px` tap/drag threshold, `touch-action: none`).
+- **Key numbers**:
+  - Three analytic C1-continuous hill profiles (`K90 / HS100`, `K120 / HS134`, `K185 / HS205`) with `0.5m` arc-length lookup tables (`120 Hz` physics substeps, zero per-frame allocations).
+  - Calibrated long quiet float flights (`~3.4–4.2s` on K90, `~4.1–5.0s` on K120, `~5.2–6.3s` on K185) with wind-coupled lift, telemark landing window (`[0.06, 0.72]s`), and FIS scoring (`60 / 60 / 120` base + `2.0 / 1.8 / 1.2` pts/m + 5 judges `0..20` in `0.5` steps).
+  - `32` headless Vitest tests (hill C1 continuity & K-point calibration, takeoff timing, headwind vs tailwind, telemark/two-foot/fall rules, 5-judge scoring, 2-round competition, and 200-round Skilled vs Beginner bot proof across all 3 hills).
+- **Round 1 & Round 2 tuning**:
+  - Round 1: Calibrated per-hill `tableSpeed`, `aeroScale`, and wind-lift factor so headwind extends flight cleanly and calm skilled jumps land right around K+4m with quiet 3.5–6s glides; added in-world takeoff wind pennant, landing distance stake flag, clean unobstructed sky during flight, keyboard button-focus guard, and single-row phone HUD.
+  - Round 2: *(pending full pass after all six games are built)*
+- **What a tester should look at**:
+  - Quiet wind-only audio bed during flight (muted cleanly when OS sound is off or window unfocused), rising cheering crowd when crossing the red K-point line, telemark crouch vs late-landing tumble, 5-judge dropped high/low marks, and persisted hill records across restarts (`dmos.v1.bighill`).
+
+---
+
 ## Grains
 
 - **What it is**: A tactile falling-sand cellular automata lab with 15 interactive materials (`Sand`, `Water`, `Wall`, `Plant`, `Fire`, `Oil`, `Salt`, `Ice`, `Lava`, `Steam`, `Wood`, `Powder`, `Acid`, `Seed`, `Stone`) plus `Erase`, opening immediately alive on four handcrafted starter scenes (`Volcano Oasis`, `Alchemist's Bench`, `Hourglass Garden`, `Fire & Ice`).
