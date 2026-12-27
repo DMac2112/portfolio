@@ -11,7 +11,7 @@ import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
 import { useGameLoop } from '../../hooks/useGameLoop';
-import { usePageVisible } from '../../hooks/usePageVisible';
+import { ownsShortcut, useProgramVisible } from '../../hooks/useProgramVisible';
 import { canvasDpr } from '../../hooks/canvasDpr';
 import {
   CLUSTER_KIND_CONTIGUOUS,
@@ -363,7 +363,7 @@ function LegendSwatch({ kind }: { kind: 'contiguous' | 'fragmented' | 'unmovable
 
 export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Element {
   const { prefs, device, input } = useSystem();
-  const visible = usePageVisible();
+  const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const active = focused && visible && !minimized;
 
@@ -611,6 +611,7 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
     if (!active) return;
 
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (!ownsShortcut(e, canvasRef.current)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       if (

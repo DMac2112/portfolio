@@ -13,7 +13,7 @@ import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
 import { useGameLoop } from '../../hooks/useGameLoop';
-import { usePageVisible } from '../../hooks/usePageVisible';
+import { ownsShortcut, useProgramVisible } from '../../hooks/useProgramVisible';
 import { canvasDpr } from '../../hooks/canvasDpr';
 import { setNowPlaying } from '../../nowPlaying';
 import {
@@ -313,7 +313,7 @@ interface VisScratch {
 
 export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): JSX.Element {
   const { prefs, setPref, device, input } = useSystem();
-  const visible = usePageVisible();
+  const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const visualActive = focused && visible && !minimized;
   const throttle30 = input === 'touch' || device === 'phone';
@@ -640,6 +640,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
     if (!visualActive) return;
 
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (!ownsShortcut(e, canvasRef.current)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       const isRangeInput =

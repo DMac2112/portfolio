@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
-import { usePageVisible } from '../../hooks/usePageVisible';
+import { ownsShortcut, useProgramVisible } from '../../hooks/useProgramVisible';
 import { useGameLoop } from '../../hooks/useGameLoop';
 import { canvasDpr } from '../../hooks/canvasDpr';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
@@ -945,7 +945,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       window.matchMedia('(pointer: coarse)').matches,
   );
 
-  const visible = usePageVisible();
+  const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const { prefs } = useSystem();
   const active = focused && visible && !minimized;
@@ -1387,6 +1387,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!ownsShortcut(e, canvasRef.current)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const s = gameRef.current!;
 

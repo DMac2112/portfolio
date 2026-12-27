@@ -427,13 +427,28 @@ describe('telemark landing & crash rules', () => {
 /* -------------------------- FIS Scoring & Records -------------------------- */
 
 describe('FIS scoring, 5 judges & hill records', () => {
+  it('scores the flag at touchdown even after a long ski-out in both rounds', () => {
+    const s = createCompetition('k90', 42);
+    for (let round = 1; round <= 2; round++) {
+      const events: BigHillEvent[] = [];
+      const jump = runSkilledJump(s, events, { skipTelemark: round === 2 });
+      const land = events.find((e) => e.type === 'land');
+      if (!land || land.type !== 'land') throw new Error('Missing touchdown');
+      expect(s.x).toBeGreaterThan(land.x);
+      expect(jump.rawDistance).toBe(distanceAtX(HILLS.k90, land.x));
+      expect(jump.distance).toBe(land.distance);
+      nextRound(s, []);
+      nextRound(s, []);
+    }
+  });
+
   it('distance points equal basePts at kPoint and scale accurately by ptsPerM', () => {
     for (const id of HILL_IDS) {
       const h = getHill(id);
       const s = createCompetition(id, 50);
       // Place jumper directly into outrun at exact K-point x
       s.phase = 'outrun';
-      s.x = xAtDistance(h, h.kPoint);
+      s.landingX = s.x = xAtDistance(h, h.kPoint);
       s.y = hillY(h, s.x);
       s.speed = 0;
       s.landingResult = 'telemark';
@@ -463,7 +478,7 @@ describe('FIS scoring, 5 judges & hill records', () => {
     const h = getHill('k90');
     const s = createCompetition('k90', 77);
     s.phase = 'outrun';
-    s.x = xAtDistance(h, 108);
+    s.landingX = s.x = xAtDistance(h, 108);
     s.y = hillY(h, s.x);
     s.speed = 0;
     s.landingResult = 'fall';
@@ -484,7 +499,7 @@ describe('FIS scoring, 5 judges & hill records', () => {
     const h = getHill('k90');
     const s = createCompetition('k90', 77);
     s.phase = 'outrun';
-    s.x = xAtDistance(h, 105.5);
+    s.landingX = s.x = xAtDistance(h, 105.5);
     s.y = hillY(h, s.x);
     s.speed = 0;
     s.landingResult = 'telemark';

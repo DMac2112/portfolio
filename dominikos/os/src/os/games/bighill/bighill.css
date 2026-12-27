@@ -175,7 +175,7 @@
   cursor: pointer;
 }
 
-.bighill__canvas:focus {
+.bighill__canvas:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -525,7 +525,7 @@
   .bighill__pill,
   .bighill__stat,
   .bighill__icon-btn {
-    height: 30px;
+    height: 32px;
   }
 
   .bighill__icon-btn {
