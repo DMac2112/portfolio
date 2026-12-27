@@ -103,7 +103,7 @@ export default function MobileShell({ onLogOff, onShutDown }: Props) {
         const s = useOSStore.getState();
         const top = [...s.order].reverse().find((id) => s.windows[id].state !== 'minimized');
         if (top) s.close(top); // Back closes the visible window (§10.4)
-      }),
+      }, new URLSearchParams(window.location.search).has('open')),
     [],
   );
 

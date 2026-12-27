@@ -2,7 +2,7 @@
 .v2-runner { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; visibility: hidden; transform-origin: 0 0; aspect-ratio: 16 / 24; }
 .v2-landing { position: relative; min-height: 100svh; padding: calc(56px + 5vh) clamp(16px, calc(4 * var(--pw)), 40px) 4vh; color: var(--white); display: flex; flex-direction: column; justify-content: space-between; isolation: isolate; }
 .v2-flood { position: absolute; inset: 0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl)); z-index: -1; background: var(--landing); }
-.v2-intro { max-width: 46ch; margin: 0; font-size: 1.125rem; text-wrap: balance; }
+.v2-intro { max-width: 46ch; margin: 0; font-size: clamp(1.125rem, calc(1.25 * var(--pw)), 1.75rem); text-wrap: balance; }
 @media (max-height: 500px) and (min-width: 560px) { .v2-intro { max-width: 66ch; } }
 .v2-name { margin: auto 0 0; font-size: min(calc(15.5 * var(--pw)), 17rem); font-weight: 750; line-height: .8; letter-spacing: -.045em; white-space: nowrap; }
 .v2-name > span { display: block; }
@@ -18,10 +18,9 @@ html.v2-pre-docked .v2-name { opacity: 0; }
 .ws-cv { display: grid; gap: 20px; margin-bottom: 28px; }
 .ws-jobs { container-type: inline-size; }
 .ws-jobs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ws-jobs li { display: grid; grid-template-columns: 11ch minmax(0, 13rem) minmax(0, 1fr); gap: 16px; align-items: baseline; }
+.ws-jobs li { display: grid; grid-template-columns: 11ch minmax(0, 17.5em) minmax(0, 1fr); gap: 16px; align-items: baseline; }
 .ws-job-years { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--secondary); }
 .ws-jobs strong { font-weight: 650; }
-.ws-job-solo { grid-column: 2 / -1; }
 .ws-cv-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .ws-creds { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; font-size: .9375rem; }
 .ws-creds span { display: inline-flex; gap: 8px; align-items: center; }

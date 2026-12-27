@@ -4,7 +4,7 @@
 .wk {
   --screen-h: calc(100svh - var(--nav-offset));
   /* How long a sheet lies still before the next one starts, if the client's page can move that far in its frame. */
-  --rest-max: 24svh;
+  --rest-max: 30svh;
   position: relative;
   margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr));
   background: var(--snow);

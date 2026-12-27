@@ -30,6 +30,7 @@ if (study.quote && !testimonial) {
 }
 
 const isDesktopOs = study.media.kind === 'desktop';
+const programs = Object.values(import.meta.glob<{ default: { id: string; title: string; icon: string } }>('../../../dominikos/os/registry/*.json', { eager: true })).map((file) => file.default);
 const back = isDesktopOs ? '/#dominikos' : `/#${study.slug}`;
 const backLabel = isDesktopOs ? 'Back to the homepage' : 'Back to work';
 const domain = new URL(study.projectUrl).hostname.replace(/^www\./, '');
@@ -104,6 +105,13 @@ const domain = new URL(study.projectUrl).hostname.replace(/^www\./, '');
           <section class="cs-section">
             <h2>{section.heading}</h2>
             <p>{section.body}</p>
+            {section.programs && (
+              <ul class="cs-programs">
+                {section.programs.map((id) => programs.find((program) => program.id === id)!).map((program) => (
+                  <li><a href={`/os/?open=${program.id}`} data-boot><img src={program.icon} alt="" width="40" height="40" loading="lazy" decoding="async" /><span translate="no">{program.title}</span></a></li>
+                ))}
+              </ul>
+            )}
           </section>
         ))}
 

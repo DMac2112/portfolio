@@ -190,7 +190,8 @@
       },
       {
         "heading": "Apps and games",
-        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp, whose contacts are invented, apart from me. The games run from Minesweeper, Space Pinball and cards to Frostbyte, a 2D snow-town game."
+        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp, whose contacts are invented, apart from me. The games run from Minesweeper, Space Pinball and cards to Frostbyte, a 2D snow-town game. Then come a ski jump, a sledge that rides the track you draw, falling sand and a music player. Pick one and it opens straight away.",
+        "programs": ["bighill", "sledlines", "grains", "snowsmash", "towerhop", "curves", "pinball", "mines", "pasjans", "ampdeck", "disktidy", "paint"]
       },
       {
         "heading": "On a phone",

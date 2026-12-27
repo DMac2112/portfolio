@@ -16,11 +16,15 @@ function state(): OSHistoryState | null {
 }
 
 export const backStack = {
-  /** call once when the mobile desktop mounts */
-  enterDesktop(onBack: () => void): () => void {
+  /** call once when the mobile desktop mounts; `direct`: the link asked for one program (?open=) */
+  enterDesktop(onBack: () => void, direct = false): () => void {
     onBackToDesktop = onBack;
     const s = state();
-    if (s?.os === 'window') {
+    if (direct) {
+      // the program takes the page's own entry, so one Back returns to where the link was
+      window.history.replaceState({ os: 'desktop' } satisfies OSHistoryState, '');
+      hasWindowEntry = true;
+    } else if (s?.os === 'window') {
       // stale window-entry left on this history entry by a previous visit — normalize it
       window.history.replaceState({ os: 'desktop' } satisfies OSHistoryState, '');
       hasWindowEntry = false;

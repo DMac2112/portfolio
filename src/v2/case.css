@@ -33,6 +33,12 @@ html .cs-boot:is(:hover, :focus-visible) { background-color: #2A852A; color: #FF
 .cs-body { display: flex; flex-direction: column; gap: clamp(32px, calc(6 * var(--pw)), 48px); min-width: 0; padding: clamp(36px, calc(7 * var(--pw)), 64px) var(--er) clamp(36px, calc(7 * var(--pw)), 64px) var(--el); }
 .cs-section h2 { margin: 0 0 10px; font-size: clamp(1.2rem, 1.05rem + calc(.35 * var(--pw)), 1.55rem); font-weight: 650; line-height: 1.2; letter-spacing: -.015em; }
 .cs-section p { max-width: 56ch; margin: 0; color: var(--secondary); font-size: clamp(1rem, .95rem + calc(.2 * var(--pw)), 1.15rem); line-height: 1.55; }
+/* The programs lie there as tiles in an open folder. The one you point at is marked the way the desktop marks it. */
+.cs-programs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 46%), 1fr)); gap: 4px 12px; max-width: 40rem; margin: 18px 0 0; padding: 0; list-style: none; }
+.cs-programs a { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--ink); font-size: 1rem; font-weight: 550; line-height: 1.2; text-decoration: none; }
+.cs-programs img { flex: none; width: 40px; height: 40px; }
+.cs-programs span { padding: 2px 5px; margin-left: -5px; }
+.cs-programs a:is(:hover, :focus-visible) span { background: #2F71CD; }
 .cs-quote { margin: 0; }
 .cs-quote p { max-width: 38ch; color: var(--ink); font-size: clamp(1.125rem, 1rem + calc(.5 * var(--pw)), 1.5rem); font-weight: 450; line-height: 1.38; }
 .cs-quote cite { display: block; margin-top: 14px; color: var(--secondary); font-size: .95rem; font-style: normal; line-height: 1.5; }
@@ -83,6 +89,9 @@ html .cs-boot:is(:hover, :focus-visible) { background-color: #2A852A; color: #FF
   .cs-link, .cs-boot { font-size: 1.25rem; }
   .cs-section h2 { margin-bottom: 14px; font-size: 2rem; }
   .cs-section p { font-size: 1.5rem; }
+  .cs-programs { grid-template-columns: repeat(3, 1fr); max-width: none; }
+  .cs-programs a { min-height: 72px; gap: 16px; font-size: 1.25rem; }
+  .cs-programs img { width: 52px; height: 52px; }
   .cs-quote p { font-size: 2rem; }
   .cs-quote cite { font-size: 1.25rem; }
 }

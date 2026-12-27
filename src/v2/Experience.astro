@@ -9,7 +9,7 @@ const badgeSrc = (name: string) => (badges[`/src/assets/content/${name}`] as { s
   <h2 class="v2-section-title">Experience</h2>
   <div class="ws-cv">
     <div class="ws-jobs">
-      <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span>{job.org ? <><strong>{job.org}</strong><span>{job.role}</span></> : <strong class="ws-job-solo">{job.role}</strong>}</li>)}</ul>
+      <ul>{jobs.map((job) => <li><span class="ws-job-years">{job.years}</span><strong>{job.role}</strong>{job.org && <span>{job.org}</span>}</li>)}</ul>
     </div>
     <div class="ws-cv-links">
       <a class="v2-button" href="/os/assets/cv.pdf" download="Dominik-Machowiak-CV.pdf">Download CV</a>
