@@ -1898,7 +1898,8 @@ body {
 /* avatar + presence badge composite */
 .dialtone__ava { position: relative; flex: 0 0 auto; line-height: 0; }
 .dialtone__avatar { display: block; border-radius: 4px; }
-.dialtone__badge { position: absolute; right: -3px; bottom: -3px; border-radius: 50%; background: #fff; }
+.dialtone__badge { border-radius: 50%; background: #fff; }
+.dialtone__ava .dialtone__badge { position: absolute; right: -3px; bottom: -3px; }
 
 .dialtone__me { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: linear-gradient(180deg, #f7fbfd, #eef5f9); border-top: 1px solid var(--sk-line); font-size: 11.5px; }
 .dialtone__me select {
