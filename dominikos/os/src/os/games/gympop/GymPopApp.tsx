@@ -721,7 +721,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
         <div className="gympop__bar-right">
           <span
-            className="gympop__lives"
+            className="gympop__lives" role="img"
             aria-label={hud.mode === '2p' ? `P1 ${hud.lives0} of ${START_LIVES} lives` : `${hud.lives0} of ${START_LIVES} lives`}
           >
             {hud.mode === '2p' && <span className="gympop__tag">P1</span>}
@@ -737,7 +737,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
           {hud.mode === '2p' && (
             <span
-              className="gympop__lives"
+              className="gympop__lives" role="img"
               aria-label={`P2 ${hud.lives1} of ${START_LIVES} lives`}
             >
               <span className="gympop__tag">P2</span>
