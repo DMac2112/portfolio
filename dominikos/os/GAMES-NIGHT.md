@@ -65,3 +65,21 @@
 - **What a tester should look at**:
   - Opening frame glides smoothly down **First Drop**; test switching to **Twin Loop** and **Alpine Slalom**, drawing live ramps ahead of the rider, erasing, undo/redo, Save/Load, and Share link `#sled=` round-trip.
   - Phone pinch-to-zoom, single-row toolbar scroll, and one-tap dismount restart without page scroll.
+
+---
+
+## Tower Hop
+
+- **What it is**: An endless vertical stone-tower climber where horizontal run speed drives jump height, walls bounce and spin you higher, floors begin scrolling down after floor 5 and speed up every 30 seconds, multi-floor leaps chain combos, and the tower changes look every 50 floors (**Sandstone Keep**, **Slate Clocktower**, **Frost Bastion**, **Obsidian Forge**, **Starlit Spire**).
+- **Controls**:
+  - Keyboard: `←`/`→` or `A`/`D` run, `Space`/`↑`/`W` jump, `R` instant restart (or `Space`/`Enter` on game over).
+  - Phone (tilt-free): hold the left or right half of the tower to run; auto-jump triggers at speed (`>= 150 px/s`) near ledges or swipe up (`dy <= -28 px`) anytime for an immediate jump.
+- **Key numbers**:
+  - `480 × 640` tower canvas (`36 px` stone walls, `408 px` playable shaft, `FLOOR_GAP = 84 px`, `BASE_JUMP = 565 px/s` + up to `+295 px/s` from run speed, wall bounce `×1.08` horizontal + `+170 px/s` spin lift).
+  - `95 ms` coyote time, `115 ms` jump buffer, `3.2 s` combo meter, scroll starts at `50 px/s` on floor 5 and climbs `+28 px/s` every `30 s` up to `250 px/s`, milestone full-width decks every `50` floors.
+  - Original code-drawn pixel hero with idle breathe, 4-frame run cycle, crouch-launch, wall-kick spin, and fall poses; `35` headless Vitest tests including 200-round Beginner vs Skilled bot proof.
+- **Round 1 & Round 2 tuning**:
+  - Round 1: Shortened and clamped ready prompt inside narrow shafts at 200% zoom, fixed two-thumb pointer handoff on phones, guarded toolbar button `Space` activation, and gated spin-star particles on `prefers-reduced-motion`.
+  - Round 2: *(pending full pass after all six games are built)*
+- **What a tester should look at**:
+  - Building run momentum to chain wall-bounce spin jumps skipping 2–4 floors at once, combo banner glow and rising arpeggio tones, crisp biome shifts at floor 50 / 100 / 150 / 200, and smooth tilt-free two-thumb play on a phone.

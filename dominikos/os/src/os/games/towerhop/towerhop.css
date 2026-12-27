@@ -1,0 +1,435 @@
+/* TOWER HOP — crisp retro tower climber HUD, overlays & responsive stage.
+ * Scoped under .towerhop; resets XP.css button minimums inside the root class. */
+
+.towerhop {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #1a1513;
+  color: #f4eadc;
+  font-family: "Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif;
+  font-size: 12px;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.towerhop button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  font-family: inherit;
+}
+
+/* ------------------------------- top HUD -------------------------------- */
+
+.towerhop__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #241d1a;
+  border-bottom: 2px solid #4a3a2e;
+}
+
+.towerhop__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.towerhop__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #594638;
+  border-radius: 2px;
+  background: #16110f;
+  color: #f4eadc;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.towerhop__stat-label {
+  color: #c2a787;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.towerhop__hurry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #d97c2b;
+  border-radius: 2px;
+  background: #522614;
+  color: #ffd082;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.towerhop__hurry--pulse {
+  border-color: #ffd082;
+  background: #8c3416;
+  color: #ffffff;
+}
+
+.towerhop__spacer {
+  flex: 1 1 auto;
+}
+
+.towerhop__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.towerhop__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #5d4a3b;
+  border-radius: 2px;
+  background: #2f2521;
+  color: #dec9b2;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.towerhop__pill:hover {
+  background: #3f312b;
+  color: #ffffff;
+}
+
+.towerhop__pill[aria-pressed="true"] {
+  background: #e6b84c;
+  border-color: #f7d983;
+  color: #1b140d;
+}
+
+.towerhop__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #5d4a3b;
+  border-radius: 2px;
+  background: #2f2521;
+  color: #f4eadc;
+  cursor: pointer;
+}
+
+.towerhop__icon-btn:hover {
+  background: #3f312b;
+  border-color: #8f725c;
+  color: #ffffff;
+}
+
+.towerhop__pill:focus-visible,
+.towerhop__icon-btn:focus-visible,
+.towerhop__cta:focus-visible,
+.towerhop__canvas:focus-visible {
+  outline: 2px solid #f2c94c;
+  outline-offset: -2px;
+}
+
+/* -------------------------------- stage --------------------------------- */
+
+.towerhop__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #14100f;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.towerhop__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+  image-rendering: pixelated;
+}
+
+/* --------------------------- touch guide hints -------------------------- */
+
+.towerhop__touch-guide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 16px 14px;
+  gap: 10px;
+}
+
+.towerhop__touch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid rgba(244, 234, 220, 0.35);
+  border-radius: 2px;
+  background: rgba(20, 16, 14, 0.62);
+  color: rgba(244, 234, 220, 0.9);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.towerhop__touch-badge--up {
+  margin-bottom: 42px;
+}
+
+/* ------------------------------- overlays ------------------------------- */
+
+.towerhop__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(14, 11, 10, 0.68);
+  text-align: center;
+}
+
+.towerhop__overlay--paused {
+  pointer-events: none;
+}
+
+.towerhop__overlay strong {
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: #f7ebd9;
+}
+
+.towerhop__overlay > span {
+  font-size: 13px;
+  color: #d7c3aa;
+}
+
+.towerhop__card {
+  width: min(312px, 100%);
+  padding: 14px 16px;
+  border: 2px solid #9b7657;
+  border-radius: 2px;
+  background: #221b18;
+  box-shadow: 0 6px 0 #0e0b0a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.towerhop__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #4a3a2e;
+  padding-bottom: 6px;
+}
+
+.towerhop__card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f7ebd9;
+}
+
+.towerhop__new-best {
+  padding: 2px 6px;
+  border: 1px solid #f2c94c;
+  border-radius: 2px;
+  background: #543e14;
+  color: #ffe285;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.towerhop__theme-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #d4a36a;
+}
+
+.towerhop__score-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.towerhop__score-cell {
+  padding: 7px 9px;
+  border: 1px solid #4a3a2e;
+  border-radius: 2px;
+  background: #16110f;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.towerhop__score-cell span {
+  font-size: 12px;
+  color: #b79c7e;
+}
+
+.towerhop__score-cell b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: #f7ebd9;
+}
+
+.towerhop__score-cell--accent {
+  border-color: #9b7657;
+  background: #2b211b;
+}
+
+.towerhop__score-cell--accent b {
+  color: #ffd369;
+}
+
+.towerhop__cta {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #f7d983;
+  border-radius: 2px;
+  background: #e6b84c;
+  color: #1b140d;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.towerhop__cta:hover {
+  background: #f5ca64;
+}
+
+/* ------------------------------- footer --------------------------------- */
+
+.towerhop__keys {
+  flex: none;
+  padding: 4px 8px;
+  background: #241d1a;
+  border-top: 1px solid #4a3a2e;
+  color: #c2a787;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------------- responsive ------------------------------- */
+
+@container (max-width: 500px) {
+  .towerhop__bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  .towerhop__bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .towerhop__stat-label--hide-sm {
+    display: none;
+  }
+
+  .towerhop__keys {
+    display: none;
+  }
+}
+
+:root[data-text="large"] .towerhop__stat,
+:root[data-text="large"] .towerhop__hurry,
+:root[data-text="large"] .towerhop__pill,
+:root[data-text="large"] .towerhop__keys,
+:root[data-text="large"] .towerhop__touch-badge {
+  font-size: 14px;
+}
+
+:root[data-text="large"] .towerhop__stat,
+:root[data-text="large"] .towerhop__hurry,
+:root[data-text="large"] .towerhop__pill,
+:root[data-text="large"] .towerhop__icon-btn {
+  height: 28px;
+}
+
+@media (pointer: coarse) {
+  .towerhop__stat,
+  .towerhop__hurry,
+  .towerhop__pill,
+  .towerhop__icon-btn {
+    height: 30px;
+  }
+
+  .towerhop__icon-btn {
+    width: 32px;
+  }
+
+  .towerhop__cta {
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .towerhop__keys {
+    display: none;
+  }
+}
+
+@media (max-height: 440px) {
+  .towerhop__bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    touch-action: pan-x;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .towerhop__keys {
+    display: none;
+  }
+
+  .towerhop__touch-badge--up {
+    margin-bottom: 12px;
+  }
+}

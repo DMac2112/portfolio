@@ -41,6 +41,7 @@ export const componentById: Record<string, LazyApp> = {
   bighill: lazy(() => import('./games/bighill/BigHillApp')),
   grains: lazy(() => import('./games/grains/GrainsApp')),
   sledlines: lazy(() => import('./games/sledlines/SledLinesApp')),
+  towerhop: lazy(() => import('./games/towerhop/TowerHopApp')),
   paint: lazy(() => import('./apps/paint/PaintApp')),
   dialtone: lazy(() => import('./apps/dialtone/DialtoneApp')),
   explorer: lazy(() => import('./apps/browser/BrowserApp')),

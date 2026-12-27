@@ -1,0 +1,17 @@
+{
+  "id": "towerhop",
+  "title": "Tower Hop",
+  "kind": "react",
+  "icon": "/os/icons/towerhop.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 560,
+    "height": 700,
+    "minWidth": 360,
+    "minHeight": 420,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
