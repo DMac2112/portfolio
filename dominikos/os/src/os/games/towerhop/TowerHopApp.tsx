@@ -33,6 +33,7 @@ import {
   FLOOR_GAP,
   FLOOR_H,
   COMBO_WINDOW,
+  PLAYER_H,
   MAX_RUN,
   TOWER_THEMES,
   type TowerState,
@@ -50,6 +51,29 @@ const DEATH_CARD_DELAY_S = 0.22;
 // Longer than the card delay, so a jump pressed during the fall does not skip the score.
 const RETRY_DELAY_S = 0.7;
 const TOUCH_SWIPE_UP_PX = 24;
+
+// A phone held sideways: the whole height would leave a thin tower, so the camera comes closer.
+const CLOSE_MAX_H = 420;       // CSS px of canvas height
+const CLOSE_TOWER_PART = 0.52; // tower width as a part of the canvas width
+const CLOSE_MIN_VIEW = FLOOR_GAP * 3 + 46; // world units: the floor below the feet and three above
+const CLOSE_FEET = 44;         // standing height of the feet above the bottom edge
+
+/** Bottom edge of the closer view. It settles on the floor you stand on, so a jump does not
+ *  shake it, follows a high jump or a fall, and never goes below the real bottom (the death line). */
+function closeViewY(s: TowerState, units: number, view: { y: number; ground: number; t: number }): number {
+  const y = s.player.y;
+  const dt = Math.max(0, Math.min(0.1, s.time - view.t));
+  if (s.time < view.t || s.phase === 'ready') view.y = y - CLOSE_FEET;
+  view.t = s.time;
+  if (s.player.onGround) {
+    view.ground = y;
+    view.y += (y - CLOSE_FEET - view.y) * Math.min(1, 8 * dt);
+  }
+  view.y = Math.max(view.y, y - (units - PLAYER_H - 24));
+  const fallen = Math.min(66, Math.max(0, view.ground - y));
+  view.y = Math.min(view.y, y - CLOSE_FEET - fallen);
+  return Math.max(s.camY, view.y);
+}
 
 interface SavedStats {
   bestScore: number;
@@ -1222,7 +1246,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
               fx.shake = Math.max(fx.shake, 0.22);
             }
             fx.hurryPulseTimer = 2.0;
-            spawnPopup('HURRY UP', TOWER_W * 0.5, s.camY + VIEW_H * 0.72, '#ff9c59', 1.15);
+            spawnPopup('HURRY UP', TOWER_W * 0.5, viewTopRef.current, '#ff9c59', 1.15);
             break;
           }
           case 'theme': {
@@ -1582,6 +1606,9 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
   /* ----------------------------- render scene ---------------------------- */
 
+  const viewRef = useRef({ y: 0, ground: 0, t: 0 });
+  const viewTopRef = useRef(0);
+
   const drawScene = useCallback(
     (s: TowerState) => {
       const canvas = canvasRef.current;
@@ -1598,7 +1625,13 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         canvas.height = targetH;
       }
 
-      const scale = Math.min(canvas.width / TOWER_W, canvas.height / VIEW_H);
+      const fit = Math.min(canvas.width / TOWER_W, canvas.height / VIEW_H);
+      const close = ch <= CLOSE_MAX_H && TOWER_W * fit < canvas.width * 0.5;
+      const scale = close
+        ? Math.max(fit, Math.min((canvas.width * CLOSE_TOWER_PART) / TOWER_W, canvas.height / CLOSE_MIN_VIEW))
+        : fit;
+      const camY = close ? closeViewY(s, canvas.height / scale, viewRef.current) : s.camY;
+      viewTopRef.current = camY + (close ? canvas.height / scale : VIEW_H) * 0.72;
       let ox = (canvas.width - TOWER_W * scale) * 0.5;
       // The bottom edge is where the fall ends; spare height shows more tower above.
       let oy = canvas.height - VIEW_H * scale;
@@ -1624,7 +1657,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
       // 1. Parallax tower interior bands (switch theme smoothly every 50 floors)
       const bandH = 160;
-      const parallaxY = s.camY * 0.45;
+      const parallaxY = camY * 0.45;
       const firstBand = Math.floor(parallaxY / bandH) - 1;
       const lastBand = Math.ceil((parallaxY + VIEW_H + extra) / bandH) + 1;
       for (let b = firstBand; b <= lastBand; b++) {
@@ -1636,17 +1669,17 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
       }
 
       // 2. Side walls
-      drawTowerWalls(ctx, s.camY, extra);
+      drawTowerWalls(ctx, camY, extra);
 
       // 3. Ledges & milestone bridges
       for (let i = 0; i < s.floors.length; i++) {
-        drawFloorPlatform(ctx, s.floors[i], s.camY, extra);
+        drawFloorPlatform(ctx, s.floors[i], camY, extra);
       }
 
       // 4. Hero sprite (14x18 pixel grid, px = 2 -> 28x36)
       const p = s.player;
       const footScreenX = Math.round(p.x);
-      const footScreenY = Math.round(VIEW_H - (p.y - s.camY));
+      const footScreenY = Math.round(VIEW_H - (p.y - camY));
       const px = 2;
       const spriteW = 14 * px;
       const spriteH = 18 * px;
@@ -1681,7 +1714,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         const pt = particles[i];
         if (!pt.active) continue;
         const psx = Math.round(pt.x);
-        const psy = Math.round(VIEW_H - (pt.y - s.camY));
+        const psy = Math.round(VIEW_H - (pt.y - camY));
         if (psy < -20 - extra || psy > VIEW_H + 20) continue;
         const alpha = Math.max(0, pt.life / pt.maxLife);
         ctx.globalAlpha = alpha;
@@ -1705,7 +1738,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
         const pop = popups[i];
         if (!pop.active) continue;
         const pxX = Math.round(pop.x);
-        const pxY = Math.round(VIEW_H - (pop.y - s.camY));
+        const pxY = Math.round(VIEW_H - (pop.y - camY));
         const alpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = '#120f12';
@@ -1751,7 +1784,7 @@ export default function TowerHopApp({ windowId, focused }: AppProps) {
 
       // 8. First-frame ready prompt right above the hero (no menu wall)
       if (s.phase === 'ready') {
-        const promptY = Math.max(120, footScreenY - 78);
+        const promptY = Math.max(120 - Math.min(0, extra), footScreenY - 78);
         const lines = [
           'Climb as high as you can',
           touch ? 'Hold a side · Swipe up to jump' : 'Arrows run · Space jumps',
