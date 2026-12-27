@@ -12,6 +12,6 @@
     "minWidth": 380,
     "minHeight": 380,
     "singleton": true,
-    "maximizedOnMobile": true
+    "maximizedOnMobile": true, "grow": true
   }
 }

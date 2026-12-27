@@ -4,7 +4,7 @@
 import { create } from 'zustand';
 import type { AppManifest, Rect, SnapZone, WindowDisplayState, WindowInstance } from '../types';
 import { byId } from '../registry';
-import { getWorkspace, isFreeFloat } from '../env';
+import { getWorkspace, isFreeFloat, TASKBAR_H } from '../env';
 import { RELIC_ID } from '../desktop/trashStore';
 
 /** Desktop hard cap (§9.3): LRU-evicts the least-recently-focused non-game window. */
@@ -96,14 +96,28 @@ function refocus(el: HTMLElement | null | undefined): void {
   }
 }
 
-function cascadeRect(m: AppManifest, n: number): Rect {
+/** Opening size on a large desktop for programs whose picture fills any window: about 72 % of the
+ *  desktop height in the same shape, at most 75 % of its width, never below the manifest size.
+ *  Null at 1280x800 and below, where nothing grows. */
+function grownSize(m: AppManifest, ws: Rect): { width: number; height: number } | null {
+  if (!m.window.grow || ws.width <= 1280 || ws.height <= 800 - TASKBAR_H) return null;
+  const { width, height } = m.window;
+  const scale = Math.min((ws.height * 0.72) / height, (ws.width * 0.75) / width);
+  if (scale <= 1) return null;
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+export function cascadeRect(m: AppManifest, n: number): Rect {
   const ws = getWorkspace();
-  const width = Math.min(m.window.width, Math.max(240, ws.width - 16));
-  const height = Math.min(m.window.height, Math.max(180, ws.height - 16));
+  const grown = grownSize(m, ws);
+  const width = grown?.width ?? Math.min(m.window.width, Math.max(240, ws.width - 16));
+  const height = grown?.height ?? Math.min(m.window.height, Math.max(180, ws.height - 16));
   const step = (n % 8) * 26;
+  const left = grown ? Math.round((ws.width - width) / 2) : 56;
+  const top = grown ? Math.round((ws.height - height) / 2) : 32;
   return {
-    x: Math.max(4, Math.min(56 + step, ws.width - width - 4)),
-    y: Math.max(4, Math.min(32 + step, ws.height - height - 4)),
+    x: Math.max(4, Math.min(left + step, ws.width - width - 4)),
+    y: Math.max(4, Math.min(top + step, ws.height - height - 4)),
     width,
     height,
   };
