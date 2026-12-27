@@ -26,7 +26,7 @@ const SLIP_EPS = 3.0;
 const BALL_RESTITUTION = 0.94;
 const CUSHION_RESTITUTION = 0.80;
 const JAW_RESTITUTION = 0.74;
-const MAX_SHOT_SECONDS = 16;
+export const MAX_SHOT_SECONDS = 16;
 
 export interface PocketDef {
   readonly id: number;
@@ -1172,6 +1172,14 @@ function resolveShot(state: PoolState, events: PoolEvent[]): void {
 
   // 8-ball pocketed on non-break shot
   if (eightPocketed) {
+    const actor =
+      state.mode === 'cpu'
+        ? p === 0
+          ? 'You'
+          : 'Computer'
+        : p === 0
+          ? 'Player 1'
+          : 'Player 2';
     if (!isFoul && myGroup !== null && !hadGroupBallsBefore) {
       state.runs[p] += 1;
       if (state.runs[p] > state.longestRuns[p]) {
@@ -1179,7 +1187,7 @@ function resolveShot(state: PoolState, events: PoolEvent[]): void {
       }
       state.winner = p;
       state.phase = 'over';
-      state.winReason = 'Sank the 8-ball cleanly';
+      state.winReason = `${actor} sank the 8-ball cleanly`;
       state.statusText =
         state.mode === 'cpu'
           ? p === 0
@@ -1202,10 +1210,10 @@ function resolveShot(state: PoolState, events: PoolEvent[]): void {
       events.push({ type: 'foul', reason: foulReason, nextPlayer: opp });
     }
     const lossReason = scratched
-      ? 'Scratched while sinking the 8-ball'
+      ? `${actor} scratched while sinking the 8-ball`
       : isFoul
-        ? 'Fouled while sinking the 8-ball'
-        : 'Sank the 8-ball early';
+        ? `${actor} fouled on the 8-ball (${foulReason})`
+        : `${actor} sank the 8-ball early`;
     state.runs[p] = 0;
     state.winner = opp;
     state.phase = 'over';

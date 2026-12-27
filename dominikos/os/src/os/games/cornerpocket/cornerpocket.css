@@ -107,8 +107,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
-  opacity: 0.9;
+  font-size: 12px;
+  opacity: 0.92;
 }
 
 .cp__dot {
@@ -286,8 +286,8 @@
 }
 
 .cp__pockets-empty {
-  color: rgba(244, 235, 211, 0.42);
-  font-size: 11px;
+  color: rgba(244, 235, 211, 0.78);
+  font-size: 12px;
   padding-inline: 4px;
   white-space: nowrap;
 }
@@ -295,14 +295,14 @@
 .cp__mini-ball {
   flex: none;
   position: relative;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 1.5px solid #151412;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   color: #191817;
   overflow: hidden;
@@ -321,8 +321,8 @@
 .cp__mini-num {
   position: relative;
   z-index: 1;
-  width: 11px;
-  height: 11px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: #faf3df;
   display: inline-flex;
@@ -371,10 +371,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: rgba(244, 235, 211, 0.72);
+  color: rgba(244, 235, 211, 0.88);
   pointer-events: none;
 }
 
@@ -501,18 +501,18 @@
 }
 
 .cp__spin-tag {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(36, 18, 9, 0.72);
+  color: rgba(36, 18, 9, 0.78);
   line-height: 1;
 }
 
 .cp__hint {
   flex: none;
-  font-size: 11px;
-  color: rgba(244, 235, 211, 0.68);
+  font-size: 12px;
+  color: rgba(244, 235, 211, 0.85);
   white-space: nowrap;
 }
 
@@ -524,6 +524,31 @@
 
 /* Touch hit-target sizing */
 
+.cornerpocket[data-touch] .cp__select {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.cornerpocket[data-touch] .cp__btn {
+  min-height: 44px;
+  min-width: 48px;
+}
+
+.cornerpocket[data-touch] .cp__place {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.cornerpocket[data-touch] .cp__spin-reset {
+  min-height: 44px;
+  min-width: 76px;
+}
+
+.cornerpocket[data-touch] .cp__spin-btn {
+  width: 44px;
+  height: 44px;
+}
+
 .cornerpocket[data-touch] .cp__pull {
   height: 44px;
 }
@@ -534,14 +559,13 @@
   height: 32px;
 }
 
-.cornerpocket[data-touch] .cp__spin-btn {
-  width: 44px;
-  height: 44px;
+.cornerpocket[data-touch] .cp__mini-ball {
+  font-size: 12px;
 }
 
-.cornerpocket[data-touch] .cp__select,
-.cornerpocket[data-touch] .cp__btn {
-  height: 32px;
+.cornerpocket[data-touch] .cp__mini-num {
+  width: 14px;
+  height: 14px;
 }
 
 /* Narrow upright screens (320x568 / 390x844) */
@@ -553,24 +577,29 @@
   }
 
   .cp__players {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 4px;
   }
 
   .cp__player {
     flex: 1 1 0;
     justify-content: space-between;
-    padding: 2px 6px;
-    font-size: 11px;
+    padding: 3px 6px;
+    font-size: 12px;
   }
 
   .cp__status-wrap {
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    order: 3;
     min-width: 0;
   }
 
   .cp__status {
-    font-size: 11px;
+    font-size: 12px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 }
 
@@ -585,14 +614,14 @@
   }
 
   .cp__mini-ball {
-    width: 17px;
-    height: 17px;
-    font-size: 8px;
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
   }
 
   .cp__mini-num {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
   }
 }
 
@@ -630,6 +659,11 @@
 
 .cornerpocket[data-side] .cp__pull {
   width: 52px;
+  height: 124px;
+}
+
+.cornerpocket[data-touch][data-side] .cp__pull {
+  min-width: 48px;
   height: 124px;
 }
 

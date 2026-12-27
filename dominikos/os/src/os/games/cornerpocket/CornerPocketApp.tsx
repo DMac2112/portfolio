@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { AppProps } from '../../types';
@@ -120,41 +121,48 @@ function inCueCorridor(s: PoolState, clothX: number, clothY: number, maxPerp: nu
   return behindProj > 8 && perpDist < maxPerp;
 }
 
-function playSound(ev: PoolEvent, clacksPlayed: number): number {
+function pushCancel(cancels: Array<() => void>, cancel: () => void): void {
+  cancels.push(cancel);
+  if (cancels.length > 128) {
+    cancels.splice(0, 64);
+  }
+}
+
+function playSound(ev: PoolEvent, clacksPlayed: number, cancels: Array<() => void>): number {
   switch (ev.type) {
     case 'strike': {
       const g = 0.35 + ev.power * 0.65;
-      sweep(0, 460, 140, 0.075, 0.08 * g, 'triangle');
-      noise(0, 0.036, 0.075 * g, 1850, 'bandpass', 2.2);
+      pushCancel(cancels, sweep(0, 460, 140, 0.075, 0.08 * g, 'triangle'));
+      pushCancel(cancels, noise(0, 0.036, 0.075 * g, 1850, 'bandpass', 2.2));
       return clacksPlayed;
     }
     case 'ball_hit': {
       if (clacksPlayed >= 10) return clacksPlayed;
       const g = Math.min(1, 0.24 + ev.speed / 720);
-      tone(0, 2500, 0.055, 0.062 * g, 'sine');
-      tone(0, 4100, 0.038, 0.035 * g, 'triangle');
-      noise(0, 0.015, 0.038 * g, 3200, 'bandpass', 2.4);
+      pushCancel(cancels, tone(0, 2500, 0.055, 0.062 * g, 'sine'));
+      pushCancel(cancels, tone(0, 4100, 0.038, 0.035 * g, 'triangle'));
+      pushCancel(cancels, noise(0, 0.015, 0.038 * g, 3200, 'bandpass', 2.4));
       return clacksPlayed + 1;
     }
     case 'cushion_hit': {
       const g = Math.min(1, 0.25 + ev.speed / 600);
-      sweep(0, 155, 72, 0.085, 0.065 * g, 'sine');
-      noise(0, 0.045, 0.045 * g, 380, 'lowpass', 1.1);
+      pushCancel(cancels, sweep(0, 155, 72, 0.085, 0.065 * g, 'sine'));
+      pushCancel(cancels, noise(0, 0.045, 0.045 * g, 380, 'lowpass', 1.1));
       return clacksPlayed;
     }
     case 'pocket':
-      sweep(0, 190, 80, 0.09, 0.085, 'triangle');
-      sweep(0.075, 135, 62, 0.11, 0.07, 'triangle');
-      noise(0.035, 0.08, 0.045, 740, 'bandpass', 1.8);
+      pushCancel(cancels, sweep(0, 190, 80, 0.09, 0.085, 'triangle'));
+      pushCancel(cancels, sweep(0.075, 135, 62, 0.11, 0.07, 'triangle'));
+      pushCancel(cancels, noise(0.035, 0.08, 0.045, 740, 'bandpass', 1.8));
       return clacksPlayed;
     case 'foul':
-      tone(0, 310, 0.12, 0.065, 'sine');
-      tone(0.11, 210, 0.22, 0.065, 'sine');
+      pushCancel(cancels, tone(0, 310, 0.12, 0.065, 'sine'));
+      pushCancel(cancels, tone(0.11, 210, 0.22, 0.065, 'sine'));
       return clacksPlayed;
     case 'win':
-      tone(0, 392, 0.16, 0.06, 'triangle');
-      tone(0.11, 493.88, 0.18, 0.06, 'triangle');
-      tone(0.22, 587.33, 0.34, 0.075, 'triangle');
+      pushCancel(cancels, tone(0, 392, 0.16, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.11, 493.88, 0.18, 0.06, 'triangle'));
+      pushCancel(cancels, tone(0.22, 587.33, 0.34, 0.075, 'triangle'));
       return clacksPlayed;
     default:
       return clacksPlayed;
@@ -290,8 +298,14 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     power: 0,
   });
   const spinDragRef = useRef<{ active: boolean; pointerId: number }>({ active: false, pointerId: -1 });
+  const pullKeyPowerRef = useRef(0);
   const verticalRef = useRef(false);
   const sideRef = useRef(false);
+  const sizeDirtyRef = useRef(true);
+  const lastSizeRef = useRef({ cssW: 0, cssH: 0, dpr: 0 });
+  const soundCancelsRef = useRef<Array<() => void>>([]);
+  const lastLiveBaseRef = useRef('');
+  const liveFlipRef = useRef(false);
   const overAtRef = useRef(0);
   const rackCountRef = useRef(1);
 
@@ -300,14 +314,42 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
   const active = focused && visible && !minimized;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [hud, setHud] = useState<Hud>(() => hudOf(gameRef.current!));
   const [bestRun, setBestRun] = useState<number>(() => savedRef.current!.bestRun);
-  const [vertical, setVertical] = useState(false);
   const [side, setSide] = useState(false);
   const [pullUi, setPullUi] = useState(0);
   const [spinOpen, setSpinOpen] = useState(false);
   const [live, setLive] = useState('');
+
+  const announceLive = useCallback((msg: string) => {
+    if (!msg) return;
+    if (msg === lastLiveBaseRef.current) {
+      liveFlipRef.current = !liveFlipRef.current;
+    } else {
+      lastLiveBaseRef.current = msg;
+      liveFlipRef.current = false;
+    }
+    setLive(liveFlipRef.current ? `${msg}\u200b` : msg);
+  }, []);
+
+  const cancelSounds = useCallback(() => {
+    const arr = soundCancelsRef.current;
+    for (let i = 0; i < arr.length; i++) {
+      arr[i]();
+    }
+    arr.length = 0;
+  }, []);
+
+  useEffect(() => {
+    if (!active || prefs.muted) {
+      cancelSounds();
+    }
+  }, [active, prefs.muted, cancelSounds]);
+
+  useEffect(() => cancelSounds, [cancelSounds]);
 
   const syncHud = useCallback(() => {
     const next = hudOf(gameRef.current!);
@@ -327,13 +369,68 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     }
     if (spaceChargeRef.current.charging) return spaceChargeRef.current.power;
     if (sliderDragRef.current.active) return sliderDragRef.current.power;
+    if (pullKeyPowerRef.current > 0) return pullKeyPowerRef.current;
     if (canvasDragRef.current.active && canvasDragRef.current.mode === 'pull') {
       return canvasDragRef.current.pullPower;
     }
     return 0;
   }, []);
 
+  const syncCanvasSize = useCallback(() => {
+    const root = rootRef.current;
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!root || !stage || !canvas) return;
+
+    const dpr = canvasDpr(canvas);
+    if (!sizeDirtyRef.current && canvas.width > 0 && lastSizeRef.current.dpr === dpr) {
+      return;
+    }
+
+    const rw = root.clientWidth;
+    const rh = root.clientHeight;
+    if (!rw || !rh) return;
+
+    const nextVert = rh > rw * 1.04;
+    const nextSide = !nextVert && rh < 450 && rw > rh * 1.3;
+
+    if (verticalRef.current !== nextVert) {
+      verticalRef.current = nextVert;
+    }
+    if (sideRef.current !== nextSide) {
+      sideRef.current = nextSide;
+      setSide(nextSide);
+    }
+    root.toggleAttribute('data-side', nextSide);
+    root.toggleAttribute('data-vertical', nextVert);
+
+    const roomW = Math.max(80, stage.clientWidth - 8);
+    const roomH = Math.max(80, stage.clientHeight - 8);
+    const logW = nextVert ? TABLE_H : TABLE_W;
+    const logH = nextVert ? TABLE_W : TABLE_H;
+    const scale = Math.max(0.1, Math.min(roomW / logW, roomH / logH));
+    const cssW = Math.floor(logW * scale);
+    const cssH = Math.floor(logH * scale);
+
+    if (lastSizeRef.current.cssW !== cssW || lastSizeRef.current.cssH !== cssH) {
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+      lastSizeRef.current.cssW = cssW;
+      lastSizeRef.current.cssH = cssH;
+    }
+
+    const pw = Math.max(1, Math.round(cssW * dpr));
+    const ph = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    lastSizeRef.current.dpr = dpr;
+    sizeDirtyRef.current = false;
+  }, []);
+
   const draw = useCallback(() => {
+    syncCanvasSize();
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -361,7 +458,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     opts.reducedMotion = prefs.reducedMotion;
 
     drawScene(ctx, s, fxRef.current, opts);
-  }, [currentPullPower, prefs.reducedMotion]);
+  }, [currentPullPower, prefs.reducedMotion, syncCanvasSize]);
 
   const flushEvents = useCallback(() => {
     const events = eventsRef.current;
@@ -372,10 +469,14 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     const s = gameRef.current!;
     const fx = fxRef.current;
     let clacks = 0;
+    let foulMsg = '';
+    let turnMsg = '';
+    let groupMsg = '';
+    let winMsg = '';
 
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      if (!prefs.muted) clacks = playSound(ev, clacks);
+      if (!prefs.muted) clacks = playSound(ev, clacks, soundCancelsRef.current);
 
       if (ev.type === 'strike') {
         addChalkPuff(fx, ev.x, ev.y);
@@ -384,13 +485,22 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
       } else if (ev.type === 'pocket') {
         addPocketRipple(fx, ev.x, ev.y);
       } else if (ev.type === 'foul') {
-        setLive(ev.reason);
+        foulMsg = ev.reason;
       } else if (ev.type === 'group_assigned') {
-        setLive(
+        groupMsg =
           ev.player === 0
             ? `You are ${ev.group}`
-            : `${s.mode === 'cpu' ? 'Computer' : 'Player 2'} is ${ev.group}`,
-        );
+            : `${s.mode === 'cpu' ? 'Computer' : 'Player 2'} is ${ev.group}`;
+      } else if (ev.type === 'turn_change') {
+        const who =
+          s.mode === 'cpu'
+            ? ev.player === 0
+              ? 'Your turn'
+              : 'Computer turn'
+            : ev.player === 0
+              ? 'Player 1 turn'
+              : 'Player 2 turn';
+        turnMsg = ev.ballInHand ? `${who}, ball in hand` : who;
       } else if (ev.type === 'win') {
         overAtRef.current = performance.now();
         const prev = savedRef.current!;
@@ -399,12 +509,25 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
         savedRef.current = { ...prev, wins: nextWins, bestRun: nextBest };
         savePrefs(savedRef.current);
         setBestRun(nextBest);
-        setLive(`${winnerHeadline(s.mode, ev.winner)}. ${ev.reason}`);
+        winMsg = `${winnerHeadline(s.mode, ev.winner)}. ${ev.reason}`;
       }
     }
+
+    if (winMsg) {
+      announceLive(winMsg);
+    } else if (foulMsg && turnMsg) {
+      announceLive(`${foulMsg}. ${turnMsg}`);
+    } else if (foulMsg) {
+      announceLive(foulMsg);
+    } else if (groupMsg) {
+      announceLive(groupMsg);
+    } else if (turnMsg) {
+      announceLive(turnMsg);
+    }
+
     events.length = 0;
     syncHud();
-  }, [prefs.muted, syncHud]);
+  }, [announceLive, prefs.muted, syncHud]);
 
   const resetInputs = useCallback(() => {
     keysRef.current.left = false;
@@ -419,7 +542,9 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     canvasDragRef.current.pullPower = 0;
     sliderDragRef.current.active = false;
     sliderDragRef.current.power = 0;
+    pullKeyPowerRef.current = 0;
     spinDragRef.current.active = false;
+    canvasRef.current?.removeAttribute('data-cue-grab');
     setPullUi(0);
   }, []);
 
@@ -441,9 +566,9 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     syncHandSpotToCue();
     syncHud();
     draw();
-    setLive('New rack ready');
+    announceLive('New rack ready');
     canvasRef.current?.focus({ preventScroll: true });
-  }, [draw, resetInputs, syncHandSpotToCue, syncHud]);
+  }, [announceLive, draw, resetInputs, syncHandSpotToCue, syncHud]);
 
   const handleAgain = useCallback(() => {
     if (performance.now() - overAtRef.current < AGAIN_DELAY_MS) return;
@@ -475,59 +600,25 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     canvasRef.current?.focus({ preventScroll: true });
   }, [draw, syncHud]);
 
-  // Responsive layout + crisp DPR canvas sizing
+  // Responsive layout + frame-loop DPR canvas sizing
   useLayoutEffect(() => {
     const root = rootRef.current;
     const stage = stageRef.current;
-    const canvas = canvasRef.current;
-    if (!root || !stage || !canvas) return;
+    if (!root || !stage) return;
 
-    const fit = () => {
-      const rw = root.clientWidth;
-      const rh = root.clientHeight;
-      if (!rw || !rh) return;
+    sizeDirtyRef.current = true;
+    draw();
 
-      const nextVert = rh > rw * 1.04;
-      const nextSide = !nextVert && rh < 450 && rw > rh * 1.3;
-
-      if (verticalRef.current !== nextVert) {
-        verticalRef.current = nextVert;
-        setVertical(nextVert);
-      }
-      if (sideRef.current !== nextSide) {
-        sideRef.current = nextSide;
-        setSide(nextSide);
-      }
-      root.toggleAttribute('data-side', nextSide);
-      root.toggleAttribute('data-vertical', nextVert);
-
-      const roomW = Math.max(80, stage.clientWidth - 8);
-      const roomH = Math.max(80, stage.clientHeight - 8);
-      const logW = nextVert ? TABLE_H : TABLE_W;
-      const logH = nextVert ? TABLE_W : TABLE_H;
-      const scale = Math.max(0.1, Math.min(roomW / logW, roomH / logH));
-      const cssW = Math.floor(logW * scale);
-      const cssH = Math.floor(logH * scale);
-
-      canvas.style.width = `${cssW}px`;
-      canvas.style.height = `${cssH}px`;
-
-      const dpr = canvasDpr(canvas);
-      const pw = Math.max(1, Math.round(cssW * dpr));
-      const ph = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
-      }
-      draw();
-    };
-
-    fit();
     if (typeof ResizeObserver === 'undefined') return;
     let raf = 0;
     const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(fit);
+      sizeDirtyRef.current = true;
+      if (!activeRef.current && !raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          draw();
+        });
+      }
     });
     ro.observe(root);
     ro.observe(stage);
@@ -535,7 +626,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [draw, side, vertical]);
+  }, [draw]);
 
   // Main 60Hz loop driving fixed 240Hz physics + FX + smooth keyboard/charge input
   useGameLoop((dt) => {
@@ -613,6 +704,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
     const onCaptureKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
+        if (e.target instanceof Element && e.target.closest('select, input')) return;
         if (spaceChargeRef.current.charging) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -636,23 +728,28 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         keysRef.current.shift = true;
-      } else if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        keysRef.current.left = true;
-      } else if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        keysRef.current.right = true;
-      } else if (e.code === 'ArrowUp') {
-        if (s.phase === 'ballInHand' && isHumanTurn(s)) {
-          e.preventDefault();
-          keysRef.current.up = true;
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        if (e.target instanceof Element && e.target.closest('button, select, [role="slider"]')) {
+          return;
         }
-      } else if (e.code === 'ArrowDown') {
-        if (s.phase === 'ballInHand' && isHumanTurn(s)) {
+        e.preventDefault();
+        if (e.code === 'ArrowLeft') keysRef.current.left = true;
+        else keysRef.current.right = true;
+      } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+        if (e.target instanceof Element && e.target.closest('button, select, [role="slider"]')) {
+          return;
+        }
+        if ((s.phase === 'aim' || s.phase === 'ballInHand') && isHumanTurn(s)) {
           e.preventDefault();
-          keysRef.current.down = true;
+          if (s.phase === 'ballInHand') {
+            if (e.code === 'ArrowUp') keysRef.current.up = true;
+            else keysRef.current.down = true;
+          }
         }
       } else if (e.code === 'Space' || e.code === 'Enter') {
+        if (e.target instanceof Element && e.target.closest('button, select, [role="slider"]')) {
+          return;
+        }
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -690,7 +787,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
         spaceChargeRef.current.power = 0;
         setPullUi(0);
         const s = gameRef.current!;
-        if (s.phase === 'aim' && isHumanTurn(s) && power >= 0.06) {
+        if (s.phase === 'aim' && isHumanTurn(s) && power >= 0.04) {
           strikeCue(s, s.aimAngle, power, eventsRef.current);
           flushEvents();
         }
@@ -715,18 +812,19 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
   }, [hud.phase, active]);
 
   // Pointer mapping helper
-  const pointerToCloth = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const pointerToCloth = (e: ReactPointerEvent<HTMLCanvasElement>, yOffsetPx = 0) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const vert = verticalRef.current;
     const logW = vert ? TABLE_H : TABLE_W;
     const logH = vert ? TABLE_W : TABLE_H;
     const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * logW;
-    const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * logH;
+    const cy = ((e.clientY + yOffsetPx - rect.top) / Math.max(1, rect.height)) * logH;
     return canvasToCloth(cx, cy, vert);
   };
 
   // Canvas pointer handlers
   const onCanvasDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (canvasDragRef.current.active) return;
     e.currentTarget.focus({ preventScroll: true });
     if (!active) return;
     const s = gameRef.current!;
@@ -736,7 +834,8 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    const cloth = pointerToCloth(e);
+    const handOffset = s.phase === 'ballInHand' && e.pointerType !== 'mouse' ? -44 : 0;
+    const cloth = pointerToCloth(e, handOffset);
     const drag = canvasDragRef.current;
     drag.active = true;
     drag.pointerId = e.pointerId;
@@ -746,7 +845,11 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     drag.travel = 0;
     drag.pullPower = 0;
 
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore unsupported capture */
+    }
 
     if (s.phase === 'ballInHand') {
       drag.mode = 'hand';
@@ -792,8 +895,9 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
       return;
     }
 
-    const cloth = pointerToCloth(e);
     const drag = canvasDragRef.current;
+    const handOffset = s.phase === 'ballInHand' && e.pointerType !== 'mouse' ? -44 : 0;
+    const cloth = pointerToCloth(e, handOffset);
 
     // Hovering mouse without button held
     if (!drag.active) {
@@ -843,9 +947,10 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     const dx = cloth.x - drag.startClothX;
     const dy = cloth.y - drag.startClothY;
     const proj = dx * -cosA + dy * -sinA;
+    const perpDelta = dx * -sinA + dy * cosA;
 
     if (drag.isMouse) {
-      if (drag.mode === 'pull' || proj > 10) {
+      if (drag.mode === 'pull' || (proj > 22 && Math.abs(perpDelta) < proj * 0.72)) {
         drag.mode = 'pull';
         drag.pullPower = clamp((proj - 10) / 130, 0, 1);
         setPullUi(drag.pullPower);
@@ -906,7 +1011,8 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     }
 
     if (mode === 'hand' && s.phase === 'ballInHand') {
-      const cloth = pointerToCloth(e);
+      const handOffset = e.pointerType !== 'mouse' ? -44 : 0;
+      const cloth = pointerToCloth(e, handOffset);
       const spot = findNearestValidCueSpot(s, cloth.x, cloth.y);
       handPosRef.current.x = spot.x;
       handPosRef.current.y = spot.y;
@@ -919,7 +1025,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
     if (s.phase === 'aim') {
       if (mode === 'pull') {
-        if (power >= 0.06) {
+        if (power >= 0.04) {
           strikeCue(s, s.aimAngle, power, eventsRef.current);
           flushEvents();
           e.currentTarget.removeAttribute('data-cue-grab');
@@ -941,9 +1047,14 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
   const canPull = active && isHumanTurn(gameRef.current!) && hud.phase === 'aim';
 
   const onPullDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!canPull) return;
+    if (!canPull || sliderDragRef.current.active) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore unsupported capture */
+    }
+    pullKeyPowerRef.current = 0;
     sliderDragRef.current = {
       active: true,
       pointerId: e.pointerId,
@@ -973,11 +1084,42 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
     sl.power = 0;
     setPullUi(0);
     const s = gameRef.current!;
-    if (commit && active && isHumanTurn(s) && s.phase === 'aim' && power >= 0.06) {
+    if (commit && active && isHumanTurn(s) && s.phase === 'aim' && power >= 0.04) {
       strikeCue(s, s.aimAngle, power, eventsRef.current);
       flushEvents();
     }
     draw();
+  };
+
+  const onPullKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!canPull) return;
+    const s = gameRef.current!;
+    if (e.code === 'ArrowRight' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = clamp(pullKeyPowerRef.current + 0.05, 0, 1);
+      pullKeyPowerRef.current = next;
+      setPullUi(next);
+      draw();
+    } else if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = clamp(pullKeyPowerRef.current - 0.05, 0, 1);
+      pullKeyPowerRef.current = next;
+      setPullUi(next);
+      draw();
+    } else if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      e.stopPropagation();
+      const power = pullKeyPowerRef.current;
+      if (power >= 0.04) {
+        pullKeyPowerRef.current = 0;
+        setPullUi(0);
+        strikeCue(s, s.aimAngle, power, eventsRef.current);
+        flushEvents();
+      }
+      draw();
+    }
   };
 
   // Spin picker pointer handlers
@@ -991,8 +1133,13 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
   };
 
   const onSpinDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (spinDragRef.current.active) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore unsupported capture */
+    }
     spinDragRef.current = { active: true, pointerId: e.pointerId };
     applySpinFromPointer(e);
   };
@@ -1134,6 +1281,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
 
         <div
           className="cp__pull"
+          tabIndex={0}
           role="slider"
           aria-label="Pull cue back to strike"
           aria-valuemin={0}
@@ -1146,13 +1294,21 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
           onPointerUp={(e) => finishPull(e, true)}
           onPointerCancel={(e) => finishPull(e, false)}
           onLostPointerCapture={(e) => finishPull(e, false)}
+          onKeyDown={onPullKeyDown}
+          onBlur={() => {
+            if (pullKeyPowerRef.current > 0) {
+              pullKeyPowerRef.current = 0;
+              setPullUi(0);
+              draw();
+            }
+          }}
         >
           <div
             className="cp__pull-fill"
             style={side ? { height: `${pullUi * 100}%` } : { width: `${pullUi * 100}%` }}
           />
           <span className="cp__pull-label">
-            {pullUi > 0.05 ? `${Math.round(pullUi * 100)}%` : side ? 'Pull ↓' : 'Pull →'}
+            {pullUi >= 0.04 ? `${Math.round(pullUi * 100)}%` : side ? 'Pull ↓' : 'Pull →'}
           </span>
           <div
             className="cp__pull-knob"
@@ -1195,6 +1351,7 @@ export default function CornerPocketApp({ windowId, focused }: AppProps) {
                 onPointerMove={onSpinMove}
                 onPointerUp={onSpinUp}
                 onPointerCancel={onSpinUp}
+                onLostPointerCapture={onSpinUp}
               >
                 <span className="cp__spin-cross" />
                 <span

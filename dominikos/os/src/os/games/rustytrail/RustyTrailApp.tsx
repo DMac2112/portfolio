@@ -72,40 +72,64 @@ function saveBestTimes(bestTimes: Record<string, number>): void {
   }
 }
 
-function playTrailEventSound(ev: BikeEvent): void {
+interface ScheduledCancel {
+  cancel: () => void;
+  until: number;
+}
+
+function pushSoundCancel(
+  cancels: ScheduledCancel[],
+  cancel: () => void,
+  atSec: number,
+  durSec: number,
+  nowMs: number,
+): void {
+  cancels.push({ cancel, until: nowMs + (atSec + durSec + 0.12) * 1000 });
+}
+
+function playTrailEventSound(ev: BikeEvent, cancels: ScheduledCancel[]): void {
+  const nowMs = performance.now();
+  let write = 0;
+  for (let i = 0; i < cancels.length; i++) {
+    if (cancels[i].until > nowMs) {
+      cancels[write++] = cancels[i];
+    }
+  }
+  cancels.length = write;
+
   switch (ev.type) {
     case 'start':
-      sweep(0, 95, 195, 0.1, 0.036, 'sawtooth');
+      pushSoundCancel(cancels, sweep(0, 95, 195, 0.1, 0.036, 'sawtooth'), 0, 0.1, nowMs);
       break;
     case 'bell': {
       const f = BELL_CHIME_NOTES[Math.min(BELL_CHIME_NOTES.length - 1, Math.max(0, ev.collected - 1))];
-      tone(0, f, 0.28, 0.065, 'triangle');
-      tone(0.01, f * 2.4, 0.18, 0.024, 'sine');
+      pushSoundCancel(cancels, tone(0, f, 0.28, 0.065, 'triangle'), 0, 0.28, nowMs);
+      pushSoundCancel(cancels, tone(0.01, f * 2.4, 0.18, 0.024, 'sine'), 0.01, 0.18, nowMs);
       break;
     }
     case 'gate_open':
-      tone(0, 523.25, 0.16, 0.055, 'triangle');
-      tone(0.08, 659.25, 0.18, 0.055, 'triangle');
-      tone(0.16, 783.99, 0.28, 0.06, 'triangle');
-      noise(0, 0.04, 0.035, 1300, 'bandpass', 2.2);
+      pushSoundCancel(cancels, tone(0, 523.25, 0.16, 0.055, 'triangle'), 0, 0.16, nowMs);
+      pushSoundCancel(cancels, tone(0.08, 659.25, 0.18, 0.055, 'triangle'), 0.08, 0.18, nowMs);
+      pushSoundCancel(cancels, tone(0.16, 783.99, 0.28, 0.06, 'triangle'), 0.16, 0.28, nowMs);
+      pushSoundCancel(cancels, noise(0, 0.04, 0.035, 1300, 'bandpass', 2.2), 0, 0.04, nowMs);
       break;
     case 'land':
-      sweep(0, 128, 46, 0.09, 0.035 + ev.intensity * 0.04, 'triangle');
-      noise(0, 0.05, 0.024 * ev.intensity, 420, 'lowpass', 1.1);
+      pushSoundCancel(cancels, sweep(0, 128, 46, 0.09, 0.035 + ev.intensity * 0.04, 'triangle'), 0, 0.09, nowMs);
+      pushSoundCancel(cancels, noise(0, 0.05, 0.024 * ev.intensity, 420, 'lowpass', 1.1), 0, 0.05, nowMs);
       break;
     case 'turn':
-      tone(0, 680, 0.045, 0.032, 'square');
-      noise(0, 0.025, 0.028, 1800, 'bandpass', 3.0);
+      pushSoundCancel(cancels, tone(0, 680, 0.045, 0.032, 'square'), 0, 0.045, nowMs);
+      pushSoundCancel(cancels, noise(0, 0.025, 0.028, 1800, 'bandpass', 3.0), 0, 0.025, nowMs);
       break;
     case 'crash':
-      sweep(0, 185, 58, 0.18, 0.075, 'triangle');
-      noise(0, 0.09, 0.05, 500, 'lowpass', 1.2);
+      pushSoundCancel(cancels, sweep(0, 185, 58, 0.18, 0.075, 'triangle'), 0, 0.18, nowMs);
+      pushSoundCancel(cancels, noise(0, 0.09, 0.05, 500, 'lowpass', 1.2), 0, 0.09, nowMs);
       break;
     case 'finish':
-      tone(0, 523.25, 0.16, 0.055, 'triangle');
-      tone(0.1, 659.25, 0.16, 0.055, 'triangle');
-      tone(0.2, 783.99, 0.18, 0.06, 'triangle');
-      tone(0.3, 1046.5, 0.36, 0.07, 'triangle');
+      pushSoundCancel(cancels, tone(0, 523.25, 0.16, 0.055, 'triangle'), 0, 0.16, nowMs);
+      pushSoundCancel(cancels, tone(0.1, 659.25, 0.16, 0.055, 'triangle'), 0.1, 0.16, nowMs);
+      pushSoundCancel(cancels, tone(0.2, 783.99, 0.18, 0.06, 'triangle'), 0.2, 0.18, nowMs);
+      pushSoundCancel(cancels, tone(0.3, 1046.5, 0.36, 0.07, 'triangle'), 0.3, 0.36, nowMs);
       break;
     default:
       break;
@@ -231,6 +255,7 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const againBtnRef = useRef<HTMLButtonElement>(null);
 
   const rideRef = useRef<BikeState>();
   if (!rideRef.current) rideRef.current = createRide(0);
@@ -254,9 +279,9 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
 
   const audioUnlockedRef = useRef(false);
   const voiceRef = useRef<MopedEngineVoice | null>(null);
+  const soundCancelsRef = useRef<ScheduledCancel[]>([]);
   const animClockRef = useRef(0);
   const crashedAtRef = useRef(-10);
-  const viewSizeRef = useRef({ w: 640, h: 400 });
 
   const visible = useProgramVisible();
   const win = useOSStore((st) => st.windows[windowId]);
@@ -264,6 +289,8 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
   const { prefs, input } = useSystem();
   const touch = input === 'touch';
   const active = visible && win?.state !== 'minimized' && focusedId === windowId;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [hud, setHud] = useState<HudState>(() => hudOf(rideRef.current!));
   const [bestTimes, setBestTimes] = useState<Record<string, number>>(() => loadSavedTimes());
@@ -283,10 +310,15 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
   const ensureAudio = useCallback(() => {
     if (prefs.muted) return;
     audioUnlockedRef.current = true;
-    if (!voiceRef.current) {
-      voiceRef.current = createMopedVoice();
-    }
   }, [prefs.muted]);
+
+  const cancelScheduledSounds = useCallback(() => {
+    const list = soundCancelsRef.current;
+    for (let i = 0; i < list.length; i++) {
+      list[i].cancel();
+    }
+    list.length = 0;
+  }, []);
 
   const syncTouchLit = useCallback(() => {
     const map = touchPointersRef.current;
@@ -339,14 +371,31 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
   }, []);
 
   const draw = useCallback(() => {
+    const stage = stageRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const { w, h } = viewSizeRef.current;
-    const dpr = canvas.width / Math.max(1, w);
+    if (!stage || !canvas || !ctx) return;
+    const w = Math.max(120, Math.floor(stage.clientWidth));
+    const h = Math.max(120, Math.floor(stage.clientHeight));
+    const dpr = canvasDpr(canvas);
+    const pw = Math.max(1, Math.round(w * dpr));
+    const ph = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawRustyTrailScene(ctx, w, h, rideRef.current!, fxRef.current!, animClockRef.current, prefs.reducedMotion);
-  }, [prefs.reducedMotion]);
+    drawRustyTrailScene(
+      ctx,
+      w,
+      h,
+      rideRef.current!,
+      fxRef.current!,
+      animClockRef.current,
+      prefs.reducedMotion,
+      touch,
+    );
+  }, [prefs.reducedMotion, touch]);
 
   const selectOrRestartTrack = useCallback(
     (trackIndex: number) => {
@@ -366,35 +415,16 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
     [clearInputs, draw, syncHud],
   );
 
-  // Canvas responsive sizing with crisp DPR
+  // Initial mount paint + non-active resize redraw (canvas backing size updates inside draw())
   useLayoutEffect(() => {
+    draw();
     const stage = stageRef.current;
-    const canvas = canvasRef.current;
-    if (!stage || !canvas) return;
-
-    const fit = () => {
-      const w = Math.max(120, Math.floor(stage.clientWidth));
-      const h = Math.max(120, Math.floor(stage.clientHeight));
-      viewSizeRef.current.w = w;
-      viewSizeRef.current.h = h;
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      const dpr = canvasDpr(canvas);
-      const pw = Math.max(1, Math.round(w * dpr));
-      const ph = Math.max(1, Math.round(h * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
-      }
-      draw();
-    };
-
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (!stage || typeof ResizeObserver === 'undefined') return;
     let raf = 0;
     const ro = new ResizeObserver(() => {
+      if (activeRef.current) return;
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(fit);
+      raf = requestAnimationFrame(draw);
     });
     ro.observe(stage);
     return () => {
@@ -439,7 +469,7 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (!prefs.muted && audioUnlockedRef.current) {
-          playTrailEventSound(ev);
+          playTrailEventSound(ev, soundCancelsRef.current);
         }
         if (ev.type === 'bell') {
           setLiveMsg(`${ev.collected} of ${BELL_COUNT} bells`);
@@ -471,25 +501,40 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
     stepTrailFx(fx, s, dt, inp.gas, prefs.reducedMotion);
 
     const engineAudible = active && !prefs.muted && audioUnlockedRef.current && s.phase === 'riding';
+    if (engineAudible && !voiceRef.current) {
+      voiceRef.current = createMopedVoice();
+    }
     voiceRef.current?.update(s.rpm, engineAudible);
 
     syncHud();
     draw();
   }, active);
 
-  // Silence engine voice immediately when muted or deactivated, and dispose on unmount
+  // Stop & dispose continuous WebAudio oscillators and pending SFX tails when paused, muted, or unmounted
   useEffect(() => {
     if (!active || prefs.muted) {
-      voiceRef.current?.update(0.18, false);
+      voiceRef.current?.dispose();
+      voiceRef.current = null;
+      cancelScheduledSounds();
     }
-  }, [active, prefs.muted]);
+  }, [active, prefs.muted, cancelScheduledSounds]);
 
   useEffect(() => {
     return () => {
       voiceRef.current?.dispose();
       voiceRef.current = null;
+      cancelScheduledSounds();
     };
-  }, []);
+  }, [cancelScheduledSounds]);
+
+  // Focus "Again" automatically after 350 ms when finish card appears
+  useEffect(() => {
+    if (hud.phase !== 'finished' || !active) return;
+    const timer = window.setTimeout(() => {
+      againBtnRef.current?.focus({ preventScroll: true });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [hud.phase, active]);
 
   // Keyboard handling & window blur cleanup
   useEffect(() => {
@@ -565,17 +610,24 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
   // Multi-touch zone pointer handlers
   const bindTouchZone = (zone: TouchZone) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!active) {
+        canvasRef.current?.focus({ preventScroll: true });
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       ensureAudio();
-      if (!active) return;
       if (rideRef.current!.phase === 'crashed') {
         if (animClockRef.current - crashedAtRef.current > 0.18) {
           selectOrRestartTrack(rideRef.current!.trackIndex);
         }
         return;
       }
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* pointer capture unavailable */
+      }
       touchPointersRef.current.set(e.pointerId, zone);
       syncTouchLit();
     },
@@ -633,6 +685,18 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
             aria-label="Select track"
             value={hud.trackIndex}
             onChange={(e) => selectOrRestartTrack(Number(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' || e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                canvasRef.current?.focus({ preventScroll: true });
+              }
+            }}
+            onBlur={(e) => {
+              if (!e.relatedTarget && active && rideRef.current?.phase !== 'finished') {
+                canvasRef.current?.focus({ preventScroll: true });
+              }
+            }}
           >
             {TRACKS.map((t, idx) => (
               <option key={t.id} value={idx}>
@@ -696,9 +760,14 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
 
         {hud.phase === 'ready' && active && (
           <div className="rt-start-prompt">
-            {touch
-              ? 'Hold Go to ride. Collect 5 bells to open the gate.'
-              : 'Hold Up to ride. Collect 5 bells to open the gate.'}
+            {touch ? (
+              'Hold Go to ride · Collect 5 bells'
+            ) : (
+              <>
+                Hold <kbd className="rt-kbd">Up</kbd> to ride · <kbd className="rt-kbd">Left</kbd>
+                <kbd className="rt-kbd">Right</kbd> lean · Collect 5 bells
+              </>
+            )}
           </div>
         )}
 
@@ -709,7 +778,7 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
             onClick={() => selectOrRestartTrack(hud.trackIndex)}
           >
             <strong>Head bumped</strong>
-            <span>{touch ? 'Tap to ride again' : 'Press Space or R to ride again'}</span>
+            <span>{touch ? 'Tap to ride again' : 'Click or press Space or R to ride again'}</span>
           </button>
         )}
 
@@ -824,6 +893,7 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
               )}
               <div className="rt-finish-actions">
                 <button
+                  ref={againBtnRef}
                   type="button"
                   className="rt-finish-btn rt-finish-again"
                   onClick={() => selectOrRestartTrack(hud.trackIndex)}

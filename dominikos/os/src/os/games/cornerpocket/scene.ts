@@ -44,12 +44,15 @@ export const BALL_COLORS: Record<number, string> = {
 const IVORY = '#f4efe0';
 const INK = '#241209';
 const CLOTH_BASE = '#215c3d';
-const CUSHION_GREEN = '#1a4c32';
-const CUSHION_HI = '#29704b';
+const CUSHION_SHADED = '#153f29';
+const CUSHION_SHADED_HI = '#225e3f';
+const CUSHION_LIT = '#1d5436';
+const CUSHION_LIT_HI = '#2e7d53';
 const MAHOGANY = '#5c311b';
 const MAHOGANY_HI = '#784326';
 const MAHOGANY_DARK = '#3d1e10';
 const BRASS = '#d8a83e';
+const BRASS_HI = '#f6dc8a';
 const CHALK_BLUE = '#3f84bf';
 const BALL_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif';
 
@@ -240,26 +243,147 @@ function drawDiamond(c: CanvasRenderingContext2D, x: number, y: number, horizont
   c.fill();
 }
 
-function drawCushionStrip(c: CanvasRenderingContext2D, pts: readonly number[]): void {
+function drawCushionStrip(
+  c: CanvasRenderingContext2D,
+  pts: readonly number[],
+  bodyFill: string,
+  hiFill: string,
+  jawA: string,
+  jawB: string,
+): void {
   c.beginPath();
   c.moveTo(pts[0], pts[1]);
   for (let i = 2; i < pts.length; i += 2) {
     c.lineTo(pts[i], pts[i + 1]);
   }
   c.closePath();
-  c.fillStyle = CUSHION_GREEN;
+  c.fillStyle = bodyFill;
   c.fill();
-  c.lineWidth = 1.4;
-  c.strokeStyle = '#123623';
-  c.stroke();
+
+  // Angled bevel facets at each pocket jaw
+  const ax = pts[2] - pts[0];
+  const ay = pts[3] - pts[1];
+  const al = Math.hypot(ax, ay) || 1;
+  const nax = -ay / al;
+  const nay = ax / al;
+  const inset = 4.5;
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  c.lineTo(pts[2], pts[3]);
+  c.lineTo(pts[2] + nax * inset, pts[3] + nay * inset);
+  c.lineTo(pts[0] + nax * inset, pts[1] + nay * inset);
+  c.closePath();
+  c.fillStyle = jawA;
+  c.fill();
+
+  const bx = pts[6] - pts[4];
+  const by = pts[7] - pts[5];
+  const bl = Math.hypot(bx, by) || 1;
+  const nbx = -by / bl;
+  const nby = bx / bl;
+  c.beginPath();
+  c.moveTo(pts[4], pts[5]);
+  c.lineTo(pts[6], pts[7]);
+  c.lineTo(pts[6] + nbx * inset, pts[7] + nby * inset);
+  c.lineTo(pts[4] + nbx * inset, pts[5] + nby * inset);
+  c.closePath();
+  c.fillStyle = jawB;
+  c.fill();
 
   // Inner playing-edge highlight along cushion nose
   c.beginPath();
   c.moveTo(pts[2], pts[3]);
   c.lineTo(pts[4], pts[5]);
   c.lineWidth = 2;
-  c.strokeStyle = CUSHION_HI;
+  c.strokeStyle = hiFill;
   c.stroke();
+
+  // Crisp outer & jaw ink edge
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) {
+    c.lineTo(pts[i], pts[i + 1]);
+  }
+  c.closePath();
+  c.lineWidth = 1.4;
+  c.strokeStyle = '#123623';
+  c.stroke();
+}
+
+function drawScrewHead(c: CanvasRenderingContext2D, x: number, y: number, angle: number): void {
+  c.beginPath();
+  c.arc(x, y, 2.3, 0, TAU);
+  c.fillStyle = '#c4932c';
+  c.fill();
+  c.lineWidth = 1;
+  c.strokeStyle = INK;
+  c.stroke();
+
+  const dx = Math.cos(angle) * 1.6;
+  const dy = Math.sin(angle) * 1.6;
+  c.beginPath();
+  c.moveTo(x - dx, y - dy);
+  c.lineTo(x + dx, y + dy);
+  c.lineWidth = 0.95;
+  c.strokeStyle = INK;
+  c.stroke();
+}
+
+function drawBrassCornerPlate(
+  c: CanvasRenderingContext2D,
+  cornerX: number,
+  cornerY: number,
+  sx: 1 | -1,
+  sy: 1 | -1,
+): void {
+  c.save();
+  c.translate(cornerX, cornerY);
+  c.scale(sx, sy);
+
+  c.beginPath();
+  c.moveTo(2, 64);
+  c.lineTo(2, 19);
+  c.quadraticCurveTo(2, 2, 19, 2);
+  c.lineTo(64, 2);
+  c.lineTo(64, 13);
+  c.lineTo(26, 13);
+  c.quadraticCurveTo(13, 13, 13, 26);
+  c.lineTo(13, 64);
+  c.closePath();
+  c.fillStyle = BRASS;
+  c.fill();
+
+  // Warm upper bevel glint
+  c.beginPath();
+  c.moveTo(5, 58);
+  c.lineTo(5, 19);
+  c.quadraticCurveTo(5, 5, 19, 5);
+  c.lineTo(58, 5);
+  c.lineTo(58, 8.5);
+  c.lineTo(20, 8.5);
+  c.quadraticCurveTo(8.5, 8.5, 8.5, 20);
+  c.lineTo(8.5, 58);
+  c.closePath();
+  c.fillStyle = BRASS_HI;
+  c.fill();
+
+  c.beginPath();
+  c.moveTo(2, 64);
+  c.lineTo(2, 19);
+  c.quadraticCurveTo(2, 2, 19, 2);
+  c.lineTo(64, 2);
+  c.lineTo(64, 13);
+  c.lineTo(26, 13);
+  c.quadraticCurveTo(13, 13, 13, 26);
+  c.lineTo(13, 64);
+  c.closePath();
+  c.lineWidth = 1.6;
+  c.strokeStyle = INK;
+  c.stroke();
+
+  drawScrewHead(c, 55, 7.5, 0.5);
+  drawScrewHead(c, 7.5, 55, -0.7);
+  c.restore();
 }
 
 function drawStaticTable(c: CanvasRenderingContext2D): void {
@@ -350,6 +474,38 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
   c.ellipse(TABLE_W * 0.5, TABLE_H - 16, 220, 9, 0, 0, TAU);
   c.fill();
 
+  // 4 ink-outlined brass corner plates with slotted screw heads
+  drawBrassCornerPlate(c, 0, 0, 1, 1);
+  drawBrassCornerPlate(c, TABLE_W, 0, -1, 1);
+  drawBrassCornerPlate(c, 0, TABLE_H, 1, -1);
+  drawBrassCornerPlate(c, TABLE_W, TABLE_H, -1, -1);
+
+  // Small brass club nameplate on the top mahogany rail
+  c.save();
+  c.translate(RAIL + PLAY_W * 0.3125, 14);
+  c.fillStyle = 'rgba(20, 9, 4, 0.35)';
+  c.beginPath();
+  c.roundRect(-27, -6, 56, 14, 3);
+  c.fill();
+  c.fillStyle = BRASS;
+  c.beginPath();
+  c.roundRect(-28, -7, 56, 14, 3);
+  c.fill();
+  c.fillStyle = BRASS_HI;
+  c.fillRect(-25, -5, 50, 3);
+  c.lineWidth = 1.4;
+  c.strokeStyle = INK;
+  c.beginPath();
+  c.roundRect(-28, -7, 56, 14, 3);
+  c.stroke();
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(-23, 0, 1.3, 0, TAU);
+  c.arc(23, 0, 1.3, 0, TAU);
+  c.fill();
+  c.fillRect(-15, -1.2, 30, 2.4);
+  c.restore();
+
   // Outer crisp frame ink outline
   c.strokeStyle = INK;
   c.lineWidth = 2.5;
@@ -377,7 +533,13 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
     c.fill();
   }
 
-  // Faint worn pale break-line (HEAD_STRING_X = 220)
+  // Faint worn break lane between head string and foot spot
+  c.beginPath();
+  c.ellipse((HEAD_STRING_X + FOOT_SPOT_X) * 0.5, FOOT_SPOT_Y, 210, 26, 0, 0, TAU);
+  c.fillStyle = 'rgba(232, 236, 218, 0.055)';
+  c.fill();
+
+  // Faint worn pale break-line (HEAD_STRING_X = 220) & baulk D arc behind it
   c.strokeStyle = 'rgba(232, 236, 218, 0.22)';
   c.lineWidth = 1.6;
   c.beginPath();
@@ -385,23 +547,60 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
   c.lineTo(HEAD_STRING_X, PLAY_H - 4);
   c.stroke();
 
-  // Small baulk spot & foot spot dots
+  c.strokeStyle = 'rgba(232, 236, 218, 0.19)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(HEAD_STRING_X, FOOT_SPOT_Y, 68, Math.PI * 0.5, Math.PI * 1.5);
+  c.stroke();
+
+  // Subtle worn chalk rack-triangle outline around FOOT_SPOT_X
+  const rackSpacing = BALL_R * 2 + 0.45;
+  const rackRowDx = rackSpacing * Math.sqrt(3) * 0.5;
+  const apexX = FOOT_SPOT_X - BALL_R - 4;
+  const baseX = FOOT_SPOT_X + 4 * rackRowDx + BALL_R + 4;
+  const halfBaseY = 2 * rackSpacing + BALL_R + 5;
+  c.strokeStyle = 'rgba(232, 236, 218, 0.16)';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(apexX, FOOT_SPOT_Y);
+  c.lineTo(baseX, FOOT_SPOT_Y - halfBaseY);
+  c.lineTo(baseX, FOOT_SPOT_Y + halfBaseY);
+  c.closePath();
+  c.stroke();
+
+  // Small baulk spot dot & crisp foot-spot sticker ring
   c.fillStyle = 'rgba(232, 236, 218, 0.34)';
   c.beginPath();
   c.arc(HEAD_STRING_X, FOOT_SPOT_Y, 3.2, 0, TAU);
-  c.arc(FOOT_SPOT_X, FOOT_SPOT_Y, 3.4, 0, TAU);
   c.fill();
 
-  // Faint powdery blue-white chalk marks near break line and foot spot
-  for (let i = 0; i < 16; i++) {
-    const nearFoot = i >= 8;
-    const cx = (nearFoot ? FOOT_SPOT_X : HEAD_STRING_X) + (wear(i * 17 + 5) - 0.5) * 90;
-    const cy = FOOT_SPOT_Y + (wear(i * 23 + 9) - 0.5) * (nearFoot ? 130 : 210);
+  c.beginPath();
+  c.arc(FOOT_SPOT_X, FOOT_SPOT_Y, 4.6, 0, TAU);
+  c.fillStyle = '#18241d';
+  c.fill();
+  c.lineWidth = 1.1;
+  c.strokeStyle = 'rgba(244, 239, 224, 0.72)';
+  c.stroke();
+  c.beginPath();
+  c.arc(FOOT_SPOT_X, FOOT_SPOT_Y, 1.7, 0, TAU);
+  c.fillStyle = 'rgba(244, 239, 224, 0.8)';
+  c.fill();
+
+  // Faint powdery blue-white chalk marks near break line, foot spot, and bridge rails
+  for (let i = 0; i < 20; i++) {
+    const bridgeSpot = i >= 16;
+    const nearFoot = i >= 8 && i < 16;
+    const cx = bridgeSpot
+      ? 230 + (i - 16) * 88
+      : (nearFoot ? FOOT_SPOT_X : HEAD_STRING_X) + (wear(i * 17 + 5) - 0.5) * 90;
+    const cy = bridgeSpot
+      ? (i % 2 === 0 ? 34 : PLAY_H - 34) + (wear(i * 19) - 0.5) * 14
+      : FOOT_SPOT_Y + (wear(i * 23 + 9) - 0.5) * (nearFoot ? 130 : 210);
     const rx = 4 + wear(i * 31) * 9;
     const ry = 2.5 + wear(i * 37) * 5;
     c.beginPath();
     c.ellipse(cx, cy, rx, ry, wear(i * 41) * Math.PI, 0, TAU);
-    c.fillStyle = 'rgba(176, 218, 244, 0.08)';
+    c.fillStyle = 'rgba(176, 218, 244, 0.085)';
     c.fill();
   }
   for (let i = 0; i < 24; i++) {
@@ -412,74 +611,130 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
     c.fillRect(sx, sy, 2, 1.5);
   }
 
-  // Cosy shadow along rail edges + warm soft overhead pool-lamp light cone in center
-  c.fillStyle = 'rgba(6, 18, 10, 0.34)';
-  c.fillRect(-BED_PAD, -BED_PAD, PLAY_W + BED_PAD * 2, 26);
-  c.fillRect(-BED_PAD, PLAY_H - 11, PLAY_W + BED_PAD * 2, 26);
-  c.fillRect(-BED_PAD, 11, 24, PLAY_H - 22);
-  c.fillRect(PLAY_W - 9, 11, 24, PLAY_H - 22);
+  // Single mitered perimeter rail shadow ring (zero overlapping corners) + shaded corner vignette
+  c.fillStyle = 'rgba(6, 18, 10, 0.32)';
+  c.beginPath();
+  c.rect(-BED_PAD, -BED_PAD, PLAY_W + BED_PAD * 2, PLAY_H + BED_PAD * 2);
+  c.rect(10, 10, PLAY_W - 20, PLAY_H - 20);
+  c.fill('evenodd');
 
+  c.fillStyle = 'rgba(6, 18, 10, 0.13)';
+  c.beginPath();
+  c.rect(10, 10, PLAY_W - 20, PLAY_H - 20);
+  c.rect(22, 22, PLAY_W - 44, PLAY_H - 44);
+  c.fill('evenodd');
+
+  c.fillStyle = 'rgba(6, 18, 10, 0.14)';
+  for (const [kx, ky] of [[0, 0], [PLAY_W, 0], [0, PLAY_H], [PLAY_W, PLAY_H]] as const) {
+    c.beginPath();
+    c.ellipse(kx, ky, 150, 95, 0, 0, TAU);
+    c.fill();
+  }
+
+  // Warm overhead pool-lamp illumination pool over center cloth
   const cx = PLAY_W * 0.5;
   const cy = PLAY_H * 0.5;
   c.beginPath();
-  c.ellipse(cx, cy, 380, 190, 0, 0, TAU);
-  c.fillStyle = 'rgba(248, 228, 152, 0.08)';
+  c.ellipse(cx, cy, 385, 194, 0, 0, TAU);
+  c.fillStyle = 'rgba(248, 228, 152, 0.105)';
   c.fill();
 
   c.beginPath();
   c.ellipse(cx, cy, 275, 136, 0, 0, TAU);
-  c.fillStyle = 'rgba(252, 236, 168, 0.095)';
+  c.fillStyle = 'rgba(252, 236, 168, 0.115)';
   c.fill();
 
   c.beginPath();
   c.ellipse(cx, cy, 175, 86, 0, 0, TAU);
-  c.fillStyle = 'rgba(255, 244, 190, 0.08)';
+  c.fillStyle = 'rgba(255, 244, 190, 0.095)';
   c.fill();
 
-  // Cushion bevel strips framing the 6 pocket openings
+  // Directional cushion shading & beveled pocket jaws framing the 6 pocket openings
   const halfW = PLAY_W * 0.5;
-  // Top-left cushion
-  drawCushionStrip(c, [
-    CORNER_OPEN - 13, -BED_PAD,
-    CORNER_OPEN, 0,
-    halfW - SIDE_OPEN, 0,
-    halfW - SIDE_OPEN + 7, -BED_PAD,
-  ]);
-  // Top-right cushion
-  drawCushionStrip(c, [
-    halfW + SIDE_OPEN - 7, -BED_PAD,
-    halfW + SIDE_OPEN, 0,
-    PLAY_W - CORNER_OPEN, 0,
-    PLAY_W - CORNER_OPEN + 13, -BED_PAD,
-  ]);
-  // Bottom-left cushion
-  drawCushionStrip(c, [
-    CORNER_OPEN - 13, PLAY_H + BED_PAD,
-    CORNER_OPEN, PLAY_H,
-    halfW - SIDE_OPEN, PLAY_H,
-    halfW - SIDE_OPEN + 7, PLAY_H + BED_PAD,
-  ]);
-  // Bottom-right cushion
-  drawCushionStrip(c, [
-    halfW + SIDE_OPEN - 7, PLAY_H + BED_PAD,
-    halfW + SIDE_OPEN, PLAY_H,
-    PLAY_W - CORNER_OPEN, PLAY_H,
-    PLAY_W - CORNER_OPEN + 13, PLAY_H + BED_PAD,
-  ]);
-  // Left cushion
-  drawCushionStrip(c, [
-    -BED_PAD, CORNER_OPEN - 13,
-    0, CORNER_OPEN,
-    0, PLAY_H - CORNER_OPEN,
-    -BED_PAD, PLAY_H - CORNER_OPEN + 13,
-  ]);
-  // Right cushion
-  drawCushionStrip(c, [
-    PLAY_W + BED_PAD, CORNER_OPEN - 13,
-    PLAY_W, CORNER_OPEN,
-    PLAY_W, PLAY_H - CORNER_OPEN,
-    PLAY_W + BED_PAD, PLAY_H - CORNER_OPEN + 13,
-  ]);
+  // Top-left cushion (shaded)
+  drawCushionStrip(
+    c,
+    [
+      CORNER_OPEN - 13, -BED_PAD,
+      CORNER_OPEN, 0,
+      halfW - SIDE_OPEN, 0,
+      halfW - SIDE_OPEN + 7, -BED_PAD,
+    ],
+    CUSHION_SHADED,
+    CUSHION_SHADED_HI,
+    '#296a47',
+    '#102d1d',
+  );
+  // Top-right cushion (shaded)
+  drawCushionStrip(
+    c,
+    [
+      halfW + SIDE_OPEN - 7, -BED_PAD,
+      halfW + SIDE_OPEN, 0,
+      PLAY_W - CORNER_OPEN, 0,
+      PLAY_W - CORNER_OPEN + 13, -BED_PAD,
+    ],
+    CUSHION_SHADED,
+    CUSHION_SHADED_HI,
+    '#296a47',
+    '#102d1d',
+  );
+  // Bottom-left cushion (lit)
+  drawCushionStrip(
+    c,
+    [
+      CORNER_OPEN - 13, PLAY_H + BED_PAD,
+      CORNER_OPEN, PLAY_H,
+      halfW - SIDE_OPEN, PLAY_H,
+      halfW - SIDE_OPEN + 7, PLAY_H + BED_PAD,
+    ],
+    CUSHION_LIT,
+    CUSHION_LIT_HI,
+    '#123421',
+    '#34895c',
+  );
+  // Bottom-right cushion (lit)
+  drawCushionStrip(
+    c,
+    [
+      halfW + SIDE_OPEN - 7, PLAY_H + BED_PAD,
+      halfW + SIDE_OPEN, PLAY_H,
+      PLAY_W - CORNER_OPEN, PLAY_H,
+      PLAY_W - CORNER_OPEN + 13, PLAY_H + BED_PAD,
+    ],
+    CUSHION_LIT,
+    CUSHION_LIT_HI,
+    '#123421',
+    '#34895c',
+  );
+  // Left cushion (shaded)
+  drawCushionStrip(
+    c,
+    [
+      -BED_PAD, CORNER_OPEN - 13,
+      0, CORNER_OPEN,
+      0, PLAY_H - CORNER_OPEN,
+      -BED_PAD, PLAY_H - CORNER_OPEN + 13,
+    ],
+    CUSHION_SHADED,
+    CUSHION_SHADED_HI,
+    '#102d1d',
+    '#296a47',
+  );
+  // Right cushion (lit)
+  drawCushionStrip(
+    c,
+    [
+      PLAY_W + BED_PAD, CORNER_OPEN - 13,
+      PLAY_W, CORNER_OPEN,
+      PLAY_W, PLAY_H - CORNER_OPEN,
+      PLAY_W + BED_PAD, PLAY_H - CORNER_OPEN + 13,
+    ],
+    CUSHION_LIT,
+    CUSHION_LIT_HI,
+    '#34895c',
+    '#123421',
+  );
 
   // Crisp inner rail lip edge (mahogany inner molding)
   c.strokeStyle = INK;
@@ -542,9 +797,22 @@ function drawStaticTable(c: CanvasRenderingContext2D): void {
     drawDiamond(c, PLAY_W + 28, dy, false);
   }
 
-  // Small blue chalk cube resting on the top-right wooden rail
+  // Small blue chalk cube resting on the top-right wooden rail with powdery chalk halo
   c.save();
   c.translate(715, -28);
+  c.beginPath();
+  c.ellipse(0, 1, 17, 13, -0.15, 0, TAU);
+  c.fillStyle = 'rgba(78, 150, 212, 0.22)';
+  c.fill();
+  c.beginPath();
+  c.ellipse(0, 1, 12, 9, -0.15, 0, TAU);
+  c.fillStyle = 'rgba(130, 194, 242, 0.22)';
+  c.fill();
+  c.fillStyle = 'rgba(165, 216, 250, 0.42)';
+  c.fillRect(-13, -5, 2, 1.8);
+  c.fillRect(11, 5, 2.2, 1.6);
+  c.fillRect(-8, 10, 1.8, 1.6);
+  c.fillRect(9, -10, 1.8, 1.8);
   c.rotate(-0.18);
   // Shadow
   c.fillStyle = 'rgba(20, 9, 4, 0.45)';
@@ -633,7 +901,7 @@ function drawBall(c: CanvasRenderingContext2D, b: Ball, vertical: boolean): void
     c.restore();
   }
 
-  // Subtle rim shading crescent
+  // Subtle rim shading crescent + green baize bounce-light crescent along lower edge
   c.save();
   c.beginPath();
   c.arc(0, 0, r, 0, TAU);
@@ -641,7 +909,15 @@ function drawBall(c: CanvasRenderingContext2D, b: Ball, vertical: boolean): void
   c.beginPath();
   c.arc(vertical ? r * 0.25 : -r * 0.25, vertical ? -r * 0.25 : -r * 0.25, r * 1.05, 0, TAU, true);
   c.arc(0, 0, r * 1.35, 0, TAU, false);
-  c.fillStyle = 'rgba(12, 16, 18, 0.22)';
+  c.fillStyle = 'rgba(12, 16, 18, 0.24)';
+  c.fill();
+
+  const bx = vertical ? r * 0.24 : -r * 0.14;
+  const by = vertical ? r * 0.14 : -r * 0.24;
+  c.beginPath();
+  c.arc(bx, by, r * 0.94, 0, TAU, true);
+  c.arc(0, 0, r * 1.25, 0, TAU, false);
+  c.fillStyle = 'rgba(54, 146, 92, 0.3)';
   c.fill();
   c.restore();
 
@@ -659,33 +935,33 @@ function drawBall(c: CanvasRenderingContext2D, b: Ball, vertical: boolean): void
   } else if (b.nz > -0.15) {
     const mx = b.nx * r * 0.48;
     const my = b.ny * r * 0.48;
-    const medR = r * 0.44 * (0.78 + 0.22 * Math.max(0, b.nz));
+    const medR = r * 0.48 * (0.8 + 0.2 * Math.max(0, b.nz));
 
     c.beginPath();
     c.arc(mx, my, medR, 0, TAU);
     c.fillStyle = '#faf3df';
     c.fill();
-    c.lineWidth = 0.8;
-    c.strokeStyle = 'rgba(36, 18, 9, 0.45)';
+    c.lineWidth = 1.05;
+    c.strokeStyle = INK;
     c.stroke();
 
     c.save();
     c.translate(mx, my);
     if (vertical) c.rotate(Math.PI / 2);
     c.fillStyle = '#191817';
-    c.font = `700 ${Math.max(7, Math.round(r * 0.66))}px ${BALL_FONT}`;
+    c.font = `700 ${Math.max(8, Math.round(r * 0.74))}px ${BALL_FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(String(b.id), 0, 0.6);
+    c.fillText(String(b.id), 0, 0.5);
     c.restore();
   }
 
-  // Crisp small bright specular highlight dot (screen top-left)
+  // Warm overhead lamp highlight dot (screen top-left)
   const specX = vertical ? r * 0.34 : -r * 0.32;
   const specY = vertical ? -r * 0.32 : -r * 0.34;
   c.beginPath();
-  c.arc(specX, specY, Math.max(1.5, r * 0.21), 0, TAU);
-  c.fillStyle = 'rgba(255, 255, 250, 0.78)';
+  c.arc(specX, specY, Math.max(1.6, r * 0.22), 0, TAU);
+  c.fillStyle = 'rgba(255, 250, 224, 0.84)';
   c.fill();
 
   // Crisp outer enamel edge
@@ -860,6 +1136,30 @@ function drawPoolCue(
   c.fillStyle = BRASS;
   c.fill();
 
+  // 4-point walnut splice prongs extending from joint into maple shaft
+  c.fillStyle = '#4d2817';
+  c.beginPath();
+  c.moveTo(-190, -3.9);
+  c.lineTo(-142, -2.75);
+  c.lineTo(-190, -1.9);
+  c.closePath();
+  c.moveTo(-190, -1.9);
+  c.lineTo(-152, -0.95);
+  c.lineTo(-190, 0);
+  c.closePath();
+  c.moveTo(-190, 0);
+  c.lineTo(-152, 0.95);
+  c.lineTo(-190, 1.9);
+  c.closePath();
+  c.moveTo(-190, 1.9);
+  c.lineTo(-142, 2.75);
+  c.lineTo(-190, 3.9);
+  c.closePath();
+  c.fill();
+  c.lineWidth = 0.8;
+  c.strokeStyle = INK;
+  c.stroke();
+
   // Dark walnut butt
   c.beginPath();
   c.moveTo(-196, -4.1);
@@ -870,11 +1170,29 @@ function drawPoolCue(
   c.fillStyle = '#4d2817';
   c.fill();
 
-  // Walnut sheen strip
+  // Dark linen grip wrap band on lower butt
+  c.beginPath();
+  c.moveTo(-222, -4.4);
+  c.lineTo(-298, -5.3);
+  c.lineTo(-298, 5.3);
+  c.lineTo(-222, 4.4);
+  c.closePath();
+  c.fillStyle = '#241914';
+  c.fill();
+  c.strokeStyle = 'rgba(244, 235, 211, 0.18)';
+  c.lineWidth = 0.9;
+  c.beginPath();
+  for (let gx = -226; gx >= -294; gx -= 4.5) {
+    c.moveTo(gx, -4.2);
+    c.lineTo(gx - 2, 4.2);
+  }
+  c.stroke();
+
+  // Walnut sheen strip (outside grip)
   c.beginPath();
   c.moveTo(-196, -2.5);
-  c.lineTo(-320, -3.6);
-  c.lineTo(-320, -1.6);
+  c.lineTo(-222, -2.8);
+  c.lineTo(-222, -1.2);
   c.lineTo(-196, -1.1);
   c.closePath();
   c.fillStyle = '#6c3a23';
@@ -885,6 +1203,18 @@ function drawPoolCue(
   c.rect(-326, -5.5, 4, 11);
   c.fillStyle = '#1b1715';
   c.fill();
+
+  // Crisp ink rings at tip, ferrule, joint, and grip collars
+  c.strokeStyle = INK;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(-4, -2.1); c.lineTo(-4, 2.1);
+  c.moveTo(-14, -2.25); c.lineTo(-14, 2.25);
+  c.moveTo(-190, -3.9); c.lineTo(-190, 3.9);
+  c.moveTo(-196, -4.1); c.lineTo(-196, 4.1);
+  c.moveTo(-222, -4.4); c.lineTo(-222, 4.4);
+  c.moveTo(-298, -5.3); c.lineTo(-298, 5.3);
+  c.stroke();
 
   // Crisp ink outline around cue body
   c.beginPath();
@@ -986,11 +1316,29 @@ export function drawScene(
     drawAimPreview(ctx, state, preview);
   }
 
-  // Dropping balls first so still balls sit cleanly above pocket wells
+  // Dropping balls clipped inside pocket wells so they fall visibly beneath leather collars
   const balls = state.balls;
   for (let i = 0; i < balls.length; i++) {
     const b = balls[i];
-    if (b.pocketed) drawBall(ctx, b, vertical);
+    if (!b.pocketed) continue;
+    const p = b.pocketId >= 0 ? POCKETS[b.pocketId] : undefined;
+    if (p) {
+      const holeR = p.corner ? CORNER_POCKET_R : SIDE_POCKET_R;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, holeR, 0, TAU);
+      ctx.clip();
+      drawBall(ctx, b, vertical);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, holeR, 0, TAU);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1d120c';
+      ctx.stroke();
+    } else {
+      drawBall(ctx, b, vertical);
+    }
   }
   for (let i = 1; i < balls.length; i++) {
     const b = balls[i];

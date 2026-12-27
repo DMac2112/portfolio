@@ -229,22 +229,25 @@ export function spawnTrailEvents(
   events: readonly BikeEvent[],
   reducedMotion: boolean,
 ): void {
+  if (reducedMotion) {
+    fx.gateFlash = 0;
+    fx.shake = 0;
+    return;
+  }
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     if (ev.type === 'bell') {
       spawnRing(fx, ev.x, ev.y, 1.35, 0);
-      const count = reducedMotion ? 4 : 9;
-      for (let k = 0; k < count; k++) {
-        const a = (k / count) * TAU + nextRng(fx) * 0.4;
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * TAU + nextRng(fx) * 0.4;
         const spd = 2.0 + nextRng(fx) * 3.2;
         spawnSpark(fx, ev.x, ev.y, Math.cos(a) * spd, Math.sin(a) * spd - 1.5, k % 3 !== 0);
       }
     } else if (ev.type === 'gate_open') {
       fx.gateFlash = 1.0;
       spawnRing(fx, state.track.gate.x, state.track.gate.y - GATE_HEIGHT * 0.55, 2.4, 1);
-      const count = reducedMotion ? 5 : 12;
-      for (let k = 0; k < count; k++) {
-        const a = (k / count) * TAU + nextRng(fx) * 0.3;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * TAU + nextRng(fx) * 0.3;
         const spd = 1.8 + nextRng(fx) * 3.6;
         spawnSpark(
           fx,
@@ -256,10 +259,8 @@ export function spawnTrailEvents(
         );
       }
     } else if (ev.type === 'land') {
-      if (!reducedMotion) {
-        fx.shake = Math.min(0.28, Math.max(fx.shake, ev.intensity * 0.22));
-      }
-      const count = reducedMotion ? 2 : 5 + Math.round(ev.intensity * 4);
+      fx.shake = Math.min(0.28, Math.max(fx.shake, ev.intensity * 0.22));
+      const count = 5 + Math.round(ev.intensity * 4);
       for (let k = 0; k < count; k++) {
         const dir = k % 2 === 0 ? -1 : 1;
         spawnClod(
@@ -272,9 +273,7 @@ export function spawnTrailEvents(
         );
       }
     } else if (ev.type === 'crash') {
-      if (!reducedMotion) {
-        fx.shake = 0.38;
-      }
+      fx.shake = 0.38;
       spawnRing(fx, ev.x, ev.y, 1.4, 0);
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * TAU + nextRng(fx) * 0.4;
@@ -311,12 +310,15 @@ export function stepTrailFx(
   // Shake & flash decay
   if (reducedMotion) {
     fx.shake = 0;
-  } else if (fx.shake > 0) {
-    fx.shakeTime += clampedDt;
-    fx.shake = Math.max(0, fx.shake - clampedDt * 1.15);
-  }
-  if (fx.gateFlash > 0) {
-    fx.gateFlash = Math.max(0, fx.gateFlash - clampedDt * 1.2);
+    fx.gateFlash = 0;
+  } else {
+    if (fx.shake > 0) {
+      fx.shakeTime += clampedDt;
+      fx.shake = Math.max(0, fx.shake - clampedDt * 1.15);
+    }
+    if (fx.gateFlash > 0) {
+      fx.gateFlash = Math.max(0, fx.gateFlash - clampedDt * 1.2);
+    }
   }
 
   // Exhaust smoke puffs from tailpipe when riding or gassing
@@ -555,7 +557,7 @@ function drawSkyAndParallax(
   ctx.restore();
   drawDisc(ctx, sunX, sunY, sunR, pal.sun, 1.8);
 
-  // Cut-board clouds
+  // Cut-board clouds varied across 3 distinct silhouettes
   const cloudOff = fx.camX * 2.4;
   const stepC = 260;
   const firstC = Math.floor(cloudOff / stepC) - 1;
@@ -563,14 +565,50 @@ function drawSkyAndParallax(
     const cx = i * stepC + 95 - cloudOff;
     const cy = h * (0.14 + wear(i * 13 + 7) * 0.18);
     const sc = clamp(h / 460, 0.65, 1.15);
+    const shape = Math.floor(wear(i * 17 + 5) * 3);
     ctx.beginPath();
-    ctx.moveTo(cx - 46 * sc, cy + 12 * sc);
-    ctx.arc(cx - 24 * sc, cy + 2 * sc, 17 * sc, Math.PI * 0.85, Math.PI * 1.72);
-    ctx.arc(cx + 2 * sc, cy - 7 * sc, 23 * sc, Math.PI * 1.12, Math.PI * 1.88);
-    ctx.arc(cx + 29 * sc, cy + 2 * sc, 18 * sc, Math.PI * 1.32, Math.PI * 0.25);
+    if (shape === 0) {
+      ctx.moveTo(cx - 46 * sc, cy + 12 * sc);
+      ctx.arc(cx - 24 * sc, cy + 2 * sc, 17 * sc, Math.PI * 0.85, Math.PI * 1.72);
+      ctx.arc(cx + 2 * sc, cy - 7 * sc, 23 * sc, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.arc(cx + 29 * sc, cy + 2 * sc, 18 * sc, Math.PI * 1.32, Math.PI * 0.25);
+    } else if (shape === 1) {
+      ctx.moveTo(cx - 42 * sc, cy + 13 * sc);
+      ctx.arc(cx - 20 * sc, cy + 4 * sc, 14 * sc, Math.PI * 0.88, Math.PI * 1.68);
+      ctx.arc(cx + 1 * sc, cy - 10 * sc, 26 * sc, Math.PI * 1.05, Math.PI * 1.94);
+      ctx.arc(cx + 26 * sc, cy + 4 * sc, 14 * sc, Math.PI * 1.35, Math.PI * 0.22);
+    } else {
+      ctx.moveTo(cx - 40 * sc, cy + 11 * sc);
+      ctx.arc(cx - 16 * sc, cy - 2 * sc, 20 * sc, Math.PI * 0.88, Math.PI * 1.86);
+      ctx.arc(cx + 18 * sc, cy - 5 * sc, 22 * sc, Math.PI * 1.14, Math.PI * 0.14);
+    }
     ctx.closePath();
     fillStroke(ctx, pal.cloud, 1.4);
   }
+
+  // Distant gliding V-silhouette countryside birds (static under reducedMotion)
+  const birdOff = fx.camX * 3.2 - (reducedMotion ? 0 : nowSec * 12);
+  const birdStep = 340;
+  const firstBird = Math.floor(birdOff / birdStep) - 1;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  for (let i = firstBird; i * birdStep - birdOff < w + birdStep; i++) {
+    const bx = i * birdStep + 140 - birdOff;
+    const by = h * (0.16 + wear(i * 23 + 3) * 0.22);
+    const count = 2 + (Math.abs(i) % 2);
+    for (let k = 0; k < count; k++) {
+      const fxPos = bx + k * 17;
+      const fyPos = by + (k === 1 ? -7 : k === 2 ? 5 : 0);
+      const flap = reducedMotion ? 0 : Math.sin(nowSec * 3.4 + i * 1.7 + k * 1.1) * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(fxPos - 6, fyPos - 2 + flap);
+      ctx.quadraticCurveTo(fxPos - 2.5, fyPos - 4 + flap * 0.5, fxPos, fyPos);
+      ctx.quadraticCurveTo(fxPos + 2.5, fyPos - 4 + flap * 0.5, fxPos + 6, fyPos - 2 + flap);
+      ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'butt';
 
   // Far hill silhouette + tiny pine ridge & distant silo
   const farOff = fx.camX * 4.5;
@@ -614,11 +652,50 @@ function drawSkyAndParallax(
   ctx.closePath();
   fillStroke(ctx, pal.hillFar, 1.6);
 
-  // Mid hill silhouette
+  // Mid hill silhouette + distant wooden telegraph poles & spinning farmstead windmill
   const midOff = fx.camX * 9.5;
   const midBase = h * 0.81 + clamp(-fx.camY * 2.6, -42, 42);
   const midStep = 175;
   const firstMid = Math.floor(midOff / midStep) - 1;
+
+  // Distant farmstead wooden windmill sitting on mid-hill crest (static sails under reducedMotion)
+  for (let i = firstMid; i * midStep - midOff < w + midStep; i++) {
+    if (((i % 5) + 5) % 5 !== 2) continue;
+    const mx = i * midStep - midOff + midStep * 0.5;
+    const amp = 22 + wear(i + 97) * 30;
+    const my = midBase - amp * 0.5 + 8;
+    const hubY = my - 46;
+    // Tapered cream-plank windmill tower & red cap
+    ctx.beginPath();
+    ctx.moveTo(mx - 12, my + 8);
+    ctx.lineTo(mx - 6, hubY);
+    ctx.lineTo(mx + 6, hubY);
+    ctx.lineTo(mx + 12, my + 8);
+    ctx.closePath();
+    fillStroke(ctx, CREAM, 1.4);
+    drawBox(ctx, mx - 3, hubY + 14, 6, 9, '#3e6f78', 1.1);
+    ctx.beginPath();
+    ctx.moveTo(mx - 8, hubY + 1);
+    ctx.lineTo(mx, hubY - 9);
+    ctx.lineTo(mx + 8, hubY + 1);
+    ctx.closePath();
+    fillStroke(ctx, BARN_RED, 1.4);
+
+    // 4 painted wooden sails
+    const sailAngle = reducedMotion ? 0.35 : nowSec * 0.9;
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+      const a = sailAngle + sIdx * (Math.PI * 0.5);
+      ctx.save();
+      ctx.translate(mx, hubY);
+      ctx.rotate(a);
+      drawBox(ctx, 2, -1.2, 22, 2.4, TIMBER_DARK, 0.8);
+      drawBox(ctx, 7, -4.5, 16, 9, CREAM, 1.1);
+      drawBox(ctx, 18, -4.5, 5, 9, BARN_RED, 0.9);
+      ctx.restore();
+    }
+    drawDisc(ctx, mx, hubY, 3.2, BRASS, 1.1);
+  }
+
   ctx.beginPath();
   ctx.moveTo(firstMid * midStep - midOff, h + 4);
   ctx.lineTo(firstMid * midStep - midOff, midBase);
@@ -630,6 +707,33 @@ function drawSkyAndParallax(
   ctx.lineTo(w + midStep * 2, h + 4);
   ctx.closePath();
   fillStroke(ctx, pal.hillMid, 1.8);
+
+  // Wooden telegraph poles + sagging wire along mid-hill foreground
+  let prevPoleX = 0;
+  let prevPoleTopY = 0;
+  let hasPrevPole = false;
+  for (let i = firstMid - 1; i * midStep - midOff < w + midStep * 2; i++) {
+    const px = i * midStep - midOff + midStep * 0.14;
+    const baseAtPole = midBase - (22 + wear(i + 97) * 30) * 0.24;
+    const topY = baseAtPole - 28;
+    // Sagging telegraph wire from previous pole
+    if (hasPrevPole) {
+      const sagX = 0.5 * (prevPoleX + px);
+      const sagY = 0.5 * (prevPoleTopY + topY) + 9;
+      ctx.strokeStyle = 'rgba(36, 27, 22, 0.55)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(prevPoleX, prevPoleTopY + 2);
+      ctx.quadraticCurveTo(sagX, sagY, px, topY + 2);
+      ctx.stroke();
+    }
+    // Pole & crossarm
+    drawBox(ctx, px - 1.6, topY, 3.2, 34, TIMBER_DARK, 1.0);
+    drawBox(ctx, px - 7, topY + 2, 14, 2.4, TIMBER_DARK, 0.9);
+    prevPoleX = px;
+    prevPoleTopY = topY;
+    hasPrevPole = true;
+  }
 }
 
 // ------------------------------- Scenery -----------------------------------
@@ -647,6 +751,41 @@ function barnMatchesRoof(track: TrackDef, b: BarnDef): boolean {
   return false;
 }
 
+function drawHayBale(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  seed: number,
+  ink: number,
+): void {
+  const w = 1.16;
+  const h = 0.66;
+  // Ground contact shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(36, 27, 22, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + w * 0.5, y + 0.04, w * 0.56, 0.11, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  drawBox(ctx, x, y - h, w, h, '#d8ad45', ink * 0.95);
+  // Crisp straw texture flecks
+  ctx.strokeStyle = 'rgba(42, 29, 22, 0.42)';
+  ctx.lineWidth = ink * 0.55;
+  ctx.beginPath();
+  for (let k = 0; k < 7; k++) {
+    const sx = x + 0.1 + wear(seed * 19 + k) * (w - 0.24);
+    const sy = y - h + 0.1 + wear(seed * 31 + k) * (h - 0.2);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 0.12, sy + (wear(seed + k) - 0.5) * 0.08);
+  }
+  ctx.stroke();
+
+  // Twin twine bands
+  drawBox(ctx, x + w * 0.26, y - h, 0.07, h, TIMBER_DARK, ink * 0.5);
+  drawBox(ctx, x + w * 0.68, y - h, 0.07, h, TIMBER_DARK, ink * 0.5);
+}
+
 function drawBarn(
   ctx: CanvasRenderingContext2D,
   track: TrackDef,
@@ -659,6 +798,17 @@ function drawBarn(
   const wallH = wallBottom - wallTop;
   const peakY = wallTop - b.roofH;
   const midX = b.x + b.w * 0.5;
+  const seed = Math.round(b.x * 7 + b.w * 3);
+
+  // Ground contact shadow beneath barn base
+  if (!onRoofTrack) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(36, 27, 22, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(midX, wallBottom + 0.06, b.w * 0.55, 0.18, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Main timber plank wall + gable triangle
   ctx.beginPath();
@@ -684,11 +834,56 @@ function drawBarn(
   }
   ctx.stroke();
 
-  // Hayloft shutter in upper gable
+  // Weathered paint chips on barn siding
+  ctx.fillStyle = 'rgba(245, 238, 220, 0.24)';
+  for (let c = 0; c < 6; c++) {
+    const cx = b.x + 0.4 + wear(seed + c * 11) * (b.w - 0.8);
+    const cy = wallTop + 0.3 + wear(seed + c * 23) * Math.max(0.4, wallH - 0.9);
+    ctx.fillRect(cx, cy, 0.18 + wear(seed + c) * 0.16, 0.07);
+  }
+
+  // Crisp cast eave shadow beneath roof overhang onto red planks
+  ctx.fillStyle = 'rgba(36, 27, 22, 0.26)';
+  ctx.beginPath();
+  ctx.moveTo(b.x, wallTop);
+  ctx.lineTo(midX, peakY);
+  ctx.lineTo(b.x + b.w, wallTop);
+  ctx.lineTo(b.x + b.w, wallTop + 0.42);
+  ctx.lineTo(midX, peakY + 0.42);
+  ctx.lineTo(b.x, wallTop + 0.42);
+  ctx.closePath();
+  ctx.fill();
+
+  // Stone foundation plinth along base
+  const plinthH = Math.min(0.44, wallH * 0.16);
+  drawBox(ctx, b.x - 0.04, wallBottom - plinthH, b.w + 0.08, plinthH + 0.06, '#7b7167', ink * 0.85);
+  ctx.strokeStyle = 'rgba(36, 27, 22, 0.36)';
+  ctx.lineWidth = ink * 0.55;
+  ctx.beginPath();
+  const stoneCount = Math.max(4, Math.round(b.w / 0.95));
+  for (let s = 1; s < stoneCount; s++) {
+    const sx = b.x + (s / stoneCount) * b.w;
+    ctx.moveTo(sx, wallBottom - plinthH);
+    ctx.lineTo(sx, wallBottom + 0.04);
+  }
+  ctx.stroke();
+
+  // Hayloft shutter in upper gable + golden hay wisps peeking out
   const loftW = Math.min(2.0, b.w * 0.16);
   const loftH = Math.min(1.5, b.roofH * 0.45);
   const loftY = wallTop - loftH * 0.85;
   drawBox(ctx, midX - loftW * 0.5, loftY, loftW, loftH, '#2e221b', ink * 0.9);
+  drawBox(ctx, midX - loftW * 0.44, loftY + loftH * 0.62, loftW * 0.88, loftH * 0.36, '#d8ad45', ink * 0.5);
+  ctx.strokeStyle = '#f0cc66';
+  ctx.lineWidth = ink * 0.7;
+  ctx.beginPath();
+  ctx.moveTo(midX - loftW * 0.28, loftY + loftH * 0.85);
+  ctx.lineTo(midX - loftW * 0.42, loftY + loftH + 0.18);
+  ctx.moveTo(midX + 0.04, loftY + loftH * 0.82);
+  ctx.lineTo(midX + 0.12, loftY + loftH + 0.22);
+  ctx.moveTo(midX + loftW * 0.26, loftY + loftH * 0.88);
+  ctx.lineTo(midX + loftW * 0.38, loftY + loftH + 0.14);
+  ctx.stroke();
   drawBox(ctx, midX - loftW * 0.5, loftY, loftW, loftH * 0.16, CREAM, ink * 0.7);
 
   // White timber X-braced double doors (for ground-standing barns)
@@ -715,6 +910,30 @@ function drawBarn(
     ctx.moveTo(dx + doorW, dy);
     ctx.lineTo(midX, wallBottom);
     ctx.stroke();
+  } else {
+    // Painted side windows & timber-trimmed side door on rideable-roof barns
+    const winW = Math.min(1.2, b.w * 0.1);
+    const winH = Math.min(1.2, wallH * 0.34);
+    const winY = wallTop + wallH * 0.24;
+    for (let s = -1; s <= 1; s += 2) {
+      const wx = midX + s * (b.w * 0.26) - winW * 0.5;
+      drawBox(ctx, wx - 0.12, winY - 0.08, winW + 0.24, winH + 0.16, CREAM, ink * 0.75);
+      drawBox(ctx, wx, winY, winW, winH, '#2e221b', ink * 0.75);
+      ctx.strokeStyle = CREAM;
+      ctx.lineWidth = ink * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(wx + winW * 0.5, winY);
+      ctx.lineTo(wx + winW * 0.5, winY + winH);
+      ctx.moveTo(wx, winY + winH * 0.5);
+      ctx.lineTo(wx + winW, winY + winH * 0.5);
+      ctx.stroke();
+    }
+    const sideDoorW = Math.min(1.9, b.w * 0.16);
+    const sideDoorH = Math.min(2.2, wallH * 0.58);
+    const sdx = midX - sideDoorW * 0.5;
+    const sdy = wallBottom - plinthH - sideDoorH;
+    drawBox(ctx, sdx - 0.1, sdy - 0.08, sideDoorW + 0.2, sideDoorH + 0.08, TIMBER_LIGHT, ink * 0.8);
+    drawBox(ctx, sdx, sdy, sideDoorW, sideDoorH, BARN_RED_DARK, ink * 0.8);
   }
 
   // Pitched slate/rust shingle roof (for scenic barns; rideable roofs are drawn in props pass too)
@@ -729,6 +948,26 @@ function drawBarn(
     ctx.lineTo(b.x - overhang * 0.75, wallTop + 0.62);
     ctx.closePath();
     fillStroke(ctx, '#683b31', ink * 1.1);
+
+    // Layered shingle course lines + weathered chips on scenic roof
+    ctx.strokeStyle = '#4a261f';
+    ctx.lineWidth = ink * 0.6;
+    ctx.beginPath();
+    for (let row = 1; row <= 2; row++) {
+      const f = row / 3;
+      ctx.moveTo(b.x - overhang * (1 - f * 0.4), wallTop + 0.32 - (wallTop - peakY) * f * 0.2 + 0.12);
+      ctx.lineTo(midX, peakY + 0.02 + f * 0.08);
+      ctx.lineTo(b.x + b.w + overhang * (1 - f * 0.4), wallTop + 0.32 - (wallTop - peakY) * f * 0.2 + 0.12);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#8b4c3d';
+    for (let c = 0; c < 4; c++) {
+      const t = 0.18 + wear(seed + 40 + c) * 0.64;
+      const rx = b.x + t * b.w;
+      const ry = peakY + (Math.abs(rx - midX) / (b.w * 0.5)) * b.roofH + 0.12;
+      ctx.fillRect(rx - 0.14, ry, 0.28, 0.08);
+    }
 
     // Rooftop weathervane
     ctx.strokeStyle = INK;
@@ -759,6 +998,15 @@ function drawTree(
   const trunkH = t.r * 1.48;
   const trunkW = Math.max(0.32, t.r * 0.18);
   const crownY = baseY - trunkH - t.r * 0.32;
+  const seed = Math.round(t.x * 13 + t.r * 7);
+
+  // Ground contact shadow beneath tree trunk
+  ctx.save();
+  ctx.fillStyle = 'rgba(36, 27, 22, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(t.x, baseY - 0.26, t.r * 0.72, 0.16, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
 
   // Trunk & Y-branches
   ctx.beginPath();
@@ -774,15 +1022,32 @@ function drawTree(
   ctx.closePath();
   fillStroke(ctx, TIMBER_DARK, ink);
 
-  // Scalloped olive/emerald leafy canopy (no fruit, no blossoms)
+  // Bark-grain lines on trunk
+  ctx.strokeStyle = '#472a13';
+  ctx.lineWidth = ink * 0.55;
+  ctx.beginPath();
+  ctx.moveTo(t.x - trunkW * 0.18, baseY - trunkH * 0.15);
+  ctx.lineTo(t.x - trunkW * 0.12, baseY - trunkH * 0.68);
+  ctx.moveTo(t.x + trunkW * 0.18, baseY - trunkH * 0.25);
+  ctx.lineTo(t.x + trunkW * 0.14, baseY - trunkH * 0.8);
+  ctx.stroke();
+
+  // Varied scalloped olive/emerald leafy canopy via wear() (no fruit, no blossoms)
   const r = t.r;
-  drawDisc(ctx, t.x - r * 0.48, crownY + r * 0.1, r * 0.62, EMERALD, ink);
-  drawDisc(ctx, t.x + r * 0.5, crownY + r * 0.12, r * 0.6, EMERALD, ink);
-  drawDisc(ctx, t.x, crownY - r * 0.38, r * 0.68, OLIVE, ink);
-  drawDisc(ctx, t.x - r * 0.28, crownY - r * 0.08, r * 0.66, OLIVE, ink);
-  drawDisc(ctx, t.x + r * 0.26, crownY - r * 0.04, r * 0.64, OLIVE, ink);
-  // Subtle sunlit upper leaf arc
-  drawDisc(ctx, t.x - r * 0.12, crownY - r * 0.44, r * 0.38, CANOPY_HI, 0);
+  const offL = (wear(seed + 1) - 0.5) * r * 0.16;
+  const offR = (wear(seed + 2) - 0.5) * r * 0.16;
+  const offTop = (wear(seed + 3) - 0.5) * r * 0.16;
+  const rScaleL = 0.58 + wear(seed + 4) * 0.09;
+  const rScaleR = 0.56 + wear(seed + 5) * 0.09;
+
+  drawDisc(ctx, t.x - r * 0.48 + offL, crownY + r * 0.1 + offR * 0.5, r * rScaleL, EMERALD, ink);
+  drawDisc(ctx, t.x + r * 0.5 + offR, crownY + r * 0.12 - offL * 0.5, r * rScaleR, EMERALD, ink);
+  drawDisc(ctx, t.x + offTop * 0.5, crownY - r * 0.38 + offTop * 0.4, r * 0.68, OLIVE, ink);
+  drawDisc(ctx, t.x - r * 0.28 + offL * 0.4, crownY - r * 0.08, r * 0.66, OLIVE, ink);
+  drawDisc(ctx, t.x + r * 0.26 + offR * 0.4, crownY - r * 0.04, r * 0.64, OLIVE, ink);
+  // Sun-side foliage highlights
+  drawDisc(ctx, t.x - r * 0.12 + offTop * 0.3, crownY - r * 0.45, r * 0.36, CANOPY_HI, 0);
+  drawDisc(ctx, t.x + r * 0.22 + offR * 0.2, crownY - r * 0.18, r * 0.26, CANOPY_HI, 0);
 }
 
 function drawFence(
@@ -816,10 +1081,16 @@ function drawFence(
     ctx.stroke();
   }
 
-  // Split-rail vertical posts
+  // Split-rail vertical posts + ground contact shadows
   for (let i = 0; i < posts; i++) {
     const px = f.x1 + (i / (posts - 1)) * span;
     const py = groundYAt(track, px);
+    ctx.save();
+    ctx.fillStyle = 'rgba(36, 27, 22, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 0.03, 0.16, 0.06, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
     drawBox(ctx, px - 0.075, py - 1.18, 0.15, 1.38, TIMBER, ink * 0.85);
   }
 }
@@ -865,7 +1136,7 @@ function drawTerrain(
   ctx.fillStyle = EARTH_SUB;
   ctx.fill();
 
-  // 3. Embedded smooth river stones & earth strata ticks
+  // 3. Embedded smooth river stones & horizontal clay strata cracks
   const cellStart = Math.floor(viewLeft / 2.4);
   const cellEnd = Math.ceil(viewRight / 2.4);
   for (let c = cellStart; c <= cellEnd; c++) {
@@ -878,9 +1149,20 @@ function drawTerrain(
     ctx.beginPath();
     ctx.ellipse(sx, gy + depth, rx, ry, (wear(c * 23) - 0.5) * 0.8, 0, TAU);
     fillStroke(ctx, EARTH_STONE, ink * 0.55);
+
+    // Subtle horizontal clay strata cracks
+    const cx = c * 2.4 + wear(c * 43 + 9) * 1.6;
+    const cy = gy + 0.95 + wear(c * 37 + 1) * 2.2;
+    const clen = 0.45 + wear(c * 13 + 7) * 0.75;
+    ctx.strokeStyle = 'rgba(36, 27, 22, 0.24)';
+    ctx.lineWidth = ink * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - clen * 0.5, cy);
+    ctx.lineTo(cx + clen * 0.5, cy + (wear(c * 5) - 0.5) * 0.08);
+    ctx.stroke();
   }
 
-  // 4. Meadow-grass turf cap + lighter top blades + dark-ink contour
+  // 4. Meadow-grass turf cap + dangling turf root tendrils + worn ochre trail strip
   ctx.beginPath();
   for (let i = i0; i <= i1; i++) {
     if (i === i0) ctx.moveTo(g[i].x, g[i].y);
@@ -892,7 +1174,23 @@ function drawTerrain(
   ctx.closePath();
   fillStroke(ctx, TURF, ink * 0.75);
 
-  // Light meadow grass top rim & blades
+  // Dangling turf root tendrils beneath turf overhang
+  ctx.strokeStyle = '#472f1c';
+  ctx.lineWidth = ink * 0.55;
+  ctx.beginPath();
+  const rootStart = Math.floor(Math.max(g[0].x, viewLeft) / 1.4);
+  const rootEnd = Math.ceil(Math.min(g[g.length - 1].x, viewRight) / 1.4);
+  for (let c = rootStart; c <= rootEnd; c++) {
+    const rx = c * 1.4 + wear(c * 41 + 3) * 1.0;
+    if (rx <= g[0].x || rx >= g[g.length - 1].x) continue;
+    const ry = groundYAt(track, rx) + 0.38;
+    const rlen = 0.18 + wear(c * 53) * 0.26;
+    ctx.moveTo(rx, ry);
+    ctx.quadraticCurveTo(rx + (wear(c * 7) - 0.5) * 0.14, ry + rlen * 0.55, rx, ry + rlen);
+  }
+  ctx.stroke();
+
+  // Light meadow grass top rim
   ctx.beginPath();
   for (let i = i0; i <= i1; i++) {
     if (i === i0) ctx.moveTo(g[i].x, g[i].y + 0.05);
@@ -900,6 +1198,16 @@ function drawTerrain(
   }
   ctx.lineWidth = 0.13;
   ctx.strokeStyle = TURF_LIGHT;
+  ctx.stroke();
+
+  // Subtle worn ochre dirt tire-track strip along the riding trail
+  ctx.beginPath();
+  for (let i = i0; i <= i1; i++) {
+    if (i === i0) ctx.moveTo(g[i].x, g[i].y + 0.13);
+    else ctx.lineTo(g[i].x, g[i].y + 0.13);
+  }
+  ctx.lineWidth = 0.11;
+  ctx.strokeStyle = 'rgba(176, 132, 78, 0.72)';
   ctx.stroke();
 
   // Crisp top ink ground line
@@ -1011,6 +1319,45 @@ function drawCreek(
     }
   }
   ctx.stroke();
+
+  // Creek-bank reeds + riverbank stones on both banks
+  for (let side = 0; side < 2; side++) {
+    const bankX = side === 0 ? c.x1 + 0.35 : c.x2 - 0.35;
+    const dir = side === 0 ? 1 : -1;
+    // Riverbank stones
+    for (let st = 0; st < 2; st++) {
+      const sx = bankX - dir * (0.28 + st * 0.34);
+      const sy = groundYAt(track, sx);
+      const rx = 0.22 - st * 0.05;
+      const ry = 0.13 - st * 0.02;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy - ry * 0.4, rx, ry, 0, 0, TAU);
+      fillStroke(ctx, st === 0 ? EARTH_STONE : '#857b70', ink * 0.75);
+    }
+    // Tall lakeside reeds & cattails
+    const sway = reducedMotion ? 0 : Math.sin(nowSec * 1.9 + bankX) * 0.05;
+    for (let r = 0; r < 3; r++) {
+      const rx = bankX + dir * (r * 0.18 - 0.12);
+      const rBaseY = groundYAt(track, rx) + 0.04;
+      const hReed = 0.65 + wear(Math.round(c.x1 * 10) + side * 7 + r) * 0.42;
+      const tipX = rx + (r - 1) * 0.09 + sway;
+      const tipY = rBaseY - hReed;
+      ctx.strokeStyle = OLIVE;
+      ctx.lineWidth = ink * 0.85;
+      ctx.beginPath();
+      ctx.moveTo(rx, rBaseY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+      if (r !== 1) {
+        ctx.strokeStyle = '#5c3920';
+        ctx.lineWidth = ink * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tipX - (tipX - rx) * 0.08, tipY + 0.06);
+        ctx.lineTo(tipX - (tipX - rx) * 0.22, tipY + 0.22);
+        ctx.stroke();
+      }
+    }
+  }
 }
 
 // ------------------------------- Props -------------------------------------
@@ -1273,9 +1620,9 @@ function drawGate(
   const lanY = topY + 0.26;
   if (state.gateOpen) {
     const pulse = reducedMotion ? 1 : 0.92 + 0.12 * Math.sin(nowSec * 4.5);
-    const glowR = (0.75 + fx.gateFlash * 0.45) * pulse;
+    const glowR = reducedMotion ? 0.85 : (0.75 + fx.gateFlash * 0.45) * pulse;
     ctx.save();
-    ctx.globalAlpha = 0.28 + fx.gateFlash * 0.25;
+    ctx.globalAlpha = reducedMotion ? 0.34 : 0.28 + fx.gateFlash * 0.25;
     drawDisc(ctx, lanX, lanY, glowR, '#ffe788', 0);
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -1296,33 +1643,33 @@ function drawGate(
     ctx.strokeStyle = IRON;
     ctx.stroke();
 
-    // Crisp N/5 counter plaque on crossbeam (scaled down from 11px for sharp browser rasterization)
-    drawBox(ctx, gx - 0.44, topY - 0.78, 0.88, 0.4, CREAM, ink);
+    // Large, bold N/5 wooden plaque on crossbeam
+    drawBox(ctx, gx - 0.64, topY - 0.94, 1.28, 0.56, CREAM, ink * 1.1);
     ctx.save();
-    ctx.translate(gx, topY - 0.57);
-    ctx.scale(0.025, 0.025);
+    ctx.translate(gx, topY - 0.66);
+    ctx.scale(0.032, 0.032);
     ctx.fillStyle = INK;
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${state.bellsCollected}/${BELL_COUNT}`, 0, 0);
     ctx.restore();
   } else {
-    // Swung-open slat hints on left post + green-cream OPEN pennant
+    // Swung-open slat hints on left post + bold green-cream OPEN pennant
     drawBox(ctx, gx - halfW - 0.3, gy - 1.65, 0.24, 0.85, TIMBER_LIGHT, ink * 0.85);
     ctx.beginPath();
-    ctx.moveTo(gx - 0.55, topY - 0.76);
-    ctx.lineTo(gx + 0.62, topY - 0.76);
-    ctx.lineTo(gx + 0.48, topY - 0.58);
-    ctx.lineTo(gx + 0.62, topY - 0.4);
-    ctx.lineTo(gx - 0.55, topY - 0.4);
+    ctx.moveTo(gx - 0.66, topY - 0.94);
+    ctx.lineTo(gx + 0.72, topY - 0.94);
+    ctx.lineTo(gx + 0.56, topY - 0.67);
+    ctx.lineTo(gx + 0.72, topY - 0.4);
+    ctx.lineTo(gx - 0.66, topY - 0.4);
     ctx.closePath();
-    fillStroke(ctx, '#4d8a41', ink);
+    fillStroke(ctx, '#2d6a26', ink * 1.1);
     ctx.save();
-    ctx.translate(gx - 0.02, topY - 0.57);
-    ctx.scale(0.024, 0.024);
+    ctx.translate(gx - 0.03, topY - 0.67);
+    ctx.scale(0.029, 0.029);
     ctx.fillStyle = CREAM;
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('OPEN', 0, 0);
@@ -1519,7 +1866,24 @@ function drawMopedAndRider(
   const gripX = frame.x + gripLx * cosA - gripLy * sinA;
   const gripY = frame.y + gripLx * sinA + gripLy * cosA;
 
-  // 1. Rear swingarm & live suspension springs/forks behind wheels
+  // 0. Ground contact shadows beneath grounded moped tires
+  if (wheelL.grounded || wheelR.grounded) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(36, 27, 22, 0.28)';
+    if (wheelL.grounded) {
+      ctx.beginPath();
+      ctx.ellipse(wheelL.x, wheelL.y + WHEEL_R + 0.02, WHEEL_R * 0.95, 0.1, 0, 0, TAU);
+      ctx.fill();
+    }
+    if (wheelR.grounded) {
+      ctx.beginPath();
+      ctx.ellipse(wheelR.x, wheelR.y + WHEEL_R + 0.02, WHEEL_R * 0.95, 0.1, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 1. Rear swingarm, drive chain & live suspension springs/forks behind wheels
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.11;
   ctx.beginPath();
@@ -1528,6 +1892,18 @@ function drawMopedAndRider(
   ctx.stroke();
   ctx.strokeStyle = MOPED_RUST;
   ctx.lineWidth = 0.065;
+  ctx.stroke();
+
+  // Visible drive chain from engine sprocket to rear wheel hub
+  const sprockX = frame.x - 0.08 * facing * cosA - 0.16 * sinA;
+  const sprockY = frame.y - 0.08 * facing * sinA + 0.16 * cosA;
+  ctx.strokeStyle = '#303236';
+  ctx.lineWidth = 0.045;
+  ctx.beginPath();
+  ctx.moveTo(sprockX, sprockY - 0.04);
+  ctx.lineTo(rearWheel.x, rearWheel.y - 0.07);
+  ctx.moveTo(sprockX, sprockY + 0.04);
+  ctx.lineTo(rearWheel.x, rearWheel.y + 0.07);
   ctx.stroke();
 
   drawCoilSpring(ctx, rearMountX, rearMountY, rearWheel.x, rearWheel.y, 4, 0.065, ink);
@@ -1543,6 +1919,18 @@ function drawMopedAndRider(
   ctx.rotate(frame.angle);
   ctx.scale(facing, 1);
 
+  // Subtle warm headlamp light beam cone (stronger on dusk tracks)
+  ctx.save();
+  ctx.fillStyle = state.track.skyTint === 'dusk' ? 'rgba(255, 240, 172, 0.28)' : 'rgba(255, 242, 185, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(0.73, -0.28);
+  ctx.lineTo(3.4, -0.95);
+  ctx.lineTo(3.4, 0.42);
+  ctx.lineTo(0.73, -0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
   // Rear & front mudguards
   ctx.strokeStyle = MOPED_RED;
   ctx.lineWidth = 0.11;
@@ -1555,7 +1943,7 @@ function drawMopedAndRider(
   ctx.stroke();
   ctx.lineCap = 'butt';
 
-  // Sweeping chrome exhaust pipe & silencer
+  // Sweeping chrome exhaust pipe, specular sheen & silencer
   ctx.beginPath();
   ctx.moveTo(0.12, 0.24);
   ctx.lineTo(-0.35, 0.34);
@@ -1565,9 +1953,16 @@ function drawMopedAndRider(
   ctx.lineTo(0.08, 0.14);
   ctx.closePath();
   fillStroke(ctx, CHROME, ink * 0.85);
+  ctx.strokeStyle = '#f6f8fa';
+  ctx.lineWidth = ink * 0.45;
+  ctx.beginPath();
+  ctx.moveTo(0.06, 0.16);
+  ctx.lineTo(-0.35, 0.26);
+  ctx.lineTo(-0.95, 0.19);
+  ctx.stroke();
   drawBox(ctx, -1.02, 0.16, 0.09, 0.13, BRASS_DARK, ink * 0.7);
 
-  // Finned grey 2-stroke engine block
+  // Finned grey 2-stroke engine block + spark-plug cap & HT lead
   drawBox(ctx, -0.18, 0.04, 0.34, 0.28, '#6e7378', ink * 0.9);
   ctx.strokeStyle = '#9aa0a6';
   ctx.lineWidth = ink * 0.6;
@@ -1576,6 +1971,15 @@ function drawMopedAndRider(
     ctx.moveTo(-0.14, 0.09 + f * 0.065);
     ctx.lineTo(0.12, 0.09 + f * 0.065);
   }
+  ctx.stroke();
+  // Spark plug ceramic & rubber cap
+  drawBox(ctx, 0.02, -0.02, 0.06, 0.06, CREAM, ink * 0.55);
+  drawBox(ctx, 0.01, -0.06, 0.07, 0.05, '#241b16', 0);
+  ctx.strokeStyle = MOPED_RED;
+  ctx.lineWidth = 0.032;
+  ctx.beginPath();
+  ctx.moveTo(0.04, -0.05);
+  ctx.quadraticCurveTo(0.1, -0.12, 0.16, -0.08);
   ctx.stroke();
 
   // Main tubular frame backbone
@@ -1589,7 +1993,7 @@ function drawMopedAndRider(
   ctx.closePath();
   fillStroke(ctx, MOPED_RED, ink);
 
-  // Curved rusty-red fuel tank with cream stripe & rust speckles
+  // Curved rusty-red fuel tank with cream stripe, gloss highlight & organic wear() rust chips
   ctx.beginPath();
   ctx.moveTo(0.02, -0.14);
   ctx.quadraticCurveTo(0.24, -0.34, 0.48, -0.24);
@@ -1598,6 +2002,16 @@ function drawMopedAndRider(
   ctx.closePath();
   fillStroke(ctx, MOPED_RED, ink);
 
+  // Upper tank gloss highlight
+  ctx.strokeStyle = 'rgba(255, 232, 204, 0.62)';
+  ctx.lineWidth = 0.035;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0.11, -0.21);
+  ctx.quadraticCurveTo(0.25, -0.28, 0.4, -0.23);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+
   ctx.strokeStyle = CREAM;
   ctx.lineWidth = 0.045;
   ctx.beginPath();
@@ -1605,10 +2019,13 @@ function drawMopedAndRider(
   ctx.quadraticCurveTo(0.24, -0.24, 0.43, -0.17);
   ctx.stroke();
 
-  // Rust speckles on tank
+  // Organic wear() rust chips on tank
   ctx.fillStyle = MOPED_RUST;
-  ctx.fillRect(0.12, -0.16, 0.05, 0.035);
-  ctx.fillRect(0.31, -0.14, 0.06, 0.035);
+  for (let rIdx = 0; rIdx < 4; rIdx++) {
+    const rx = 0.08 + wear(rIdx * 17 + 3) * 0.3;
+    const ry = -0.18 + wear(rIdx * 29 + 7) * 0.08;
+    ctx.fillRect(rx, ry, 0.03 + wear(rIdx + 1) * 0.04, 0.02 + wear(rIdx + 5) * 0.025);
+  }
 
   // Stitched dark-brown leather saddle
   ctx.beginPath();
@@ -1687,7 +2104,7 @@ function drawMopedAndRider(
   ctx.lineWidth = 0.075;
   ctx.stroke();
 
-  // Worn olive-brown farm jacket torso
+  // Worn olive-brown farm jacket torso + collar
   ctx.strokeStyle = INK;
   ctx.lineWidth = 0.28;
   ctx.beginPath();
@@ -1697,8 +2114,9 @@ function drawMopedAndRider(
   ctx.strokeStyle = JACKET;
   ctx.lineWidth = 0.21;
   ctx.stroke();
+  drawDisc(ctx, shX, shY - 0.04, 0.11, '#474f2d', ink * 0.65);
 
-  // Arm & leather glove gripping handlebars
+  // Arm, jacket cuff & leather glove gripping handlebars
   const elbowX = 0.5 * (shX + gripX) - 0.08 * facing;
   const elbowY = 0.5 * (shY + gripY) + 0.1;
   ctx.strokeStyle = INK;
@@ -1711,6 +2129,14 @@ function drawMopedAndRider(
   ctx.strokeStyle = JACKET;
   ctx.lineWidth = 0.11;
   ctx.stroke();
+  drawDisc(
+    ctx,
+    gripX + (elbowX - gripX) * 0.2,
+    gripY + (elbowY - gripY) * 0.2,
+    0.07,
+    '#3e4527',
+    ink * 0.6,
+  );
   drawDisc(ctx, gripX, gripY, 0.065, LEATHER, ink * 0.75);
 
   ctx.lineCap = 'butt';
@@ -1732,7 +2158,13 @@ function drawMopedAndRider(
   ctx.closePath();
   fillStroke(ctx, LEATHER, ink);
 
-  // Helmet stitch seam & goggle strap
+  // Sun-side helmet rim light & stitch seam
+  ctx.strokeStyle = '#c48356';
+  ctx.lineWidth = ink * 0.65;
+  ctx.beginPath();
+  ctx.arc(0, 0, HEAD_R * 0.84, Math.PI * 1.08, Math.PI * 1.82);
+  ctx.stroke();
+
   ctx.strokeStyle = '#9e623d';
   ctx.lineWidth = ink * 0.55;
   ctx.beginPath();
@@ -1822,6 +2254,7 @@ function drawOffscreenTarget(
   state: BikeState,
   fx: TrailFxState,
   pxPerMeter: number,
+  camOffsetY: number,
 ): void {
   let targetX = state.track.gate.x;
   let targetY = state.track.gate.y - GATE_HEIGHT * 0.55;
@@ -1843,21 +2276,21 @@ function drawOffscreenTarget(
   }
 
   const sx = w * 0.5 + (targetX - fx.camX) * pxPerMeter;
-  const sy = h * 0.5 + (targetY - fx.camY + 0.55) * pxPerMeter;
+  const sy = h * 0.5 + (targetY - fx.camY + camOffsetY) * pxPerMeter;
   if (sx >= 18 && sx <= w - 18) return;
 
   const isRight = sx > w * 0.5;
-  const px = isRight ? w - 34 : 34;
-  const py = clamp(sy, 54, Math.max(54, h - 122));
+  const px = isRight ? w - 36 : 36;
+  const py = clamp(sy, 76, Math.max(76, h - 126));
   const distM = Math.max(1, Math.round(Math.abs(targetX - state.frame.x)));
 
   ctx.save();
   ctx.translate(px, py);
 
-  // Brass pill badge
-  const bw = 46;
-  const bh = 26;
-  drawRoundBox(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 13, isGate ? '#e3f0d3' : CREAM, 2);
+  // Brass pill badge (52x28 px)
+  const bw = 52;
+  const bh = 28;
+  drawRoundBox(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 14, isGate ? '#e3f0d3' : CREAM, 2);
 
   // Direction chevron
   const dir = isRight ? 1 : -1;
@@ -1865,15 +2298,15 @@ function drawOffscreenTarget(
   ctx.lineWidth = 2.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(dir * 10, -4.5);
-  ctx.lineTo(dir * 15, 0);
-  ctx.lineTo(dir * 10, 4.5);
+  ctx.moveTo(dir * 13, -4.5);
+  ctx.lineTo(dir * 18, 0);
+  ctx.lineTo(dir * 13, 4.5);
   ctx.stroke();
 
   // Mini bell or gate dot + distance
-  drawDisc(ctx, -dir * 12, 0, 5, isGate ? '#4d8a41' : BRASS, 1.4);
+  drawDisc(ctx, -dir * 15, 0, 5, isGate ? '#2d6a26' : BRASS, 1.4);
   ctx.fillStyle = INK;
-  ctx.font = 'bold 11px sans-serif';
+  ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(`${distM}m`, -dir * 0.5, 0.5);
@@ -1891,6 +2324,7 @@ export function drawRustyTrailScene(
   fx: TrailFxState,
   nowSec: number,
   reducedMotion: boolean,
+  touch = false,
 ): void {
   if (w <= 0 || h <= 0) return;
   const { track } = state;
@@ -1907,7 +2341,7 @@ export function drawRustyTrailScene(
   const shakeX = reducedMotion || fx.shake <= 0 ? 0 : Math.sin(fx.shakeTime * 54) * fx.shake * pxPerMeter * 0.35;
   const shakeY = reducedMotion || fx.shake <= 0 ? 0 : Math.cos(fx.shakeTime * 67) * fx.shake * pxPerMeter * 0.35;
 
-  const camOffsetY = 0.55;
+  const camOffsetY = touch ? 1.35 : 0.55;
   const viewHalfW = (w * 0.5) / pxPerMeter + 4;
   const viewLeft = fx.camX - viewHalfW;
   const viewRight = fx.camX + viewHalfW;
@@ -1918,11 +2352,28 @@ export function drawRustyTrailScene(
   ctx.scale(pxPerMeter, pxPerMeter);
   ctx.translate(-fx.camX, -fx.camY + camOffsetY);
 
-  // Barns
+  // Barns + deterministic twine-bound hay bales beside barns
   for (let i = 0; i < track.barns.length; i++) {
     const b = track.barns[i];
-    if (b.x + b.w < viewLeft - 2 || b.x > viewRight + 2) continue;
+    if (b.x + b.w < viewLeft - 4 || b.x > viewRight + 4) continue;
     drawBarn(ctx, track, b, ink);
+    if (!barnMatchesRoof(track, b)) {
+      const baleX = b.x - 1.45;
+      if (Math.abs(baleX - track.startX) > 2.6 && Math.abs(baleX - track.gate.x) > 2.4) {
+        drawHayBale(ctx, baleX, b.y, i * 11 + 3, ink);
+      }
+    }
+  }
+
+  // Deterministic hay bale near start pad
+  const startBaleX = track.startX - 3.8;
+  if (
+    track.ground.length > 0 &&
+    startBaleX > track.ground[0].x + 2.8 &&
+    startBaleX >= viewLeft - 2 &&
+    startBaleX <= viewRight + 2
+  ) {
+    drawHayBale(ctx, startBaleX, groundYAt(track, startBaleX), 77, ink);
   }
 
   // Trees
@@ -1989,6 +2440,6 @@ export function drawRustyTrailScene(
 
   // 3. Off-screen target indicator
   if (state.phase === 'ready' || state.phase === 'riding') {
-    drawOffscreenTarget(ctx, w, h, state, fx, pxPerMeter);
+    drawOffscreenTarget(ctx, w, h, state, fx, pxPerMeter, camOffsetY);
   }
 }

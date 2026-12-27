@@ -798,4 +798,86 @@ describe('Gate rules, 360 loop physics, landings, and stress', () => {
       expect(state.timeSec).toBeLessThanOrEqual(90);
     }
   });
+
+  it('survives 200 seeded random plays across all 10 tracks under 3 seconds with zero tunneling, zero NaN, and clean containment', () => {
+    const t0 = performance.now();
+    let seed = 0x13579bdf;
+    const nextRand = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const events: BikeEvent[] = [];
+    const inp: RideInput = { gas: false, brake: false, leanLeft: false, leanRight: false, turn: false };
+    let totalSteps = 0;
+    let endedCount = 0;
+
+    for (let play = 0; play < 200; play++) {
+      const trackIdx = play % TRACKS.length;
+      const state = createRide(trackIdx);
+      const minX = state.track.ground[0].x + 1.5;
+      const maxX = state.track.ground[state.track.ground.length - 1].x - 1.5;
+
+      let holdFrames = 0;
+      for (let step = 0; step < 480; step++) {
+        if (holdFrames <= 0) {
+          holdFrames = 4 + Math.floor(nextRand() * 24);
+          const throttleRoll = nextRand();
+          inp.gas = throttleRoll < 0.72;
+          inp.brake = throttleRoll >= 0.72 && throttleRoll < 0.88;
+          const leanRoll = nextRand();
+          inp.leanLeft = leanRoll < 0.34;
+          inp.leanRight = leanRoll >= 0.34 && leanRoll < 0.68;
+          inp.turn = nextRand() < 0.04;
+        } else {
+          inp.turn = false;
+          holdFrames--;
+        }
+
+        stepRide(state, 1 / 60, inp, events);
+        totalSteps++;
+
+        if (
+          !Number.isFinite(state.frame.x) ||
+          !Number.isFinite(state.frame.y) ||
+          !Number.isFinite(state.wheelL.x) ||
+          !Number.isFinite(state.wheelL.y) ||
+          !Number.isFinite(state.wheelR.x) ||
+          !Number.isFinite(state.wheelR.y) ||
+          !Number.isFinite(state.head.x) ||
+          !Number.isFinite(state.head.y)
+        ) {
+          assertAllFinite(state);
+        }
+
+        const gL = groundYAt(state.track, state.wheelL.x);
+        const gR = groundYAt(state.track, state.wheelR.x);
+        if (state.wheelL.y > gL - WHEEL_R + 0.14 || state.wheelR.y > gR - WHEEL_R + 0.14) {
+          assertWheelsAboveGround(state);
+        }
+
+        if (state.frame.x < minX || state.frame.x > maxX) {
+          expect(state.frame.x).toBeGreaterThanOrEqual(minX);
+          expect(state.frame.x).toBeLessThanOrEqual(maxX);
+        }
+
+        if (state.phase === 'crashed' || state.phase === 'finished') {
+          endedCount++;
+          break;
+        }
+      }
+
+      assertAllFinite(state);
+      assertWheelsAboveGround(state);
+      expect(state.frame.x).toBeGreaterThanOrEqual(minX);
+      expect(state.frame.x).toBeLessThanOrEqual(maxX);
+      expect(['ready', 'riding', 'crashed', 'finished']).toContain(state.phase);
+      events.length = 0;
+    }
+
+    const elapsedMs = performance.now() - t0;
+    expect(totalSteps).toBeGreaterThan(200);
+    expect(endedCount).toBeGreaterThan(0);
+    expect(elapsedMs).toBeLessThan(3000);
+  });
 });

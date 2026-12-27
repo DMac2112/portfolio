@@ -327,6 +327,31 @@ function shouldSkipLoopSegment(
   return false;
 }
 
+function applyGroundFloorGuard(
+  track: TrackDef,
+  body: { x: number; y: number; vx: number; vy: number },
+  radius: number,
+): void {
+  const gy = groundYAt(track, body.x);
+  if (body.y > gy - radius) {
+    body.y = gy - radius;
+    groundNormalAt(track, body.x);
+    const vn = body.vx * hitScratch.nx + body.vy * hitScratch.ny;
+    if (vn < 0) {
+      const impact = -vn;
+      if (impact > terrainOutScratch.maxImpact) terrainOutScratch.maxImpact = impact;
+      body.vx -= vn * hitScratch.nx;
+      body.vy -= vn * hitScratch.ny;
+    } else if (body.vy > 0) {
+      if (body.vy > terrainOutScratch.maxImpact) terrainOutScratch.maxImpact = body.vy;
+      body.vy = 0;
+    }
+    terrainOutScratch.grounded = true;
+    terrainOutScratch.nx = hitScratch.nx;
+    terrainOutScratch.ny = hitScratch.ny;
+  }
+}
+
 function resolveBodyAgainstTerrain(
   state: BikeState,
   body: { x: number; y: number; vx: number; vy: number },
@@ -336,10 +361,10 @@ function resolveBodyAgainstTerrain(
 ): void {
   const { track, loopPhase } = state;
   const g = track.ground;
-  let grounded = false;
-  let bestNx = 0;
-  let bestNy = -1;
-  let maxImpact = 0;
+  terrainOutScratch.grounded = false;
+  terrainOutScratch.nx = 0;
+  terrainOutScratch.ny = -1;
+  terrainOutScratch.maxImpact = 0;
 
   // Check nearby main ground polyline segments
   const centerIdx = findGroundSegmentIndex(g, body.x);
@@ -362,32 +387,17 @@ function resolveBodyAgainstTerrain(
         restitution,
       )
     ) {
-      grounded = true;
-      bestNx = hitScratch.nx;
-      bestNy = hitScratch.ny;
-      if (hitScratch.impact > maxImpact) maxImpact = hitScratch.impact;
+      terrainOutScratch.grounded = true;
+      terrainOutScratch.nx = hitScratch.nx;
+      terrainOutScratch.ny = hitScratch.ny;
+      if (hitScratch.impact > terrainOutScratch.maxImpact) {
+        terrainOutScratch.maxImpact = hitScratch.impact;
+      }
     }
   }
 
   // Hard ground floor guard: guarantees zero tunneling at any speed
-  const gy = groundYAt(track, body.x);
-  if (body.y > gy - radius) {
-    body.y = gy - radius;
-    groundNormalAt(track, body.x);
-    const vn = body.vx * hitScratch.nx + body.vy * hitScratch.ny;
-    if (vn < 0) {
-      const impact = -vn;
-      if (impact > maxImpact) maxImpact = impact;
-      body.vx -= vn * hitScratch.nx;
-      body.vy -= vn * hitScratch.ny;
-    } else if (body.vy > 0) {
-      if (body.vy > maxImpact) maxImpact = body.vy;
-      body.vy = 0;
-    }
-    grounded = true;
-    bestNx = hitScratch.nx;
-    bestNy = hitScratch.ny;
-  }
+  applyGroundFloorGuard(track, body, radius);
 
   // Keep bike inside world pasture borders (soft wooden fence stop)
   if (g.length >= 2) {
@@ -431,14 +441,16 @@ function resolveBodyAgainstTerrain(
           restitution,
         )
       ) {
-        grounded = true;
-        bestNx = hitScratch.nx;
-        bestNy = hitScratch.ny;
-        if (hitScratch.impact > maxImpact) maxImpact = hitScratch.impact;
+        terrainOutScratch.grounded = true;
+        terrainOutScratch.nx = hitScratch.nx;
+        terrainOutScratch.ny = hitScratch.ny;
+        if (hitScratch.impact > terrainOutScratch.maxImpact) {
+          terrainOutScratch.maxImpact = hitScratch.impact;
+        }
         if (!isWheel && prop.kind !== 'loop') {
           // Mild skidplate drag on frame belly scrape
-          const tx = -bestNy;
-          const ty = bestNx;
+          const tx = -hitScratch.ny;
+          const ty = hitScratch.nx;
           const vt = body.vx * tx + body.vy * ty;
           body.vx -= tx * vt * 0.04;
           body.vy -= ty * vt * 0.04;
@@ -447,10 +459,8 @@ function resolveBodyAgainstTerrain(
     }
   }
 
-  terrainOutScratch.grounded = grounded;
-  terrainOutScratch.nx = bestNx;
-  terrainOutScratch.ny = bestNy;
-  terrainOutScratch.maxImpact = maxImpact;
+  // Re-run hard ground floor guard after props so no prop contact pushes below ground level
+  applyGroundFloorGuard(track, body, radius);
 }
 
 function segmentCircleTouchesAirSide(

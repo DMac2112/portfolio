@@ -8,7 +8,7 @@
   --rt-brass: #c89128;
   --rt-brass-hi: #f0c95c;
   --rt-barn: #a83b24;
-  --rt-green: #4d8a41;
+  --rt-green: #2d6a26;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -73,7 +73,7 @@
   border: 1.5px solid var(--rt-ink);
   border-radius: 4px;
   background: var(--rt-cream-hi);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
 }
@@ -107,7 +107,7 @@
   border: 1.5px solid var(--rt-ink);
   border-radius: 4px;
   background: #e9dcbe;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -158,7 +158,7 @@
 }
 
 .rt-best {
-  font-size: 11px;
+  font-size: 12px;
   color: #5b4a3a;
   font-weight: 700;
 }
@@ -239,9 +239,24 @@
   box-shadow: 0 3px 0 rgba(38, 29, 23, 0.35);
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.35;
   text-align: center;
   pointer-events: none;
   z-index: 3;
+}
+
+.rt-kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border: 1.5px solid var(--rt-ink);
+  border-radius: 4px;
+  background: var(--rt-cream-hi);
+  box-shadow: 0 1.5px 0 var(--rt-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .rt-crash-banner {
@@ -335,9 +350,10 @@
   justify-content: center;
   gap: 2px;
   padding: 4px;
-  border: 1.5px solid rgba(38, 29, 23, 0.36);
+  border: 1.5px solid rgba(38, 29, 23, 0.5);
   border-radius: 14px;
-  background: rgba(245, 238, 220, 0.38);
+  background: rgba(248, 242, 226, 0.80);
+  color: #1e1510;
   font-weight: 800;
   line-height: 1.05;
   cursor: pointer;
@@ -351,15 +367,16 @@
 .rt-pad-lean {
   width: clamp(64px, 21vw, 108px);
   height: clamp(66px, 16vh, 98px);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .rt-pad-turn {
-  height: clamp(36px, 8vh, 48px);
+  min-height: 44px;
+  height: clamp(44px, 8vh, 52px);
   padding: 0 6px;
   flex-direction: row;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .rt-pad-brake {
@@ -372,38 +389,58 @@
   width: clamp(72px, 22vw, 118px);
   height: clamp(78px, 18.5vh, 114px);
   font-size: 15px;
-  background: rgba(245, 238, 220, 0.48);
-  border-color: rgba(38, 29, 23, 0.48);
+  background: rgba(248, 242, 226, 0.80);
+  border-color: rgba(38, 29, 23, 0.56);
 }
 
 .rt-pad[data-pressed] {
-  background: rgba(200, 145, 40, 0.72);
+  background: rgba(218, 166, 62, 0.92);
   border-color: var(--rt-ink);
+  color: #1e1510;
   transform: translateY(1px);
 }
 
 .rt-pad-gas[data-pressed] {
-  background: rgba(77, 138, 65, 0.78);
+  background: rgba(45, 106, 38, 0.95);
   color: #fff !important;
 }
 
 .rt-pad-brake[data-pressed] {
-  background: rgba(168, 59, 36, 0.78);
+  background: rgba(148, 42, 22, 0.95);
   color: #fff !important;
+}
+
+.rt-root[data-touch] .rt-nav-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.rt-root[data-touch] .rt-track-select {
+  height: 44px;
+}
+
+.rt-root[data-touch] .rt-again-btn {
+  min-height: 44px;
+  min-width: 58px;
+}
+
+.rt-root[data-touch] .rt-finish-btn {
+  height: 46px;
 }
 
 @media (max-height: 430px) {
   .rt-pad-lean {
-    height: 60px;
+    height: 56px;
   }
   .rt-pad-brake {
-    height: 50px;
+    height: 46px;
   }
   .rt-pad-turn {
-    height: 32px;
+    min-height: 44px;
+    height: 44px;
   }
   .rt-pad-gas {
-    height: 70px;
+    height: 74px;
   }
 }
 
@@ -511,13 +548,12 @@
   padding: 4px 10px;
   background: var(--rt-cream);
   border-top: 1.5px solid var(--rt-ink);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #4f4032;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 /* --------------------------- Accessibility Modes ------------------------- */

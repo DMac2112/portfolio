@@ -5,6 +5,7 @@ import {
   FOOT_SPOT_X,
   FOOT_SPOT_Y,
   HEAD_STRING_X,
+  MAX_SHOT_SECONDS,
   PLAY_H,
   PLAY_W,
   ballGroupOf,
@@ -87,6 +88,44 @@ function runUntilSettled(
     steps++;
   }
   return { elapsed: steps * dt, events };
+}
+
+function checkTableInvariantsFast(state: PoolState): string | null {
+  const balls = state.balls;
+  const minD = BALL_R * 2 - 0.1;
+  const minDSq = minD * minD;
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i];
+    if (
+      !Number.isFinite(b.x) ||
+      !Number.isFinite(b.y) ||
+      !Number.isFinite(b.vx) ||
+      !Number.isFinite(b.vy) ||
+      !Number.isFinite(b.sx) ||
+      !Number.isFinite(b.sy) ||
+      !Number.isFinite(b.wz) ||
+      !Number.isFinite(b.nx) ||
+      !Number.isFinite(b.ny) ||
+      !Number.isFinite(b.nz)
+    ) {
+      return `NaN/Inf on ball ${b.id}`;
+    }
+    if (!b.pocketed) {
+      if (b.x < 0 || b.x > PLAY_W || b.y < 0 || b.y > PLAY_H) {
+        return `Ball ${b.id} escaped table (${b.x}, ${b.y})`;
+      }
+      for (let j = i + 1; j < balls.length; j++) {
+        const o = balls[j];
+        if (o.pocketed) continue;
+        const dx = b.x - o.x;
+        const dy = b.y - o.y;
+        if (dx * dx + dy * dy < minDSq) {
+          return `Overlap between ball ${b.id} and ${o.id}`;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 function assertTableInvariants(state: PoolState): void {
@@ -336,22 +375,29 @@ describe('Corner Pocket eight-ball engine', () => {
     }
   });
 
-  it('10. STRESS TEST: 200 random shots never escape table, produce NaN, stick, or hang', () => {
+  it('10. STRESS TEST: 200 multi-shot plays settle cleanly in < 3s with zero escapes, NaNs, overlaps, or CPU stalls', () => {
+    const t0 = performance.now();
     let rng = 20261227;
     const rand = (): number => {
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
       return rng / 4294967296;
     };
+    const levels: CpuLevel[] = ['learns', 'good', 'verygood'];
+    const events: PoolEvent[] = [];
 
-    for (let shot = 0; shot < 200; shot++) {
-      const state = createGame({ mode: 'two', seed: 1000 + shot });
-      if (shot % 2 === 1) {
-        // Scatter mid-game arrangement without overlaps
+    for (let play = 0; play < 200; play++) {
+      const level = levels[play % levels.length];
+      const state = createGame({ mode: 'cpu', cpuLevel: level, seed: 1000 + play });
+      const kind = play % 5;
+
+      if (kind === 1 || kind === 2) {
+        // Open table or ball-in-hand arrangement
         clearTableForCustomSetup(state);
         const placed: Ball[] = [];
-        const activeCount = 4 + Math.floor(rand() * 11);
-        for (let k = 0; k < activeCount; k++) {
-          const id = k === 0 ? 0 : k;
+        const activeCount = 5 + Math.floor(rand() * 8);
+        const startId = kind === 2 ? 1 : 0;
+        for (let k = startId; k < activeCount; k++) {
+          const id = k === 1 ? 8 : k;
           for (let tries = 0; tries < 50; tries++) {
             const x = BALL_R + 12 + rand() * (PLAY_W - (BALL_R + 12) * 2);
             const y = BALL_R + 12 + rand() * (PLAY_H - (BALL_R + 12) * 2);
@@ -364,35 +410,97 @@ describe('Corner Pocket eight-ball engine', () => {
             }
           }
         }
-      }
-
-      setSpin(state, (rand() - 0.5) * 2, (rand() - 0.5) * 2);
-      const angle = (rand() - 0.5) * Math.PI * 2;
-      const power = rand(); // covers soft (0) through max (1)
-      const events: PoolEvent[] = [];
-      const started = strikeCue(state, angle, power, events);
-      expect(started).toBe(true);
-
-      let ticks = 0;
-      while (state.phase === 'moving' && ticks < 1200) {
-        step(state, 1 / 60, events);
-        assertTableInvariants(state);
-        ticks++;
-      }
-
-      expect(state.phase).not.toBe('moving');
-      for (let i = 0; i < state.balls.length; i++) {
-        if (state.balls[i].pocketed) continue;
-        for (let j = i + 1; j < state.balls.length; j++) {
-          if (state.balls[j].pocketed) continue;
-          const d = Math.hypot(
-            state.balls[i].x - state.balls[j].x,
-            state.balls[i].y - state.balls[j].y,
-          );
-          expect(d).toBeGreaterThanOrEqual(BALL_R * 2 - 0.1);
+        if (kind === 2) {
+          state.balls[0].pocketed = true;
+          state.phase = 'ballInHand';
+          state.turn = (play % 2) as 0 | 1;
         }
+      } else if (kind === 3) {
+        // Snookered dense cluster around cue ball
+        clearTableForCustomSetup(state);
+        state.groups = ['solids', 'stripes'];
+        const cx = 300 + rand() * 280;
+        const cy = 140 + rand() * 160;
+        putBall(state, 0, cx, cy);
+        const clusterIds = [10, 11, 12, 2, 3, 8];
+        for (let k = 0; k < clusterIds.length; k++) {
+          const a = (k / clusterIds.length) * Math.PI * 2 + rand() * 0.25;
+          const dist = BALL_R * 2 + 3 + (k % 2) * 4;
+          const bx = Math.max(BALL_R + 12, Math.min(PLAY_W - BALL_R - 12, cx + Math.cos(a) * dist));
+          const by = Math.max(BALL_R + 12, Math.min(PLAY_H - BALL_R - 12, cy + Math.sin(a) * dist));
+          if (
+            state.balls.every(
+              (b) => b.pocketed || Math.hypot(b.x - bx, b.y - by) >= BALL_R * 2 + 1.5,
+            )
+          ) {
+            putBall(state, clusterIds[k], bx, by);
+          }
+        }
+        state.turn = (play % 2) as 0 | 1;
+      } else if (kind === 4) {
+        // 8-ball endgame
+        clearTableForCustomSetup(state);
+        state.groups = ['solids', 'stripes'];
+        const placed: Ball[] = [];
+        const ids = [0, 8, 10, 11];
+        for (let k = 0; k < ids.length; k++) {
+          for (let tries = 0; tries < 50; tries++) {
+            const x = BALL_R + 18 + rand() * (PLAY_W - (BALL_R + 18) * 2);
+            const y = BALL_R + 18 + rand() * (PLAY_H - (BALL_R + 18) * 2);
+            if (placed.every((p) => Math.hypot(p.x - x, p.y - y) >= BALL_R * 2 + 4)) {
+              placed.push(putBall(state, ids[k], x, y));
+              break;
+            }
+          }
+        }
+        state.turn = (play % 2) as 0 | 1;
+      }
+
+      const maxTurns = 3;
+      for (let turn = 0; turn < maxTurns && state.phase !== 'over'; turn++) {
+        events.length = 0;
+        if (state.turn === 1) {
+          let cpuElapsed = 0;
+          while (state.phase !== 'moving' && state.phase !== 'over' && cpuElapsed <= 4.0) {
+            step(state, 0.05, events);
+            cpuElapsed += 0.05;
+          }
+          expect(state.cpuDuration).toBeLessThanOrEqual(3.5);
+          expect(cpuElapsed).toBeLessThanOrEqual(4.0);
+        } else {
+          if (state.phase === 'ballInHand') {
+            const spot = findNearestValidCueSpot(
+              state,
+              BALL_R + 10 + rand() * (PLAY_W - (BALL_R + 10) * 2),
+              BALL_R + 10 + rand() * (PLAY_H - (BALL_R + 10) * 2),
+            );
+            expect(placeCueBall(state, spot.x, spot.y)).toBe(true);
+          }
+          setSpin(state, (rand() - 0.5) * 2, (rand() - 0.5) * 2);
+          const angle =
+            kind === 0 && turn === 0
+              ? state.aimAngle + (rand() - 0.5) * 0.2
+              : (rand() - 0.5) * Math.PI * 2;
+          const power = kind === 0 && turn === 0 ? 0.65 + rand() * 0.35 : 0.15 + rand() * 0.85;
+          expect(strikeCue(state, angle, power, events)).toBe(true);
+        }
+
+        let simSteps = 0;
+        while (state.phase === 'moving' && simSteps < 400) {
+          step(state, 0.05, events);
+          const err = checkTableInvariantsFast(state);
+          if (err) throw new Error(`Play ${play} turn ${turn}: ${err}`);
+          simSteps++;
+        }
+
+        expect(state.phase).not.toBe('moving');
+        expect(state.shotElapsed).toBeLessThan(MAX_SHOT_SECONDS);
+        const endErr = checkTableInvariantsFast(state);
+        if (endErr) throw new Error(`Play ${play} turn ${turn} end: ${endErr}`);
       }
     }
+
+    expect(performance.now() - t0).toBeLessThan(3000);
   });
 
   it('11. aim preview finds first-contact point, object direction, and stops at first ball', () => {
@@ -594,6 +702,7 @@ describe('Corner Pocket eight-ball engine', () => {
 
     expect(state.phase).toBe('over');
     expect(state.winner).toBe(1);
+    expect(state.winReason).toBe('Player 1 sank the 8-ball early');
     expect(events.some((e) => e.type === 'win' && e.winner === 1)).toBe(true);
   });
 
@@ -614,6 +723,7 @@ describe('Corner Pocket eight-ball engine', () => {
     expect(state.balls[8].pocketed).toBe(true);
     expect(state.phase).toBe('over');
     expect(state.winner).toBe(1);
+    expect(state.winReason).toBe('Player 1 scratched while sinking the 8-ball');
   });
 
   it('23. rule: clearing all 7 own balls and legally pocketing 8-ball wins', () => {
@@ -633,6 +743,7 @@ describe('Corner Pocket eight-ball engine', () => {
     expect(state.balls[8].pocketed).toBe(true);
     expect(state.phase).toBe('over');
     expect(state.winner).toBe(0);
+    expect(state.winReason).toBe('Player 1 sank the 8-ball cleanly');
     expect(events.some((e) => e.type === 'win' && e.winner === 0)).toBe(true);
   });
 
@@ -831,5 +942,26 @@ describe('Corner Pocket eight-ball engine', () => {
     expect(state.aimAngle).toBeGreaterThanOrEqual(-Math.PI);
     expect(state.aimAngle).toBeLessThanOrEqual(Math.PI);
     expect(state.aimAngle).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
+  it('34. winReason names actor and foul reason clearly in CPU mode', () => {
+    const state = createGame({ mode: 'cpu', cpuLevel: 'good', seed: 74 });
+    clearTableForCustomSetup(state);
+    state.groups = ['solids', 'stripes'];
+    state.turn = 0;
+    putBall(state, 0, 740, 140);
+    putBall(state, 10, 810, 70);
+    putBall(state, 8, 848, 32);
+
+    const angle = Math.atan2(70 - 140, 810 - 740);
+    const events: PoolEvent[] = [];
+    strikeCue(state, angle, 0.72, events);
+    runUntilSettled(state, 1 / 60, events);
+
+    if (state.balls[8].pocketed) {
+      expect(state.phase).toBe('over');
+      expect(state.winner).toBe(1);
+      expect(state.winReason).toContain('You fouled on the 8-ball');
+    }
   });
 });
