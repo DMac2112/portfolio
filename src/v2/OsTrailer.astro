@@ -5,9 +5,9 @@ const icons = [
   ['my-computer', 'My Computer'], ['folder-games', 'Games'], ['frostbyte', 'Frostbyte'],
   ['pinball', 'Pinball'], ['dialtone', 'Dialtone'], ['resume', 'Resume']
 ];
-const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'freecell'];
+const more = ['mines', 'pasjans', 'pajak', 'kierki', 'freecell', 'bubble', 'flappy', 'curves', 'sledlines', 'towerhop', 'grains', 'snowsmash', 'bighill'];
 ---
-<div class="tr" translate="no" role="group" aria-label="Animated preview: DominikOS boots to its desktop, then shows its games: Frostbyte, Space Pinball and seven classics." hidden={hidden}>
+<div class="tr" translate="no" role="group" aria-label={`Animated preview: DominikOS boots to its desktop, then shows its games: Frostbyte, Space Pinball and ${more.length} more.`} hidden={hidden}>
   <div class="tr-boot tr-scene" aria-hidden="true">
     <div class="tr-boot-centre">
       <img src="/os/ui/start-flag.svg" loading="lazy" decoding="async" alt="" />
@@ -37,7 +37,7 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
       <div class="tr-art"><img src="/v2-media/trailer-pinball.webp" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
       <strong class="tr-sticker">Space Pinball</strong><span class="tr-caption">Warps, beacons and a reactor bumper.</span>
     </div>
-    <div class="tr-classics"><div class="tr-classic-icons">{classics.map((icon) => <img src={`/os/icons/${icon}.svg`} loading="lazy" decoding="async" alt="" />)}</div><strong>+ 7 classics, from Minesweeper to Spider Solitaire</strong></div>
+    <div class="tr-classics"><div class="tr-classic-icons">{more.map((icon) => <img src={`/os/icons/${icon}.svg`} loading="lazy" decoding="async" alt="" />)}</div><strong>+ {more.length} more, from Minesweeper to ski jumping</strong></div>
     {Array.from({ length: 6 }, (_, i) => <i class="tr-sparkle" style={`--i:${i}`}></i>)}
   </div>
   <div class="tr-outro tr-scene" aria-hidden="true"><strong>Boot DominikOS to play</strong><i class="tr-outro-ring"></i></div>
@@ -97,8 +97,8 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
   .tr-caption { display: block; margin-top: 1.2cqh; font-size: calc(2.2 * var(--tw)); font-weight: 600; white-space: nowrap; text-shadow: 1px 2px #0E1A44; }
   .tr-badge { position: absolute; top: -4cqh; right: -5cqw; width: 11cqw; height: 11cqw; display: grid; place-items: center; color: #0E1A44; background: #FFD23F; font-size: calc(2.4 * var(--tw)); font-weight: 800; clip-path: polygon(50% 0,59% 16%,75% 7%,77% 26%,96% 24%,87% 41%,100% 50%,87% 59%,96% 76%,77% 74%,75% 93%,59% 84%,50% 100%,41% 84%,25% 93%,23% 74%,4% 76%,13% 59%,0 50%,13% 41%,4% 24%,23% 26%,25% 7%,41% 16%); }
   .tr-classics { position: absolute; left: 0; right: 0; bottom: 5cqh; text-align: center; opacity: 0; }
-  .tr-classic-icons { display: flex; justify-content: center; gap: 2cqw; margin-bottom: 1cqh; }
-  .tr-classic-icons img { width: 5.5cqw; height: 5.5cqw; }
+  .tr-classic-icons { display: flex; justify-content: center; gap: 1.4cqw; margin-bottom: 1cqh; }
+  .tr-classic-icons img { width: 5cqw; height: 5cqw; }
   .tr-classics strong { font-size: calc(2.4 * var(--tw)); font-weight: 600; }
   .tr-sparkle { position: absolute; left: calc(22cqw + var(--i) * 10cqw); top: calc(22cqh + var(--i) * 8cqh); width: 3cqw; height: 3cqw; background: white; clip-path: polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%); opacity: 0; }
   .tr-outro { display: grid; place-items: center; background: #1740C9; }

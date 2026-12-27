@@ -55,7 +55,7 @@ export function createTrailer(root: HTMLElement, still: boolean): Trailer | unde
     timeline.fromTo(sparkle, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .16, yoyo: true, repeat: 1 }, 6.35 + i * .23);
   });
   timeline.to(q('.tr-classics'), { opacity: 1, duration: .16 }, 8.9)
-    .to(q('.tr-classic-icons img'), { scale: 1, duration: .3, stagger: .06, ease: 'back.out(2.5)' }, 8.92)
+    .to(q('.tr-classic-icons img'), { scale: 1, duration: .3, stagger: .033, ease: 'back.out(2.5)' }, 8.92)
     .to(games, { opacity: 0, duration: .18 }, 9.47)
     .to(outro, { opacity: 1, duration: .18 }, 9.55)
     .to(q('.tr-outro strong'), { scale: 1, duration: .4, ease: 'back.out(2)' }, 9.63)
