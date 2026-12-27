@@ -1,14 +1,22 @@
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useSystem } from '../context/SystemContext';
 import { useNowPlaying } from '../nowPlaying';
 import { useOSStore } from '../store/osStore';
 import { Clock } from './Clock';
 import { FullscreenTray } from './FullscreenTray';
 
-/** Tray: now-playing indicator + sound toggle + decorative network glyph + live clock (§5.5). */
+const NetworkStatus = lazy(() => import('../net/NetworkStatus'));
+// the connection window counts what was loaded; the browser's usual list of 250 files could fill up
+window.performance?.setResourceTimingBufferSize?.(2000);
+
+/** Tray: now-playing indicator + sound toggle + network connection + live clock (§5.5). */
 export function SystemTray() {
   const { prefs, setPref } = useSystem();
   const nowPlaying = useNowPlaying();
   const muted = prefs.muted;
+  const [net, setNet] = useState(false);
+  const [since] = useState(Date.now); // the tray arrives with the desktop
+  const netButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="tray">
       {nowPlaying.playing && (
@@ -42,7 +50,15 @@ export function SystemTray() {
           )}
         </svg>
       </button>
-      <button type="button" aria-label="Network (decorative)" title="Connected — DominikOS LAN">
+      <button
+        ref={netButton}
+        type="button"
+        aria-label="DominikNet connection"
+        aria-haspopup="dialog"
+        aria-expanded={net}
+        title="DominikNet: connected at 56.0 Kbps"
+        onClick={() => setNet((v) => !v)}
+      >
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <rect x="2" y="3" width="7" height="5" rx="1" fill="#cfe0fb" stroke="#fff" strokeWidth=".8" />
           <path d="M5.5 8v2.5" stroke="#fff" strokeWidth="1.2" />
@@ -51,6 +67,11 @@ export function SystemTray() {
         </svg>
       </button>
       <Clock />
+      {net && (
+        <Suspense fallback={null}>
+          <NetworkStatus since={since} opener={netButton} onClose={() => setNet(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

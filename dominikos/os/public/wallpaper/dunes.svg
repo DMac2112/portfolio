@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Red dunes at dusk. Original artwork for DominikOS. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1038"/><stop offset="0.38" stop-color="#6d2247"/><stop offset="0.66" stop-color="#c24a35"/><stop offset="0.82" stop-color="#e58a43"/></linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9452f"/><stop offset="1" stop-color="#7c2c2b"/></linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9482a"/><stop offset="1" stop-color="#6a2222"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e3022"/><stop offset="1" stop-color="#35101a"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="800" cy="480" r="60" fill="#d9622e"/>
+  <path fill="url(#far)" d="M0 560 C 170 540 300 500 420 478 C 520 530 640 556 760 562 C 900 560 1040 505 1150 488 C 1260 540 1450 545 1600 520 V 900 H 0 Z"/>
+  <path fill="url(#mid)" d="M0 660 C 200 650 430 600 640 560 C 700 640 860 690 1010 696 C 1200 690 1400 620 1600 590 V 900 H 0 Z"/>
+  <path fill="#57192a" opacity=".75" d="M640 560 C 700 640 860 690 1010 696 C 860 730 700 780 620 900 H 540 C 640 780 700 660 640 560 Z"/>
+  <path fill="url(#near)" d="M0 720 C 120 712 260 724 390 690 C 520 790 800 830 1040 800 C 1200 780 1330 740 1420 706 C 1480 740 1540 752 1600 752 V 900 H 0 Z"/>
+  <path fill="#2a0c18" opacity=".7" d="M390 690 C 520 790 800 830 1040 800 C 800 850 520 860 420 900 H 300 C 420 830 470 760 390 690 Z"/>
+  <path fill="none" stroke="#ffb46a" stroke-opacity=".55" stroke-width="3" d="M420 478 C 520 530 640 556 760 562 M640 560 C 700 640 860 690 1010 696 M390 690 C 520 790 800 830 1040 800"/>
+</svg>

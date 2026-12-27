@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- Deep water with light from above. Original artwork for DominikOS. -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#146e86"/><stop offset="0.35" stop-color="#0e4f6f"/><stop offset="0.7" stop-color="#0a2c4b"/><stop offset="1" stop-color="#051427"/></linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff0e6" stop-opacity=".22"/><stop offset="1" stop-color="#9ff0e6" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sea)"/>
+  <g fill="url(#ray)"><path d="M330 -20 h60 L 336.0 760 h-84.0 Z"/><path d="M560 -20 h36 L 533.6 760 h-50.4 Z"/><path d="M740 -20 h90 L 804.0 760 h-125.99999999999999 Z"/><path d="M990 -20 h44 L 1004.4000000000001 760 h-61.599999999999994 Z"/><path d="M1180 -20 h70 L 1202.0 760 h-98.0 Z"/></g>
+  <path fill="none" stroke="#b9f4ee" stroke-opacity=".3" stroke-width="3" d="M0 40 q 80 -22 160 0 t 160 0 t 160 0 t 160 0 t 160 0 t 160 0 t 160 0 t 160 0 t 160 0 t 160 0"/>
+  <g fill="none" stroke="#bfeef2" stroke-opacity=".45" stroke-width="2"><circle cx="910" cy="700" r="13"/><circle cx="932" cy="640" r="7"/><circle cx="905" cy="590" r="10"/><circle cx="925" cy="520" r="5"/><circle cx="914" cy="462" r="8"/><circle cx="290" cy="610" r="9"/><circle cx="305" cy="545" r="5"/><circle cx="1340" cy="690" r="11"/><circle cx="1322" cy="610" r="6"/></g>
+  <g fill="#0c3b4e" opacity=".8"><path d="M1010 260 q 38 -22 70 0 l 24 -16 v 32 l -24 -16 q -32 22 -70 0 Z"/><path d="M1120 318 q 28 -16 52 0 l 18 -12 v 24 l -18 -12 q -24 16 -52 0 Z"/><path d="M1060 372 q 22 -13 40 0 l 14 -9 v 18 l -14 -9 q -18 13 -40 0 Z"/></g>
+  <path fill="#08263a" d="M0 760 C 180 700 330 790 520 770 C 700 750 780 820 1000 790 C 1220 760 1360 700 1600 760 V 900 H 0 Z"/>
+  <g fill="none" stroke="#0b4a48" stroke-width="12" stroke-linecap="round"><path d="M180 790 C 150 720 220 690 190 610"/><path d="M225 790 C 250 730 200 700 240 660"/><path d="M760 812 C 735 750 790 730 765 668"/><path d="M1420 790 C 1390 720 1455 690 1425 600"/></g>
+  <path fill="#030f1c" d="M0 840 C 260 800 420 872 700 852 C 960 830 1200 880 1600 826 V 900 H 0 Z"/>
+</svg>

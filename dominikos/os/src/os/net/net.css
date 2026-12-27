@@ -1,0 +1,42 @@
+/* The tray's connection window. Loads when the icon is first pressed. */
+.sysdlg.net {
+  position: fixed; z-index: 99980; right: 8px; bottom: calc(var(--taskbar-h) + 8px);
+  width: min(304px, calc(100vw - 16px)); max-height: calc(100dvh - var(--taskbar-h) - 16px); overflow: auto;
+  outline: none; user-select: none; -webkit-user-select: none;
+}
+.net__body { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 0; font: 13px/1.4 var(--font-ui); color: var(--ink); min-height: 232px; }
+.sysdlg.net fieldset { margin: 0; padding: 4px 10px 8px; border: 1px solid #d0d0bf; border-radius: 4px; background: none; box-shadow: none; }
+.sysdlg.net legend { padding: 0 4px; color: var(--link); font: 13px var(--font-ui); background: var(--surface-face); }
+.net dl, .net dd { margin: 0; }
+.net__facts { display: grid; grid-template-columns: auto auto; gap: 2px 10px; }
+.net__facts--wide { justify-content: space-between; }
+.net__facts--wide dd { text-align: right; font-variant-numeric: tabular-nums; }
+.net__activity { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; text-align: center; }
+.net__activity dd { font-variant-numeric: tabular-nums; }
+.net__unit { margin: 2px 0 0; text-align: center; color: var(--ink-subtle); font-size: 12px; }
+.net__sentence { margin: 0; }
+.net__head { display: flex; align-items: center; gap: 14px; }
+.net__log { margin: 0; padding: 8px 10px; min-height: 108px; list-style: none; background: var(--field-bg); border: 1px solid #7f9db9; }
+.net__log li { margin-bottom: 3px; }
+.net__log li:last-child { font-weight: bold; }
+.net .sysdlg__buttons button { min-width: 86px; font: 13px var(--font-ui); }
+
+/* two little monitors and the line between them */
+.net-link { display: flex; align-items: center; flex: none; }
+.net-pc { display: flex; flex-direction: column; align-items: center; }
+.net-pc__screen {
+  width: 30px; height: 24px; border: 3px solid #d9d5c3; border-radius: 3px; background: #123a6b;
+  box-shadow: 0 0 0 1px #6d6956, inset 0 0 0 1px #0a1f3d;
+}
+.net-pc__foot { width: 18px; height: 6px; margin-top: 1px; background: linear-gradient(#e9e5d6, #a8a28d); border-radius: 2px 2px 1px 1px; }
+.net-link__wire { width: 22px; height: 2px; margin-bottom: 7px; background: #6d6956; }
+.net-link[data-lit="both"] .net-pc__screen { background: #5fd6ff; }
+.net-link[data-lit="both"] .net-link__wire { background: #1f9bd8; }
+.net-link[data-lit="swap"] .net-pc__screen { animation: net-blink .5s steps(1) infinite; }
+.net-link[data-lit="swap"] .net-pc:last-child .net-pc__screen { animation-delay: -.25s; }
+@keyframes net-blink { 0% { background: #5fd6ff; } 50% { background: #123a6b; } }
+
+@media (pointer: coarse) {
+  .net .sysdlg__buttons button { min-height: 44px; }
+  .net .win__btn--close { min-width: 32px; min-height: 32px; }
+}
