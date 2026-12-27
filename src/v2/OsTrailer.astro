@@ -41,11 +41,10 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
     {Array.from({ length: 6 }, (_, i) => <i class="tr-sparkle" style={`--i:${i}`}></i>)}
   </div>
   <div class="tr-outro tr-scene" aria-hidden="true"><strong>Boot DominikOS to play</strong><i class="tr-outro-ring"></i></div>
-  <button translate="yes" class="tr-toggle" type="button" hidden>Pause preview</button>
 </div>
 
 <style>
-  /* Over the link that covers the film, or the Pause button would sit under it. Everything but that button lets the click through. */
+  /* It lies over the link that covers the film and lets the click through. */
   .tr { position: absolute; inset: 0; z-index: 5; overflow: hidden; container-type: size; font-family: inherit; background: #000; isolation: isolate; pointer-events: none; }
   .tr[hidden] { display: none; }
   /* iOS 15 and older have no container units, so the scenes would lose their sizes: show the still desktop instead. */
@@ -86,7 +85,7 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
   .tr-start b { font-size: calc(3.2 * var(--tw)); font-style: italic; }
   .tr-desktop-cursor { left: 72cqw; top: 70cqh; }
   .tr-games { background: #1740C9; color: white; }
-  .tr-rays { position: absolute; inset: -55%; background: repeating-conic-gradient(#1740C9 0deg 15deg, #2a55e0 15deg 30deg); }
+  .tr-rays { position: absolute; inset: -24cqw -24cqh; background: repeating-conic-gradient(#1740C9 0deg 15deg, #2a55e0 15deg 30deg); }
   .tr-glow { position: absolute; inset: 0; background: radial-gradient(circle, #fff6 0, #fff0 53%); }
   .tr-games-title { position: absolute; top: 3cqh; left: 0; width: 100%; margin: 0; display: flex; justify-content: center; font-size: calc(9 * var(--tw)); font-weight: 800; line-height: 1; color: white; -webkit-text-stroke: .6cqw #0E1A44; paint-order: stroke fill; }
   .tr-games-title span { display: inline-block; }
@@ -105,7 +104,4 @@ const classics = ['flappy', 'bubble', 'mines', 'pasjans', 'pajak', 'kierki', 'fr
   .tr-outro { display: grid; place-items: center; background: #1740C9; }
   .tr-outro strong { position: relative; z-index: 1; padding: 2cqh 3cqw; border: .5cqw solid #0E1A44; border-radius: 1cqw; background: #3AA53A; color: white; font-size: calc(4 * var(--tw)); font-weight: 800; transform: rotate(-3deg); }
   .tr-outro-ring { position: absolute; width: 52cqw; height: 18cqh; border: 1cqw solid white; border-radius: 50%; opacity: 0; }
-  .tr-toggle { position: absolute; z-index: 5; right: 1cqw; bottom: 1cqh; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 4px; background: #ffffffe6; color: #0E1A44; font-family: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; pointer-events: auto; }
-  .tr-toggle::after { content: ''; position: absolute; inset: -12px -8px -8px -12px; }
-  .tr-toggle[hidden] { display: none; }
 </style>

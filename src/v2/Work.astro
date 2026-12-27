@@ -11,46 +11,55 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
     <p>Three client websites I designed and built.</p>
   </div>
 
-  {sites.map((site) => (
-    <article class="wk-site" id={site.id} style={`--accent: ${site.accent}`}>
-      <div class="wk-stage">
-        <a class="wk-frame" href={`/work/${site.id}/`} tabindex="-1" aria-hidden="true">
-          <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></span>
-          <span class="wk-page">
-            <picture>
-              <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
-              <img class="wk-shot" src={`/v2-media/${site.id}-top-1280.webp`} srcset={`/v2-media/${site.id}-top-640.webp 640w, /v2-media/${site.id}-top-1280.webp 1280w, /v2-media/${site.id}-top-1920.webp 1920w`} sizes="(min-width: 1000px) 55vw, 90vw" width="1280" height="1900" alt="" loading="lazy" decoding="async" />
-            </picture>
-          </span>
-        </a>
-      </div>
-      <div class="wk-text">
-        <h3 class="wk-name" translate="no">{site.title}</h3>
-        <div class="wk-about">
-          <p class="wk-kind">{site.kind}</p>
-          <p>{site.summary}</p>
-          <p class="wk-stack">{site.made} with {site.stack}</p>
+  <div class="wk-list">
+  {sites.map((site, i) => (
+    <Fragment>
+      <span class="wk-at" id={site.id}></span>
+      <span class="wk-mark" style={`--h: var(--h${i}); --rest: var(--r${i}); --t: --wk-${i}`} aria-hidden="true"></span>
+      <article class="wk-sheet wk-site" data-at={site.id} aria-labelledby={`${site.id}-name`} style={`--h: var(--h${i}); --rest: var(--r${i}); --t: --wk-${i}; --next: --wk-${i + 1}; --accent: ${site.accent}`}>
+        <div class="wk-stage">
+          <h3 class="wk-name" id={`${site.id}-name`} translate="no">{site.title}</h3>
+          <a class="wk-frame" href={`/work/${site.id}/`} tabindex="-1" aria-hidden="true">
+            <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></span>
+            <span class="wk-page">
+              <picture>
+                <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
+                <img class="wk-shot" src={`/v2-media/${site.id}-top-1280.webp`} srcset={`/v2-media/${site.id}-top-640.webp 640w, /v2-media/${site.id}-top-1280.webp 1280w, /v2-media/${site.id}-top-1920.webp 1920w`} sizes="(min-width: 1000px) 55vw, 90vw" width="1280" height="1900" alt="" loading="lazy" decoding="async" />
+              </picture>
+            </span>
+          </a>
         </div>
-        <div class="wk-more">
-          {site.quote && <blockquote class="wk-quote"><p>“{site.quote.text}”</p><cite>{site.quote.name}, <span translate="no">{site.quote.company}</span></cite></blockquote>}
-          <div class="wk-acts">
-            <a class="v2-button wk-case" href={`/work/${site.id}/`}>Case study<span class="v2-sr">: {site.title}</span></a>
-            <a class="v2-button ws-link" data-project={site.id} href={site.link!.href}>{site.link!.label}</a>
+        <div class="wk-text">
+          <div class="wk-about">
+            <p class="wk-kind">{site.kind}</p>
+            <p>{site.summary}</p>
+            <p class="wk-stack">{site.made} with {site.stack}</p>
+          </div>
+          <div class="wk-more">
+            {site.quote && <blockquote class="wk-quote"><p>“{site.quote.text}”</p><cite>{site.quote.name}, <span translate="no">{site.quote.company}</span></cite></blockquote>}
+            <div class="wk-acts">
+              <a class="v2-button wk-case" href={`/work/${site.id}/`}>Case study<span class="v2-sr">: {site.title}</span></a>
+              <a class="v2-button ws-link" data-project={site.id} href={site.link!.href}>{site.link!.label}</a>
+            </div>
           </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </Fragment>
   ))}
 
-  <section class="wk-ma" id="marketing-automation" aria-labelledby="wk-ma-name">
+  <span class="wk-at" id="marketing-automation"></span>
+  <span class="wk-mark wk-mark--ma" style="--h: var(--h3); --t: --wk-3" aria-hidden="true"></span>
+  <section class="wk-sheet wk-ma" data-at="marketing-automation" aria-labelledby="wk-ma-name" style="--h: var(--h3)">
+    <h2 class="wk-name" id="wk-ma-name">Marketing Automation</h2>
     <div class="wk-text">
-      <h2 class="wk-name" id="wk-ma-name">Marketing Automation</h2>
       <p class="wk-lead">Working as a marketing automation developer, I build the audiences, journeys, emails and custom screens behind campaigns, and the reports that show how they went.</p>
       <p>In Salesforce Marketing Cloud, Data Cloud, Sales Cloud and Marketing Cloud Intelligence.</p>
       <a class="wk-cta" href="/marketing-automation/">What I build, and for whom</a>
     </div>
     <Journey />
   </section>
+  <span class="wk-end" aria-hidden="true"></span>
+  </div>
 </div>
 <script is:inline>
   {

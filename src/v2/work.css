@@ -1,12 +1,18 @@
-/* Work. One project at a time: each is about as tall as the screen under the menu, so no other project shows while one is
-   in front of you. Plain scrolling, nothing sticks, so everything moves exactly as far as the fingers do. */
+/* Work. One project is one sheet, as tall as the screen under the menu. It lies still while the next sheet rolls over it
+   from below, name first; the one underneath fades back, so only one project at a time asks to be read. It is the
+   browser's own scrolling: everything moves exactly as far as the fingers do. */
 .wk {
+  --screen-h: calc(100svh - var(--nav-offset));
+  /* How long a sheet lies still before the next one starts, if the client's page can move that far in its frame. */
+  --rest-max: 24svh;
   position: relative;
   margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr));
   background: var(--snow);
   scroll-margin-top: var(--nav-offset);
 }
-:is(.wk-site, .wk-ma) { scroll-margin-top: var(--nav-offset); }
+/* Where a sheet starts. The sheets themselves stick, and a sticky box reports where it is stuck, not where it belongs. */
+.wk-at { display: block; height: 0; scroll-margin-top: var(--nav-offset); }
+.wk-mark, .wk-end { display: none; }
 /* The desktop at the end lands under the menu too, or the menu covers its icons on a phone. */
 #dominikos { scroll-margin-top: var(--nav-offset); }
 
@@ -17,14 +23,18 @@
 .wk-label h2 a { text-underline-offset: .12em; text-decoration-thickness: .05em; }
 .wk-label p { color: var(--secondary); text-wrap: balance; }
 
-/* The client's colour runs from the screen edge, the client's real page sits in it. */
-.wk-site { display: grid; grid-template-rows: auto 1fr; min-height: calc(100svh - var(--nav-offset)); }
-.wk-stage { display: grid; justify-items: center; padding: 28px var(--er) 0 var(--el); background: var(--accent); }
-.wk-stage .wk-frame { height: min(37svh, 380px); }
+.wk-sheet { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: var(--screen-h); background: var(--snow); }
 
-.wk-text { display: grid; align-content: start; gap: 20px; padding: 24px var(--er) 72px var(--el); }
+/* The front edge of a sheet: the client's colour from the screen edge, the name on it, the client's real page under it. */
+.wk-stage { display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 20px; padding: 18px var(--er) 0 var(--el); background: var(--accent); }
+.wk-sheet .wk-name { margin: 0; }
+.wk-stage .wk-name { justify-self: start; color: #FFFFFF; }
+/* The page takes the height the text leaves, so that a sheet fits the screen. */
+.wk-stage .wk-frame { align-self: end; height: 100%; min-height: min(37svh, 300px); max-height: min(400px, calc(100 * var(--pw))); }
+.wk-stage .wk-shot { position: absolute; inset: 0 0 auto; }
+
+.wk-text { display: grid; align-content: start; gap: 20px; padding: 24px var(--er) 64px var(--el); }
 .wk-text p { margin: 0; }
-.wk-text .wk-name { margin: 0 0 -4px; white-space: normal; }
 .wk-about, .wk-more { display: grid; gap: 10px; justify-items: start; align-content: start; }
 .wk-more { gap: 24px; }
 .wk-about p { max-width: 48ch; }
@@ -37,7 +47,10 @@
 
 /* Marketing Automation is the one light sheet on the page, the same blue as its own page. */
 .wk-ma { background: var(--sheet); color: var(--sheet-ink); }
-.wk-ma .wk-text { gap: 18px; padding-block: 48px 36px; }
+.wk-ma { grid-template-rows: auto auto 1fr; }
+/* Two words may take two lines when a reader has the text enlarged. */
+.wk-ma .wk-name { padding: 18px var(--er) 0 var(--el); white-space: normal; }
+.wk-ma .wk-text { gap: 18px; padding-block: 24px 36px; }
 .wk-text .wk-lead { max-width: 32ch; font-size: clamp(1.375rem, 1rem + calc(1.1 * var(--pw)), 2rem); font-weight: 500; line-height: 1.25; letter-spacing: -.012em; }
 .wk-ma p { max-width: 46ch; }
 .wk-cta { min-height: 60px; margin-top: 6px; padding: 14px 28px; font-size: 1.25rem; }
@@ -73,9 +86,9 @@
 @keyframes j-on { from { opacity: 0; } to { opacity: 1; } }
 
 @media (min-width: 600px) {
-  .wk-stage .wk-frame { height: min(54svh, calc(66 * var(--pw))); }
+  .wk { --rest-max: 20svh; }
+  .wk-stage .wk-frame { min-height: min(50svh, calc(56 * var(--pw))); max-height: none; }
   .wk-site .wk-text { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 32px; }
-  .wk-site .wk-name { grid-column: 1 / -1; }
   .j { max-width: none; }
   .j--wide { display: block; }
   .j--tall { display: none; }
@@ -84,62 +97,117 @@
 @media (min-width: 1000px) {
   /* One column line runs down the page: Work, Experience and About all split at --stage-w. */
   main {
-    --screen-h: calc(100svh - var(--nav-offset));
-    --stage-w: min(calc(var(--screen-h) * 1.5), calc((100 * var(--pw) - 80px) * .58));
     --name-size: clamp(min(2rem, calc(6.2 * var(--pw))), min(calc(5 * var(--pw)), calc(9 * var(--ph))), 7rem);
+    --sheet-name: clamp(min(2.5rem, calc(7 * var(--pw))), min(calc(6 * var(--pw)), calc(10.5 * var(--ph))), 8.5rem);
+    /* Name with the space above and below it: where the client's page, and the text beside it, begin. */
+    --head-h: calc(var(--sheet-name) * .9 + clamp(34px, 4.6svh, 56px));
+    --stage-h: calc(100svh - var(--nav-offset) - var(--head-h));
+    --stage-w: min(calc(var(--stage-h) * 1.6), calc((100 * var(--pw) - 80px) * .58));
     --gap-w: clamp(24px, calc(2.4 * var(--pw)), 56px);
   }
   .v2-section-title { font-size: var(--name-size); }
 
-  .wk-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; padding-block: clamp(40px, 7svh, 88px) clamp(28px, 3.6svh, 44px); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); }
+  .wk-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; padding-block: clamp(24px, 4.4svh, 56px) clamp(20px, 3.4svh, 40px); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); }
   .wk-label h2 { font-size: clamp(2.25rem, min(calc(3.2 * var(--pw)), calc(6 * var(--ph))), 4rem); }
 
-  .wk-site, .wk-ma { display: grid; grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr); }
-  .wk-site { grid-template-rows: auto; min-height: calc(var(--screen-h) - 48px); margin-bottom: 48px; scroll-margin-top: calc(var(--nav-offset) + 24px); }
-  .wk-stage { justify-items: stretch; padding: 24px 24px 0 var(--el); }
-  .wk-stage .wk-frame { height: auto; }
-  /* Taken out of the flow: the text decides how tall a project is, the picture fills it. */
-  .wk-stage .wk-shot { position: absolute; inset: 0; height: 100%; }
-  .wk-site .wk-text, .wk-ma .wk-text { grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(18px, 3.2svh, 34px); padding: 24px var(--er) 24px var(--gap-w); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); line-height: 1.45; }
-  .wk-kind { font-size: 1.2em; }
-  .wk-text .wk-stack, .wk-quote cite { font-size: .9em; }
+  .wk-sheet { grid-template: minmax(0, 1fr) / calc(var(--el) + var(--stage-w)) minmax(0, 1fr); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); line-height: 1.45; }
+  .wk-sheet .wk-name { display: grid; align-items: center; height: var(--head-h); font-size: var(--sheet-name); }
+  .wk-sheet .wk-kind { font-size: 1.2em; }
+  .wk-ma { grid-template-rows: auto minmax(0, 1fr); }
+  .wk-ma .wk-name { grid-column: 1 / -1; height: auto; min-height: var(--head-h); padding: 0 var(--er) 0 var(--el); }
 
-  .wk-ma { min-height: var(--screen-h); }
-  .wk-ma .wk-text { grid-area: 1 / 2; justify-items: start; }
-  .wk-journey { grid-area: 1 / 1; display: grid; align-items: center; padding: 0 24px 0 var(--el); }
+  .wk-stage { grid-template-rows: auto minmax(0, 1fr); justify-items: stretch; gap: 0; padding: 0 24px 0 var(--el); }
+  .wk-stage .wk-frame { min-height: 0; }
+  .wk { --rest-max: min(34svh, 340px); }
+  .wk-site .wk-text, .wk-ma .wk-text { grid-template-columns: minmax(0, 1fr); align-content: start; gap: clamp(20px, 3.6svh, 40px); padding: var(--head-h) var(--er) 32px var(--gap-w); }
+  .wk-text .wk-stack, .wk-quote cite { font-size: .9em; }
+  .wk-quote { max-width: 32ch; font-size: 1.3em; line-height: 1.32; }
+  .wk-quote cite { margin-top: 8px; font-size: .7em; }
+
+  .wk-ma .wk-text { grid-area: 2 / 2; align-content: center; justify-items: start; padding-block: 0 calc(var(--head-h) * .6); }
+  .wk-journey { grid-area: 2 / 1; display: grid; align-items: center; padding: 0 24px calc(var(--head-h) * .6) var(--el); }
 }
 
 /* Upright screens: the page picture takes the full width, its text sits underneath in two columns. */
 @media (min-width: 1000px) and (max-aspect-ratio: 5/6) {
-  main { --name-size: clamp(3rem, min(calc(7 * var(--pw)), calc(5 * var(--ph))), 8.5rem); }
-  .wk-site { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  main { --name-size: clamp(3rem, min(calc(7 * var(--pw)), calc(5 * var(--ph))), 8.5rem); --sheet-name: var(--name-size); }
+  .wk { --rest-max: 20svh; }
+  .wk-sheet { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
   .wk-stage { padding-right: var(--er); }
-  .wk-site .wk-text { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; padding: 32px var(--er) 0 var(--el); font-size: clamp(1.125rem, calc(1.5 * var(--ph)), 1.625rem); }
-  .wk-ma { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  .wk-ma .wk-text { grid-area: 1 / 1; padding: 64px var(--er) 0 var(--el); }
-  .wk-journey { grid-area: 2 / 1; padding-right: var(--er); }
+  .wk-site .wk-text { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; padding: 32px var(--er) 56px var(--el); font-size: clamp(1.125rem, calc(1.5 * var(--ph)), 1.625rem); }
+  .wk-ma { grid-template-rows: auto auto minmax(0, 1fr); }
+  .wk-ma .wk-text { grid-area: 2 / 1; padding: 32px var(--er) 0 var(--el); }
+  .wk-journey { grid-area: 3 / 1; padding-right: var(--er); }
 }
 
-/* The contact goes through the journey as far as the fingers move. */
+/* The roll. A sheet that is taller than the screen is read to its end first and only then lies still, so nothing on it is
+   ever out of reach. How tall it is comes from the script, which switches the roll on. Without it, or with motion switched
+   off, these are plain pages. */
+@media (prefers-reduced-motion: no-preference) {
+  .v2-roll .wk-list { display: flex; flex-direction: column; }
+  /* One pixel under the menu, where the two lines become one. */
+  .v2-roll .wk-sheet { position: sticky; top: min(calc(var(--nav-offset) - 1px), calc(100svh - var(--h))); }
+}
+
+/* The contact goes through the journey, the client's page moves in its frame and the covered sheet fades, all as far as the
+   fingers move. */
 @supports (animation-timeline: view()) and (timeline-scope: --a) {
   @media (prefers-reduced-motion: no-preference) {
-    .j { view-timeline: --wk-ma block; }
-    .j .j-contact { animation: j-tall linear both; animation-timeline: --wk-ma; animation-range: cover 30% cover 60%; }
+    .j { view-timeline: --wk-j block; }
+    .j .j-contact { animation: j-tall linear both; animation-timeline: --wk-j; animation-range: cover 30% cover 60%; }
     .j--wide .j-contact { animation-name: j-wide; }
-    .j .j-on { animation: j-on linear both; animation-timeline: --wk-ma; animation-range: cover calc(29% + var(--at) * .3%) cover calc(31% + var(--at) * .3%); }
+    .j .j-on { animation: j-on linear both; animation-timeline: --wk-j; animation-range: cover calc(29% + var(--at) * .3%) cover calc(31% + var(--at) * .3%); }
+
+    .v2-roll .wk-list { timeline-scope: --wk-0, --wk-1, --wk-2, --wk-3; }
+    /* Stands where a sheet belongs in the page, for as long as it is on the screen. */
+    .v2-roll .wk-mark {
+      --tall: calc(max(var(--screen-h), var(--h)) + var(--rest, 0px));
+      display: block; flex: none; height: var(--tall); margin-bottom: calc(-1 * var(--tall)); visibility: hidden; pointer-events: none;
+      view-timeline: var(--t) block; view-timeline-inset: var(--nav-offset) 0px;
+    }
+    /* The sheet lies still for a moment before the next one starts, and the fingers move the client's page. */
+    .v2-roll .wk-site { margin-bottom: var(--rest); }
+    .v2-roll .wk-stage .wk-shot { min-height: calc(100% + var(--rest)); animation: wk-page linear both; animation-timeline: var(--t); animation-range: contain calc(100% - var(--rest)) contain 100%; }
+    /* First the words, so there is never a second text to read, then the name and the picture. */
+    .v2-roll .wk-site .wk-text { animation: wk-hush linear both; animation-timeline: var(--next); animation-range: entry 15% entry 55%; }
+    /* The blue sheet opens with words, not with a picture. */
+    .v2-roll .wk-site:last-of-type .wk-text { animation-range: entry 0% entry 16%; }
+    .v2-roll .wk-site .wk-name { animation: wk-hush linear both; animation-timeline: var(--next); animation-range: entry 4% entry 62%; }
+    .v2-roll .wk-site .wk-stage { animation: wk-dim linear both; animation-timeline: var(--next); animation-range: entry 4% entry 90%; }
+  }
+  /* Text beside the picture stands where the next text comes in, so it goes sooner. */
+  @media (min-width: 1000px) and (min-aspect-ratio: 5/6) and (prefers-reduced-motion: no-preference) {
+    .v2-roll .wk-site .wk-text { animation-range: entry 0% entry 18%; }
+    .v2-roll .wk-site .wk-name { animation-range: entry 0% entry 26%; }
+  }
+  /* Where the whole blue sheet fits, it lies still until the contact has gone through the journey. */
+  @media (min-width: 62.5em) and (min-height: 38.75em) and (min-aspect-ratio: 5/6) and (prefers-reduced-motion: no-preference) {
+    .v2-roll .wk-mark--ma { --rest: 80svh; }
+    .v2-roll .wk-end { display: block; flex: none; height: 80svh; }
+    .v2-roll .j { view-timeline: none; }
+    .v2-roll .j :is(.j-contact, .j-on) { animation-timeline: --wk-3; }
+    .v2-roll .j .j-contact { animation-range: contain 0% contain 100%; }
+    .v2-roll .j .j-on { animation-range: contain calc(var(--at) * .99% - 2%) contain calc(var(--at) * .99%); }
   }
 }
+@keyframes wk-page { to { transform: translate3d(0, calc(-1 * var(--rest)), 0); } }
+/* What can no longer be read can no longer be clicked by mistake. The Tab key still finds it and brings its sheet back. */
+@keyframes wk-hush { 60% { pointer-events: auto; } to { opacity: 0; pointer-events: none; } }
+@keyframes wk-dim { to { opacity: .22; } }
 
 @media (forced-colors: active) {
   .wk-ma, .wk-stage { forced-color-adjust: none; }
   .wk-ma .wk-name { color: var(--sheet-ink); }
 }
 @media print {
-  .wk-stage, .wk-acts, .wk-journey, .wk-cta { display: none !important; }
-  .wk-label, .wk-site, .wk-ma { min-height: 0 !important; padding: 0 !important; }
+  .wk-frame, .wk-acts, .wk-journey, .wk-cta, .wk-mark, .wk-end { display: none !important; }
+  .wk-list { display: block !important; }
+  .wk-label, .wk-sheet { min-height: 0 !important; padding: 0 !important; }
   .wk-label { margin-bottom: 8mm; }
-  .wk-site, .wk-ma { display: block !important; margin: 0 0 6mm !important; break-inside: avoid; background: none; }
-  .wk-text { display: block !important; padding: 0 !important; }
+  .wk-sheet { display: block !important; position: static !important; margin: 0 0 6mm !important; break-inside: avoid; background: none; }
+  .wk-stage { display: block !important; padding: 0 !important; background: none; opacity: 1 !important; animation: none !important; }
+  .wk-text { display: block !important; padding: 3mm 0 0 !important; }
   .wk-text > * + * { margin-top: 3mm !important; }
-  .wk-text .wk-name { margin-bottom: 4mm; font-size: 20pt; }
+  .wk-sheet .wk-name { display: block; height: auto; margin-bottom: 2mm; padding: 0; color: inherit; font-size: 20pt; }
+  .wk-name, .wk-text { opacity: 1 !important; animation: none !important; }
 }
