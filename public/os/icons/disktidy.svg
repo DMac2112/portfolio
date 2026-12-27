@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Disk Tidy drive + cluster map icon authored for DominikOS. -->
+  <defs>
+    <linearGradient id="dtCase" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9e6dc"/>
+      <stop offset=".55" stop-color="#cdc8ba"/>
+      <stop offset="1" stop-color="#9e998b"/>
+    </linearGradient>
+    <linearGradient id="dtBezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#606875"/>
+      <stop offset="1" stop-color="#363c46"/>
+    </linearGradient>
+  </defs>
+  <!-- Hard drive metal chassis -->
+  <path d="M7 22 L12 10 H36 L41 22 V36 C41 37.7 39.7 39 38 39 H10 C8.3 39 7 37.7 7 36 Z" fill="url(#dtCase)" stroke="#484a52" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- Top face cluster grid window -->
+  <path d="M12.5 12 H35.5 L38.6 20 H9.4 Z" fill="#f6f5ee" stroke="#7d7a6e" stroke-width="1"/>
+  <!-- Coloured defrag clusters on the top map -->
+  <rect x="13" y="13.5" width="4" height="2.4" fill="#2864c8"/>
+  <rect x="18" y="13.5" width="4" height="2.4" fill="#2864c8"/>
+  <rect x="23" y="13.5" width="4" height="2.4" fill="#3a7a5c"/>
+  <rect x="28" y="13.5" width="4" height="2.4" fill="#d9483b"/>
+  <rect x="11.5" y="16.7" width="4" height="2.4" fill="#2864c8"/>
+  <rect x="16.5" y="16.7" width="4" height="2.4" fill="#d9483b"/>
+  <rect x="21.5" y="16.7" width="4" height="2.4" fill="#58c448"/>
+  <rect x="26.5" y="16.7" width="4" height="2.4" fill="#f4b838"/>
+  <rect x="31.5" y="16.7" width="4" height="2.4" fill="#d9483b"/>
+  <!-- Front drive bezel -->
+  <rect x="8.5" y="23.5" width="31" height="13.5" rx="1.5" fill="url(#dtBezel)" stroke="#232830" stroke-width="1"/>
+  <!-- Drive slot & tidy arrow badge -->
+  <rect x="12" y="27.5" width="18" height="3" rx="1" fill="#1b1f26" stroke="#7c8594" stroke-width=".6"/>
+  <rect x="13" y="32.5" width="10" height="2" rx=".7" fill="#9aa3b2" opacity=".7"/>
+  <!-- Activity LEDs -->
+  <circle cx="34.5" cy="29" r="2" fill="#58c448" stroke="#1f4a19" stroke-width=".8"/>
+  <circle cx="34.5" cy="33.8" r="1.4" fill="#f4b838"/>
+</svg>

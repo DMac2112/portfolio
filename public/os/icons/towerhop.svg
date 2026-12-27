@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Tower Hop pixel-climber icon authored for DominikOS. -->
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="#3a2f2a" stroke="#a68a64" stroke-width="1.5"/>
+  <!-- brick tower side walls -->
+  <rect x="4" y="4" width="6" height="40" fill="#7a5c47"/>
+  <rect x="38" y="4" width="6" height="40" fill="#7a5c47"/>
+  <path d="M4 12 H10 M4 22 H10 M4 32 H10 M38 15 H44 M38 25 H44 M38 35 H44" stroke="#4f3a2c" stroke-width="1.2"/>
+  <!-- floating ledges -->
+  <rect x="11" y="36" width="18" height="4" rx="1" fill="#c9a46b" stroke="#634828" stroke-width="1"/>
+  <rect x="20" y="25" width="17" height="4" rx="1" fill="#c9a46b" stroke="#634828" stroke-width="1"/>
+  <rect x="11" y="13" width="16" height="4" rx="1" fill="#e0b86c" stroke="#634828" stroke-width="1"/>
+  <!-- leaping little climber -->
+  <rect x="24" y="15" width="6" height="6" rx="1" fill="#f5d0a9"/>
+  <rect x="23" y="13" width="8" height="3" fill="#e04f3e"/>
+  <rect x="24" y="21" width="6" height="4" fill="#3b82d6"/>
+  <!-- upward motion arcs -->
+  <path d="M16 32 Q19 24 22 21" fill="none" stroke="#ffd873" stroke-width="1.6" stroke-dasharray="2.5 2" stroke-linecap="round"/>
+</svg>
