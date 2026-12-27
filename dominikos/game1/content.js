@@ -58,7 +58,7 @@ export const content = {
        and various APIs.` }],
   },
   "persona-react": {
-    title: "Marketing automation developer",
+    title: "React",
     pages: [{ html:
       `I'm well-versed in HTML, CSS and JavaScript — but I'm always looking to improve and learn more. That's why I've
        spent time learning <strong>React</strong> on top of my frontend experience, and I'm happy to pick up other
