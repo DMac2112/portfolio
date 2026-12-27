@@ -15,7 +15,7 @@ const PALETTES: ReadonlyArray<{ stops: readonly [string, string, string]; edge: 
 ];
 const WIPE = 0.55;
 const ECHOES = 5;
-const SPARKS = 150;
+const SPARKS = 220;
 
 function layer(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -104,11 +104,13 @@ export const createCorner: SaverFactory = (canvas, o) => {
   let cur = 0, prev = 0;
   let since = 9; // seconds since the last bounce
   let hitX = 0, hitY = 0, wallX = false;
+  let cornerX = 0, cornerY = 0;
   let party = 9;
   let hits = o.cornerHits ?? 0;
   let label = `Corner hits: ${hits}`;
   echoX.fill(-1e4);
 
+  const font = `bold ${22 * dpr}px "Trebuchet MS", "DejaVu Sans", sans-serif`;
   const draw = (i: number, x: number, y: number) => ctx.drawImage(badges[i], x - inset, y - inset);
 
   return {
@@ -129,6 +131,8 @@ export const createCorner: SaverFactory = (canvas, o) => {
       }
       if (hit.corner) {
         party = 0;
+        cornerX = hitX;
+        cornerY = hitY;
         hits = o.onCornerHit ? o.onCornerHit() : hits + 1;
         label = `Corner hits: ${hits}`;
         const baseAngle = Math.atan2(H / 2 - hitY, W / 2 - hitX);
@@ -163,6 +167,24 @@ export const createCorner: SaverFactory = (canvas, o) => {
       ctx.drawImage(pools[prev], mx - spread / 2, my - spread / 2, spread, spread);
       ctx.globalAlpha = wipe;
       ctx.drawImage(pools[cur], mx - spread / 2, my - spread / 2, spread, spread);
+
+      // a corner lights the room: light from that corner and a frame round the screen
+      if (party < 2.4) {
+        const fade = (1 - party / 2.4) ** 2;
+        const flare = min * (1.2 + party * 0.9);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fade;
+        ctx.drawImage(pools[cur], cornerX - flare, cornerY - flare, flare * 2, flare * 2);
+        ctx.drawImage(pools[cur], cornerX - flare / 2, cornerY - flare / 2, flare, flare);
+        ctx.strokeStyle = rings[cur];
+        ctx.lineWidth = 10 * dpr;
+        ctx.strokeRect(0, 0, W, H);
+        ctx.lineWidth = 3 * dpr;
+        ctx.beginPath();
+        ctx.arc(cornerX, cornerY, min * party * 0.75, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over';
+      }
 
       // the wall it touched glows for a moment
       if (since < 0.9) {
@@ -212,7 +234,7 @@ export const createCorner: SaverFactory = (canvas, o) => {
       if (party < 3) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
-        ctx.lineWidth = 2.4 * dpr;
+        ctx.lineWidth = 3.6 * dpr;
         ctx.globalAlpha = Math.max(0, 1 - party / 3);
         const drag = Math.exp(-dt * 1.5);
         for (let i = 0; i < SPARKS; i++) {
@@ -223,7 +245,7 @@ export const createCorner: SaverFactory = (canvas, o) => {
           ctx.strokeStyle = rings[sparkC[i]];
           ctx.beginPath();
           ctx.moveTo(sparkX[i], sparkY[i]);
-          ctx.lineTo(sparkX[i] - sparkVX[i] * 0.05, sparkY[i] - sparkVY[i] * 0.05);
+          ctx.lineTo(sparkX[i] - sparkVX[i] * 0.09, sparkY[i] - sparkVY[i] * 0.09);
           ctx.stroke();
         }
         ctx.globalCompositeOperation = 'source-over';
@@ -232,7 +254,7 @@ export const createCorner: SaverFactory = (canvas, o) => {
       if (!o.mini && party < 8 && hits > 0) {
         ctx.globalAlpha = Math.min(1, party * 2, (8 - party) / 2) * 0.85;
         ctx.fillStyle = '#fff';
-        ctx.font = `${15 * dpr}px "Trebuchet MS", "DejaVu Sans", sans-serif`;
+        ctx.font = font;
         ctx.textAlign = 'center';
         ctx.fillText(label, W / 2, H - 28 * dpr);
       }

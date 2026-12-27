@@ -5,8 +5,8 @@ import { sizeCanvas, type SaverFactory } from './types';
 const RIBBONS = 3;
 const N = 300;
 const STEP = 0.034;
-const HUES = 90;
-const LEVELS = 32;
+const HUES = 120;
+const LEVELS = 72;
 
 export const createSilk: SaverFactory = (canvas, o) => {
   const dpr = o.mini ? 2 : Math.min(2, o.dpr);
@@ -96,7 +96,7 @@ export const createSilk: SaverFactory = (canvas, o) => {
           const h = ((((hue % 360) + 360) % 360) * HUES / 360) | 0;
           const k = r * (N - 1) + i;
           face[k] = h * LEVELS + level;
-          edge[k] = h * LEVELS + Math.min(LEVELS - 1, level + 9);
+          edge[k] = h * LEVELS + Math.min(LEVELS - 1, level + 20);
           depth[k] = z;
         }
       }

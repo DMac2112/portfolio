@@ -179,28 +179,32 @@ export const createPipes: SaverFactory = (canvas, o) => {
 
   function mug(color: number): void {
     const x = vx, y = vy, z = vz;
-    // "up" on screen is the grid's -y axis; the handle leans along its x axis
+    // "up" is the grid's -y axis
     const ux = -ax3[3], uy = -ax3[4], uz = -ax3[5];
-    const sx = ax3[0], sy = ax3[1], sz = ax3[2];
-    const R = 0.4;
-    tube(x, y, z, ux, uy, uz, -0.34, -0.14, R, WHITE);
-    tube(x, y, z, ux, uy, uz, -0.14, 0.04, R * 1.01, color);
-    tube(x, y, z, ux, uy, uz, 0.04, 0.36, R, WHITE);
-    disc(x - ux * 0.34, y - uy * 0.34, z - uz * 0.34, -ux, -uy, -uz, R, WHITE);
-    disc(x + ux * 0.34, y + uy * 0.34, z + uz * 0.34, ux, uy, uz, R, COFFEE);
-    for (let k = 0; k <= 14; k++) {
-      const a = -Math.PI / 2 + (k / 14) * Math.PI;
-      const out = R + Math.cos(a) * 0.24, up = Math.sin(a) * 0.23;
-      sphere(x + sx * out + ux * up, y + sy * out + uy * up, z + sz * out + uz * up, 0.065, WHITE);
+    // the handle always sticks out to the right of the viewer, so it reads as a mug
+    let sx = -uy, sy = ux;
+    const sz = 0;
+    if (sx < 0) { sx = -sx; sy = -sy; }
+    const sl = Math.hypot(sx, sy) || 1;
+    sx /= sl; sy /= sl;
+    // third axis, for the rim
+    const wx = uy * sz - uz * sy, wy = uz * sx - ux * sz, wz = ux * sy - uy * sx;
+    const R = 0.47, H2 = 0.46;
+    const band = color === 4 ? 0 : color;
+    tube(x, y, z, ux, uy, uz, -H2, -0.2, R, WHITE);
+    tube(x, y, z, ux, uy, uz, -0.2, 0.1, R * 1.012, band);
+    tube(x, y, z, ux, uy, uz, 0.1, H2, R, WHITE);
+    disc(x - ux * H2, y - uy * H2, z - uz * H2, -ux, -uy, -uz, R, WHITE);
+    disc(x + ux * H2, y + uy * H2, z + uz * H2, ux, uy, uz, R, COFFEE);
+    for (let k = 0; k <= 36; k++) {
+      const a = -Math.PI / 2 + (k / 36) * Math.PI;
+      const out = R + Math.cos(a) * 0.33, up = Math.sin(a) * 0.3;
+      sphere(x + sx * out + ux * up, y + sy * out + uy * up, z + sz * out + uz * up, 0.095, WHITE);
     }
-    // rim
-    for (let k = 0; k < 40; k++) {
-      const a = (k / 40) * Math.PI * 2;
-      const c = Math.cos(a) * R * 0.96, s = Math.sin(a) * R * 0.96;
-      sphere(
-        x + ux * 0.36 + sx * c + ax3[6] * s, y + uy * 0.36 + sy * c + ax3[7] * s, z + uz * 0.36 + sz * c + ax3[8] * s,
-        0.04, WHITE,
-      );
+    for (let k = 0; k < 90; k++) {
+      const a = (k / 90) * Math.PI * 2;
+      const c = Math.cos(a) * R * 0.95, s = Math.sin(a) * R * 0.95;
+      sphere(x + ux * H2 + sx * c + wx * s, y + uy * H2 + sy * c + wy * s, z + uz * H2 + sz * c + wz * s, 0.045, WHITE);
     }
   }
 

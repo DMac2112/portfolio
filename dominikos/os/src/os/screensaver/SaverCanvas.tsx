@@ -48,7 +48,9 @@ export function SaverCanvas({ saver, mini = false, still = false, cornerHits, on
       cornerHits: hits.current,
       onCornerHit: hit.current ? () => hit.current!() : undefined,
     });
-    if (still) for (let i = 0; i < 300; i++) made.frame(1 / 30);
+    // the little monitor opens with the show already under way
+    const ahead = still ? 300 : mini ? 150 : 0;
+    for (let i = 0; i < ahead; i++) made.frame(1 / 30);
     live.current = made;
     return () => { live.current = null; };
   }, [saver, size, mini, still]);
