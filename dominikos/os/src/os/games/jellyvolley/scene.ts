@@ -1,0 +1,941 @@
+// Jelly Volley — sunlit school-yard court. Flat enamel illustration, one ink outline, zero per-frame allocations.
+import {
+  BALL_R, FLOOR_Y, JELLY_R, NET_HALF_W, NET_TOP_Y, NET_X, WORLD_H, WORLD_W,
+  eyeLookVector, jellyScale, type BallState, type JellyState, type JellyVolleyState,
+} from './engine';
+
+export const INK = '#25212b';
+
+export const RASPBERRY_FILL = '#e8485e';
+const RASPBERRY_SHADE = '#b92942';
+const RASPBERRY_RIM = '#f9a2ae';
+
+export const LIME_FILL = '#4ec45a';
+const LIME_SHADE = '#2d8d3b';
+const LIME_RIM = '#a9f0ae';
+
+const COURT_TOP_Y = 424;
+const COURT_BOT_Y = 474;
+const VERGE_TOP_Y = 394;
+
+const CLOUD_CREAM = '#fffdf6';
+const CLOUD_SHADE = '#d6ecf8';
+const CHALK = '#f8f4e8';
+const PAINT_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif';
+
+const TAU = Math.PI * 2;
+const SERVE_DASH: number[] = [5, 6];
+const NO_DASH: number[] = [];
+
+const BALL_PANEL_COLORS: readonly string[] = [
+  '#fff9eb',
+  '#e85342',
+  '#fff9eb',
+  '#f2b938',
+  '#fff9eb',
+  '#3a86c8',
+];
+
+const LEFT_DOT_X: readonly number[] = [185, 225, 265];
+const RIGHT_DOT_X: readonly number[] = [635, 675, 715];
+
+interface CloudSpec {
+  x: number;
+  y: number;
+  scale: number;
+  speed: number;
+}
+
+const CLOUDS: readonly CloudSpec[] = [
+  { x: 110, y: 62, scale: 1.0, speed: 6.5 },
+  { x: 385, y: 46, scale: 0.82, speed: 4.8 },
+  { x: 645, y: 74, scale: 1.08, speed: 5.6 },
+  { x: 855, y: 52, scale: 0.76, speed: 4.2 },
+];
+
+// ------------------------------- effects pools ------------------------------
+
+interface Droplet {
+  life: number;
+  maxLife: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+}
+
+interface Dust {
+  life: number;
+  maxLife: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+}
+
+interface Spark {
+  life: number;
+  maxLife: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+}
+
+interface Label {
+  life: number;
+  maxLife: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+}
+
+export interface Fx {
+  droplets: Droplet[];
+  dusts: Dust[];
+  sparks: Spark[];
+  labels: Label[];
+  dropletNext: number;
+  dustNext: number;
+  sparkNext: number;
+  labelNext: number;
+}
+
+export function createFx(): Fx {
+  return {
+    droplets: Array.from({ length: 48 }, () => ({
+      life: 0, maxLife: 0.45, x: 0, y: 0, vx: 0, vy: 0, r: 4, color: RASPBERRY_FILL,
+    })),
+    dusts: Array.from({ length: 24 }, () => ({
+      life: 0, maxLife: 0.42, x: 0, y: 0, vx: 0, vy: 0, r: 8, color: CHALK,
+    })),
+    sparks: Array.from({ length: 16 }, () => ({
+      life: 0, maxLife: 0.28, x: 0, y: 0, vx: 0, vy: 0, rot: 0,
+    })),
+    labels: Array.from({ length: 8 }, () => ({
+      life: 0, maxLife: 0.95, x: 0, y: 0, text: '', color: '#fff8de',
+    })),
+    dropletNext: 0,
+    dustNext: 0,
+    sparkNext: 0,
+    labelNext: 0,
+  };
+}
+
+export function clearFx(fx: Fx): void {
+  for (let i = 0; i < fx.droplets.length; i++) fx.droplets[i].life = 0;
+  for (let i = 0; i < fx.dusts.length; i++) fx.dusts[i].life = 0;
+  for (let i = 0; i < fx.sparks.length; i++) fx.sparks[i].life = 0;
+  for (let i = 0; i < fx.labels.length; i++) fx.labels[i].life = 0;
+}
+
+export function addDroplets(fx: Fx, x: number, y: number, color: string, count = 7): void {
+  for (let i = 0; i < count; i++) {
+    const d = fx.droplets[fx.dropletNext % fx.droplets.length];
+    fx.dropletNext += 1;
+    const angle = -Math.PI * 0.15 - (i / Math.max(1, count - 1)) * Math.PI * 0.7 + (Math.random() - 0.5) * 0.35;
+    const spd = 85 + Math.random() * 145;
+    d.life = 0.42;
+    d.maxLife = 0.42;
+    d.x = x;
+    d.y = y;
+    d.vx = Math.cos(angle) * spd;
+    d.vy = Math.sin(angle) * spd - 45;
+    d.r = 2.8 + (i % 3) * 0.95;
+    d.color = i % 4 === 0 ? '#ffffff' : color;
+  }
+}
+
+export function addDust(fx: Fx, x: number, y: number, count = 6, color = CHALK): void {
+  for (let i = 0; i < count; i++) {
+    const p = fx.dusts[fx.dustNext % fx.dusts.length];
+    fx.dustNext += 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    p.life = 0.4;
+    p.maxLife = 0.4;
+    p.x = x + side * (4 + Math.random() * 10);
+    p.y = y - 2 - Math.random() * 4;
+    p.vx = side * (32 + Math.random() * 64);
+    p.vy = -18 - Math.random() * 34;
+    p.r = 5.5 + Math.random() * 5;
+    p.color = color;
+  }
+}
+
+export function addNetSparks(fx: Fx, x: number, y: number, dir = 1): void {
+  for (let i = 0; i < 6; i++) {
+    const sp = fx.sparks[fx.sparkNext % fx.sparks.length];
+    fx.sparkNext += 1;
+    const a = ((i - 2.5) / 3) * 0.95 + (dir < 0 ? Math.PI : 0);
+    const spd = 70 + (i % 3) * 45;
+    sp.life = 0.28;
+    sp.maxLife = 0.28;
+    sp.x = x;
+    sp.y = y;
+    sp.vx = Math.cos(a) * spd;
+    sp.vy = Math.sin(a) * spd - 20;
+    sp.rot = a;
+  }
+}
+
+export function addLabel(fx: Fx, x: number, y: number, text: string, color: string): void {
+  const l = fx.labels[fx.labelNext % fx.labels.length];
+  fx.labelNext += 1;
+  l.life = 0.92;
+  l.maxLife = 0.92;
+  l.x = x;
+  l.y = Math.max(54, y);
+  l.text = text;
+  l.color = color;
+}
+
+export function stepFx(fx: Fx, dt: number, still = false): void {
+  const stepDt = still ? dt * 1.4 : dt;
+  for (let i = 0; i < fx.droplets.length; i++) {
+    const d = fx.droplets[i];
+    if (d.life <= 0) continue;
+    d.life -= stepDt;
+    if (!still) {
+      d.vy += 520 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+    }
+  }
+  for (let i = 0; i < fx.dusts.length; i++) {
+    const p = fx.dusts[i];
+    if (p.life <= 0) continue;
+    p.life -= stepDt;
+    if (!still) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
+    }
+  }
+  for (let i = 0; i < fx.sparks.length; i++) {
+    const sp = fx.sparks[i];
+    if (sp.life <= 0) continue;
+    sp.life -= stepDt;
+    if (!still) {
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+    }
+  }
+  for (let i = 0; i < fx.labels.length; i++) {
+    const l = fx.labels[i];
+    if (l.life <= 0) continue;
+    l.life -= stepDt;
+    if (!still) l.y -= 32 * dt;
+  }
+}
+
+// --------------------------------- helpers ---------------------------------
+
+type Ctx = CanvasRenderingContext2D;
+
+function paint(c: Ctx, fill: string, line = 2): void {
+  c.fillStyle = fill;
+  c.fill();
+  if (line > 0) {
+    c.lineWidth = line;
+    c.strokeStyle = INK;
+    c.stroke();
+  }
+}
+
+function disc(c: Ctx, x: number, y: number, r: number, fill: string, line = 2): void {
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  paint(c, fill, line);
+}
+
+function box(c: Ctx, x: number, y: number, w: number, h: number, fill: string, line = 2): void {
+  c.beginPath();
+  c.rect(x, y, w, h);
+  paint(c, fill, line);
+}
+
+function poly(c: Ctx, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, fill: string, line = 2): void {
+  c.beginPath();
+  c.moveTo(x0, y0);
+  c.lineTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.closePath();
+  paint(c, fill, line);
+}
+
+// ------------------------------- backdrop ----------------------------------
+
+function drawCloud(c: Ctx, x: number, y: number, scale: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+
+  c.beginPath();
+  c.moveTo(-46, 12);
+  c.arc(-28, 2, 16, Math.PI * 0.65, Math.PI * 1.65);
+  c.arc(-4, -8, 22, Math.PI * 1.05, Math.PI * 1.88);
+  c.arc(24, 0, 18, Math.PI * 1.3, Math.PI * 0.25);
+  c.quadraticCurveTo(44, 12, 34, 12);
+  c.closePath();
+  paint(c, CLOUD_CREAM, 1.8);
+
+  // Subtle flat-bottom sky tint along base
+  c.fillStyle = CLOUD_SHADE;
+  c.fillRect(-38, 7.5, 74, 3.2);
+
+  c.restore();
+}
+
+function drawSky(c: Ctx, s: JellyVolleyState, still: boolean): void {
+  c.fillStyle = '#7ec2e8';
+  c.fillRect(0, 0, WORLD_W, 96);
+  c.fillStyle = '#a6d7f2';
+  c.fillRect(0, 96, WORLD_W, 92);
+  c.fillStyle = '#d4eefb';
+  c.fillRect(0, 188, WORLD_W, 86);
+  c.fillStyle = '#eef8fd';
+  c.fillRect(0, 274, WORLD_W, VERGE_TOP_Y - 274);
+
+  // Morning sun in upper left
+  c.fillStyle = 'rgba(253, 224, 122, 0.34)';
+  c.beginPath();
+  c.arc(98, 72, 42, 0, TAU);
+  c.fill();
+  disc(c, 98, 72, 26, '#fde07a', 2);
+  disc(c, 98, 72, 19, '#fff3b8', 0);
+
+  // Drifting flat-bottomed clouds
+  const span = WORLD_W + 220;
+  for (let i = 0; i < CLOUDS.length; i++) {
+    const cl = CLOUDS[i];
+    const drift = still ? 0 : s.animTime * cl.speed;
+    const cx = ((cl.x + drift + 110) % span) - 110;
+    drawCloud(c, cx, cl.y, cl.scale);
+  }
+}
+
+function drawWindow(c: Ctx, x: number, y: number, w: number, h: number): void {
+  box(c, x, y, w, h, '#f7efd9', 1.6);
+  const pad = 3;
+  box(c, x + pad, y + pad, w - pad * 2, h - pad * 2, '#b9def0', 1.2);
+  c.strokeStyle = '#eef8fd';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(x + pad + 2, y + h - pad - 3);
+  c.lineTo(x + w - pad - 3, y + pad + 2);
+  c.stroke();
+  // Cross mullion
+  c.strokeStyle = '#f7efd9';
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(x + w * 0.5, y + pad);
+  c.lineTo(x + w * 0.5, y + h - pad);
+  c.moveTo(x + pad, y + h * 0.5);
+  c.lineTo(x + w - pad, y + h * 0.5);
+  c.stroke();
+}
+
+function drawChestnutTree(c: Ctx, x: number, baseY: number, scale: number, shadeShift: number): void {
+  c.save();
+  c.translate(x, baseY);
+  c.scale(scale, scale);
+
+  // Trunk
+  box(c, -9, -58, 18, 60, '#7c4e36', 2);
+  c.fillStyle = '#5e3825';
+  c.fillRect(1, -56, 6, 56);
+
+  // Rounded leafy crown
+  const darkLeaf = shadeShift ? '#447d3d' : '#4f8b46';
+  const brightLeaf = shadeShift ? '#639e4e' : '#6ca956';
+  disc(c, -24, -68, 28, darkLeaf, 2);
+  disc(c, 24, -66, 27, darkLeaf, 2);
+  disc(c, 0, -90, 34, darkLeaf, 2);
+
+  // Inner sunlit leaf clusters (without full dark outline to stay soft & layered)
+  disc(c, -18, -76, 20, brightLeaf, 0);
+  disc(c, 16, -74, 19, brightLeaf, 0);
+  disc(c, -2, -96, 24, brightLeaf, 0);
+  disc(c, -8, -104, 10, '#85bf68', 0);
+
+  c.restore();
+}
+
+function drawSchoolAndYard(c: Ctx): void {
+  // Distant school yard lawn strip
+  box(c, -4, 346, WORLD_W + 8, 52, '#7db65e', 2);
+  c.fillStyle = '#6aa34e';
+  c.fillRect(0, 366, WORLD_W, 30);
+
+  // Warm red-brick school building across the back yard
+  const sx = 248;
+  const sw = 404;
+  const wallTop = 278;
+  const wallBot = 368;
+
+  // Main wings roof + wall
+  poly(c, sx - 16, wallTop + 2, sx + 22, 242, sx + sw - 22, 242, '#6e3933', 0);
+  c.beginPath();
+  c.moveTo(sx - 16, wallTop + 2);
+  c.lineTo(sx + 22, 242);
+  c.lineTo(sx + sw - 22, 242);
+  c.lineTo(sx + sw + 16, wallTop + 2);
+  c.closePath();
+  paint(c, '#6e3933', 2);
+
+  box(c, sx, wallTop, sw, wallBot - wallTop, '#b55b48', 2);
+
+  // Subtle brick courses for texture
+  c.fillStyle = '#9c4938';
+  for (let row = 0; row < 4; row++) {
+    const by = wallTop + 12 + row * 19;
+    c.fillRect(sx + 12 + (row % 2) * 26, by, 18, 4);
+    c.fillRect(sx + 96 + (row % 2) * 18, by, 16, 4);
+    c.fillRect(sx + sw - 118 + (row % 2) * 14, by, 18, 4);
+    c.fillRect(sx + sw - 38 - (row % 2) * 16, by, 16, 4);
+  }
+
+  // Wing classroom windows (2 rows x 2 each side)
+  for (let col = 0; col < 2; col++) {
+    const lx = sx + 24 + col * 52;
+    const rx = sx + sw - 104 + col * 52;
+    drawWindow(c, lx, wallTop + 14, 28, 30);
+    drawWindow(c, lx, wallTop + 52, 28, 28);
+    drawWindow(c, rx, wallTop + 14, 28, 30);
+    drawWindow(c, rx, wallTop + 52, 28, 28);
+  }
+
+  // Central pitched gable entrance
+  const gx = NET_X;
+  box(c, gx - 58, 258, 116, wallBot - 258, '#bd624e', 2);
+  poly(c, gx - 68, 260, gx, 212, gx + 68, 260, '#6e3933', 2);
+  // Cream eave trim under gable
+  c.strokeStyle = '#f5ead4';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(gx - 62, 259);
+  c.lineTo(gx, 215);
+  c.lineTo(gx + 62, 259);
+  c.stroke();
+
+  // Gable clock face with tiny hands
+  disc(c, gx, 246, 13, '#f7efd9', 1.8);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.6;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(gx, 246);
+  c.lineTo(gx - 5.5, 242);
+  c.moveTo(gx, 246);
+  c.lineTo(gx + 4.5, 238.5);
+  c.stroke();
+  c.lineCap = 'butt';
+  disc(c, gx, 246, 1.6, INK, 0);
+
+  // Upper center windows & school entrance double doors
+  drawWindow(c, gx - 34, 278, 24, 26);
+  drawWindow(c, gx + 10, 278, 24, 26);
+  box(c, gx - 24, 322, 48, 46, '#f5ead4', 1.8);
+  box(c, gx - 19, 327, 17, 41, '#5b392e', 1.4);
+  box(c, gx + 2, 327, 17, 41, '#5b392e', 1.4);
+  disc(c, gx - 5, 348, 1.6, '#f2b938', 0);
+  disc(c, gx + 5, 348, 1.6, '#f2b938', 0);
+
+  // Rounded leafy chestnut trees flanking the yard
+  drawChestnutTree(c, 58, 378, 1.05, 0);
+  drawChestnutTree(c, 162, 372, 0.88, 1);
+  drawChestnutTree(c, 738, 372, 0.9, 1);
+  drawChestnutTree(c, 842, 378, 1.08, 0);
+
+  // Low green-post playground wire fence behind the court
+  const fenceTop = 356;
+  const fenceBot = VERGE_TOP_Y;
+  c.strokeStyle = 'rgba(37, 33, 43, 0.22)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  for (let x = 0; x < WORLD_W; x += 22) {
+    c.moveTo(x, fenceTop + 4);
+    c.lineTo(x + 22, fenceBot);
+    c.moveTo(x + 22, fenceTop + 4);
+    c.lineTo(x, fenceBot);
+  }
+  c.stroke();
+
+  box(c, -4, fenceTop, WORLD_W + 8, 5, '#4b8647', 1.6);
+  for (let x = 28; x < WORLD_W; x += 78) {
+    box(c, x - 3.5, fenceTop - 3, 7, fenceBot - fenceTop + 4, '#457d42', 1.6);
+  }
+}
+
+// ---------------------------------- court ----------------------------------
+
+function drawTouchDots(c: Ctx, s: JellyVolleyState, side: 0 | 1, xs: readonly number[]): void {
+  const activeSide = s.touchSide === side;
+  const count = activeSide ? s.sideTouches : 0;
+  const y = FLOOR_Y + 13;
+
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    const lit = i < count;
+    c.save();
+    c.translate(x, y);
+    c.scale(1.18, 0.72);
+    if (lit) {
+      const hot = count >= 3;
+      disc(c, 0, 0, 9.5, hot ? 'rgba(255, 168, 64, 0.45)' : 'rgba(255, 224, 108, 0.45)', 0);
+      disc(c, 0, 0, 6.2, hot ? '#ffb142' : '#fff6cf', 1.6);
+      disc(c, 0, 0, 2.8, hot ? '#fff6cf' : '#f2b938', 0);
+    } else {
+      c.beginPath();
+      c.arc(0, 0, 5.5, 0, TAU);
+      c.fillStyle = 'rgba(248, 244, 232, 0.28)';
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = 'rgba(248, 244, 232, 0.68)';
+      c.stroke();
+    }
+    c.restore();
+  }
+}
+
+function drawCourt(c: Ctx, s: JellyVolleyState): void {
+  // Sunlit grass verge above the court
+  box(c, -4, VERGE_TOP_Y, WORLD_W + 8, COURT_TOP_Y - VERGE_TOP_Y, '#65a44d', 2);
+  c.fillStyle = '#79b85b';
+  c.fillRect(0, VERGE_TOP_Y + 2, WORLD_W, 8);
+
+  // Terracotta sports surface + lower bevel + foreground turf border
+  box(c, -4, COURT_TOP_Y, WORLD_W + 8, COURT_BOT_Y - COURT_TOP_Y, '#c96c4e', 2);
+  c.fillStyle = '#d37657';
+  c.fillRect(0, COURT_TOP_Y + 4, WORLD_W, 20);
+  box(c, -4, COURT_BOT_Y, WORLD_W + 8, 12, '#b55d42', 2);
+  box(c, -4, COURT_BOT_Y + 12, WORLD_W + 8, WORLD_H - COURT_BOT_Y - 8, '#538d44', 2);
+
+  // Bold chalk-white court sidelines and center line
+  c.strokeStyle = CHALK;
+  c.lineWidth = 4;
+  c.lineCap = 'round';
+  c.beginPath();
+  // Back sideline
+  c.moveTo(46, COURT_TOP_Y + 6);
+  c.lineTo(WORLD_W - 46, COURT_TOP_Y + 6);
+  // Front sideline
+  c.moveTo(26, COURT_BOT_Y - 5);
+  c.lineTo(WORLD_W - 26, COURT_BOT_Y - 5);
+  // Left & right sidelines
+  c.moveTo(46, COURT_TOP_Y + 6);
+  c.lineTo(26, COURT_BOT_Y - 5);
+  c.moveTo(WORLD_W - 46, COURT_TOP_Y + 6);
+  c.lineTo(WORLD_W - 26, COURT_BOT_Y - 5);
+  // Center court line
+  c.moveTo(NET_X, COURT_TOP_Y + 6);
+  c.lineTo(NET_X, COURT_BOT_Y - 5);
+  c.stroke();
+  c.lineCap = 'butt';
+
+  // 3 chalk touch dots on each half
+  drawTouchDots(c, s, 0, LEFT_DOT_X);
+  drawTouchDots(c, s, 1, RIGHT_DOT_X);
+}
+
+// ----------------------------------- net -----------------------------------
+
+function drawNet(c: Ctx, s: JellyVolleyState, still: boolean): void {
+  const bow = still ? 0 : s.netRipple * s.netRippleDir * Math.sin(s.animTime * 42) * 7;
+  const topY = NET_TOP_Y;
+  const tapeBotY = NET_TOP_Y + 11;
+  const meshBotY = FLOOR_Y - 4;
+  const midY = (tapeBotY + meshBotY) * 0.5;
+
+  // Ground shadow
+  c.fillStyle = 'rgba(37, 33, 43, 0.24)';
+  c.beginPath();
+  c.ellipse(NET_X, FLOOR_Y + 3, 14, 5, 0, 0, TAU);
+  c.fill();
+
+  // Woven white mesh lattice bowing sideways on graze
+  c.strokeStyle = 'rgba(255, 252, 242, 0.88)';
+  c.lineWidth = 1.6;
+  c.beginPath();
+  for (let i = 1; i <= 7; i++) {
+    const t = i / 8;
+    const y = tapeBotY + t * (meshBotY - tapeBotY);
+    const localBow = bow * Math.sin(t * Math.PI);
+    c.moveTo(NET_X - NET_HALF_W + localBow, y);
+    c.lineTo(NET_X + NET_HALF_W + localBow, y);
+  }
+  for (let xOff = -NET_HALF_W + 2; xOff <= NET_HALF_W - 2; xOff += 4) {
+    c.moveTo(NET_X + xOff + bow * 0.3, tapeBotY);
+    c.quadraticCurveTo(NET_X + xOff + bow, midY, NET_X + xOff, meshBotY);
+  }
+  c.stroke();
+
+  // Dark-slate steel post
+  box(c, NET_X - 4.5, topY + 2, 9, FLOOR_Y - topY, '#3f4654', 2);
+  c.fillStyle = '#5e677a';
+  c.fillRect(NET_X - 2.5, topY + 4, 2.5, FLOOR_Y - topY - 4);
+  // Base collar
+  box(c, NET_X - 8, FLOOR_Y - 6, 16, 8, '#2f3540', 1.8);
+
+  // Crisp cream-white top canvas tape
+  const topBow = bow * 0.4;
+  c.beginPath();
+  c.moveTo(NET_X - NET_HALF_W - 1 + topBow, topY);
+  c.lineTo(NET_X + NET_HALF_W + 1 + topBow, topY);
+  c.lineTo(NET_X + NET_HALF_W + 1 + topBow, tapeBotY);
+  c.lineTo(NET_X - NET_HALF_W - 1 + topBow, tapeBotY);
+  c.closePath();
+  paint(c, '#faf3df', 1.8);
+
+  // Post top cap
+  disc(c, NET_X + topBow, topY, 5, '#5e677a', 1.8);
+}
+
+// ------------------------------- fruit jellies -----------------------------
+
+function traceJellyBody(c: Ctx): void {
+  const r = JELLY_R;
+  c.beginPath();
+  c.moveTo(-r + 6, 0);
+  c.quadraticCurveTo(-r, 0, -r, -7);
+  c.bezierCurveTo(-r, -r * 0.72, -r * 0.56, -r * 1.03, 0, -r * 1.03);
+  c.bezierCurveTo(r * 0.56, -r * 1.03, r, -r * 0.72, r, -7);
+  c.quadraticCurveTo(r, 0, r - 6, 0);
+  c.closePath();
+}
+
+function drawJelly(c: Ctx, j: JellyState, ball: BallState): void {
+  const fill = j.id === 0 ? RASPBERRY_FILL : LIME_FILL;
+  const shade = j.id === 0 ? RASPBERRY_SHADE : LIME_SHADE;
+  const rim = j.id === 0 ? RASPBERRY_RIM : LIME_RIM;
+
+  // Soft contact shadow on FLOOR_Y
+  const alt = Math.max(0, FLOOR_Y - j.y);
+  const sc = jellyScale(j);
+  const shadowScale = Math.max(0.45, 1 - alt / 260);
+  c.fillStyle = `rgba(37, 33, 43, ${(0.27 * Math.max(0.32, 1 - alt / 240)).toFixed(3)})`;
+  c.beginPath();
+  c.ellipse(j.x, FLOOR_Y + 3, JELLY_R * sc.sx * 0.92 * shadowScale, 8 * shadowScale, 0, 0, TAU);
+  c.fill();
+
+  c.save();
+  c.translate(j.x, j.y);
+  c.scale(sc.sx, sc.sy);
+
+  // Body fill & jewel shading clipped cleanly to the dome
+  c.save();
+  traceJellyBody(c);
+  c.fillStyle = fill;
+  c.fill();
+  c.clip();
+
+  // Lower crescent inner shade
+  c.fillStyle = shade;
+  c.beginPath();
+  c.ellipse(j.id === 0 ? -7 : 7, 3, JELLY_R * 1.08, 22, 0, 0, TAU);
+  c.fill();
+
+  // Pale translucent jelly rim along base
+  c.fillStyle = rim;
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  c.ellipse(0, -1, JELLY_R * 0.84, 5.2, 0, 0, TAU);
+  c.fill();
+  c.globalAlpha = 1;
+
+  // Two crisp curved glossy specular highlights near the top curve
+  c.fillStyle = 'rgba(255, 255, 255, 0.68)';
+  c.beginPath();
+  c.ellipse(-15, -28, 12, 5.2, -0.52, 0, TAU);
+  c.fill();
+  c.beginPath();
+  c.ellipse(-2, -36, 4.2, 2.5, -0.18, 0, TAU);
+  c.fill();
+  c.restore();
+
+  // Crisp ink outline
+  traceJellyBody(c);
+  c.lineWidth = 2.4;
+  c.strokeStyle = INK;
+  c.stroke();
+
+  // Eyes facing toward the net, pupils tracking the ball
+  const dir = j.id === 0 ? 1 : -1;
+  const look = eyeLookVector(j, ball);
+  const pxOff = look.dx * 2.6;
+  const pyOff = look.dy * 3.1;
+
+  for (let i = 0; i < 2; i++) {
+    const ex = dir * (i === 0 ? 7.5 : 22.5);
+    const ey = -22;
+    const rx = i === 0 ? 7.2 : 6.4;
+    const ry = 8.4;
+
+    c.beginPath();
+    c.ellipse(ex, ey, rx, ry, 0, 0, TAU);
+    paint(c, '#ffffff', 1.8);
+
+    // Glossy pupil + tiny catchlight
+    const px = ex + pxOff;
+    const py = ey + pyOff;
+    disc(c, px, py, 3.4, INK, 0);
+    disc(c, px - 1.1, py - 1.3, 1.25, '#ffffff', 0);
+  }
+
+  // Expressive mouth
+  const mx = dir * 15;
+  const my = -9.5;
+  if (j.happyT > 0) {
+    c.beginPath();
+    c.arc(mx, my - 1.5, 6.2, 0, Math.PI, false);
+    c.closePath();
+    paint(c, '#701826', 1.8);
+    c.fillStyle = '#ff8a98';
+    c.beginPath();
+    c.ellipse(mx, my + 2, 3.2, 1.8, 0, 0, TAU);
+    c.fill();
+  } else if (j.surprisedT > 0 || !j.grounded) {
+    c.beginPath();
+    c.ellipse(mx, my, 3.4, 4.4, 0, 0, TAU);
+    paint(c, '#701826', 1.8);
+  } else {
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(mx, my - 2, 5.2, 0.2 * Math.PI, 0.8 * Math.PI);
+    c.stroke();
+    c.lineCap = 'butt';
+  }
+
+  c.restore();
+}
+
+// -------------------------------- beach ball -------------------------------
+
+function drawServeGuide(c: Ctx, s: JellyVolleyState, still: boolean): void {
+  const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(s.animTime * 8);
+  const bx = s.ball.x;
+  const by = s.ball.y;
+
+  // Pulsing serve ring around hovering ball
+  c.save();
+  c.strokeStyle = `rgba(255, 248, 214, ${(0.5 + pulse * 0.35).toFixed(3)})`;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(bx, by, BALL_R + 7 + pulse * 4, 0, TAU);
+  c.stroke();
+
+  // Soft vertical drop guide tick beneath the ball
+  c.strokeStyle = 'rgba(255, 248, 224, 0.45)';
+  c.lineWidth = 2;
+  c.setLineDash(SERVE_DASH);
+  c.beginPath();
+  c.moveTo(bx, by + BALL_R + 12);
+  c.lineTo(bx, FLOOR_Y - 12);
+  c.stroke();
+  c.setLineDash(NO_DASH);
+
+  // Crisp ink-outlined serve pill above the hovering ball
+  const label = s.mode === 'cpu'
+    ? (s.server === 0 ? 'Your serve' : 'CPU serve')
+    : (s.server === 0 ? 'Berry serve' : 'Lime serve');
+  c.font = `800 13px ${PAINT_FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const pw = Math.ceil(c.measureText(label).width) + 18;
+  const ph = 22;
+  const pr = ph * 0.5;
+  const py = by - BALL_R - 20;
+  const halfInner = Math.max(0, pw * 0.5 - pr);
+
+  c.beginPath();
+  c.arc(bx - halfInner, py, pr, Math.PI * 0.5, Math.PI * 1.5);
+  c.arc(bx + halfInner, py, pr, -Math.PI * 0.5, Math.PI * 0.5);
+  c.closePath();
+  paint(c, s.server === 0 ? '#ffe9ec' : '#e6fae8', 1.8);
+
+  c.fillStyle = INK;
+  c.fillText(label, bx, py + 0.5);
+  c.restore();
+}
+
+function drawSpeedStreaks(c: Ctx, b: BallState): void {
+  const spd = Math.hypot(b.vx, b.vy);
+  if (spd < 40) return;
+  const nx = -b.vx / spd;
+  const ny = -b.vy / spd;
+  const px = -ny;
+  const py = nx;
+
+  c.save();
+  c.strokeStyle = 'rgba(255, 252, 240, 0.72)';
+  c.lineWidth = 2.4;
+  c.lineCap = 'round';
+  for (let i = -1; i <= 1; i++) {
+    const startOff = BALL_R + 5 + Math.abs(i) * 4;
+    const len = 24 - Math.abs(i) * 6;
+    const sx = b.x + nx * startOff + px * i * 11;
+    const sy = b.y + ny * startOff + py * i * 11;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(sx + nx * len, sy + ny * len);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function drawBeachBall(c: Ctx, s: JellyVolleyState, still: boolean): void {
+  const b = s.ball;
+
+  // Ground shadow directly beneath ball.x
+  const alt = Math.max(0, FLOOR_Y - BALL_R - b.y);
+  const scale = Math.max(0.28, 1 - alt / 380);
+  c.fillStyle = `rgba(37, 33, 43, ${(0.25 * scale).toFixed(3)})`;
+  c.beginPath();
+  c.ellipse(b.x, FLOOR_Y + 3, BALL_R * (0.9 * scale + 0.14), 6 * (0.72 * scale + 0.28), 0, 0, TAU);
+  c.fill();
+
+  if (s.phase === 'serve') {
+    drawServeGuide(c, s, still);
+  } else if (s.phase === 'play' && s.rallySpeedMult > 1.12 && !still) {
+    drawSpeedStreaks(c, b);
+  }
+
+  // Spinning 6-panel beach ball
+  c.save();
+  c.translate(b.x, b.y);
+
+  c.save();
+  c.rotate(b.rot);
+  c.beginPath();
+  c.arc(0, 0, BALL_R, 0, TAU);
+  c.clip();
+
+  const slice = TAU / 6;
+  for (let i = 0; i < 6; i++) {
+    const a0 = i * slice;
+    const a1 = a0 + slice;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.arc(0, 0, BALL_R + 1, a0, a1);
+    c.closePath();
+    c.fillStyle = BALL_PANEL_COLORS[i];
+    c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = INK;
+    c.stroke();
+  }
+
+  // Cream center button
+  disc(c, 0, 0, 5.2, '#fff9eb', 1.4);
+  c.restore();
+
+  // Subtle lower shade & outer ink outline (unrotated so sun angle stays consistent)
+  c.fillStyle = 'rgba(37, 33, 43, 0.12)';
+  c.beginPath();
+  c.arc(0, 0, BALL_R, 0.12 * Math.PI, 0.92 * Math.PI);
+  c.fill();
+
+  c.beginPath();
+  c.arc(0, 0, BALL_R, 0, TAU);
+  c.lineWidth = 2.2;
+  c.strokeStyle = INK;
+  c.stroke();
+
+  // Curved glossy highlight from morning sun
+  c.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  c.beginPath();
+  c.ellipse(-7, -8.5, 6.2, 2.8, -0.62, 0, TAU);
+  c.fill();
+
+  c.restore();
+}
+
+// ----------------------------------- fx ------------------------------------
+
+function drawFx(c: Ctx, fx: Fx): void {
+  // Chalk dust puffs
+  for (let i = 0; i < fx.dusts.length; i++) {
+    const p = fx.dusts[i];
+    if (p.life <= 0) continue;
+    const t = 1 - p.life / p.maxLife;
+    c.globalAlpha = Math.max(0, 1 - t) * 0.72;
+    disc(c, p.x, p.y, p.r * (0.7 + t * 0.7), p.color, 1.2);
+  }
+  c.globalAlpha = 1;
+
+  // Fruit-jelly bounce droplets
+  for (let i = 0; i < fx.droplets.length; i++) {
+    const d = fx.droplets[i];
+    if (d.life <= 0) continue;
+    c.globalAlpha = Math.min(1, (d.life / d.maxLife) * 1.4);
+    disc(c, d.x, d.y, d.r, d.color, 1.3);
+  }
+  c.globalAlpha = 1;
+
+  // Net spark twangs
+  for (let i = 0; i < fx.sparks.length; i++) {
+    const sp = fx.sparks[i];
+    if (sp.life <= 0) continue;
+    c.globalAlpha = Math.min(1, (sp.life / sp.maxLife) * 1.5);
+    c.save();
+    c.translate(sp.x, sp.y);
+    c.rotate(sp.rot);
+    c.strokeStyle = INK;
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(-4, 0);
+    c.lineTo(5, 0);
+    c.stroke();
+    c.strokeStyle = '#fff3a8';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-3.5, 0);
+    c.lineTo(4.5, 0);
+    c.stroke();
+    c.restore();
+  }
+  c.globalAlpha = 1;
+
+  // Floating ink-outlined labels
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = `800 22px ${PAINT_FONT}`;
+  for (let i = 0; i < fx.labels.length; i++) {
+    const l = fx.labels[i];
+    if (l.life <= 0) continue;
+    const x = Math.max(64, Math.min(WORLD_W - 64, l.x));
+    const y = Math.max(46, l.y);
+    c.globalAlpha = Math.min(1, (l.life / l.maxLife) * 2.2);
+    c.lineWidth = 5;
+    c.strokeStyle = INK;
+    c.strokeText(l.text, x, y);
+    c.fillStyle = l.color;
+    c.fillText(l.text, x, y);
+  }
+  c.globalAlpha = 1;
+}
+
+// -------------------------------- public API -------------------------------
+
+export function drawScene(c: Ctx, s: JellyVolleyState, fx: Fx, still: boolean): void {
+  c.lineJoin = 'round';
+  c.textBaseline = 'alphabetic';
+
+  drawSky(c, s, still);
+  drawSchoolAndYard(c);
+  drawCourt(c, s);
+  drawNet(c, s, still);
+  drawJelly(c, s.jellies[0], s.ball);
+  drawJelly(c, s.jellies[1], s.ball);
+  drawBeachBall(c, s, still);
+  drawFx(c, fx);
+}
