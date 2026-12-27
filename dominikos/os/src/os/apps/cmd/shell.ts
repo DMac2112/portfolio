@@ -17,7 +17,7 @@ const COLOR_NAMES = [
 export const BANNER = ['DominikOS [Version 0.1]', '(c) Dominik Machowiak', '', 'Type help to see what this computer understands.', ''];
 
 export const COMMANDS = [
-  'cd', 'cls', 'color', 'date', 'dir', 'echo', 'exit', 'help', 'ipconfig', 'ping', 'start',
+  'cd', 'cls', 'color', 'date', 'dir', 'echo', 'exit', 'help', 'hire', 'ipconfig', 'ping', 'start',
   'taskkill', 'tasklist', 'time', 'title', 'tree', 'type', 'ver', 'whoami',
 ];
 
@@ -27,6 +27,7 @@ const HELP: Array<[string, string]> = [
   ['type <file>', 'Read a file, for example: type cv.txt'],
   ['tree', 'Show every folder at once'],
   ['start <name>', 'Open a program, for example: start cv'],
+  ['hire dominik', 'Write him a message'],
   ['tasklist', 'What is running'],
   ['taskkill', 'End a program: taskkill /im notepad.exe'],
   ['ping <name>', 'Try: ping localhost'],
@@ -258,6 +259,13 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
         return found?.node.kind === 'file' ? found.node.appId ?? null : null;
       })();
       return appId ? act({ type: 'open', appId }) : done(`The system cannot find the file ${target}.`);
+    }
+
+    case 'hire': {
+      const who = args.join(' ').trim().toLowerCase();
+      if (who && !/^(dominik( machowiak)?|me|him)$/.test(who)) return done(`${args.join(' ')} is not on this computer. Dominik is: hire dominik`);
+      say('Good idea. Opening a new message to Dominik.');
+      return act({ type: 'open', appId: 'contact' });
     }
 
     case 'format':

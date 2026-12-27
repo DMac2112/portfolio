@@ -147,6 +147,14 @@ describe('commands', () => {
     expect((await run('   ')).out).toEqual([]);
   });
 
+  it('hire opens a message to Dominik, and only to him', async () => {
+    for (const line of ['hire', 'hire dominik', 'HIRE Dominik']) {
+      expect((await run(line)).effects, line).toEqual([{ type: 'open', appId: 'contact' }]);
+    }
+    expect((await run('hire bob')).effects).toEqual([]);
+    expect(await text('hire bob')).toContain('hire dominik');
+  });
+
   it('never names another company', async () => {
     for (const line of ['help', 'ver', 'ipconfig', 'vol', 'type about.txt', 'tree', 'start', 'net send x hi', 'color /?']) {
       expect(await text(line), line).not.toMatch(/microsoft|windows|ms-dos/i);
