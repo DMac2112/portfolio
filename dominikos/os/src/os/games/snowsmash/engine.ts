@@ -44,6 +44,7 @@ export const HOLE_MAX_VX = 360;
 export const HOLE_CATCH_PAD_Y = 6;
 
 export const MIN_FEATURE_GAP = 115;          // strictly >= 95 px clear snow between features
+export const TERRAIN_START_X = 140;
 export const INITIAL_TERRAIN_X = 12000;      // pre-generated up to 1200 m (0 alloc in step)
 
 export const SETTLE_VY = 18;
@@ -223,15 +224,6 @@ function generateTerrain(s: SnowSmashState, upToX: number): void {
   s.terrainGenX = cursor;
 }
 
-function resetFeatureStates(s: SnowSmashState): void {
-  for (let i = 0; i < s.features.length; i++) {
-    const f = s.features[i];
-    f.triggered = false;
-    f.animT = 0;
-  }
-  s.terrainCursor = 0;
-}
-
 function prepareNextThrow(s: SnowSmashState): void {
   s.phase = 'ready';
   s.phaseTimer = 0;
@@ -241,7 +233,11 @@ function prepareNextThrow(s: SnowSmashState): void {
   s.passedFlag = false;
   s.accum = 0;
   resetBallInPlace(s.ball);
-  resetFeatureStates(s);
+  // Every try has its own run of ice, bumps, seals and holes.
+  s.features.length = 0;
+  s.terrainCursor = 0;
+  s.terrainGenX = TERRAIN_START_X;
+  generateTerrain(s, INITIAL_TERRAIN_X);
 }
 
 function finishThrow(
@@ -512,7 +508,7 @@ export function newGame(
     ball: makeBall(),
     features: [],
     terrainCursor: 0,
-    terrainGenX: 140,
+    terrainGenX: TERRAIN_START_X,
     nextFeatureId: 1,
     throws: [],
     currentDistance: 0,
@@ -530,6 +526,20 @@ export function newGame(
 
   generateTerrain(state, INITIAL_TERRAIN_X);
   return state;
+}
+
+/** The longest last try worth naming as a target. */
+export const LAST_TRY_REACH = 600;
+
+/**
+ * On the last try with a best run to beat: the metres still needed to beat it.
+ * 0 or less means it is already beaten. Null on any other try, or when no
+ * single swing could make up the gap.
+ */
+export function lastTryNeed(throwsDone: number, total: number, bestTotal: number): number | null {
+  if (throwsDone !== THROWS_PER_GAME - 1 || bestTotal <= 0) return null;
+  const need = round1(bestTotal - total + 0.1);
+  return need > LAST_TRY_REACH ? null : need;
 }
 
 /** Reset for a new 5-throw match while preserving bestThrow and bestTotal. */

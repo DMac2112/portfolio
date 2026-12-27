@@ -11,6 +11,7 @@ import {
   round1,
   PX_PER_M,
   THROWS_PER_GAME,
+  lastTryNeed,
   DROP_X,
   DROP_Y,
   DROP_GRAVITY,
@@ -659,5 +660,36 @@ describe('200-round bot proof (Beginner vs Skilled)', () => {
   it('solid hits remain in motion for at least 2.0s before settling across 200 series', () => {
     const skilled = simulate200Matches(0.025);
     expect(skilled.minSolidFlightTime).toBeGreaterThanOrEqual(2.0);
+  });
+});
+
+describe('every try is its own run', () => {
+  const layout = (s: ReturnType<typeof newGame>) =>
+    s.features.slice(0, 12).map((f) => `${f.kind}:${Math.round(f.x)}`).join(',');
+
+  it('lays new ice, bumps, seals and holes for each of the five tries, the same for the same seed', () => {
+    const run = () => {
+      const s = newGame(41);
+      const seen: string[] = [];
+      for (let t = 0; t < THROWS_PER_GAME; t++) {
+        seen.push(layout(s));
+        pressAction(s, []);
+        pressAction(s, []);
+        for (let i = 0; i < 9000 && s.phase === 'flight'; i++) step(s, 1 / 60, []);
+        if (s.phase === 'landed') pressAction(s, []);
+      }
+      return seen;
+    };
+    const first = run();
+    expect(new Set(first).size).toBe(THROWS_PER_GAME);
+    expect(run()).toEqual(first);
+  });
+
+  it('says on the last try how far a new best run is', () => {
+    expect(lastTryNeed(4, 900, 1200)).toBe(300.1);
+    expect(lastTryNeed(4, 1300, 1200)).toBeLessThanOrEqual(0);
+    expect(lastTryNeed(3, 900, 1200)).toBeNull();
+    expect(lastTryNeed(4, 900, 0)).toBeNull();
+    expect(lastTryNeed(4, 0, 1654)).toBeNull();
   });
 });

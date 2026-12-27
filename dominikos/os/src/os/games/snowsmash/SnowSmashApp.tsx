@@ -25,6 +25,7 @@ import {
   round1,
   PX_PER_M,
   THROWS_PER_GAME,
+  lastTryNeed,
   YETI_X,
   DROP_X,
   DROP_Y,
@@ -48,7 +49,6 @@ const FONT = '"Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif';
 const PARTICLE_CAP = 72;
 const POPUP_CAP = 8;
 const FLAKE_CAP = 38;
-const CONFETTI_COLORS = ['#d93b3b', '#ffd24d', '#4eb8e6', '#5ec478', '#ffffff'];
 const INK = '#264156';
 const SPECK_ANGLES = [0.2, 1.55, 2.75, 4.1, 5.25];
 const SPECK_DISTS = [0.46, 0.58, 0.32, 0.62, 0.5];
@@ -92,7 +92,7 @@ function saveStats(stats: SavedStats): void {
 
 /* -------------------------- preallocated pools --------------------------- */
 
-type ParticleKind = 'snow' | 'ice' | 'water' | 'confetti' | 'spark';
+type ParticleKind = 'snow' | 'ice' | 'water' | 'spark';
 
 interface Particle {
   active: boolean;
@@ -1509,10 +1509,6 @@ function drawParticlesAndPopups(
       ctx.lineTo(-sz * 0.7, 0);
       ctx.closePath();
       ctx.fill();
-    } else if (pt.kind === 'confetti') {
-      ctx.translate(sx, sy);
-      ctx.rotate(pt.rot);
-      ctx.fillRect(-sz, -sz * 0.5, sz * 2, sz);
     } else if (pt.kind === 'spark') {
       ctx.fillRect(sx - sz, sy - sz * 0.25, sz * 2, sz * 0.5);
       ctx.fillRect(sx - sz * 0.25, sy - sz, sz * 0.5, sz * 2);
@@ -1986,23 +1982,9 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
             spawnPopup('Splash', ev.x, 54, '#144c70', 0.85);
             break;
           }
-          case 'flag_pass': {
-            for (let k = 0; k < 16; k++) {
-              spawnParticle(
-                'confetti',
-                ev.x,
-                62,
-                (k - 7.5) * 26,
-                85 + (k % 4) * 35,
-                3.5,
-                CONFETTI_COLORS[k % CONFETTI_COLORS.length],
-                0.95,
-                (k % 2 === 0 ? 1 : -1) * 9,
-              );
-            }
+          case 'flag_pass':
             spawnPopup('Past Best', ev.x, 96, '#d44336', 0.9);
             break;
-          }
           case 'landed': {
             fx.lastSunk = ev.sunk;
             if (ev.sunk) {
@@ -2011,24 +1993,9 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
             persistIfBetter(s);
             break;
           }
-          case 'newbest': {
+          case 'newbest':
             fx.lastNewBest = true;
-            for (let k = 0; k < 18; k++) {
-              spawnParticle(
-                'confetti',
-                ev.x,
-                48,
-                (k - 8.5) * 26,
-                100 + (k % 5) * 36,
-                3.8,
-                CONFETTI_COLORS[k % CONFETTI_COLORS.length],
-                1.05,
-                (k % 2 === 0 ? 1 : -1) * 10,
-              );
-            }
-            spawnPopup('New Best', ev.x, 82, '#d44336', 1.0);
             break;
-          }
           case 'summary': {
             fx.summaryNewBest =
               ev.totalDistance > 0 && ev.totalDistance > fx.prevBestTotal;
@@ -2081,7 +2048,7 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
             ? 'Whiff, 0.0 meters.'
             : `Throw ${s.throws.length}: ${last.toFixed(1)} meters.${fx.lastNewBest ? ' New best throw.' : ''}`;
       } else if (s.phase === 'summary' && prev.phase !== 'summary') {
-        live = `Series complete. Total ${s.totalDistance.toFixed(1)} meters. Best throw ${bestThrow.toFixed(1)} meters. Press Space or R to play again.`;
+        live = `Series complete. Total ${s.totalDistance.toFixed(1)} meters. Best throw ${bestThrow.toFixed(1)} meters.`;
       }
 
       return {
@@ -2428,7 +2395,7 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
           pt.active = false;
           continue;
         }
-        const grav = pt.kind === 'confetti' ? 140 : 420;
+        const grav = 420;
         pt.vy -= grav * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
@@ -2478,6 +2445,7 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
     }
   }
 
+  const need = lastTryNeed(hud.throws.length, hud.totalDistance, hud.bestTotal);
   const lastThrowDist = hud.throws.length > 0 ? hud.throws[hud.throws.length - 1] : 0;
 
   return (
@@ -2576,6 +2544,13 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
 
         {active && hud.phase === 'ready' && (
           <div className="snowsmash__prompt" aria-hidden="true">
+            {hud.throws.length === THROWS_PER_GAME - 1
+              ? need === null
+                ? 'Last try. '
+                : need > 0
+                  ? `Last try. ${need.toFixed(1)} m beats your best run. `
+                  : 'Last try. Your best run is already beaten. '
+              : ''}
             {isTouch ? 'Tap to drop' : 'Click or Space to drop'}
           </div>
         )}
@@ -2605,7 +2580,7 @@ export default function SnowSmashApp({ windowId, focused }: AppProps) {
         {!active && (
           <div className="snowsmash__overlay snowsmash__overlay--paused">
             <strong>PAUSED</strong>
-            <span>Click the window to resume</span>
+            <span>{isTouch ? 'Tap to resume' : 'Click the window to resume'}</span>
           </div>
         )}
 

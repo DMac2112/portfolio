@@ -1,11 +1,13 @@
 // BIG HILL headless engine tests (Vitest — zero DOM/Canvas/React).
 // Covers determinism, C1 hill geometry & K-point calibration, in-run/takeoff, aerodynamics/wind,
-// telemark landing rules, FIS 5-judge scoring, 2-round competition, and a 200-round bot proof.
+// telemark landing rules, FIS 5-judge scoring, the three-hill cup, saving, and a 200-jump bot proof.
 import { describe, it, expect } from 'vitest';
 import {
   HILLS,
   HILL_IDS,
-  OPPONENTS,
+  RIVALS,
+  CUP_HILLS,
+  SUB_DT,
   MAX_DT,
   OUTRUN_DURATION,
   getHill,
@@ -18,13 +20,20 @@ import {
   scoreJudges,
   createCompetition,
   selectHill,
-  restartCompetition,
+  jumpAgain,
+  startCup,
+  advance,
+  rankCompetitors,
+  parseSave,
+  makeSave,
+  applySave,
+  flightTrim,
+  telemarkLimit,
   pressAction,
   setLean,
   step,
-  nextRound,
-  standingsFor,
   type BigHillEvent,
+  type Competitor,
   type BigHillState,
   type HillId,
   type JumpResult,
@@ -57,7 +66,7 @@ function runSkilledJump(
     }
     if (state.phase === 'flight') {
       const wind = currentWind(state);
-      const vrx = Math.max(4, state.vx + wind * 0.35);
+      const vrx = Math.max(4, state.vx + wind * hill.windSense * 0.35);
       const gamma = Math.atan2(state.vy, vrx);
       const desiredAngle = gamma - targetAlpha;
       setLean(state, clamp((desiredAngle - state.bodyAngle) * 4.5, -1, 1));
@@ -128,15 +137,16 @@ function runBeginnerJump(state: BigHillState, botRngSeed: number): JumpResult {
 /* ------------------------------ Determinism ------------------------------ */
 
 describe('determinism & RNG', () => {
-  it('same seed and inputs replay byte-identically across a full 2-round competition', () => {
+  it('same seed and inputs replay byte-identically across a full cup', () => {
     const runFull = (seed: number): { state: BigHillState; events: BigHillEvent[] } => {
       const s = createCompetition('k120', seed);
       const ev: BigHillEvent[] = [];
+      startCup(s);
       runSkilledJump(s, ev);
-      nextRound(s, ev);
-      nextRound(s, ev);
+      advance(s, ev);
+      advance(s, ev);
       runSkilledJump(s, ev);
-      nextRound(s, ev);
+      advance(s, ev);
       return { state: s, events: ev };
     };
     const a = runFull(7711);
@@ -158,7 +168,7 @@ describe('determinism & RNG', () => {
       const s = createCompetition('k90');
       expect(s.seeded).toBe(false);
       expect(s.wind.baseWind).toBeCloseTo(0, 6);
-      expect(s.wind.gustAmp).toBeCloseTo(0.7, 6);
+      expect(s.wind.gustAmp).toBeCloseTo(0.85, 6);
     } finally {
       Math.random = orig;
     }
@@ -427,18 +437,17 @@ describe('telemark landing & crash rules', () => {
 /* -------------------------- FIS Scoring & Records -------------------------- */
 
 describe('FIS scoring, 5 judges & hill records', () => {
-  it('scores the flag at touchdown even after a long ski-out in both rounds', () => {
+  it('scores the flag at touchdown even after a long ski-out on a clean jump and on a fall', () => {
     const s = createCompetition('k90', 42);
-    for (let round = 1; round <= 2; round++) {
+    for (let go = 1; go <= 2; go++) {
       const events: BigHillEvent[] = [];
-      const jump = runSkilledJump(s, events, { skipTelemark: round === 2 });
+      const jump = runSkilledJump(s, events, { skipTelemark: go === 2 });
       const land = events.find((e) => e.type === 'land');
       if (!land || land.type !== 'land') throw new Error('Missing touchdown');
       expect(s.x).toBeGreaterThan(land.x);
       expect(jump.rawDistance).toBe(distanceAtX(HILLS.k90, land.x));
       expect(jump.distance).toBe(land.distance);
-      nextRound(s, []);
-      nextRound(s, []);
+      jumpAgain(s);
     }
   });
 
@@ -512,95 +521,238 @@ describe('FIS scoring, 5 judges & hill records', () => {
     expect(s.records.k90.holder).toBe('You');
     expect(ev.some((e) => e.type === 'record' && e.distance === 105.5)).toBe(true);
 
-    restartCompetition(s);
+    jumpAgain(s);
     expect(s.records.k90.distance).toBe(105.5);
     selectHill(s, 'k120');
     expect(s.records.k90.distance).toBe(105.5);
   });
 });
 
-/* ------------------------- Two-Round Competition --------------------------- */
+/* ------------------------------- Same jump -------------------------------- */
 
-describe('two-round competition & 8 opponents', () => {
-  it('completes Round 1 and Round 2 with 9 sorted competitors and final podium', () => {
-    const s = createCompetition('k90', 303);
+describe('the same jump at every frame rate', () => {
+  /** Presses at fixed moments of the game clock, whatever the frame length is. */
+  function jumpAt(fps: number): JumpResult {
+    const s = createCompetition('k120', 8);
     const ev: BigHillEvent[] = [];
-    expect(s.competitors.length).toBe(1 + OPPONENTS.length);
-
-    const j1 = runSkilledJump(s, ev);
-    expect(s.phase).toBe('result');
-    expect(s.round).toBe(1);
-    expect(nextRound(s, ev)).toBe(true);
-    expect(s.phase).toBe('standings');
-    expect(s.competitionOver).toBe(false);
-
-    expect(nextRound(s, ev)).toBe(true);
-    expect(s.phase).toBe('gate');
-    expect(s.round).toBe(2);
-
-    const j2 = runSkilledJump(s, ev);
-    expect(s.phase).toBe('result');
-    expect(nextRound(s, ev)).toBe(true);
-    expect(s.phase).toBe('standings');
-    expect(s.competitionOver).toBe(true);
-
-    const table = standingsFor(s);
-    expect(table.length).toBe(9);
-    for (let i = 0; i < table.length; i++) {
-      expect(table[i].rank).toBe(i + 1);
-      expect(table[i].round1).not.toBeNull();
-      expect(table[i].round2).not.toBeNull();
-      const sum = Math.round((table[i].round1!.totalPoints + table[i].round2!.totalPoints) * 10) / 10;
-      expect(table[i].totalPoints).toBe(sum);
-      if (i > 0) {
-        expect(table[i - 1].totalPoints).toBeGreaterThanOrEqual(table[i].totalPoints);
+    pressAction(s, ev);
+    const dt = 1 / fps;
+    let tick = 0;
+    let shown = 0;
+    while (s.phase !== 'result' && tick < 6000) {
+      // Inputs land on tenths of a second, which every one of these frame rates hits exactly.
+      if (tick % (fps / 10) === 0) {
+        if (s.phase === 'inrun' && tick / fps >= 6.8) pressAction(s, ev);
+        if (s.phase === 'flight') {
+          setLean(s, shown % 3 === 0 ? 0.4 : 0);
+          if (tick / fps >= 10.2) pressAction(s, ev);
+          shown++;
+        }
       }
+      step(s, dt, ev);
+      tick++;
     }
+    return s.lastJump as JumpResult;
+  }
 
-    const player = table.find((c) => c.isPlayer)!;
-    expect(player.round1?.totalPoints).toBe(j1.totalPoints);
-    expect(player.round2?.totalPoints).toBe(j2.totalPoints);
+  it('30, 60, 120 and 240 frames a second give one result', () => {
+    const base = jumpAt(60);
+    for (const fps of [30, 120, 240]) {
+      const other = jumpAt(fps);
+      expect(other.rawDistance).toBeCloseTo(base.rawDistance, 6);
+      expect(other.totalPoints).toBe(base.totalPoints);
+      expect(other.landing).toBe(base.landing);
+    }
   });
 
-  it('includes all 8 invented opponent names', () => {
-    const s = createCompetition('k120', 1);
-    const names = s.competitors.filter((c) => !c.isPlayer).map((c) => c.name);
-    expect(names).toEqual([
-      'T. Brzoza',
-      'K. Lind',
-      'H. Vogt',
-      'J. Novak',
-      'M. Soren',
-      'L. Kemppa',
-      'D. Kral',
-      'A. Halvor',
-    ]);
-  });
-
-  it('selectHill resets cleanly to Round 1 gate on the chosen hill', () => {
-    const s = createCompetition('k90', 22);
-    runSkilledJump(s);
-    selectHill(s, 'k185');
-    expect(s.hillId).toBe('k185');
-    expect(s.round).toBe(1);
-    expect(s.phase).toBe('gate');
-    expect(s.lastJump).toBeNull();
-    expect(s.competitionOver).toBe(false);
-  });
-
-  it('restartCompetition resets cleanly to Round 1 gate', () => {
-    const s = createCompetition('k120', 22);
-    runSkilledJump(s);
-    nextRound(s, []);
-    restartCompetition(s);
-    expect(s.hillId).toBe('k120');
-    expect(s.round).toBe(1);
-    expect(s.phase).toBe('gate');
-    expect(s.lastJump).toBeNull();
+  it('carries a part step over to the next frame', () => {
+    const s = createCompetition('k90', 1);
+    step(s, SUB_DT * 0.5, []);
+    expect(s.time).toBe(0);
+    step(s, SUB_DT * 0.5, []);
+    expect(s.time).toBeCloseTo(SUB_DT, 9);
   });
 });
 
-/* --------------------------- 200-Round Bot Proof --------------------------- */
+/* ------------------------------ Honest hills ------------------------------ */
+
+describe('honest distances', () => {
+  function inWind(hillId: HillId, wind: number): JumpResult {
+    const s = createCompetition(hillId, 3);
+    s.wind = { baseWind: wind, gustAmp: 0, phase1: 0, phase2: 0 };
+    return runSkilledJump(s, [], { targetAlpha: 0.5 });
+  }
+
+  it('a clean calm jump lands near K and no wind throws it off the hill', () => {
+    for (const id of HILL_IDS) {
+      const h = getHill(id);
+      expect(inWind(id, 0).distance).toBeGreaterThan(h.kPoint * 0.94);
+      expect(inWind(id, 0).distance).toBeLessThan(h.hs);
+      expect(inWind(id, -4).distance).toBeGreaterThan(h.kPoint * 0.82);
+      expect(inWind(id, 4).distance).toBeLessThan(h.hs + 14);
+    }
+  });
+
+  it('every hill record can be beaten in a good headwind', () => {
+    for (const id of HILL_IDS) expect(inWind(id, 4).distance).toBeGreaterThan(HILLS[id].initRecord);
+  });
+
+  it('the telemark has to be later the further the jump carries', () => {
+    const h = HILLS.k90;
+    expect(telemarkLimit(h, h.kPoint - 20)).toBeCloseTo(0.72, 6);
+    expect(telemarkLimit(h, h.hs)).toBeLessThan(0.42);
+    expect(telemarkLimit(h, h.hs + 20)).toBeGreaterThan(0.2);
+  });
+
+  it('says why the landing was not clean', () => {
+    const s = createCompetition('k90', 123);
+    expect(runSkilledJump(s, [], { skipTelemark: true }).landingNote).toBe('missing');
+    jumpAgain(s);
+    s.wind = { baseWind: 0, gustAmp: 0, phase1: 0, phase2: 0 };
+    expect(runSkilledJump(s, [], { earlyTelemark: true }).landingNote).toBe('early');
+    jumpAgain(s);
+    s.wind = { baseWind: 0, gustAmp: 0, phase1: 0, phase2: 0 };
+    expect(runSkilledJump(s).landingNote).toBe('clean');
+  });
+
+  it('knows how far the body is from the best angle', () => {
+    const s = createCompetition('k90', 1);
+    s.vx = 20;
+    s.vy = 0;
+    s.wind = { baseWind: 0, gustAmp: 0, phase1: 0, phase2: 0 };
+    s.bodyAngle = -0.56;
+    expect(flightTrim(s)).toBeCloseTo(0, 6);
+    s.bodyAngle = 0;
+    expect(flightTrim(s)).toBeCloseTo(0.56, 6);
+  });
+});
+
+/* --------------------------------- The cup -------------------------------- */
+
+function playCup(seed: number, skip = false): BigHillState {
+  const s = createCompetition('k185', seed);
+  startCup(s);
+  for (let stage = 0; stage < 3; stage++) {
+    expect(s.hillId).toBe(CUP_HILLS[stage]);
+    runSkilledJump(s, [], { skipTelemark: skip });
+    const ev: BigHillEvent[] = [];
+    expect(advance(s, ev)).toBe(true);
+    expect(s.phase).toBe('standings');
+    expect(ev[0]).toMatchObject({ type: 'standings', stage, over: stage === 2 });
+    if (stage < 2) advance(s, []);
+  }
+  return s;
+}
+
+describe('three-hill cup against five jumpers', () => {
+  it('runs hill by hill with a table after each, and ends with a winner', () => {
+    const s = playCup(303);
+    const table = s.cup!.competitors;
+    expect(table.length).toBe(1 + RIVALS.length);
+    expect(RIVALS.length).toBe(5);
+    expect(s.cup!.over).toBe(true);
+    expect(table[0].rank).toBe(1);
+    for (let i = 0; i < table.length; i++) {
+      const sum = table[i].jumps.reduce((a, j) => a + j!.totalPoints, 0);
+      expect(table[i].totalPoints).toBeCloseTo(sum, 6);
+      if (i > 0) expect(table[i - 1].totalPoints).toBeGreaterThanOrEqual(table[i].totalPoints);
+    }
+    const you = table.find((c) => c.isPlayer)!;
+    expect(s.cupBest).toBe(you.totalPoints);
+    expect(s.cupWins).toBe(you.rank === 1 ? 1 : 0);
+    expect(advance(s, [])).toBe(true);
+    expect(s.cup).toBeNull();
+    expect(s.hillId).toBe('k90');
+    expect(s.phase).toBe('gate');
+  });
+
+  it('a clean jumper can win it and a falling one cannot', () => {
+    const clean = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => playCup(n * 91));
+    expect(clean.filter((s) => s.cupWins === 1).length).toBeGreaterThanOrEqual(3);
+    const fallen = [1, 2, 3, 4].map((n) => playCup(n * 91, true));
+    expect(fallen.every((s) => s.cupWins === 0)).toBe(true);
+  });
+
+  it('computer jumpers stay between sensible distances, better ones further on average', () => {
+    const totals = new Map<string, number>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = createCompetition('k90', seed * 13);
+      startCup(s);
+      for (let stage = 0; stage < 3; stage++) {
+        const h = getHill(s.hillId);
+        s.phase = 'outrun';
+        s.landingX = s.x = xAtDistance(h, h.kPoint);
+        s.y = hillY(h, s.x);
+        s.speed = 0;
+        s.outrunT = OUTRUN_DURATION - 0.001;
+        step(s, 0.02, []);
+        for (const c of s.cup!.competitors) {
+          if (c.isPlayer) continue;
+          const d = c.jumps[stage]!.distance;
+          expect(d).toBeGreaterThanOrEqual(h.kPoint * 0.75);
+          expect(d).toBeLessThanOrEqual(h.hs + 1);
+          totals.set(c.name, (totals.get(c.name) ?? 0) + d);
+        }
+        advance(s, []);
+        advance(s, []);
+      }
+    }
+    expect(totals.get(RIVALS[0].name)!).toBeGreaterThan(totals.get(RIVALS[4].name)!);
+  });
+
+  it('equal points share a place, the player listed first', () => {
+    const jump = (totalPoints: number) => ({ totalPoints }) as JumpResult;
+    const who = (name: string, pts: number, isPlayer = false): Competitor => ({
+      id: name, name, isPlayer, skill: 1, jumps: [jump(pts), null, null], totalPoints: 0, rank: 0,
+    });
+    const list = [who('A', 90), who('B', 100), who('You', 100, true), who('C', 80)];
+    rankCompetitors(list);
+    expect(list.map((c) => [c.name, c.rank])).toEqual([['You', 1], ['B', 1], ['A', 3], ['C', 4]]);
+  });
+
+  it('leaving the cup drops it, the same seed plays the same cup', () => {
+    const a = playCup(55);
+    const b = playCup(55);
+    expect(a.cup).toEqual(b.cup);
+    startCup(a);
+    expect(a.cup!.stage).toBe(0);
+    selectHill(a, 'k120');
+    expect(a.cup).toBeNull();
+    expect(a.hillId).toBe('k120');
+  });
+});
+
+/* --------------------------------- Saving --------------------------------- */
+
+describe('what stays on this computer', () => {
+  it('keeps your records, best jumps and cups through a save', () => {
+    const s = createCompetition('k90', 1);
+    s.records.k90 = { distance: 104, holder: 'You', isPlayer: true };
+    s.bests.k90 = 104;
+    s.cupBest = 401.5;
+    s.cupWins = 2;
+    const t = createCompetition('k90', 2);
+    applySave(t, parseSave(makeSave(s)));
+    expect(t.records.k90).toEqual({ distance: 104, holder: 'You', isPlayer: true });
+    expect(t.records.k120.distance).toBe(HILLS.k120.initRecord);
+    expect(t.bests).toEqual({ k90: 104 });
+    expect([t.cupBest, t.cupWins]).toEqual([401.5, 2]);
+  });
+
+  it('leaves out anything broken or further than the hill allows', () => {
+    for (const raw of [null, '', '{', 'null', '7', '"x"']) {
+      expect(parseSave(raw)).toEqual({ records: {}, bests: {}, cupBest: 0, cupWins: 0 });
+    }
+    const save = parseSave(JSON.stringify({
+      records: { k90: { distance: 260, holder: 'You', isPlayer: true }, k120: { distance: 'far' } },
+      bests: { k185: -4 },
+      cupWins: 'many',
+    }));
+    expect(save).toEqual({ records: {}, bests: {}, cupBest: 0, cupWins: 0 });
+  });
+});
+
+/* --------------------------- 200-Jump Bot Proof --------------------------- */
 
 describe('200-round bot proof across all 3 hills', () => {
   it('skilled bot decisively beats beginner bot across 200 seeded rounds and reaches K-point range', () => {
@@ -659,7 +811,7 @@ describe('200-round bot proof across all 3 hills', () => {
     expect(avg(distByHillSkilled.k120)).toBeLessThanOrEqual(140);
     expect(avg(distByHillBeginner.k120)).toBeLessThan(108);
 
-    expect(avg(distByHillSkilled.k185)).toBeGreaterThanOrEqual(175);
+    expect(avg(distByHillSkilled.k185)).toBeGreaterThanOrEqual(165);
     expect(avg(distByHillSkilled.k185)).toBeLessThanOrEqual(215);
     expect(avg(distByHillBeginner.k185)).toBeLessThan(168);
   });

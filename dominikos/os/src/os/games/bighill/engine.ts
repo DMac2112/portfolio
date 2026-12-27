@@ -4,6 +4,8 @@
 
 export type HillId = 'k90' | 'k120' | 'k185';
 export type Phase = 'gate' | 'inrun' | 'flight' | 'outrun' | 'result' | 'standings';
+/** Why the landing went as it did. */
+export type LandingNote = 'clean' | 'early' | 'late' | 'missing' | 'hard';
 export type LandingResult = 'telemark' | 'twofoot' | 'fall';
 export type TakeoffTiming = 'early' | 'good' | 'perfect' | 'late';
 
@@ -20,11 +22,13 @@ export interface HillConfig {
   readonly tableSpeed: number;
   readonly inrunDrag: number;
   readonly aeroScale: number;
+  /** How much of the wind reaches the jumper: big hills have nets and less of it. */
+  readonly windSense: number;
   readonly initRecord: number;
   readonly initHolder: string;
 }
 
-export interface OpponentDef {
+export interface RivalDef {
   readonly name: string;
   readonly skill: number;
 }
@@ -50,6 +54,8 @@ export interface JumpResult {
   impactSpeed: number;
   windAvg: number;
   isNewRecord: boolean;
+  isPersonalBest: boolean;
+  landingNote: LandingNote;
 }
 
 export interface Competitor {
@@ -57,10 +63,24 @@ export interface Competitor {
   name: string;
   isPlayer: boolean;
   skill: number;
-  round1: JumpResult | null;
-  round2: JumpResult | null;
+  /** One jump per hill, in cup order; null until jumped. */
+  jumps: Array<JumpResult | null>;
   totalPoints: number;
   rank: number;
+}
+
+export interface Cup {
+  /** 0, 1, 2: which of the three hills. */
+  stage: number;
+  competitors: Competitor[];
+  over: boolean;
+}
+
+export interface SaveData {
+  records: Partial<HillRecordsMap>;
+  bests: Partial<Record<HillId, number>>;
+  cupBest: number;
+  cupWins: number;
 }
 
 export interface HillRecord {
@@ -76,17 +96,16 @@ export type BigHillEvent =
   | { type: 'takeoff'; quality: number; timing: TakeoffTiming; x: number; y: number }
   | { type: 'telemark_prep' }
   | { type: 'land'; landing: LandingResult; distance: number; x: number; y: number; impactSpeed: number }
-  | { type: 'result'; jump: JumpResult; round: 1 | 2; rank: number }
+  | { type: 'result'; jump: JumpResult; rank: number }
   | { type: 'record'; hillId: HillId; distance: number }
-  | { type: 'standings'; round: 1 | 2; rank: number }
-  | { type: 'round_start'; round: 2 };
+  | { type: 'standings'; stage: number; rank: number; over: boolean };
 
 export interface BigHillState {
   hillId: HillId;
   phase: Phase;
-  round: 1 | 2;
-  competitionOver: boolean;
   time: number;
+  /** Time not yet simulated: the physics moves in equal steps whatever the screen does. */
+  pending: number;
   inrunT: number;
   flightT: number;
   outrunT: number;
@@ -116,10 +135,13 @@ export interface BigHillState {
   windSum: number;
   windSamples: number;
 
-  // Last completed jump & competition table
+  // Last completed jump, the cup if one is running, and what is kept
   lastJump: JumpResult | null;
-  competitors: Competitor[];
+  cup: Cup | null;
   records: HillRecordsMap;
+  bests: Partial<Record<HillId, number>>;
+  cupBest: number;
+  cupWins: number;
 
   // Deterministic PRNG
   seed: number;
@@ -129,7 +151,7 @@ export interface BigHillState {
 
 // -------------------------------- Constants --------------------------------
 
-export const SUB_DT = 1 / 120;
+export const SUB_DT = 1 / 240;
 export const MAX_DT = 0.05;
 export const GRAVITY = 9.81;
 export const OUTRUN_DURATION = 1.6;
@@ -141,7 +163,9 @@ const INRUN_BLEND_END = -5;
 const INRUN_BLEND_LEN = INRUN_BLEND_END - INRUN_BLEND_START; // 7 m
 const KNOLL_SLOPE = 0.24;
 
-const ALPHA_OPT = 0.56;
+export const ALPHA_OPT = 0.56;
+/** Radians a second at full lean. */
+const LEAN_RATE = 1.4;
 const DIST_TABLE_STEP = 0.5;
 
 export const HILL_IDS: readonly HillId[] = ['k90', 'k120', 'k185'];
@@ -160,8 +184,9 @@ export const HILLS: Readonly<Record<HillId, HillConfig>> = {
     tableSpeed: 21.7,
     inrunDrag: 0.0091,
     aeroScale: 0.0080,
-    initRecord: 101.5,
-    initHolder: 'T. Brzoza',
+    windSense: 0.55,
+    initRecord: 102.5,
+    initHolder: 'P. Zaspa',
   },
   k120: {
     id: 'k120',
@@ -176,8 +201,9 @@ export const HILLS: Readonly<Record<HillId, HillConfig>> = {
     tableSpeed: 23.6,
     inrunDrag: 0.0083,
     aeroScale: 0.0077,
-    initRecord: 136.0,
-    initHolder: 'K. Lind',
+    windSense: 0.4,
+    initRecord: 135.0,
+    initHolder: 'O. Kvisten',
   },
   k185: {
     id: 'k185',
@@ -191,22 +217,22 @@ export const HILLS: Readonly<Record<HillId, HillConfig>> = {
     maxSlopeDeg: 36.8,
     tableSpeed: 26.4,
     inrunDrag: 0.0067,
-    aeroScale: 0.0066,
-    initRecord: 210.5,
-    initHolder: 'H. Vogt',
+    aeroScale: 0.0072,
+    windSense: 0.15,
+    initRecord: 207.0,
+    initHolder: 'B. Szron',
   },
 };
 
-export const OPPONENTS: readonly OpponentDef[] = [
-  { name: 'T. Brzoza', skill: 0.90 },
-  { name: 'K. Lind', skill: 0.87 },
-  { name: 'H. Vogt', skill: 0.84 },
-  { name: 'J. Novak', skill: 0.79 },
-  { name: 'M. Soren', skill: 0.75 },
-  { name: 'L. Kemppa', skill: 0.71 },
-  { name: 'D. Kral', skill: 0.66 },
-  { name: 'A. Halvor', skill: 0.61 },
+export const RIVALS: readonly RivalDef[] = [
+  { name: 'B. Szron', skill: 0.92 },
+  { name: 'O. Kvisten', skill: 0.82 },
+  { name: 'P. Zaspa', skill: 0.72 },
+  { name: 'E. Rimehart', skill: 0.6 },
+  { name: 'N. Firn', skill: 0.48 },
 ];
+
+export const CUP_HILLS: readonly HillId[] = HILL_IDS;
 
 // ---------------------------- Hill Curve & Tables ----------------------------
 
@@ -416,7 +442,7 @@ function nextRand(state: BigHillState): number {
 
 function createWindParams(state: BigHillState): WindParams {
   const baseWind = -3.2 + nextRand(state) * 6.4;
-  const gustAmp = 0.3 + nextRand(state) * 0.8;
+  const gustAmp = 0.5 + nextRand(state) * 0.7;
   const phase1 = nextRand(state) * Math.PI * 2;
   const phase2 = nextRand(state) * Math.PI * 2;
   return { baseWind, gustAmp, phase1, phase2 };
@@ -456,19 +482,18 @@ function mergeRecords(partial?: Partial<HillRecordsMap>): HillRecordsMap {
 
 function createCompetitors(): Competitor[] {
   const list: Competitor[] = [
-    { id: 'player', name: 'You', isPlayer: true, skill: 1, round1: null, round2: null, totalPoints: 0, rank: 1 },
+    { id: 'player', name: 'You', isPlayer: true, skill: 1, jumps: [null, null, null], totalPoints: 0, rank: 1 },
   ];
-  for (let i = 0; i < OPPONENTS.length; i++) {
-    const o = OPPONENTS[i];
+  for (let i = 0; i < RIVALS.length; i++) {
+    const r = RIVALS[i];
     list.push({
-      id: `opp_${i}`,
-      name: o.name,
+      id: `rival_${i}`,
+      name: r.name,
       isPlayer: false,
-      skill: o.skill,
-      round1: null,
-      round2: null,
+      skill: r.skill,
+      jumps: [null, null, null],
       totalPoints: 0,
-      rank: i + 2,
+      rank: 1,
     });
   }
   return list;
@@ -522,20 +547,22 @@ function computeDistancePoints(hill: HillConfig, distance: number): number {
   return Math.max(0, round1(hill.basePts + (distance - hill.kPoint) * hill.ptsPerM));
 }
 
-function simulateOpponentJump(state: BigHillState, hill: HillConfig, skill: number): JumpResult {
-  const span = hill.hs - hill.kPoint;
+/** A computer jumper's one jump. Always between three quarters of K and just past the hill size. */
+function simulateRivalJump(state: BigHillState, hill: HillConfig, skill: number): JumpResult {
   const noise = nextRand(state) + nextRand(state) - 1; // [-1, 1] triangular
   const wind = -2.0 + nextRand(state) * 4.0;
-  const target = hill.kPoint + (skill - 0.78) * span * 2.8 + noise * span * 0.7 + wind * span * 0.22;
-  const rawDistance = clamp(target, hill.kPoint * 0.62, hill.initRecord - 0.5);
+  // The bigger the hill, the shorter of K a tidy jump ends up, for them as for the player.
+  const tidy = hill.id === 'k90' ? 1 : hill.id === 'k120' ? 0.975 : 0.95;
+  const reach = 0.79 + 0.23 * skill + noise * 0.08 + wind * 0.018;
+  const rawDistance = clamp(hill.kPoint * reach * tidy, hill.kPoint * 0.75, hill.hs + 1);
   const distance = quantizeDistance(rawDistance);
 
-  const fallProb = 0.02 + (1 - skill) * 0.05;
+  const fallProb = 0.01 + (1 - skill) * 0.08;
   const rLand = nextRand(state);
   const landing: LandingResult =
-    rLand < fallProb ? 'fall' : rLand < fallProb + 0.14 * (1.2 - skill) ? 'twofoot' : 'telemark';
+    rLand < fallProb ? 'fall' : rLand < fallProb + 0.28 * (1.1 - skill) ? 'twofoot' : 'telemark';
 
-  const wobble = (1 - skill) * 1.4 + nextRand(state) * 0.6;
+  const wobble = (1 - skill) * 1.6 + nextRand(state) * 0.6;
   const { marks, stylePoints } = scoreJudges(wobble, distance, hill.kPoint, landing, () =>
     nextRand(state),
   );
@@ -556,31 +583,31 @@ function simulateOpponentJump(state: BigHillState, hill: HillConfig, skill: numb
     impactSpeed: landing === 'fall' ? 10.2 : 6.5,
     windAvg: round1(wind),
     isNewRecord: false,
+    isPersonalBest: false,
+    landingNote: landing === 'telemark' ? 'clean' : 'late',
   };
 }
 
-function updateStandings(state: BigHillState): void {
-  for (let i = 0; i < state.competitors.length; i++) {
-    const c = state.competitors[i];
-    const p1 = c.round1 ? c.round1.totalPoints : 0;
-    const p2 = c.round2 ? c.round2.totalPoints : 0;
-    c.totalPoints = round1(p1 + p2);
+/** Most points first. Equal points share a place (1, 1, 3); the player is listed first of them. */
+export function rankCompetitors(list: Competitor[]): void {
+  for (const c of list) {
+    let total = 0;
+    for (const j of c.jumps) total += j ? j.totalPoints : 0;
+    c.totalPoints = round1(total);
   }
-  state.competitors.sort((a, b) => {
+  list.sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (a.isPlayer !== b.isPlayer) return a.isPlayer ? -1 : 1;
     return a.name.localeCompare(b.name);
   });
-  for (let i = 0; i < state.competitors.length; i++) {
-    state.competitors[i].rank = i + 1;
+  for (let i = 0; i < list.length; i++) {
+    const above = list[i - 1];
+    list[i].rank = above && above.totalPoints === list[i].totalPoints ? above.rank : i + 1;
   }
 }
 
 function playerRank(state: BigHillState): number {
-  for (let i = 0; i < state.competitors.length; i++) {
-    if (state.competitors[i].isPlayer) return state.competitors[i].rank;
-  }
-  return 1;
+  return state.cup?.competitors.find((c) => c.isPlayer)?.rank ?? 1;
 }
 
 function resetJumpFields(state: BigHillState): void {
@@ -623,9 +650,8 @@ export function createCompetition(
   const state: BigHillState = {
     hillId,
     phase: 'gate',
-    round: 1,
-    competitionOver: false,
     time: 0,
+    pending: 0,
     inrunT: 0,
     flightT: 0,
     outrunT: 0,
@@ -649,8 +675,11 @@ export function createCompetition(
     windSum: 0,
     windSamples: 0,
     lastJump: null,
-    competitors: createCompetitors(),
+    cup: null,
     records: mergeRecords(records),
+    bests: {},
+    cupBest: 0,
+    cupWins: 0,
     seed: normSeed,
     rng: normSeed,
     seeded,
@@ -659,21 +688,78 @@ export function createCompetition(
   return state;
 }
 
+/** Back to the gate on the chosen hill, outside any cup. */
 export function selectHill(state: BigHillState, hillId: HillId): void {
+  state.cup = null;
   state.hillId = hillId;
-  restartCompetition(state);
+  jumpAgain(state);
 }
 
-export function restartCompetition(state: BigHillState, seed?: number): void {
-  const useSeed = seed !== undefined ? seed : state.seeded ? state.seed : undefined;
-  const preservedRecords = state.records;
-  const fresh = createCompetition(state.hillId, useSeed, preservedRecords);
-  Object.assign(state, fresh);
+/** A fresh gate on the same hill with new wind. */
+export function jumpAgain(state: BigHillState): void {
+  state.lastJump = null;
+  resetJumpFields(state);
+}
+
+export function startCup(state: BigHillState): void {
+  state.cup = { stage: 0, competitors: createCompetitors(), over: false };
+  state.hillId = CUP_HILLS[0];
+  jumpAgain(state);
 }
 
 export function setLean(state: BigHillState, value: number): void {
   if (!Number.isFinite(value)) return;
   state.leanInput = clamp(value, -1, 1);
+}
+
+/** Reads what was saved. Anything broken or out of reach is left out. */
+export function parseSave(raw: string | null): SaveData {
+  const save: SaveData = { records: {}, bests: {}, cupBest: 0, cupWins: 0 };
+  let data: Record<string, unknown>;
+  try {
+    data = (JSON.parse(raw ?? 'null') ?? {}) as Record<string, unknown>;
+  } catch {
+    return save;
+  }
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  for (const id of HILL_IDS) {
+    const max = HILLS[id].hs + 15;
+    const rec = obj(obj(data.records)[id]);
+    const d = num(rec.distance);
+    if (rec.isPlayer === true && d > HILLS[id].initRecord && d <= max) {
+      save.records[id] = { distance: d, holder: 'You', isPlayer: true };
+    }
+    const best = num(obj(data.bests)[id]);
+    if (best && best <= max) save.bests[id] = best;
+  }
+  save.cupBest = num(data.cupBest);
+  save.cupWins = Math.floor(num(data.cupWins));
+  return save;
+}
+
+export function makeSave(state: BigHillState): string {
+  const { records, bests, cupBest, cupWins } = state;
+  return JSON.stringify({ records, bests, cupBest, cupWins });
+}
+
+export function applySave(state: BigHillState, save: SaveData): void {
+  state.records = mergeRecords(save.records);
+  state.bests = { ...save.bests };
+  state.cupBest = save.cupBest;
+  state.cupWins = save.cupWins;
+}
+
+/** How far the jumper is from the angle that carries best, in radians. 0 is the sweet spot. */
+export function flightTrim(state: BigHillState): number {
+  const air = state.vx + currentWind(state) * HILLS[state.hillId].windSense * 0.35;
+  return Math.abs(Math.atan2(state.vy, Math.max(4, air)) - state.bodyAngle - ALPHA_OPT);
+}
+
+/** The longest a telemark can be held before touchdown: shorter the further past K. */
+export function telemarkLimit(hill: HillConfig, distance: number): number {
+  const past = clamp((distance - hill.kPoint) / (hill.hs - hill.kPoint), 0, 1.4);
+  return 0.72 - 0.34 * past;
 }
 
 function launchToFlight(state: BigHillState, hill: HillConfig, events: BigHillEvent[]): void {
@@ -746,26 +832,29 @@ export function pressAction(state: BigHillState, events: BigHillEvent[]): boolea
   return false;
 }
 
-export function nextRound(state: BigHillState, events: BigHillEvent[]): boolean {
+/** From a result or a table to what comes next. */
+export function advance(state: BigHillState, events: BigHillEvent[]): boolean {
+  const cup = state.cup;
   if (state.phase === 'result') {
-    state.phase = 'standings';
-    if (state.round === 2) {
-      state.competitionOver = true;
+    if (!cup) {
+      jumpAgain(state);
+      return true;
     }
-    events.push({ type: 'standings', round: state.round, rank: playerRank(state) });
+    state.phase = 'standings';
+    events.push({ type: 'standings', stage: cup.stage, rank: playerRank(state), over: cup.over });
     return true;
   }
-  if (state.phase === 'standings' && state.round === 1) {
-    state.round = 2;
-    resetJumpFields(state);
-    events.push({ type: 'round_start', round: 2 });
+  if (state.phase === 'standings' && cup) {
+    if (cup.over) {
+      selectHill(state, CUP_HILLS[0]);
+    } else {
+      cup.stage += 1;
+      state.hillId = CUP_HILLS[cup.stage];
+      jumpAgain(state);
+    }
     return true;
   }
   return false;
-}
-
-export function standingsFor(state: BigHillState): Competitor[] {
-  return state.competitors;
 }
 
 function finalizeJumpResult(state: BigHillState, events: BigHillEvent[]): void {
@@ -784,13 +873,33 @@ function finalizeJumpResult(state: BigHillState, events: BigHillEvent[]): void {
   const windAvg = state.windSamples > 0 ? round1(state.windSum / state.windSamples) : round1(currentWind(state));
 
   let isNewRecord = false;
-  const rec = state.records[state.hillId];
-  if (state.landingResult !== 'fall' && distance > rec.distance) {
-    rec.distance = distance;
-    rec.holder = 'You';
-    rec.isPlayer = true;
-    isNewRecord = true;
+  let isPersonalBest = false;
+  if (state.landingResult !== 'fall') {
+    const rec = state.records[state.hillId];
+    if (distance > rec.distance) {
+      rec.distance = distance;
+      rec.holder = 'You';
+      rec.isPlayer = true;
+      isNewRecord = true;
+    }
+    const best = state.bests[state.hillId] ?? 0;
+    if (distance > best) {
+      isPersonalBest = best > 0;
+      state.bests[state.hillId] = distance;
+    }
   }
+
+  const prep = state.landingPrepT;
+  const landingNote: LandingNote =
+    state.landingResult === 'telemark'
+      ? 'clean'
+      : state.landingState === 'none'
+        ? 'missing'
+        : state.impactSpeed > 8.6 || state.landingResult === 'fall'
+          ? 'hard'
+          : prep < 0.06
+            ? 'late'
+            : 'early';
 
   const jump: JumpResult = {
     distance,
@@ -806,25 +915,27 @@ function finalizeJumpResult(state: BigHillState, events: BigHillEvent[]): void {
     impactSpeed: round1(state.impactSpeed),
     windAvg,
     isNewRecord,
+    isPersonalBest,
+    landingNote,
   };
   state.lastJump = jump;
 
-  // Store player jump and simulate opponents for this round
-  for (let i = 0; i < state.competitors.length; i++) {
-    const c = state.competitors[i];
-    if (c.isPlayer) {
-      if (state.round === 1) c.round1 = jump;
-      else c.round2 = jump;
-    } else {
-      const oppJump = simulateOpponentJump(state, hill, c.skill);
-      if (state.round === 1) c.round1 = oppJump;
-      else c.round2 = oppJump;
+  const cup = state.cup;
+  if (cup) {
+    for (const c of cup.competitors) {
+      c.jumps[cup.stage] = c.isPlayer ? jump : simulateRivalJump(state, hill, c.skill);
+    }
+    rankCompetitors(cup.competitors);
+    if (cup.stage === CUP_HILLS.length - 1) {
+      cup.over = true;
+      const you = cup.competitors.find((c) => c.isPlayer)!;
+      if (you.rank === 1) state.cupWins += 1;
+      state.cupBest = Math.max(state.cupBest, you.totalPoints);
     }
   }
 
-  updateStandings(state);
   state.phase = 'result';
-  events.push({ type: 'result', jump, round: state.round, rank: playerRank(state) });
+  events.push({ type: 'result', jump, rank: playerRank(state) });
   if (isNewRecord) {
     events.push({ type: 'record', hillId: state.hillId, distance });
   }
@@ -875,8 +986,9 @@ function stepSub(state: BigHillState, h: number, events: BigHillEvent[]): void {
 
   if (state.phase === 'flight') {
     state.flightT += h;
-    const wind = currentWind(state);
-    state.windSum += wind;
+    const raw = currentWind(state);
+    const wind = raw * hill.windSense;
+    state.windSum += raw;
     state.windSamples += 1;
 
     const vrx = Math.max(4.0, state.vx + wind * 0.35);
@@ -886,8 +998,9 @@ function stepSub(state: BigHillState, h: number, events: BigHillEvent[]): void {
 
     const preAlpha = gamma - state.bodyAngle;
     const stallTorque = preAlpha > 0.75 ? -0.1 : preAlpha < 0.25 ? 0.1 : 0;
-    const aeroTorque = -wind * 0.065 + stallTorque;
-    state.bodyAngle = clamp(state.bodyAngle + (state.leanInput * 1.95 + aeroTorque) * h, -0.85, 0.65);
+    // Gusts push the skis about, so the angle has to be held all the way down.
+    const aeroTorque = -raw * 0.04 - (raw - state.wind.baseWind) * 0.2 + stallTorque;
+    state.bodyAngle = clamp(state.bodyAngle + (state.leanInput * LEAN_RATE + aeroTorque) * h, -0.85, 0.65);
 
     const alpha = gamma - state.bodyAngle;
     const alphaDiff = (alpha - ALPHA_OPT) / 0.34;
@@ -936,7 +1049,7 @@ function stepSub(state: BigHillState, h: number, events: BigHillEvent[]): void {
         const telemarkWindow =
           state.landingState === 'telemark' &&
           state.landingPrepT >= 0.06 &&
-          state.landingPrepT <= 0.72;
+          state.landingPrepT <= telemarkLimit(hill, distanceAtX(hill, state.x));
 
         const fall =
           state.landingState === 'none' ||
@@ -986,10 +1099,9 @@ function stepSub(state: BigHillState, h: number, events: BigHillEvent[]): void {
 
 export function step(state: BigHillState, dt: number, events: BigHillEvent[]): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
-  const clamped = Math.min(dt, MAX_DT);
-  const steps = Math.max(1, Math.ceil(clamped / SUB_DT));
-  const h = clamped / steps;
-  for (let i = 0; i < steps; i++) {
-    stepSub(state, h, events);
+  state.pending += Math.min(dt, MAX_DT);
+  while (state.pending >= SUB_DT - 1e-9) {
+    state.pending -= SUB_DT;
+    stepSub(state, SUB_DT, events);
   }
 }

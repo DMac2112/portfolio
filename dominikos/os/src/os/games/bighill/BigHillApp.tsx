@@ -18,88 +18,49 @@ import { tone, sweep, noise, createNoiseBed, type NoiseBed } from '../../sound';
 import {
   createCompetition,
   selectHill,
-  restartCompetition,
+  jumpAgain,
+  startCup,
+  advance,
+  parseSave,
+  makeSave,
+  applySave,
+  flightTrim,
   setLean,
   pressAction,
-  nextRound,
   step,
   getHill,
   hillY,
   hillSlope,
   xAtDistance,
   currentWind,
-  standingsFor,
   HILLS,
   HILL_IDS,
+  CUP_HILLS,
   type BigHillState,
   type BigHillEvent,
   type HillId,
   type HillConfig,
-  type HillRecordsMap,
   type JumpResult,
-  type Competitor,
+  type Cup,
   type Phase,
   type TakeoffTiming,
-  type LandingResult,
 } from './engine';
 import './bighill.css';
 
 const STORAGE_KEY = 'dmos.v1.bighill';
 const FONT = '"Trebuchet MS", "Segoe UI", Tahoma, "DejaVu Sans", sans-serif';
 
-interface PersistedData {
-  records?: Partial<HillRecordsMap>;
-  bestTotals?: Partial<Record<HillId, number>>;
-}
-
-function loadPersisted(): PersistedData {
+function loadSave() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const obj = parsed as Record<string, unknown>;
-    const records: Partial<HillRecordsMap> = {};
-    if (obj.records && typeof obj.records === 'object') {
-      const recObj = obj.records as Record<string, unknown>;
-      for (const id of HILL_IDS) {
-        const r = recObj[id];
-        if (r && typeof r === 'object') {
-          const item = r as Record<string, unknown>;
-          if (
-            typeof item.distance === 'number' &&
-            Number.isFinite(item.distance) &&
-            item.distance > 0 &&
-            typeof item.holder === 'string'
-          ) {
-            records[id] = {
-              distance: item.distance,
-              holder: item.holder,
-              isPlayer: Boolean(item.isPlayer),
-            };
-          }
-        }
-      }
-    }
-    const bestTotals: Partial<Record<HillId, number>> = {};
-    if (obj.bestTotals && typeof obj.bestTotals === 'object') {
-      const btObj = obj.bestTotals as Record<string, unknown>;
-      for (const id of HILL_IDS) {
-        const v = btObj[id];
-        if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
-          bestTotals[id] = v;
-        }
-      }
-    }
-    return { records, bestTotals };
+    return parseSave(localStorage.getItem(STORAGE_KEY));
   } catch {
-    return {};
+    return parseSave(null);
   }
 }
 
-function savePersisted(records: HillRecordsMap, bestTotals: Partial<Record<HillId, number>>): void {
+function writeSave(state: BigHillState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ records, bestTotals }));
+    localStorage.setItem(STORAGE_KEY, makeSave(state));
   } catch {
     /* private browsing or quota full */
   }
@@ -272,15 +233,30 @@ function formatTiming(t: TakeoffTiming): string {
   }
 }
 
-function formatLanding(l: LandingResult): string {
-  switch (l) {
-    case 'telemark':
+function formatLanding(j: JumpResult): string {
+  switch (j.landingNote) {
+    case 'clean':
       return 'Telemark';
-    case 'twofoot':
-      return 'Two-Foot';
-    case 'fall':
-      return 'Fall';
+    case 'early':
+      return 'Telemark too early';
+    case 'late':
+      return 'Telemark too late';
+    case 'missing':
+      return 'Fall, no telemark';
+    case 'hard':
+      return j.landing === 'fall' ? 'Fall, too hard' : 'Hard landing';
   }
+}
+
+/** "You win the cup", "B. Szron wins the cup", or a shared first place. */
+function winnerLine(cup: Cup): string {
+  const first = cup.competitors.filter((c) => c.rank === 1);
+  if (first.length > 1) return `${first.map((c) => c.name).join(' and ')} share the cup`;
+  return first[0].isPlayer ? 'You win the cup' : `${first[0].name} wins the cup`;
+}
+
+function copyCup(cup: Cup | null): Cup | null {
+  return cup ? { ...cup, competitors: cup.competitors.map((c) => ({ ...c, jumps: [...c.jumps] })) } : null;
 }
 
 function mountainUnderInrun(hill: HillConfig, x: number): number {
@@ -611,7 +587,7 @@ function drawJumper(
   reducedMotion: boolean,
 ): void {
   // Keep jumper crisp and readable across K90, K120, K185 & phone widths
-  const scale = clamp(14.5 / Math.max(camZoom, 4), 1.0, 2.05);
+  const scale = clamp(27 / Math.max(camZoom, 4), 1.5, 3.2);
 
   ctx.save();
   ctx.translate(state.x, state.y);
@@ -932,19 +908,45 @@ function drawJumper(
 
 interface HudSnapshot {
   phase: Phase;
-  round: 1 | 2;
   hillId: HillId;
-  competitionOver: boolean;
+  cup: Cup | null;
   windText: string;
   windDir: 'head' | 'tail' | 'calm';
   speedKmh: number;
   recordDist: number;
   recordHolder: string;
   lastJump: JumpResult | null;
-  competitors: Competitor[];
-  bestTotal: number;
+  best: number;
+  cupBest: number;
+  cupWins: number;
   showFlightHint: boolean;
   liveNotice: string;
+}
+
+function windReadout(wind: number): Pick<HudSnapshot, 'windText' | 'windDir'> {
+  return {
+    windText: `${wind >= 0 ? '+' : ''}${wind.toFixed(1)} m/s`,
+    windDir: Math.abs(wind) < 0.25 ? 'calm' : wind > 0 ? 'head' : 'tail',
+  };
+}
+
+function snapshot(s: BigHillState, showFlightHint: boolean, liveNotice: string): HudSnapshot {
+  const rec = s.records[s.hillId];
+  return {
+    phase: s.phase,
+    hillId: s.hillId,
+    cup: copyCup(s.cup),
+    ...windReadout(currentWind(s)),
+    speedKmh: s.phase === 'inrun' || s.phase === 'flight' || s.phase === 'outrun' ? Math.round(s.speed * 3.6) : 0,
+    recordDist: rec.distance,
+    recordHolder: rec.holder,
+    lastJump: s.lastJump,
+    best: s.bests[s.hillId] ?? 0,
+    cupBest: s.cupBest,
+    cupWins: s.cupWins,
+    showFlightHint: showFlightHint && s.landingState === 'none',
+    liveNotice,
+  };
 }
 
 export default function BigHillApp({ windowId, focused }: AppProps) {
@@ -952,19 +954,12 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const windFlagRef = useRef<HTMLCanvasElement>(null);
 
-  const persistedRef = useRef<PersistedData | null>(null);
-  if (!persistedRef.current) {
-    persistedRef.current = loadPersisted();
-  }
-
   const gameRef = useRef<BigHillState | null>(null);
   if (!gameRef.current) {
-    gameRef.current = createCompetition('k90', undefined, persistedRef.current.records);
+    const game = createCompetition('k90');
+    applySave(game, loadSave());
+    gameRef.current = game;
   }
-
-  const bestTotalsRef = useRef<Partial<Record<HillId, number>>>(
-    persistedRef.current.bestTotals ?? {},
-  );
 
   // Reusable event buffer & zero-alloc scene pools
   const eventsRef = useRef<BigHillEvent[]>([]);
@@ -1015,27 +1010,9 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   const mutedRef = useRef(prefs.muted);
   mutedRef.current = prefs.muted;
 
-  const [hud, setHud] = useState<HudSnapshot>(() => {
-    const s = gameRef.current!;
-    const w = currentWind(s);
-    const rec = s.records[s.hillId];
-    return {
-      phase: s.phase,
-      round: s.round,
-      hillId: s.hillId,
-      competitionOver: s.competitionOver,
-      windText: `${w >= 0 ? '+' : ''}${w.toFixed(1)} m/s`,
-      windDir: Math.abs(w) < 0.25 ? 'calm' : w > 0 ? 'head' : 'tail',
-      speedKmh: 0,
-      recordDist: rec.distance,
-      recordHolder: rec.holder,
-      lastJump: s.lastJump,
-      competitors: standingsFor(s).map((c) => ({ ...c })),
-      bestTotal: bestTotalsRef.current[s.hillId] ?? 0,
-      showFlightHint: firstFlightHintRef.current,
-      liveNotice: 'Pine Ridge K90 ready. Drop in to start.',
-    };
-  });
+  const [hud, setHud] = useState<HudSnapshot>(() =>
+    snapshot(gameRef.current!, true, 'Pine Ridge K90 ready. Drop in to start.'),
+  );
 
   const stopAllAudio = useCallback(() => {
     if (bedRef.current) {
@@ -1130,7 +1107,6 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
             break;
           case 'result':
           case 'standings':
-          case 'round_start':
             break;
           default:
             break;
@@ -1144,26 +1120,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   );
 
   const syncHudSnapshot = useCallback((s: BigHillState, notice?: string) => {
-    const w = currentWind(s);
-    const rec = s.records[s.hillId];
-    setHud((prev) => ({
-      phase: s.phase,
-      round: s.round,
-      hillId: s.hillId,
-      competitionOver: s.competitionOver,
-      windText: `${w >= 0 ? '+' : ''}${w.toFixed(1)} m/s`,
-      windDir: Math.abs(w) < 0.25 ? 'calm' : w > 0 ? 'head' : 'tail',
-      speedKmh: s.phase === 'inrun' || s.phase === 'flight' || s.phase === 'outrun'
-        ? Math.round(s.speed * 3.6)
-        : 0,
-      recordDist: rec.distance,
-      recordHolder: rec.holder,
-      lastJump: s.lastJump,
-      competitors: standingsFor(s).map((c) => ({ ...c })),
-      bestTotal: bestTotalsRef.current[s.hillId] ?? 0,
-      showFlightHint: firstFlightHintRef.current && s.landingState === 'none',
-      liveNotice: notice ?? prev.liveNotice,
-    }));
+    setHud((prev) => snapshot(s, firstFlightHintRef.current, notice ?? prev.liveNotice));
   }, []);
 
   const processEvents = useCallback(
@@ -1213,35 +1170,18 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
             } else if (e.distance >= hill.kPoint) {
               crowdExciteRef.current = 1;
             }
-            notice = `Landed ${e.distance.toFixed(1)} meters, ${formatLanding(e.landing)}.`;
+            notice = `Landed ${e.distance.toFixed(1)} meters.`;
             break;
           }
           case 'record':
-            savePersisted(s.records, bestTotalsRef.current);
             notice = `New hill record: ${e.distance.toFixed(1)} meters.`;
             break;
           case 'result':
-            notice = `Round ${e.round}: ${e.jump.distance.toFixed(1)} meters, ${e.jump.totalPoints.toFixed(1)} points, rank ${e.rank}.`;
+            writeSave(s);
+            notice = `${e.jump.distance.toFixed(1)} meters, ${formatLanding(e.jump)}, ${e.jump.totalPoints.toFixed(1)} points.`;
             break;
           case 'standings':
-            if (e.round === 2) {
-              const player = s.competitors.find((c) => c.isPlayer);
-              if (player) {
-                const prevBest = bestTotalsRef.current[s.hillId] ?? 0;
-                if (player.totalPoints > prevBest) {
-                  bestTotalsRef.current[s.hillId] = player.totalPoints;
-                  savePersisted(s.records, bestTotalsRef.current);
-                }
-              }
-            }
-            notice = e.round === 2 ? `Final rank ${e.rank} of 9.` : `Round 1 standings, rank ${e.rank} of 9.`;
-            break;
-          case 'round_start':
-            kCrossedRef.current = false;
-            crowdExciteRef.current = 0;
-            landingSpotRef.current = null;
-            camRef.current.snapNext = true;
-            notice = 'Round 2 ready at the gate.';
+            notice = e.over && s.cup ? `${winnerLine(s.cup)}.` : `Table after hill ${e.stage + 1}, you are ${e.rank} of 6.`;
             break;
           default:
             break;
@@ -1252,74 +1192,71 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
     [playEventsAudio, spawnParticle, syncHudSnapshot],
   );
 
+  /** A new gate: nothing from the last jump stays on the hill. */
+  const clearScene = useCallback(() => {
+    kCrossedRef.current = false;
+    crowdExciteRef.current = 0;
+    landingSpotRef.current = null;
+    camRef.current.snapNext = true;
+    touchRef.current.pointerId = -1;
+    mouseRef.current.active = false;
+    const pool = particlesRef.current!;
+    for (let i = 0; i < PARTICLE_MAX; i++) pool[i].active = false;
+  }, []);
+
+  const changeGame = useCallback(
+    (change: (s: BigHillState) => void, notice: (hill: string) => string) => {
+      const s = gameRef.current!;
+      stopAllAudio();
+      change(s);
+      clearScene();
+      syncHudSnapshot(s, notice(getHill(s.hillId).name));
+      canvasRef.current?.focus({ preventScroll: true });
+    },
+    [stopAllAudio, clearScene, syncHudSnapshot],
+  );
+
+  const handleStartCup = useCallback(() => {
+    changeGame(startCup, (hill) => `Cup, hill 1 of 3: ${hill}. Drop in to start.`);
+  }, [changeGame]);
+
+  const handleRestart = useCallback(() => {
+    // A cup jump cannot be taken again.
+    if (gameRef.current!.cup) return;
+    changeGame(jumpAgain, (hill) => `${hill}. Drop in to start.`);
+  }, [changeGame]);
+
+  const handleSelectHill = useCallback(
+    (id: HillId) => {
+      changeGame((s) => selectHill(s, id), (hill) => `${hill} selected. Drop in to start.`);
+    },
+    [changeGame],
+  );
+
   const triggerPrimaryAction = useCallback(() => {
     const s = gameRef.current!;
     if (!activeRef.current) return;
     const ev = eventsRef.current;
     ev.length = 0;
 
-    if (s.phase === 'result') {
-      nextRound(s, ev);
-      processEvents(ev);
+    if (s.phase === 'standings' && s.cup?.over) {
+      handleStartCup();
       return;
     }
-    if (s.phase === 'standings') {
-      if (s.round === 1) {
-        nextRound(s, ev);
+    if (s.phase === 'result' || s.phase === 'standings') {
+      advance(s, ev);
+      if (ev.length > 0) {
         processEvents(ev);
       } else {
-        restartCompetition(s);
-        kCrossedRef.current = false;
-        crowdExciteRef.current = 0;
-        landingSpotRef.current = null;
-        camRef.current.snapNext = true;
-        syncHudSnapshot(s, `${getHill(s.hillId).name} restarted.`);
+        clearScene();
+        syncHudSnapshot(s, `${getHill(s.hillId).name}. Drop in to start.`);
       }
       return;
     }
     if (pressAction(s, ev)) {
       processEvents(ev);
     }
-  }, [processEvents, syncHudSnapshot]);
-
-  const handleRestart = useCallback(() => {
-    const s = gameRef.current!;
-    stopAllAudio();
-    touchRef.current.pointerId = -1;
-    mouseRef.current.active = false;
-    restartCompetition(s);
-    kCrossedRef.current = false;
-    crowdExciteRef.current = 0;
-    landingSpotRef.current = null;
-    camRef.current.snapNext = true;
-    const pool = particlesRef.current!;
-    for (let i = 0; i < PARTICLE_MAX; i++) pool[i].active = false;
-    syncHudSnapshot(s, `${getHill(s.hillId).name} restarted.`);
-    canvasRef.current?.focus({ preventScroll: true });
-  }, [stopAllAudio, syncHudSnapshot]);
-
-  const handleSelectHill = useCallback(
-    (id: HillId) => {
-      const s = gameRef.current!;
-      if (s.hillId === id && s.phase === 'gate' && s.round === 1) {
-        canvasRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      stopAllAudio();
-      touchRef.current.pointerId = -1;
-      mouseRef.current.active = false;
-      selectHill(s, id);
-      kCrossedRef.current = false;
-      crowdExciteRef.current = 0;
-      landingSpotRef.current = null;
-      camRef.current.snapNext = true;
-      const pool = particlesRef.current!;
-      for (let i = 0; i < PARTICLE_MAX; i++) pool[i].active = false;
-      syncHudSnapshot(s, `${getHill(id).name} selected. Drop in to start.`);
-      canvasRef.current?.focus({ preventScroll: true });
-    },
-    [stopAllAudio, syncHudSnapshot],
-  );
+  }, [processEvents, syncHudSnapshot, clearScene, handleStartCup]);
 
   // Keyboard listener (active window only)
   useEffect(() => {
@@ -1803,13 +1740,15 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       ctx.lineTo(rx - 1.2, ry + 3.8);
       ctx.stroke();
       ctx.restore();
+      // Keeps clear of the hill size board when the two stand close.
+      const rt = Math.abs(rx - hsx) < 5.2 * ls ? Math.min(ry, hsy) - 5.1 * ls : ry - 5.0 * ls;
       ctx.fillStyle = '#18243b';
-      ctx.fillRect(rx - 2.8 * ls, ry - 5.0 * ls, 5.6 * ls, 1.45 * ls);
+      ctx.fillRect(rx - 2.8 * ls, rt, 5.6 * ls, 1.45 * ls);
       ctx.strokeStyle = '#f5c136';
       ctx.lineWidth = 0.16;
-      ctx.strokeRect(rx - 2.8 * ls, ry - 5.0 * ls, 5.6 * ls, 1.45 * ls);
+      ctx.strokeRect(rx - 2.8 * ls, rt, 5.6 * ls, 1.45 * ls);
       ctx.fillStyle = '#ffe48a';
-      ctx.fillText(`REC ${rec.distance.toFixed(1)}`, rx, ry - 3.9 * ls);
+      ctx.fillText(`REC ${rec.distance.toFixed(1)}`, rx, rt + 1.1 * ls);
 
       // In-world landing distance marker flag planted at touchdown spot during outrun
       const landSpot = landingSpotRef.current;
@@ -1999,9 +1938,12 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
           bedRef.current.set(freq, gain);
         } else if (s.phase === 'flight') {
           if (!bedRef.current) bedRef.current = createNoiseBed(360, 1.8);
-          const airSpd = Math.hypot(s.vx + wind * 0.35, s.vy);
-          const freq = 230 + airSpd * 11 + clamp(wind * 18, -60, 80);
-          const gain = clamp(0.011 + (airSpd / 32) * 0.022 + Math.abs(wind) * 0.002, 0.008, 0.042);
+          const airSpd = Math.hypot(s.vx, s.vy);
+          // In the sweet spot the air hums high and quiet. Off it, it drops and beats at the skis.
+          const off = clamp((flightTrim(s) - 0.08) / 0.3, 0, 1);
+          const buffet = off * (0.5 + 0.5 * Math.sin(s.flightT * 38));
+          const freq = 330 + airSpd * 13 + clamp(wind * 18, -60, 80) - off * 300;
+          const gain = clamp(0.008 + (airSpd / 32) * 0.016 + off * 0.014 + buffet * 0.016, 0.008, 0.05);
           bedRef.current.set(freq, gain);
         } else if (bedRef.current) {
           bedRef.current.stop();
@@ -2123,9 +2065,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       // Throttled HUD readout refresh (wind & speed)
       if (s.time - lastHudTimeRef.current >= 0.1) {
         lastHudTimeRef.current = s.time;
-        const wText = `${wind >= 0 ? '+' : ''}${wind.toFixed(1)} m/s`;
-        const wDir: 'head' | 'tail' | 'calm' =
-          Math.abs(wind) < 0.25 ? 'calm' : wind > 0 ? 'head' : 'tail';
+        const { windText: wText, windDir: wDir } = windReadout(wind);
         const kmh =
           s.phase === 'inrun' || s.phase === 'flight' || s.phase === 'outrun'
             ? Math.round(s.speed * 3.6)
@@ -2158,7 +2098,13 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   const hillCfg = HILLS[hud.hillId];
   const jump = hud.lastJump;
   const dropped = jump ? droppedJudgeIndices(jump.judgeMarks) : null;
-  const playerComp = hud.competitors.find((c) => c.isPlayer);
+  const cup = hud.cup;
+  const you = cup?.competitors.find((c) => c.isPlayer);
+  const press = (label: string) => (touch ? label : `${label} (Space)`);
+  const primary = () => {
+    triggerPrimaryAction();
+    canvasRef.current?.focus({ preventScroll: true });
+  };
 
   let promptLine: string | null = null;
   if (active) {
@@ -2174,27 +2120,30 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
   return (
     <div ref={rootRef} className="bighill">
       <header className="bighill__bar">
-        <div className="bighill__hills" role="group" aria-label="Select hill">
-          {HILL_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="bighill__pill"
-              aria-pressed={hud.hillId === id}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                handleSelectHill(id);
-              }}
-            >
-              {id.toUpperCase()}
-            </button>
-          ))}
-        </div>
-
-        <div className="bighill__stat">
-          <span className="bighill__stat-label">Round</span>
-          <b>{hud.round}/2</b>
-        </div>
+        {cup ? (
+          <div className="bighill__stat">
+            <span className="bighill__stat-label">Cup</span>
+            <b>{cup.stage + 1}/3</b>
+            <span>{hud.hillId.toUpperCase()}</span>
+          </div>
+        ) : (
+          <div className="bighill__hills" role="group" aria-label="Select hill">
+            {HILL_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="bighill__pill"
+                aria-pressed={hud.hillId === id}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  handleSelectHill(id);
+                }}
+              >
+                {id.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="bighill__stat" title="Live wind: + headwind, - tailwind">
           <canvas ref={windFlagRef} className="bighill__wind-flag" aria-hidden="true" />
@@ -2213,16 +2162,29 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
         <div className="bighill__actions">
           <button
             type="button"
-            className="bighill__icon-btn"
-            title="Restart competition (R)"
-            aria-label="Restart competition"
+            className={cup ? 'bighill__pill' : 'bighill__pill bighill__pill--cup'}
             onClick={(e) => {
               e.currentTarget.blur();
-              handleRestart();
+              if (cup) handleSelectHill('k90');
+              else handleStartCup();
             }}
           >
-            <RestartSvg />
+            {cup ? 'Leave cup' : 'Play the cup'}
           </button>
+          {!cup && (
+            <button
+              type="button"
+              className="bighill__icon-btn"
+              title={touch ? 'Back to the gate' : 'Back to the gate (R)'}
+              aria-label="Back to the gate"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleRestart();
+              }}
+            >
+              <RestartSvg />
+            </button>
+          )}
           <button
             type="button"
             className="bighill__icon-btn"
@@ -2273,17 +2235,21 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
           <div className="bighill__overlay">
             <div className="bighill__card" role="region" aria-label="Jump scoreboard">
               <div className="bighill__card-head">
-                <h2 className="bighill__card-title">
-                  {hillCfg.name} · Round {hud.round}
-                </h2>
+                <h2 className="bighill__card-title">{hillCfg.name}</h2>
                 <span className="bighill__card-sub">
-                  Rank {playerComp ? playerComp.rank : 1} of {hud.competitors.length}
+                  {cup
+                    ? `Cup hill ${cup.stage + 1} of 3`
+                    : jump.isPersonalBest
+                      ? 'Your longest here yet'
+                      : hud.best > 0
+                        ? `Your best ${hud.best.toFixed(1)} m`
+                        : ''}
                 </span>
               </div>
 
               <div className="bighill__badge-row">
                 {jump.isNewRecord && (
-                  <span className="bighill__badge bighill__badge--record">NEW HILL RECORD</span>
+                  <span className="bighill__badge bighill__badge--record">New hill record</span>
                 )}
                 <span
                   className={`bighill__badge ${
@@ -2301,7 +2267,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
                         : ''
                   }`}
                 >
-                  {formatLanding(jump.landing)}
+                  {formatLanding(jump)}
                 </span>
               </div>
 
@@ -2311,29 +2277,26 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
                   <strong>{jump.distance.toFixed(1)} m</strong>
                 </div>
                 <div className="bighill__score-cell">
-                  <span>Dist Pts</span>
+                  <span>For metres</span>
                   <strong>{jump.distancePoints.toFixed(1)}</strong>
                 </div>
                 <div className="bighill__score-cell">
-                  <span>Style Pts</span>
+                  <span>For style</span>
                   <strong>{jump.stylePoints.toFixed(1)}</strong>
                 </div>
                 <div className="bighill__score-cell bighill__score-cell--total">
-                  <span>Jump Total</span>
+                  <span>Points</span>
                   <strong>{jump.totalPoints.toFixed(1)}</strong>
                 </div>
               </div>
 
               <div className="bighill__judges">
-                <span className="bighill__judges-label">
-                  Judges (high &amp; low dropped)
-                </span>
+                <span className="bighill__judges-label">Judges, highest and lowest left out</span>
                 <div className="bighill__judge-row">
                   {jump.judgeMarks.map((mark, idx) => {
                     const isDropped = dropped ? idx === dropped[0] || idx === dropped[1] : false;
                     return (
                       <div key={idx} className="bighill__judge-box" data-dropped={isDropped}>
-                        <span>J{idx + 1}</span>
                         <strong>{mark.toFixed(1)}</strong>
                       </div>
                     );
@@ -2342,35 +2305,33 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
               </div>
 
               <div className="bighill__card-actions">
-                <button
-                  type="button"
-                  className="bighill__cta"
-                  onClick={() => {
-                    triggerPrimaryAction();
-                    canvasRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  {touch ? 'Standings' : 'Standings (Space)'}
+                {!cup && (
+                  <button type="button" className="bighill__cta bighill__cta--ghost" onClick={handleStartCup}>
+                    Play the cup
+                  </button>
+                )}
+                <button type="button" className="bighill__cta" onClick={primary}>
+                  {press(cup ? 'See the table' : 'Jump again')}
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {active && hud.phase === 'standings' && (
+        {active && hud.phase === 'standings' && cup && (
           <div className="bighill__overlay">
-            <div
-              className="bighill__card bighill__card--table"
-              role="region"
-              aria-label="Competition standings"
-            >
+            <div className="bighill__card bighill__card--table" role="region" aria-label="Cup table">
               <div className="bighill__card-head">
                 <h2 className="bighill__card-title">
-                  {hillCfg.name} · {hud.competitionOver ? 'Final Standings' : 'After Round 1'}
+                  {cup.over ? winnerLine(cup) : `After ${hillCfg.name}`}
                 </h2>
-                {hud.bestTotal > 0 && (
-                  <span className="bighill__card-sub">Best 2-Rd: {hud.bestTotal.toFixed(1)}</span>
-                )}
+                <span className="bighill__card-sub">
+                  {cup.over
+                    ? you && you.totalPoints >= hud.cupBest
+                      ? `Your best cup: ${hud.cupBest.toFixed(1)}`
+                      : `Your best ${hud.cupBest.toFixed(1)}${hud.cupWins > 0 ? `, cups won ${hud.cupWins}` : ''}`
+                    : `Hill ${cup.stage + 1} of 3`}
+                </span>
               </div>
 
               <table className="bighill__table">
@@ -2378,18 +2339,20 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
                   <tr>
                     <th>#</th>
                     <th>Jumper</th>
-                    <th className="num">R1</th>
-                    <th className="num">R2</th>
-                    <th className="num">Total</th>
+                    {CUP_HILLS.map((id) => (
+                      <th key={id} className="num">{id.toUpperCase()}</th>
+                    ))}
+                    <th className="num">Points</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {hud.competitors.map((c) => (
+                  {cup.competitors.map((c) => (
                     <tr key={c.id} data-player={c.isPlayer}>
                       <td>{c.rank}</td>
                       <td>{c.name}</td>
-                      <td className="num">{c.round1 ? c.round1.totalPoints.toFixed(1) : '-'}</td>
-                      <td className="num">{c.round2 ? c.round2.totalPoints.toFixed(1) : '-'}</td>
+                      {c.jumps.map((j, i) => (
+                        <td key={i} className="num">{j ? `${j.distance.toFixed(1)}` : ''}</td>
+                      ))}
                       <td className="num">{c.totalPoints.toFixed(1)}</td>
                     </tr>
                   ))}
@@ -2397,24 +2360,17 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
               </table>
 
               <div className="bighill__card-actions">
-                {!hud.competitionOver && (
+                {cup.over && (
                   <button
                     type="button"
                     className="bighill__cta bighill__cta--ghost"
-                    onClick={handleRestart}
+                    onClick={() => handleSelectHill('k90')}
                   >
-                    Restart
+                    Just jump
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="bighill__cta"
-                  onClick={() => {
-                    triggerPrimaryAction();
-                    canvasRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  {(hud.competitionOver ? 'Jump Again' : 'Round 2') + (touch ? '' : ' (Space)')}
+                <button type="button" className="bighill__cta" onClick={primary}>
+                  {press(cup.over ? 'New cup' : `On to ${HILLS[CUP_HILLS[cup.stage + 1]].name}`)}
                 </button>
               </div>
             </div>
@@ -2423,7 +2379,7 @@ export default function BigHillApp({ windowId, focused }: AppProps) {
       </div>
 
       {!touch && <footer className="bighill__keys">
-        Space / Click: drop, jump, telemark · Arrows / Mouse: lean · R: restart
+        Space / Click: drop, jump, telemark · Arrows / Mouse: lean · R: back to the gate
       </footer>}
       <div className="sr-only" aria-live="polite">
         {hud.liveNotice}

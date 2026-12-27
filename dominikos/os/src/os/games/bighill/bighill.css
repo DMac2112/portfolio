@@ -209,9 +209,7 @@
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
   pointer-events: none;
 }
 
@@ -502,6 +500,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .bighill__card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .bighill__table th,
+  .bighill__table td {
+    padding: 3px 2px;
+    white-space: nowrap;
+  }
+
   .bighill__keys {
     display: none;
   }
@@ -542,6 +551,21 @@
 }
 
 @media (max-height: 440px) {
+  .bighill__overlay {
+    padding: 4px;
+  }
+
+  .bighill__card {
+    gap: 4px;
+    padding: 6px 10px;
+  }
+
+  .bighill__table th,
+  .bighill__table td {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
   .bighill__bar {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -553,4 +577,10 @@
   .bighill__keys {
     display: none;
   }
+}
+
+/* The one way into the cup: outlined in the record gold, quiet until wanted. */
+.bighill__pill--cup {
+  border-color: #f5c136;
+  color: #ffe48a;
 }
