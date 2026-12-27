@@ -32,7 +32,22 @@ const PAINT_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif';
 
 export type ClodKind = 'dirt' | 'soil' | 'spark';
 
+/** What part of the valley is on screen, in world units. `k` is screen pixels per unit. */
+export interface View {
+  k: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Drawing size-up for cannons, shots and marks on small screens. */
+  boost: number;
+  names: readonly [string, string];
+  showArrow: boolean;
+}
+
 export interface DragGuide {
+  maxDrag: number;
+  cancelR: number;
   active: boolean;
   cancelled: boolean;
   worldX: number;
@@ -356,14 +371,39 @@ function drawPaperCloud(c: Ctx, cx: number, cy: number, scale: number): void {
   c.restore();
 }
 
-function drawSky(c: Ctx, s: LongShotState, still: boolean): void {
+function drawSky(c: Ctx, s: LongShotState, still: boolean, v: View): void {
+  const x0 = v.left - 12;
+  const w = v.right - v.left + 24;
+  const floor = v.bottom + 12;
+  c.fillStyle = SKY_BANDS[0].fill;
+  c.fillRect(x0, v.top - 12, w, floor - v.top + 12);
+  // Higher, darker sheets of paper where the sky has room to go on
+  if (v.top < -40) {
+    const sheets = [
+      { at: v.top * 0.34, fill: '#1f1b37', lip: '#2e2949' },
+      { at: v.top * 0.7, fill: '#1a1730', lip: '#282342' },
+    ];
+    for (const sheet of sheets) {
+      c.fillStyle = sheet.fill;
+      c.beginPath();
+      c.moveTo(x0, v.top - 12);
+      for (let x = x0; x <= x0 + w + 24; x += 24) c.lineTo(x, sheet.at + Math.sin(x * 0.011 + sheet.at) * 9);
+      c.lineTo(x0 + w + 24, v.top - 12);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = sheet.lip;
+      c.lineWidth = 2.4;
+      c.stroke();
+    }
+  }
   for (let i = 0; i < SKY_BANDS.length; i++) {
     const b = SKY_BANDS[i];
     c.fillStyle = b.fill;
-    c.fillRect(0, b.y, WORLD_W, WORLD_H - b.y);
+    if (i === 0) continue;
+    c.fillRect(x0, b.y, w, floor - b.y);
     if (b.lip) {
       c.fillStyle = b.lip;
-      c.fillRect(0, b.y, WORLD_W, 2);
+      c.fillRect(x0, b.y, w, 2);
     }
   }
 
@@ -385,15 +425,19 @@ function drawSky(c: Ctx, s: LongShotState, still: boolean): void {
   }
   c.globalAlpha = 1;
 
-  // Subtle pinned paper stars in upper band
+  // Pinned paper stars, more of them the taller the sky is
   const t = still ? 0 : s.animTime;
-  for (let i = 0; i < 16; i++) {
-    const sx = 24 + wear(i * 11 + 2) * (WORLD_W - 48);
-    const sy = 16 + wear(i * 19 + 5) * 145;
-    if (Math.hypot(sx - 134, sy - 74) < 38) continue;
+  const moonX = Math.max(134, v.left + 30 * v.boost);
+  const moonY = 74 + Math.min(0, v.top) * 0.62;
+  const starTop = Math.min(0, v.top);
+  const extra = Math.min(70, Math.round((-starTop * (v.right - v.left)) / 6000));
+  for (let i = 0; i < 16 + extra; i++) {
+    const sx = v.left + 16 + wear(i * 11 + 2) * (v.right - v.left - 32);
+    const sy = i < 16 ? 16 + wear(i * 19 + 5) * 145 : starTop + 8 + wear(i * 19 + 5) * -starTop;
+    if (Math.hypot(sx - moonX, sy - moonY) < 40 * v.boost) continue;
     const pulse = still ? 0.8 : 0.55 + 0.35 * Math.sin(t * 1.9 + i * 1.7);
     c.globalAlpha = pulse;
-    const r = i % 4 === 0 ? 3.2 : 2.1;
+    const r = (i % 4 === 0 ? 3.2 : 2.1) * v.boost;
     c.fillStyle = MOON_FILL;
     c.beginPath();
     c.moveTo(sx, sy - r);
@@ -407,7 +451,8 @@ function drawSky(c: Ctx, s: LongShotState, still: boolean): void {
 
   // Crisp paper-cut crescent moon
   c.save();
-  c.translate(134, 74);
+  c.translate(moonX, moonY);
+  c.scale(v.boost, v.boost);
   c.beginPath();
   c.arc(0, 0, 22, -Math.PI * 0.42, Math.PI * 0.56, false);
   c.arc(10, -5, 18, Math.PI * 0.58, -Math.PI * 0.46, true);
@@ -415,10 +460,14 @@ function drawSky(c: Ctx, s: LongShotState, still: boolean): void {
   paint(c, MOON_FILL, 1.8);
   c.restore();
 
-  // Two layered peach-lavender paper clouds
+  // Layered peach-lavender paper clouds
   const drift = still ? 0 : Math.sin(s.animTime * 0.08) * 14;
   drawPaperCloud(c, 310 + drift, 86, 1.05);
   drawPaperCloud(c, 735 - drift * 0.8, 112, 0.9);
+  if (v.top < -110) {
+    drawPaperCloud(c, v.left + (v.right - v.left) * 0.72 - drift, v.top * 0.56, 1.25);
+    drawPaperCloud(c, v.left + (v.right - v.left) * 0.24 + drift * 0.6, v.top * 0.24, 0.8);
+  }
 }
 
 // ----------------------------- background hills ----------------------------
@@ -488,13 +537,16 @@ function drawWatchtowerRuin(c: Ctx, x: number, baseY: number): void {
   c.restore();
 }
 
-function drawBackgroundHills(c: Ctx): void {
+function drawBackgroundHills(c: Ctx, v: View): void {
+  const X0 = Math.floor(v.left / 16 - 1) * 16;
+  const X1 = v.right + 16;
+  const floor = v.bottom + 12;
   // Far ridge (#523956) smoothed every 16px with 4px drop shadow + pale-violet 2px paper rim (#6e4f73)
   const farBase = 342;
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
-    if (x === 0) c.moveTo(x, y);
+    if (x === X0) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
   c.lineWidth = 8;
@@ -502,13 +554,13 @@ function drawBackgroundHills(c: Ctx): void {
   c.stroke();
 
   c.beginPath();
-  c.moveTo(-4, WORLD_H);
-  c.lineTo(-4, farBase);
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  c.moveTo(X0, floor);
+  c.lineTo(X0, farBase);
+  for (let x = X0; x <= X1; x += 16) {
     const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
     c.lineTo(x, y);
   }
-  c.lineTo(WORLD_W + 4, WORLD_H);
+  c.lineTo(X1 + 16, floor);
   c.closePath();
   c.fillStyle = '#523956';
   c.fill();
@@ -526,9 +578,9 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Crisp 2px pale-violet paper rim (#6e4f73)
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
-    if (x === 0) c.moveTo(x, y + 2);
+    if (x === X0) c.moveTo(x, y + 2);
     else c.lineTo(x, y + 2);
   }
   c.lineWidth = 2.2;
@@ -537,16 +589,16 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Far ridge ink edge
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = farBase - 34 * Math.sin(x * 0.0068 + 0.7) - 18 * Math.cos(x * 0.015);
-    if (x === 0) c.moveTo(x, y);
+    if (x === X0) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
   c.lineWidth = 2;
   c.strokeStyle = INK;
   c.stroke();
 
-  for (let i = 0; i < 11; i++) {
+  for (let i = -3; i < 15; i++) {
     const px = 48 + i * 86 + (wear(i * 3) - 0.5) * 24;
     const py = farBase - 34 * Math.sin(px * 0.0068 + 0.7) - 18 * Math.cos(px * 0.015) + 4;
     drawPineSilhouette(c, px, py, 20 + wear(i * 7) * 14);
@@ -560,9 +612,9 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Soft 4px cut-paper drop shadow along mid ridge overlap
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
-    if (x === 0) c.moveTo(x, y);
+    if (x === X0) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
   c.lineWidth = 8;
@@ -571,13 +623,13 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Mid ridge (#3d2c46) with crisp 2px pale-rose upper paper rim (#7c5875)
   c.beginPath();
-  c.moveTo(-4, WORLD_H);
-  c.lineTo(-4, midBase);
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  c.moveTo(X0, floor);
+  c.lineTo(X0, midBase);
+  for (let x = X0; x <= X1; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
     c.lineTo(x, y);
   }
-  c.lineTo(WORLD_W + 4, WORLD_H);
+  c.lineTo(X1 + 16, floor);
   c.closePath();
   c.fillStyle = '#3d2c46';
   c.fill();
@@ -595,9 +647,9 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Pale-rose cardstock rim
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
-    if (x === 0) c.moveTo(x, y + 2);
+    if (x === X0) c.moveTo(x, y + 2);
     else c.lineTo(x, y + 2);
   }
   c.lineWidth = 2.5;
@@ -606,9 +658,9 @@ function drawBackgroundHills(c: Ctx): void {
 
   // Ink edge
   c.beginPath();
-  for (let x = 0; x <= WORLD_W + 16; x += 16) {
+  for (let x = X0; x <= X1; x += 16) {
     const y = midBase - 30 * Math.sin(x * 0.0085 + 2.2) - 14 * Math.sin(x * 0.021);
-    if (x === 0) c.moveTo(x, y);
+    if (x === X0) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
   c.lineWidth = 2;
@@ -625,17 +677,101 @@ function surfaceType(terrain: Float32Array, base: Float32Array, x: number): 0 | 
   return 0; // intact turf -> warm sage/olive
 }
 
-function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
+function groundAt(terrain: Float32Array, x: number): number {
+  return terrain[Math.max(0, Math.min(WORLD_W - 1, Math.round(x)))];
+}
+
+function crestPath(c: Ctx, ter: Float32Array, x0: number, x1: number): void {
+  c.moveTo(x0, groundAt(ter, x0));
+  for (let x = x0 + 2; x <= x1; x += 2) c.lineTo(x, groundAt(ter, x));
+}
+
+const LAYERS: readonly { at: number; fill: string; lip: string }[] = [
+  { at: 466, fill: EARTH_DEEP, lip: '#43304a' },
+  { at: 548, fill: '#33222f', lip: '#4d3341' },
+  { at: 640, fill: '#231a2e', lip: '#3a2c48' },
+  { at: 738, fill: '#2c1e29', lip: '#45303c' },
+  { at: 840, fill: '#1d1626', lip: '#31263d' },
+  { at: 950, fill: '#241a22', lip: '#3a2a33' },
+  { at: 1070, fill: '#18121f', lip: '#2b2135' },
+];
+
+function drawStone(c: Ctx, x: number, y: number, i: number, scale: number): void {
+  const rx = (4 + wear(i * 23 + 7) * 8) * scale;
+  const ry = rx * (0.55 + wear(i * 31 + 11) * 0.25);
+  c.save();
+  c.translate(x, y);
+  c.rotate((wear(i * 17) - 0.5) * 0.8);
+  c.beginPath();
+  c.ellipse(0, 0, rx, ry, 0, 0, TAU);
+  paint(c, i % 3 === 0 ? '#5d475f' : i % 3 === 1 ? '#463550' : '#654552', 1.3);
+  c.beginPath();
+  c.ellipse(-rx * 0.12, -ry * 0.18, rx * 0.6, ry * 0.5, 0, Math.PI * 1.05, Math.PI * 1.8);
+  c.strokeStyle = 'rgba(250, 232, 196, 0.2)';
+  c.lineWidth = 1.4;
+  c.stroke();
+  c.restore();
+}
+
+/** Old things the hill has swallowed: a shell fossil, a lost cannonball, a broken wheel. */
+function drawCurios(c: Ctx, v: View): void {
+  const span = v.right - v.left;
+  const deep = v.bottom - 452;
+  const k = v.boost;
+
+  c.save();
+  c.translate(v.left + span * 0.3, 452 + deep * 0.56);
+  c.scale(k, k);
+  disc(c, 0, 0, 15, '#b89488', 1.6);
+  c.beginPath();
+  for (let a = 0; a < TAU * 2.4; a += 0.3) {
+    const r = 1 + a * 0.85;
+    if (a === 0) c.moveTo(r, 0);
+    else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  c.strokeStyle = '#4a3342';
+  c.lineWidth = 1.8;
+  c.stroke();
+  c.restore();
+
+  if (deep < 160) return;
+  c.save();
+  c.translate(v.left + span * 0.68, 452 + deep * 0.34);
+  c.scale(k, k);
+  disc(c, 0, 0, 11, IRON, 1.8);
+  disc(c, -3.5, -3.5, 2.6, '#7b8095', 0);
+  c.restore();
+
+  c.save();
+  c.translate(v.left + span * 0.66, 452 + deep * 0.78);
+  c.scale(k, k);
+  c.rotate(-0.35);
+  c.strokeStyle = '#8c6248';
+  c.lineWidth = 4.5;
+  c.beginPath();
+  c.arc(0, 0, 24, Math.PI * 0.95, Math.PI * 2.55);
+  c.stroke();
+  for (let a = 0; a < 5; a++) {
+    const ang = Math.PI * (1.05 + a * 0.33);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(Math.cos(ang) * 22, Math.sin(ang) * 22);
+    c.stroke();
+  }
+  disc(c, 0, 0, 5, '#6d4a37', 1.6);
+  c.restore();
+}
+
+function drawPlayableTerrain(c: Ctx, s: LongShotState, v: View): void {
   const ter = s.terrain;
   const base = s.baseTerrain;
+  const x0 = Math.floor(v.left / 2 - 6) * 2;
+  const x1 = Math.ceil(v.right / 2 + 6) * 2;
+  const floor = v.bottom + 12;
 
-  // Soft 4px cut-paper drop shadow along overlapping playable hill crest
+  // Soft drop shadow along the crest
   c.beginPath();
-  c.moveTo(0, ter[0]);
-  for (let px = 2; px < WORLD_W; px += 2) {
-    c.lineTo(px, ter[px]);
-  }
-  c.lineTo(WORLD_W - 1, ter[WORLD_W - 1]);
+  crestPath(c, ter, x0, x1);
   c.lineWidth = 9;
   c.strokeStyle = 'rgba(16, 9, 22, 0.34)';
   c.stroke();
@@ -643,118 +779,111 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
   // Main dusk-plum earth body
   c.save();
   c.beginPath();
-  c.moveTo(0, WORLD_H);
-  for (let x = 0; x < WORLD_W; x += 2) {
-    c.lineTo(x, ter[x]);
-  }
-  c.lineTo(WORLD_W - 1, ter[WORLD_W - 1]);
-  c.lineTo(WORLD_W, WORLD_H);
+  crestPath(c, ter, x0, x1);
+  c.lineTo(x1, floor);
+  c.lineTo(x0, floor);
   c.closePath();
   c.fillStyle = EARTH_BODY;
   c.fill();
   c.clip();
 
-  // Diagonal paper-cut strata inside foreground earth cross-section
+  // Diagonal paper-cut strata
   c.fillStyle = '#362740';
-  for (let sx = -180; sx < WORLD_W + 240; sx += 76) {
+  for (let sx = -408; sx < x1 + 240; sx += 76) {
     c.beginPath();
     c.moveTo(sx, 220);
     c.lineTo(sx + 34, 220);
-    c.lineTo(sx - 120, WORLD_H + 10);
-    c.lineTo(sx - 154, WORLD_H + 10);
+    c.lineTo(sx - 120, 550);
+    c.lineTo(sx - 154, 550);
     c.closePath();
     c.fill();
   }
 
-  // Deeper plum paper strata band near bottom
-  c.beginPath();
-  c.moveTo(0, WORLD_H);
-  for (let x = 0; x < WORLD_W; x += 16) {
-    const y = Math.max(ter[x] + 44, 466 + Math.sin(x * 0.014) * 14);
-    c.lineTo(x, y);
+  // Layers of paper going down into the hill
+  for (let i = 0; i < LAYERS.length; i++) {
+    const layer = LAYERS[i];
+    if (layer.at - 16 > floor) break;
+    c.beginPath();
+    for (let x = x0; x <= x1 + 16; x += 16) {
+      const y = layer.at + Math.sin(x * 0.014 + i * 2.1) * 13 + Math.sin(x * 0.041 + i) * 4;
+      const under = i === 0 ? Math.max(groundAt(ter, x) + 44, y) : y;
+      if (x === x0) c.moveTo(x, under);
+      else c.lineTo(x, under);
+    }
+    c.strokeStyle = layer.lip;
+    c.lineWidth = 5;
+    c.stroke();
+    c.lineTo(x1 + 16, floor);
+    c.lineTo(x0, floor);
+    c.closePath();
+    c.fillStyle = layer.fill;
+    c.fill();
   }
-  c.lineTo(WORLD_W, 474);
-  c.lineTo(WORLD_W, WORLD_H);
-  c.closePath();
-  c.fillStyle = EARTH_DEEP;
-  c.fill();
 
-  // Subtle paper-grain flecks inside earth cross-section
+  // Paper grain
   c.fillStyle = '#b89488';
   c.globalAlpha = 0.07;
-  for (let i = 0; i < 64; i++) {
-    const gx = wear(i * 41 + 7) * WORLD_W;
-    const gy = 250 + wear(i * 67 + 13) * (WORLD_H - 256);
+  for (let i = 0; i < 160; i++) {
+    const gx = x0 + wear(i * 41 + 7) * (x1 - x0);
+    const gy = 250 + wear(i * 67 + 13) * (floor - 256);
     c.fillRect(gx, gy, 2.2, 1.4);
   }
   c.globalAlpha = 1;
 
-  // Subtle root ticks tucked beneath intact turf
-  c.strokeStyle = '#533f4a';
-  c.lineWidth = 1.2;
-  for (let rx = 22; rx < WORLD_W - 22; rx += 28) {
-    if (surfaceType(ter, base, rx) !== 0) continue;
+  // Roots under intact turf, a few of them long
+  c.strokeStyle = '#6a4f55';
+  for (let rx = -402; rx < x1; rx += 28) {
+    if (rx < x0 || surfaceType(ter, base, Math.max(0, Math.min(WORLD_W - 1, rx))) !== 0) continue;
     if (wear(rx * 0.53) < 0.42) continue;
-    const ry = ter[rx] + 10;
-    const len = 7 + wear(rx * 0.91) * 9;
-    const fork = (wear(rx * 1.13) - 0.5) * 6;
+    const ry = groundAt(ter, rx) + 10;
+    const long = wear(rx * 0.77) > 0.8;
+    const len = (7 + wear(rx * 0.91) * 9) * (long ? 4.2 : 1);
+    const fork = (wear(rx * 1.13) - 0.5) * (long ? 26 : 6);
+    c.lineWidth = long ? 2.2 : 1.2;
     c.beginPath();
     c.moveTo(rx, ry);
-    c.lineTo(rx + fork * 0.4, ry + len);
-    c.moveTo(rx + fork * 0.25, ry + len * 0.55);
-    c.lineTo(rx + fork + (fork >= 0 ? 3.5 : -3.5), ry + len * 0.85);
+    c.quadraticCurveTo(rx - fork * 0.3, ry + len * 0.6, rx + fork * 0.4, ry + len);
+    c.moveTo(rx - fork * 0.05, ry + len * 0.45);
+    c.lineTo(rx + fork + (fork >= 0 ? 3.5 : -3.5), ry + len * 0.8);
     c.stroke();
   }
 
-  // Buried pebbles inside cross-section
-  for (let i = 0; i < 28; i++) {
-    const px = 18 + wear(i * 73 + 3) * (WORLD_W - 36);
-    const groundY = ter[Math.min(WORLD_W - 1, Math.max(0, Math.round(px)))];
-    const py = groundY + 26 + wear(i * 89 + 19) * Math.max(12, WORLD_H - groundY - 38);
-    if (py >= WORLD_H - 8) continue;
-    const rx = 3.2 + wear(i * 23 + 7) * 3.6;
-    const ry = 2 + wear(i * 31 + 11) * 2.2;
-    c.save();
-    c.translate(px, py);
-    c.rotate((wear(i * 17) - 0.5) * 0.7);
-    c.beginPath();
-    c.ellipse(0, 0, rx, ry, 0, 0, TAU);
-    paint(c, i % 2 === 0 ? '#463550' : '#55405f', 1.1);
-    c.restore();
+  // Buried stones, all the way down
+  const cols = Math.ceil((x1 - x0) / 118);
+  for (let row = 0, y = 392; y < floor; row++, y += 66) {
+    for (let col = 0; col < cols; col++) {
+      const i = row * 31 + col + 3;
+      if (wear(i * 57) < 0.3) continue;
+      const px = x0 + (col + (row % 2) * 0.5 + wear(i * 73) * 0.7) * 118;
+      const py = y + wear(i * 89 + 19) * 52;
+      if (py < groundAt(ter, px) + 30) continue;
+      drawStone(c, px, py, i, wear(i * 13) > 0.85 ? 1.9 : 1);
+    }
   }
+  drawCurios(c, v);
 
   c.restore();
 
   // Contiguous surface ribbons by type (0 = turf, 1 = clay crater, 2 = ochre mound)
-  let x = 0;
-  while (x < WORLD_W) {
-    const kind = surfaceType(ter, base, x);
+  const kindAt = (px: number) => surfaceType(ter, base, Math.max(0, Math.min(WORLD_W - 1, px)));
+  let x = x0;
+  while (x < x1) {
+    const kind = kindAt(x);
     let end = x;
-    while (end + 2 < WORLD_W && surfaceType(ter, base, end + 2) === kind) {
-      end += 2;
-    }
-    const xEnd = Math.min(WORLD_W - 1, end + 2);
+    while (end + 2 < x1 && kindAt(end + 2) === kind) end += 2;
+    const xEnd = Math.min(x1, end + 2);
     const depth = kind === 0 ? 9 : 11;
 
     c.beginPath();
-    c.moveTo(x, ter[x]);
-    for (let px = x + 2; px <= xEnd; px += 2) {
-      c.lineTo(px, ter[px]);
-    }
-    c.lineTo(xEnd, ter[xEnd]);
-    for (let px = xEnd; px >= x; px -= 2) {
-      c.lineTo(px, ter[px] + depth);
-    }
+    crestPath(c, ter, x, xEnd);
+    for (let px = xEnd; px >= x; px -= 2) c.lineTo(px, groundAt(ter, px) + depth);
     c.closePath();
     c.fillStyle = kind === 0 ? TURF : kind === 1 ? CLAY : OCHRE;
     c.fill();
 
-    // Crisp 2px upper paper highlight lip
     c.beginPath();
-    c.moveTo(x, ter[x] + 1.6);
-    for (let px = x + 2; px <= xEnd; px += 2) {
-      c.lineTo(px, ter[px] + 1.6);
-    }
+    c.moveTo(x, groundAt(ter, x) + 1.6);
+    for (let px = x + 2; px <= xEnd; px += 2) c.lineTo(px, groundAt(ter, px) + 1.6);
     c.lineWidth = 2.2;
     c.strokeStyle = kind === 0 ? TURF_LIT : kind === 1 ? CLAY_LIT : OCHRE_LIT;
     c.stroke();
@@ -762,15 +891,15 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
     x = end + 2;
   }
 
-  // Tiny paper-cut grass blades dotted along intact slopes
+  // Tiny paper-cut grass blades along intact slopes
   c.fillStyle = TURF_LIT;
   c.strokeStyle = INK;
   c.lineWidth = 1.2;
-  for (let gx = 18; gx < WORLD_W - 18; gx += 26) {
-    if (surfaceType(ter, base, gx) !== 0) continue;
+  for (let gx = -398; gx < x1; gx += 26) {
+    if (gx < x0 || kindAt(gx) !== 0) continue;
     if (wear(gx * 0.37) < 0.32) continue;
-    const gy = ter[gx];
-    const lean = ((ter[gx + 4] - ter[gx - 4]) / 8) * 3;
+    const gy = groundAt(ter, gx);
+    const lean = ((groundAt(ter, gx + 4) - groundAt(ter, gx - 4)) / 8) * 3;
     c.beginPath();
     c.moveTo(gx - 2.5, gy + 1);
     c.lineTo(gx + lean, gy - 6.5);
@@ -780,13 +909,9 @@ function drawPlayableTerrain(c: Ctx, s: LongShotState): void {
     c.stroke();
   }
 
-  // Single dark ink outline across entire terrain crest
+  // Single dark ink outline across the whole crest
   c.beginPath();
-  c.moveTo(0, ter[0]);
-  for (let px = 2; px < WORLD_W; px += 2) {
-    c.lineTo(px, ter[px]);
-  }
-  c.lineTo(WORLD_W - 1, ter[WORLD_W - 1]);
+  crestPath(c, ter, x0, x1);
   c.lineWidth = 2.2;
   c.strokeStyle = INK;
   c.stroke();
@@ -908,7 +1033,30 @@ function drawShelfProps(c: Ctx, s: LongShotState): void {
 
 // -------------------------------- cannons ----------------------------------
 
-function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boolean, still: boolean): void {
+function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boolean, still: boolean, v: View): void {
+  c.save();
+  c.translate(cn.x, cn.y);
+  c.scale(v.boost, v.boost);
+  c.translate(-cn.x, -cn.y);
+  drawCannonBody(c, s, cn, activeTurn, still);
+  c.restore();
+
+  // Who is who, in text that stays readable on any screen
+  const px = Math.max(14, 12.5 / v.k);
+  const y = Math.min(v.bottom - px, cn.y + 13 * v.boost + px * 0.75);
+  c.font = `700 ${px}px ${PAINT_FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const half = c.measureText(v.names[cn.id]).width / 2 + 6;
+  const x = Math.max(v.left + half, Math.min(v.right - half, cn.x));
+  c.lineWidth = px * 0.3;
+  c.strokeStyle = INK;
+  c.strokeText(v.names[cn.id], x, y);
+  c.fillStyle = CREAM;
+  c.fillText(v.names[cn.id], x, y);
+}
+
+function drawCannonBody(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boolean, still: boolean): void {
   const coat = cn.id === 0 ? RED_COAT : BLUE_COAT;
   const defeated = cn.hp <= 0;
   const m = muzzlePos(cn);
@@ -1072,8 +1220,8 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
   if (!defeated) {
     const bw = 40;
     const bh = 5;
-    const bx = Math.max(8, Math.min(WORLD_W - bw - 8, cn.x - bw * 0.5));
-    const by = Math.min(WORLD_H - 12, cn.y + 7);
+    const bx = cn.x - bw * 0.5;
+    const by = cn.y + 7;
     const ratio = Math.max(0, Math.min(1, cn.hp / MAX_HP));
 
     c.beginPath();
@@ -1088,107 +1236,122 @@ function drawCannon(c: Ctx, s: LongShotState, cn: CannonState, activeTurn: boole
 
 // --------------------------- trails & drag guide ---------------------------
 
-function drawAimGuides(c: Ctx, s: LongShotState, drag?: DragGuide): void {
+function drawAimGuides(c: Ctx, s: LongShotState, v: View, drag?: DragGuide): void {
   if (s.phase !== 'aim') return;
   const cn = s.cannons[s.turn];
+  const k = v.boost;
 
-  // Active cannon's previous shot ghost trail
+  // The last shot of this cannon, with a cross where it came down
   if (cn.hasLastShot && cn.lastTrailLen > 1) {
     c.save();
-    c.strokeStyle = 'rgba(250, 234, 198, 0.36)';
-    c.lineWidth = 2;
-    c.setLineDash([5, 6]);
+    c.strokeStyle = 'rgba(250, 234, 198, 0.72)';
+    c.lineWidth = 2.4 * k;
+    c.setLineDash([2, 8 * k]);
     c.beginPath();
     c.moveTo(cn.lastTrail[0].x, cn.lastTrail[0].y);
-    for (let i = 1; i < cn.lastTrailLen; i++) {
-      c.lineTo(cn.lastTrail[i].x, cn.lastTrail[i].y);
-    }
+    for (let i = 1; i < cn.lastTrailLen; i++) c.lineTo(cn.lastTrail[i].x, cn.lastTrail[i].y);
     c.stroke();
     c.setLineDash([]);
 
-    const endPt = cn.lastTrail[cn.lastTrailLen - 1];
-    c.strokeStyle = 'rgba(250, 234, 198, 0.48)';
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.arc(endPt.x, endPt.y, 4.5, 0, TAU);
-    c.stroke();
+    const end = cn.lastTrail[cn.lastTrailLen - 1];
+    const ex = Math.max(v.left + 10 * k, Math.min(v.right - 10 * k, end.x));
+    const r = 7 * k;
+    for (const [color, width] of [[INK, 5 * k], [GOLD_HALO, 2.6 * k]] as const) {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(ex - r, end.y - r);
+      c.lineTo(ex + r, end.y + r);
+      c.moveTo(ex + r, end.y - r);
+      c.lineTo(ex - r, end.y + r);
+      c.stroke();
+    }
     c.restore();
   }
 
-  // First-fifth dotted preview (strictly s.preview[0..s.previewLen-1])
+  // First-fifth dotted preview
   for (let i = 0; i < s.previewLen; i++) {
     const pt = s.preview[i];
     const t = i / Math.max(1, s.previewLen - 1);
-    const r = 3.2 - t * 1.6;
     c.globalAlpha = 0.95 - t * 0.5;
-    disc(c, pt.x, pt.y, r, '#fff1cc', 1.2);
+    disc(c, pt.x, pt.y, (3.2 - t * 1.6) * k, '#fff1cc', 1.2);
   }
   c.globalAlpha = 1;
 
-  // Live drag compass ring + top-center sky readout pill while dragging
+  // Before the first shot: an arrow that shows the drag
+  if (v.showArrow && !drag?.active) {
+    const dir = cn.id === 0 ? 1 : -1;
+    const sx = cn.x + dir * 26 * k;
+    const sy = cn.y - 30 * k;
+    const ex = cn.x + dir * 100 * k;
+    const ey = cn.y - 96 * k;
+    c.save();
+    for (const [color, width] of [[INK, 6 * k], [GOLD_HALO, 3 * k]] as const) {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo(cn.x + dir * 46 * k, cn.y - 80 * k, ex, ey);
+      c.moveTo(ex - dir * 16 * k, ey - 3 * k);
+      c.lineTo(ex, ey);
+      c.lineTo(ex - dir * 7 * k, ey + 14 * k);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // Live drag ring and read-out while dragging
   if (drag?.active) {
     const px = cn.x;
     const py = cn.y - 11;
     const dx = drag.worldX - px;
     const dy = drag.worldY - py;
     const dist = Math.hypot(dx, dy);
-    const clampedDist = Math.min(175, dist);
+    const clampedDist = Math.min(drag.maxDrag, dist);
     const angle = Math.atan2(dy, dx);
-    const cancelR = drag.touch ? 24 : 18;
+    const cancelR = drag.cancelR;
 
     c.save();
-    // Cancel circle
     c.setLineDash([4, 4]);
-    c.strokeStyle = drag.cancelled ? '#ff8b78' : 'rgba(250, 234, 198, 0.55)';
-    c.lineWidth = 1.6;
+    c.strokeStyle = drag.cancelled ? '#ff8b78' : 'rgba(250, 234, 198, 0.6)';
+    c.lineWidth = 1.6 * k;
     c.beginPath();
     c.arc(px, py, cancelR, 0, TAU);
     c.stroke();
+    c.setLineDash([]);
 
-    // Outer compass ring
     c.strokeStyle = 'rgba(250, 234, 198, 0.24)';
-    c.lineWidth = 1.2;
+    c.lineWidth = 1.2 * k;
     c.beginPath();
-    c.arc(px, py, 64, 0, TAU);
+    c.arc(px, py, drag.maxDrag, 0, TAU);
     c.stroke();
 
     if (!drag.cancelled && dist > cancelR) {
-      c.strokeStyle = 'rgba(246, 207, 107, 0.72)';
-      c.lineWidth = 2;
+      const tx = px + Math.cos(angle) * clampedDist;
+      const ty = py + Math.sin(angle) * clampedDist;
+      c.strokeStyle = 'rgba(246, 207, 107, 0.85)';
+      c.lineWidth = 2 * k;
       c.beginPath();
       c.moveTo(px + Math.cos(angle) * cancelR, py + Math.sin(angle) * cancelR);
-      c.lineTo(px + Math.cos(angle) * clampedDist, py + Math.sin(angle) * clampedDist);
+      c.lineTo(tx, ty);
       c.stroke();
-      c.setLineDash([]);
-      disc(
-        c,
-        px + Math.cos(angle) * clampedDist,
-        py + Math.sin(angle) * clampedDist,
-        4.5,
-        GOLD_HALO,
-        1.5,
-      );
-    } else {
-      c.setLineDash([]);
+      disc(c, tx, ty, 4.5 * k, GOLD_HALO, 1.5);
     }
 
-    // Unobstructed readout pill pinned at top center of the sky (x = WORLD_W * 0.5, y = 26)
-    const pillText = drag.cancelled
-      ? 'Cancel'
+    // Read-out pinned at the top of the sky, drawn in screen pixels
+    const text = drag.cancelled
+      ? 'Let go to cancel'
       : `${Math.round(cn.elevDeg)}° · ${Math.round(cn.power)}% · Let go to fire`;
-    const tagW = drag.cancelled ? 90 : 246;
-    const tagH = 32;
-    const tx = WORLD_W * 0.5 - tagW * 0.5;
-    const ty = 10;
-
-    roundRectPath(c, tx, ty, tagW, tagH, 8);
+    c.translate((v.left + v.right) / 2, v.top);
+    c.scale(1 / v.k, 1 / v.k);
+    c.font = `700 14px ${PAINT_FONT}`;
+    const w = c.measureText(text).width + 28;
+    roundRectPath(c, -w / 2, 10, w, 32, 8);
     paint(c, drag.cancelled ? '#422832' : CREAM, 2);
-
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = drag.cancelled ? '#ffd0c7' : INK;
-    c.font = `700 14px ${PAINT_FONT}`;
-    c.fillText(pillText, WORLD_W * 0.5, 26);
+    c.fillText(text, 0, 26.5);
     c.restore();
   }
 }
@@ -1261,7 +1424,7 @@ function drawProjectile(c: Ctx, p: Projectile, animTime: number, still: boolean)
 
 // ----------------------------------- FX ------------------------------------
 
-function drawFx(c: Ctx, fx: Fx, still: boolean): void {
+function drawFx(c: Ctx, fx: Fx, still: boolean, v: View): void {
   // Paper-cut blast bursts (skipped under reduced motion)
   if (!still) {
     for (let i = 0; i < fx.bursts.length; i++) {
@@ -1331,16 +1494,20 @@ function drawFx(c: Ctx, fx: Fx, still: boolean): void {
   // Floating ink-outlined labels
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = `800 18px ${PAINT_FONT}`;
+  const labelPx = Math.max(18, 15 / v.k);
+  c.font = `800 ${labelPx}px ${PAINT_FONT}`;
   for (let i = 0; i < fx.labels.length; i++) {
     const l = fx.labels[i];
     if (l.life <= 0) continue;
     c.globalAlpha = Math.min(1, (l.life / l.maxLife) * 2.4);
-    c.lineWidth = 4.5;
+    const half = c.measureText(l.text).width / 2 + 4;
+    const lx = Math.max(v.left + half, Math.min(v.right - half, l.x));
+    const ly = v.boost > 1 ? l.y - (v.boost - 1) * 40 : l.y;
+    c.lineWidth = labelPx * 0.25;
     c.strokeStyle = INK;
-    c.strokeText(l.text, l.x, l.y);
+    c.strokeText(l.text, lx, ly);
     c.fillStyle = l.color;
-    c.fillText(l.text, l.x, l.y);
+    c.fillText(l.text, lx, ly);
   }
   c.globalAlpha = 1;
 }
@@ -1352,6 +1519,7 @@ export function drawScene(
   s: LongShotState,
   fx: Fx,
   still: boolean,
+  v: View,
   drag?: DragGuide,
 ): void {
   c.save();
@@ -1365,22 +1533,36 @@ export function drawScene(
     c.translate(sx, sy);
   }
 
-  drawSky(c, s, still);
-  drawBackgroundHills(c);
+  drawSky(c, s, still, v);
+  drawBackgroundHills(c, v);
   drawLeaves(c, fx);
-  drawPlayableTerrain(c, s);
+  drawPlayableTerrain(c, s, v);
   drawShelfProps(c, s);
   drawWindFlag(c, s, still);
-  drawAimGuides(c, s, drag);
-
-  drawCannon(c, s, s.cannons[0], s.turn === 0, still);
-  drawCannon(c, s, s.cannons[1], s.turn === 1, still);
+  drawCannon(c, s, s.cannons[0], s.turn === 0, still, v);
+  drawCannon(c, s, s.cannons[1], s.turn === 1, still, v);
+  drawAimGuides(c, s, v, drag);
 
   for (let i = 0; i < s.projectiles.length; i++) {
     const p = s.projectiles[i];
-    if (p.active) drawProjectile(c, p, s.animTime, still);
+    if (!p.active) continue;
+    c.save();
+    c.translate(p.x, p.y);
+    c.scale(v.boost, v.boost);
+    c.translate(-p.x, -p.y);
+    drawProjectile(c, p, s.animTime, still);
+    c.restore();
+    // A shot above the picture keeps a marker at the top edge
+    if (p.y < v.top) {
+      c.beginPath();
+      c.moveTo(p.x, v.top + 3);
+      c.lineTo(p.x - 9 * v.boost, v.top + 3 + 13 * v.boost);
+      c.lineTo(p.x + 9 * v.boost, v.top + 3 + 13 * v.boost);
+      c.closePath();
+      paint(c, GOLD_HALO, 1.8);
+    }
   }
 
-  drawFx(c, fx, still);
+  drawFx(c, fx, still, v);
   c.restore();
 }

@@ -37,9 +37,11 @@ const TRAIL_SAMPLE_DT = 0.045;
 const PREVIEW_SIM_DT = FIXED_DT;
 const PREVIEW_MAX_TIME = 4.5;
 const CPU_THINK_DURATION = 0.65;
-const ROUND_OVER_DURATION = 1.6;
+const ROUND_OVER_DURATION = 2.4;
 const BOUNCE_RESTITUTION = 0.62;
 const EARTH_MOUND_RADIUS = 32;
+/** Against the computer, the player's cannon always survives round one. */
+const FIRST_ROUND_SAFE_HP = 40;
 const CANDIDATE_ELEVS: readonly number[] = [34, 42, 50, 58, 66, 74];
 const REWARD_CYCLE: readonly AmmoType[] = ['triple', 'bouncer', 'earth'];
 
@@ -911,7 +913,7 @@ function planCpuShot(s: LongShotState): void {
   const solved = solveBallisticShot(s, 1, targetX, targetY);
 
   // Round 1 intentional-miss-twice rule: always miss P1 cleanly by > 75 px with iron
-  if (s.round === 1 && s.cpu.round1MissesDone < 2) {
+  if (s.round === 1 && (s.cpu.round1MissesDone < 2 || opp.hp <= FIRST_ROUND_SAFE_HP)) {
     const offset = 18 + rand(s) * 7;
     const pLow = clamp(solved.power - offset, MIN_POWER, MAX_POWER);
     const pHigh = clamp(solved.power + offset, MIN_POWER, MAX_POWER);
@@ -1093,7 +1095,7 @@ function resolveProjectileImpact(
 
     if (dmg > 0) {
       const prevHp = c.hp;
-      c.hp = Math.max(0, c.hp - dmg);
+      c.hp = Math.max(lowestHp(s, c), c.hp - dmg);
       if (prevHp > 0 && c.hp === 0) {
         c.fatalReason = direct ? 'direct' : 'blast';
       }
@@ -1114,6 +1116,10 @@ function resolveProjectileImpact(
   }
 }
 
+function lowestHp(s: LongShotState, c: CannonState): number {
+  return s.mode === 'cpu' && s.round === 1 && c.id === 0 ? 1 : 0;
+}
+
 function grantSpecialAmmo(shooter: CannonState, events: LongShotEvent[]): void {
   const ammo = REWARD_CYCLE[shooter.nextRewardIdx % 3];
   shooter.nextRewardIdx = (shooter.nextRewardIdx + 1) % 3;
@@ -1129,7 +1135,7 @@ function finishTimedOutMatch(s: LongShotState, events: LongShotEvent[]): void {
   let winner: 0 | 1 | -1 = -1;
   if (c0.wins !== c1.wins) {
     winner = c0.wins > c1.wins ? 0 : 1;
-  } else if (c0.hp !== c1.hp) {
+  } else if (c0.hp !== c1.hp && !(s.mode === 'cpu' && s.round === 1)) {
     winner = c0.hp > c1.hp ? 0 : 1;
   }
   s.matchWinner = winner;
@@ -1426,7 +1432,7 @@ function stepFixed(s: LongShotState, events: LongShotEvent[]): void {
         const fallDamage = drop > 20 ? Math.min(12, Math.floor((drop - 20) * 0.25)) : 0;
         if (fallDamage > 0) {
           const prevHp = c.hp;
-          c.hp = Math.max(0, c.hp - fallDamage);
+          c.hp = Math.max(lowestHp(s, c), c.hp - fallDamage);
           if (prevHp > 0 && c.hp === 0) {
             c.fatalReason = 'fall';
           }

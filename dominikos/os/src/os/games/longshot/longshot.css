@@ -62,7 +62,7 @@
   border-bottom: 2px solid var(--ls-ink);
 }
 
-.longshot__bar-left {
+.longshot__modes {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -133,7 +133,7 @@
 
 .longshot__vs {
   font-size: 12px;
-  opacity: 0.72;
+  opacity: 0.85;
 }
 
 .longshot__wind {
@@ -156,6 +156,22 @@
   line-height: 1;
 }
 
+@container (max-width: 560px) {
+  .longshot .longshot__bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .longshot__modes {
+    order: 3;
+    width: 100%;
+  }
+
+  .longshot__modes button {
+    flex: 1;
+  }
+}
+
 /* -------------------------------- main stage -------------------------------- */
 
 .longshot__main {
@@ -166,44 +182,50 @@
 }
 
 .longshot__stage {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
-  background: #1b162b;
-}
-
-.longshot__field {
-  position: relative;
-  line-height: 0;
-  box-shadow: 0 0 0 2px var(--ls-ink);
+  line-height: normal;
 }
 
 .longshot__canvas {
+  position: absolute;
+  inset: 0;
   display: block;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   cursor: crosshair;
 }
 
+.longshot .longshot__canvas:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .longshot__hint {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
   max-width: calc(100% - 16px);
-  padding: 4px 12px;
-  background: rgba(250, 232, 196, 0.94);
+  padding: 6px 14px;
+  background: var(--ls-cream);
   border: 2px solid var(--ls-ink);
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 12px;
-  font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
   text-align: center;
   pointer-events: none;
-  white-space: nowrap;
+}
+
+.longshot__hint strong {
+  display: block;
+  font-size: 15px;
 }
 
 .longshot__banner {
@@ -405,12 +427,12 @@
 }
 
 .longshot[data-side] .longshot__tray {
-  width: calc(132px + env(safe-area-inset-right, 0px));
+  width: calc(140px + env(safe-area-inset-right, 0px));
   box-sizing: border-box;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   align-items: stretch;
-  gap: 6px;
+  gap: 8px;
   overflow-y: auto;
   touch-action: pan-y;
   padding: 6px calc(6px + env(safe-area-inset-right, 0px)) 6px 6px;
@@ -419,21 +441,22 @@
 }
 
 .longshot[data-side] .longshot__ammo-group {
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
 }
 
 .longshot[data-side] button.longshot__ammo {
-  justify-content: flex-start;
-  min-height: 36px;
-  padding: 3px 6px;
-  gap: 5px;
+  flex-direction: column;
+  min-height: 46px;
+  padding: 3px 2px;
+  gap: 2px;
 }
 
 .longshot[data-side] .longshot__ammo-text {
-  flex: 1;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
 }
 
 .longshot[data-side] .longshot__controls {
@@ -501,19 +524,12 @@
     gap: 4px;
   }
 
-  .longshot__team-name {
-    display: none;
-  }
-
   .longshot:not([data-side]) .longshot__ammo-text {
     flex-direction: column;
     align-items: center;
     gap: 0;
   }
 
-  .longshot__hint {
-    white-space: normal;
-  }
 }
 
 /* --------------------------------- end card --------------------------------- */

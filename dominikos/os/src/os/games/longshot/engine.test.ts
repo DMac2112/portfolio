@@ -889,6 +889,7 @@ describe('timestep parity, round/timeout reasons & 200-play proof', () => {
       s.cannons[1].hp = 5;
       const splashX = s.cannons[1].x - 34;
       const splashY = terrainAt(s, splashX);
+      setAim(s, 70, 50);
       const m = muzzlePos(s.cannons[0]);
       const dx = splashX - m.x;
       const dy = splashY - m.y;
@@ -937,7 +938,7 @@ describe('timestep parity, round/timeout reasons & 200-play proof', () => {
     {
       const s = createGame({ mode: 'pvp', seed: 71 });
       s.wind = 0;
-      s.cannons[0].hp = 10;
+      s.cannons[0].hp = 5;
       s.cannons[1].hp = 10;
       s.cannons[1].x = s.cannons[0].x + 30;
       s.cannons[1].y = terrainAt(s, s.cannons[1].x);
@@ -1075,5 +1076,26 @@ describe('timestep parity, round/timeout reasons & 200-play proof', () => {
     expect(firedCounts.bouncer).toBeGreaterThan(0);
     expect(firedCounts.earth).toBeGreaterThan(0);
     expect(timeoutCount).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('first round against the computer', () => {
+  it('leaves the player standing however long they miss', () => {
+    const s = createGame({ mode: 'cpu', seed: 5 });
+    s.cpuLevel = 'good';
+    const ev: LongShotEvent[] = [];
+    for (let turn = 0; turn < 60 && s.phase !== 'match_over' && s.round === 1; turn++) {
+      if (s.phase === 'aim' && s.turn === 0) {
+        setAim(s, 100, 30);
+        fireShot(s, ev);
+      }
+      for (let i = 0; i < 2000 && !(s.phase === 'aim' && s.turn === 0) && (s.phase as string) !== 'match_over'; i++) {
+        step(s, 0.05, ev);
+        if (s.phase === 'round_over') break;
+      }
+      expect(s.cannons[0].hp).toBeGreaterThan(0);
+      if (s.phase === 'round_over') break;
+    }
+    expect(s.cannons[1].wins).toBe(0);
   });
 });

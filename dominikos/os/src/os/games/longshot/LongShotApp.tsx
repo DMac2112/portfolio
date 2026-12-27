@@ -18,13 +18,17 @@ import {
 } from './engine';
 import {
   addBurst, addClods, addLabel, addPuff, addShake, clearFx, createFx, drawScene, stepFx,
-  type DragGuide,
+  type DragGuide, type View,
 } from './scene';
 import './longshot.css';
 
 const STORAGE_KEY = 'dmos.v1.longshot';
 const AGAIN_DELAY_MS = 650;
 const MAX_DRAG_WORLD = 175;
+const MIN_DRAG_PX = 120;
+const MIN_CANCEL_PX = 22;
+/** On a narrow screen the outer edges of the valley are left out so the field can be bigger. */
+const NARROW_WORLD_W = 840;
 
 interface SavedStats {
   bestShot: number;
@@ -158,14 +162,18 @@ const ROUND_REASON_TEXT: Record<RoundReason, string> = {
   draw: 'Both cannons down',
 };
 
+function dragReach(k: number): { max: number; cancel: number } {
+  return { max: Math.max(MAX_DRAG_WORLD, MIN_DRAG_PX / k), cancel: Math.max(18, MIN_CANCEL_PX / k) };
+}
+
 function isHumanAim(s: LongShotState): boolean {
   return s.phase === 'aim' && (s.mode === 'pvp' || s.turn === 0);
 }
 
 const CPU_LABELS: Record<CpuLevel, string> = {
-  easy: 'Easy',
-  smart: 'Smart',
-  good: 'Good',
+  easy: 'easy',
+  smart: 'smart',
+  good: 'sharp',
 };
 
 const NEXT_CPU: Record<CpuLevel, CpuLevel> = {
@@ -225,8 +233,7 @@ interface DragState {
 
 export default function LongShotApp({ windowId, focused }: AppProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const trayRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const againRef = useRef<HTMLButtonElement>(null);
 
@@ -236,10 +243,15 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   const fxRef = useRef(createFx());
   const eventsRef = useRef<LongShotEvent[]>([]);
   const dragRef = useRef<DragState | null>(null);
-  const dragGuideRef = useRef<DragGuide>({ active: false, cancelled: false, worldX: 0, worldY: 0, touch: false });
+  const dragGuideRef = useRef<DragGuide>({
+    active: false, cancelled: false, worldX: 0, worldY: 0, maxDrag: MAX_DRAG_WORLD, cancelR: 18,
+  });
+  const viewRef = useRef<View>({
+    k: 1, left: 0, right: WORLD_W, top: 0, bottom: WORLD_H, boost: 1, names: ['You', 'Computer'], showArrow: true,
+  });
+  const hintRef = useRef(true);
   const keysRef = useRef({ left: false, right: false, up: false, down: false });
   const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: WORLD_W, ph: WORLD_H });
-  const sideRef = useRef(false);
   const soundCancelsRef = useRef<(() => void)[]>([]);
   const statsRef = useRef<SavedStats>(loadStats());
   const bestBeforeRef = useRef(statsRef.current.bestShot);
@@ -256,6 +268,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
   const [hud, setHud] = useState<Hud>(() => hudOf(gameRef.current!));
   const [hintDismissed, setHintDismissed] = useState(false);
+  hintRef.current = !hintDismissed;
   const [live, setLive] = useState<{ text: string; seq: number }>({ text: '', seq: 0 });
 
   const announce = useCallback((text: string) => {
@@ -287,13 +300,19 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       dg.cancelled = curDrag.cancelled;
       dg.worldX = curDrag.worldX;
       dg.worldY = curDrag.worldY;
-      dg.touch = touch;
+      dg.maxDrag = dragReach(viewRef.current.k).max;
+      dg.cancelR = dragReach(viewRef.current.k).cancel;
     } else {
       dg.active = false;
     }
-    ctx.setTransform(canvas.width / WORLD_W, 0, 0, canvas.height / WORLD_H, 0, 0);
-    drawScene(ctx, s, fxRef.current, prefs.reducedMotion, dg);
-  }, [prefs.reducedMotion, touch]);
+    const v = viewRef.current;
+    v.names = s.mode === 'cpu' ? ['You', 'Computer'] : ['Red', 'Blue'];
+    v.showArrow = hintRef.current && isHumanAim(s);
+    const px = canvas.width / Math.max(1, v.right - v.left);
+    const py = canvas.height / Math.max(1, v.bottom - v.top);
+    ctx.setTransform(px, 0, 0, py, -v.left * px, -v.top * py);
+    drawScene(ctx, s, fxRef.current, prefs.reducedMotion, v, dg);
+  }, [prefs.reducedMotion]);
 
   const sync = useCallback(() => {
     const next = hudOf(gameRef.current!);
@@ -408,13 +427,12 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     canvasRef.current?.focus({ preventScroll: true });
   }, [draw, resetInput, sync]);
 
-  // Fit 16:9 dusk valley inside remaining room cleanly across 320x568, 390x844, 844x390 and desktop
+  // The canvas fills the whole stage: the sky goes on above the valley, the hill below it.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const bar = barRef.current;
-    const tray = trayRef.current;
+    const stage = stageRef.current;
     const canvas = canvasRef.current;
-    if (!root || !bar || !tray || !canvas) return;
+    if (!root || !stage || !canvas) return;
 
     let resizeRaf = 0;
     let drawRaf = 0;
@@ -423,35 +441,33 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       const w = root.clientWidth;
       const h = root.clientHeight;
       if (!w || !h) return;
-      const short = h < 440 && w > h * 1.3;
-      sideRef.current = short;
-      root.toggleAttribute('data-side', short);
+      root.toggleAttribute('data-side', h < 440 && w > h * 1.3);
 
-      const barH = bar.offsetHeight;
-      const roomW = short ? Math.max(120, w - tray.offsetWidth) : w;
-      const roomH = short ? Math.max(90, h - barH) : Math.max(90, h - barH - tray.offsetHeight);
-      const scale = Math.max(0.1, Math.min(roomW / WORLD_W, roomH / WORLD_H));
-      const cssW = Math.floor(WORLD_W * scale);
-      const cssH = Math.floor(WORLD_H * scale);
-      canvas.style.width = `${cssW}px`;
-      canvas.style.height = `${cssH}px`;
+      const sw = stage.clientWidth;
+      const sh = stage.clientHeight;
+      if (!sw || !sh) return;
+      const worldW = sw / sh < WORLD_W / WORLD_H ? NARROW_WORLD_W : WORLD_W;
+      const k = Math.max(0.1, Math.min(sw / worldW, sh / WORLD_H));
+      const ox = (sw - WORLD_W * k) / 2;
+      const oy = (sh - WORLD_H * k) * 0.6;
+      const v = viewRef.current;
+      v.k = k;
+      v.left = -ox / k;
+      v.right = (sw - ox) / k;
+      v.top = -oy / k;
+      v.bottom = (sh - oy) / k;
+      v.boost = Math.max(1, Math.min(1.5, 0.7 / k));
 
       const dpr = canvasDpr(canvas);
-      const pw = Math.max(1, Math.round(cssW * dpr));
-      const ph = Math.max(1, Math.round(cssH * dpr));
+      const pw = Math.max(1, Math.round(sw * dpr));
+      const ph = Math.max(1, Math.round(sh * dpr));
       const prev = backingSizeRef.current;
-      const dimsChanged = prev.pw !== pw || prev.ph !== ph;
       prev.pw = pw;
       prev.ph = ph;
 
-      if (!fromObserver) {
-        if (!activeRef.current) {
-          cancelAnimationFrame(drawRaf);
-          drawRaf = requestAnimationFrame(draw);
-        } else {
-          draw();
-        }
-      } else if (dimsChanged && !activeRef.current) {
+      if (!fromObserver && activeRef.current) {
+        draw();
+      } else if (!activeRef.current) {
         cancelAnimationFrame(drawRaf);
         drawRaf = requestAnimationFrame(draw);
       }
@@ -468,8 +484,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       resizeRaf = requestAnimationFrame(() => fit(true));
     });
     ro.observe(root);
-    ro.observe(bar);
-    ro.observe(tray);
+    ro.observe(stage);
     return () => {
       cancelAnimationFrame(resizeRaf);
       cancelAnimationFrame(drawRaf);
@@ -570,7 +585,8 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
           nextRound(s, eventsRef.current);
           flush();
         } else if (isHumanAim(s)) {
-          setHintDismissed(true);
+          hintRef.current = false;
+      setHintDismissed(true);
           fireShot(s, eventsRef.current);
           flush();
         }
@@ -601,10 +617,16 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
   const toWorld = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    const v = viewRef.current;
     return {
-      wx: ((e.clientX - rect.left) / Math.max(1, rect.width)) * WORLD_W,
-      wy: ((e.clientY - rect.top) / Math.max(1, rect.height)) * WORLD_H,
+      wx: v.left + ((e.clientX - rect.left) / Math.max(1, rect.width)) * (v.right - v.left),
+      wy: v.top + ((e.clientY - rect.top) / Math.max(1, rect.height)) * (v.bottom - v.top),
     };
+  };
+
+  const aimAt = (s: LongShotState, wx: number, wy: number) => {
+    const reach = dragReach(viewRef.current.k);
+    return aimVectorToShot(s.cannons[s.turn], wx, wy, reach.max, reach.cancel);
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -621,7 +643,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
     if (!isHumanAim(s)) return;
 
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
+    const res = aimAt(s, wx, wy);
     dragRef.current = {
       pointerId: e.pointerId,
       worldX: wx,
@@ -646,7 +668,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
+    const res = aimAt(s, wx, wy);
     cur.worldX = wx;
     cur.worldY = wy;
     cur.cancelled = res.cancelled;
@@ -671,9 +693,10 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
       return;
     }
     const { wx, wy } = toWorld(e);
-    const res = aimVectorToShot(s.cannons[s.turn], wx, wy, MAX_DRAG_WORLD, touch ? 24 : 18);
+    const res = aimAt(s, wx, wy);
     if (!res.cancelled) {
       setAim(s, res.elevDeg, res.power);
+      hintRef.current = false;
       setHintDismissed(true);
       fireShot(s, eventsRef.current);
       flush();
@@ -729,7 +752,8 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
   const fireFromButton = () => {
     const s = gameRef.current!;
     if (!active || !isHumanAim(s)) return;
-    setHintDismissed(true);
+    hintRef.current = false;
+      setHintDismissed(true);
     fireShot(s, eventsRef.current);
     flush();
     canvasRef.current?.focus({ preventScroll: true });
@@ -759,52 +783,47 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
   return (
     <div ref={rootRef} className="longshot" data-active={active || undefined} data-touch={touch || undefined}>
-      <header ref={barRef} className="longshot__bar">
-        <div className="longshot__bar-left">
-          <button
-            type="button"
-            className="longshot__pill"
-            onClick={switchMode}
-            title={touch ? undefined : 'Switch between 1 Player and 2 Player'}
-            aria-label={hud.mode === 'cpu' ? 'One player mode. Activate for two players' : 'Two player mode. Activate for one player'}
-          >
-            {hud.mode === 'cpu' ? '1P' : '2P'}
-          </button>
-          {hud.mode === 'cpu' && (
-            <button
-              type="button"
-              className="longshot__pill"
-              onClick={cycleCpu}
-              title={touch ? undefined : 'Change computer skill'}
-              aria-label={`Computer level ${CPU_LABELS[hud.cpuLevel]}`}
-            >
-              {CPU_LABELS[hud.cpuLevel]}
+      <header className="longshot__bar">
+        <div className="longshot__modes">
+          {hud.mode === 'cpu' ? (
+            <>
+              <button type="button" className="longshot__pill" onClick={cycleCpu}>
+                Computer: {CPU_LABELS[hud.cpuLevel]}
+              </button>
+              <button type="button" className="longshot__pill" onClick={switchMode}>
+                Two players
+              </button>
+            </>
+          ) : (
+            <button type="button" className="longshot__pill" onClick={switchMode}>
+              Play the computer
             </button>
           )}
         </div>
 
         <div
           className="longshot__score"
-          aria-label={`Score: Red ${hud.wins0}, Blue ${hud.wins1} of ${ROUNDS_TO_WIN}`}
+          role="img"
+          aria-label={`Rounds won: ${hud.mode === 'cpu' ? 'you' : 'red'} ${hud.wins0}, ${hud.mode === 'cpu' ? 'computer' : 'blue'} ${hud.wins1}. First to ${ROUNDS_TO_WIN}.`}
         >
-          <span className="longshot__team longshot__team--red">
-            <i className="longshot__swatch longshot__swatch--red" aria-hidden="true" />
-            <span className="longshot__team-name">Red</span>
+          <span className="longshot__team">
+            <i className="longshot__swatch longshot__swatch--red" />
+            {hud.mode === 'cpu' ? 'You' : 'Red'}
           </span>
-          <span className="longshot__pips" aria-hidden="true">
+          <span className="longshot__pips">
             {Array.from({ length: ROUNDS_TO_WIN }, (_, i) => (
               <i key={i} className="longshot__pip longshot__pip--red" data-won={i < hud.wins0 || undefined} />
             ))}
           </span>
-          <span className="longshot__vs" aria-hidden="true">vs</span>
-          <span className="longshot__pips" aria-hidden="true">
+          <span className="longshot__vs">vs</span>
+          <span className="longshot__pips">
             {Array.from({ length: ROUNDS_TO_WIN }, (_, i) => (
               <i key={i} className="longshot__pip longshot__pip--blue" data-won={i < hud.wins1 || undefined} />
             ))}
           </span>
-          <span className="longshot__team longshot__team--blue">
-            <span className="longshot__team-name">Blue</span>
-            <i className="longshot__swatch longshot__swatch--blue" aria-hidden="true" />
+          <span className="longshot__team">
+            {hud.mode === 'cpu' ? 'Computer' : 'Blue'}
+            <i className="longshot__swatch longshot__swatch--blue" />
           </span>
         </div>
 
@@ -812,14 +831,14 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
           className="longshot__wind"
           aria-label={`Wind ${windMag} ${hud.windVal < -0.05 ? 'left' : hud.windVal > 0.05 ? 'right' : 'calm'}`}
         >
+          <span>Wind</span>
           <span className="longshot__wind-arrow" aria-hidden="true">{windDirArrow}</span>
           <span>{windMag}</span>
         </div>
       </header>
 
       <div className="longshot__main">
-        <div className="longshot__stage">
-          <div className="longshot__field">
+        <div ref={stageRef} className="longshot__stage">
             <canvas
               ref={canvasRef}
               className="longshot__canvas"
@@ -837,7 +856,8 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
 
             {!hintDismissed && hud.phase === 'aim' && hud.turn === 0 && (
               <div className="longshot__hint" aria-hidden="true">
-                {touch ? 'Drag from your cannon and let go' : 'Drag from your cannon, or use arrows and Space'}
+                <strong>{hud.mode === 'cpu' ? 'Hit the blue cannon' : 'Red shoots first'}</strong>
+                <span>Drag from your cannon and let go{touch ? '' : ', or use arrows and Space'}</span>
               </div>
             )}
 
@@ -856,10 +876,9 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
                 <span>{touch ? 'Tap to carry on' : 'Click to carry on'}</span>
               </div>
             )}
-          </div>
         </div>
 
-        <div ref={trayRef} className="longshot__tray">
+        <div className="longshot__tray">
           <div className="longshot__ammo-group" role="group" aria-label="Shot selection">
             {AMMO_LIST.map((item) => {
               const stock = stockOf(item.id);
@@ -911,7 +930,9 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
           <div className="longshot__card" role="dialog" aria-label="Match over">
             <h2>{matchTitle}</h2>
             <p className="longshot__card-reason">
-              {hud.timedOut ? '4-minute clock ran out' : `First to ${ROUNDS_TO_WIN} rounds`}
+              {hud.timedOut
+                ? '4-minute clock ran out'
+                : `${hud.roundReason ? `${ROUND_REASON_TEXT[hud.roundReason]} won the last round. ` : ''}First to ${ROUNDS_TO_WIN}.`}
             </p>
             <p className="longshot__final-score">{hud.wins0} – {hud.wins1}</p>
             <p className="longshot__stat">Longest shot: <strong>{hud.longestShot} m</strong></p>
