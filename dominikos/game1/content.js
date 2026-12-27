@@ -58,7 +58,7 @@ export const content = {
        and various APIs.` }],
   },
   "persona-react": {
-    title: "Aspiring React Developer",
+    title: "Marketing automation developer",
     pages: [{ html:
       `I'm well-versed in HTML, CSS and JavaScript — but I'm always looking to improve and learn more. That's why I've
        spent time learning <strong>React</strong> on top of my frontend experience, and I'm happy to pick up other
@@ -136,8 +136,7 @@ export const content = {
          and a form for ordering prescriptions.
          <a href="https://e-arsmedica.pl/" target="_blank" rel="noopener">e-arsmedica.pl ↗</a>` },
       { html:
-        `<strong>MERN Project</strong> — a full-stack app built on the MERN stack. Currently in progress —
-         watch this space!` },
+        `<strong>MERN Project</strong> — a full-stack app built on the MERN stack.` },
     ],
   },
 
