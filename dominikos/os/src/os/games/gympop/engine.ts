@@ -137,6 +137,8 @@ export interface Block {
 export interface LevelSpec {
   readonly name: string;
   readonly timeLimit: number;
+  /** How fast the balls move; 1 is full speed. Their paths stay the same. */
+  readonly pace: number;
   readonly balls: readonly {
     readonly size: BallSize;
     readonly x: number;
@@ -198,50 +200,56 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     name: 'Warm-Up',
     timeLimit: 45,
+    pace: 1,
     balls: [{ size: 2, x: 210, y: 150, dir: 1 }],
     blocks: [],
   },
   {
     name: 'Double Bounce',
     timeLimit: 50,
+    pace: 0.9,
     balls: [
-      { size: 2, x: 170, y: 145, dir: 1 },
-      { size: 2, x: 630, y: 145, dir: -1 },
+      { size: 2, x: 130, y: 145, dir: 1 },
+      { size: 2, x: 670, y: 145, dir: -1 },
     ],
     blocks: [],
   },
   {
     name: 'Big Red',
     timeLimit: 55,
-    balls: [{ size: 3, x: 200, y: 140, dir: 1 }],
+    pace: 1,
+    balls: [{ size: 3, x: 180, y: 120, dir: 1 }],
     blocks: [],
   },
   {
     name: 'Vault Box',
     timeLimit: 55,
+    pace: 1,
     balls: [
-      { size: 2, x: 170, y: 140, dir: 1 },
-      { size: 2, x: 630, y: 140, dir: -1 },
+      { size: 2, x: 190, y: 140, dir: 1 },
+      { size: 2, x: 610, y: 140, dir: -1 },
     ],
     blocks: [{ x: 335, y: 245, w: 130, h: 20 }],
   },
   {
     name: 'Twin Reds',
     timeLimit: 65,
+    pace: 0.65,
     balls: [
-      { size: 3, x: 165, y: 138, dir: 1 },
-      { size: 3, x: 635, y: 138, dir: -1 },
+      { size: 3, x: 165, y: 158, dir: 1 },
+      { size: 3, x: 635, y: 158, dir: -1 },
     ],
     blocks: [],
   },
   {
     name: 'Balance Beams',
     timeLimit: 60,
+    pace: 0.9,
     balls: [
-      { size: 2, x: 155, y: 130, dir: 1 },
-      { size: 2, x: 645, y: 130, dir: -1 },
-      { size: 1, x: 320, y: 110, dir: -1 },
-      { size: 1, x: 480, y: 110, dir: 1 },
+      { size: 2, x: 175, y: 150, dir: 1 },
+      { size: 2, x: 625, y: 150, dir: -1 },
+      { size: 1, x: 340, y: 130, dir: -1 },
+      { size: 1, x: 460, y: 130, dir: 1 },
     ],
     blocks: [
       { x: 140, y: 255, w: 110, h: 18 },
@@ -251,20 +259,22 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     name: 'Split Cascade',
     timeLimit: 65,
+    pace: 1,
     balls: [
-      { size: 3, x: 190, y: 135, dir: 1 },
-      { size: 1, x: 590, y: 145, dir: -1 },
-      { size: 1, x: 660, y: 170, dir: -1 },
+      { size: 3, x: 210, y: 155, dir: 1 },
+      { size: 1, x: 570, y: 165, dir: -1 },
+      { size: 1, x: 640, y: 190, dir: -1 },
     ],
     blocks: [{ x: 345, y: 280, w: 110, h: 20 }],
   },
   {
     name: 'Dodgeball Rush',
     timeLimit: 65,
+    pace: 0.9,
     balls: [
-      { size: 2, x: 150, y: 145, dir: 1 },
-      { size: 2, x: 400, y: 100, dir: 1 },
-      { size: 2, x: 650, y: 145, dir: -1 },
+      { size: 2, x: 210, y: 165, dir: 1 },
+      { size: 2, x: 340, y: 120, dir: 1 },
+      { size: 2, x: 590, y: 165, dir: -1 },
     ],
     blocks: [
       { x: 200, y: 235, w: 96, h: 18 },
@@ -274,10 +284,10 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     name: 'The Gauntlet',
     timeLimit: 75,
+    pace: 0.95,
     balls: [
-      { size: 3, x: 165, y: 135, dir: 1 },
-      { size: 3, x: 635, y: 135, dir: -1 },
-      { size: 2, x: 400, y: 105, dir: -1 },
+      { size: 3, x: 615, y: 135, dir: -1 },
+      { size: 2, x: 380, y: 105, dir: -1 },
     ],
     blocks: [
       { x: 185, y: 245, w: 100, h: 18 },
@@ -287,11 +297,11 @@ export const LEVELS: readonly LevelSpec[] = [
   {
     name: 'Closet Burst',
     timeLimit: 80,
+    pace: 1,
     balls: [
-      { size: 3, x: 155, y: 130, dir: 1 },
-      { size: 3, x: 645, y: 130, dir: -1 },
-      { size: 2, x: 280, y: 105, dir: 1 },
-      { size: 2, x: 520, y: 105, dir: -1 },
+      { size: 3, x: 625, y: 130, dir: -1 },
+      { size: 2, x: 300, y: 105, dir: 1 },
+      { size: 2, x: 500, y: 105, dir: -1 },
     ],
     blocks: [{ x: 330, y: 215, w: 140, h: 20 }],
   },
@@ -739,8 +749,12 @@ function stepRopes(s: GymPopState, dt: number, events: GymPopEvent[]): void {
   }
 }
 
+function ballTimeScale(s: GymPopState): number {
+  return LEVELS[s.levelIndex].pace * (s.slowT > 0 ? SLOW_TIME_SCALE : 1);
+}
+
 function stepBalls(s: GymPopState, dt: number): void {
-  const timeScale = s.slowT > 0 ? SLOW_TIME_SCALE : 1.0;
+  const timeScale = ballTimeScale(s);
   const effDt = dt * timeScale;
 
   for (let i = 0; i < MAX_BALLS; i++) {
@@ -1197,7 +1211,7 @@ export function computeJanitorBot(
   }
 
   // 'skilled' janitor
-  const timeScale = s.slowT > 0 ? SLOW_TIME_SCALE : 1.0;
+  const timeScale = ballTimeScale(s);
   const openRopes = activeRopesFor(s, p.id);
   const maxRopes = p.doubleT > 0 ? 2 : 1;
   const hasRopeSlot = openRopes < maxRopes && p.shootCooldown <= 0;

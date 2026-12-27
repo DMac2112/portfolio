@@ -968,3 +968,40 @@ describe('bot AI & multi-level full matches', () => {
     }
   });
 });
+
+describe('difficulty curve', () => {
+  // A robot that aims well but sees the court a quarter of a second late stands in for a beginner.
+  const clearRate = (level: number): number => {
+    const runs = 20;
+    let wins = 0;
+    for (let n = 0; n < runs; n++) {
+      const s = createGame({ mode: '1p', seed: n * 31 + 5, startLevel: level });
+      const seen: { move: number; shoot: boolean }[] = [];
+      const events: GymPopEvent[] = [];
+      for (let f = 0; f < 60 * 90; f++) {
+        seen.push(computeJanitorBot(s, 0, 'skilled'));
+        const inp = seen.length > 15 ? seen.shift()! : { move: 0.1, shoot: false };
+        events.length = 0;
+        setPlayerInput(s, 0, inp.move, inp.shoot);
+        step(s, 1 / 60, events);
+        if (events.some((e) => e.type === 'level_clear' || e.type === 'victory')) {
+          wins++;
+          break;
+        }
+        if (s.phase === 'game_over') break;
+      }
+    }
+    return (wins / runs) * 100;
+  };
+
+  it('lets a slow beginner through the first levels and then gets gently harder', () => {
+    const rates = LEVELS.map((_, level) => clearRate(level));
+    rates.slice(0, 3).forEach((r) => expect(r).toBeGreaterThanOrEqual(85));
+    rates.slice(3, 6).forEach((r) => expect(r).toBeGreaterThanOrEqual(60));
+    rates.slice(6).forEach((r) => expect(r).toBeGreaterThanOrEqual(40));
+    for (let i = 1; i < rates.length; i++) {
+      expect(rates[i]).toBeLessThanOrEqual(rates[i - 1] + 5);
+      expect(rates[i]).toBeGreaterThanOrEqual(rates[i - 1] - 12);
+    }
+  });
+});

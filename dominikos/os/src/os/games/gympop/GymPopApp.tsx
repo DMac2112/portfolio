@@ -35,7 +35,7 @@ const LEVEL_TIPS: readonly string[] = [
   'Beams block the rope. Catch balls beside them.',
   'One big ball and two quick little ones.',
   'Three balls and two beams.',
-  'Two big reds and a blue one.',
+  'A big red and a blue one, between two beams.',
   'Everything at once. Good luck.',
 ];
 
