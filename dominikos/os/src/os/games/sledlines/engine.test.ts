@@ -33,6 +33,7 @@ import {
   type SledState,
 } from './engine';
 import { TRACKS, getBuiltinTrack } from './tracks';
+import { rideEnd } from './engine';
 
 function assertFiniteRig(state: SledState): void {
   for (let i = 0; i < state.points.length; i++) {
@@ -630,5 +631,39 @@ describe('200-round beginner vs skilled builder bot proof', () => {
     expect(s.stepCount).toBe(0);
     expect(s.maxX).toBe(0);
     expect(s.trackId).toBe('double-loop');
+  });
+});
+
+describe('end of a ride', () => {
+  const run = (s: ReturnType<typeof createState>, seconds: number) => {
+    for (let i = 0; i < seconds * 40; i++) stepFixed(s);
+  };
+
+  it('says the sled left the track once it falls under everything, until a line is drawn below', () => {
+    const s = createState();
+    addLine(s, -40, 10, 40, 10);
+    play(s);
+    expect(rideEnd(s)).toBeNull();
+    run(s, 10);
+    expect(rideEnd(s)).toBe('off');
+    addLine(s, -100, s.points[1].y + 50, 100, s.points[1].y + 50);
+    expect(rideEnd(s)).not.toBe('off');
+  });
+
+  it('also ends on an empty sheet', () => {
+    const s = createState();
+    play(s);
+    run(s, 5);
+    expect(rideEnd(s)).toBe('off');
+  });
+
+  it('calls every built-in ride over when the sled has come to a stop', () => {
+    for (const t of TRACKS) {
+      const s = createState({ ...t, autoPlay: true });
+      run(s, 4);
+      expect(rideEnd(s)).toBeNull();
+      run(s, 56);
+      expect(rideEnd(s)).toBe('rest');
+    }
   });
 });

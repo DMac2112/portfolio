@@ -178,7 +178,7 @@
   cursor: crosshair;
 }
 
-.grains__canvas:focus {
+.grains__canvas:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -198,9 +198,7 @@
   color: #e2e8f0;
   font-size: 12px;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: max-content;
   pointer-events: auto;
   transition: opacity 220ms ease;
 }
@@ -356,6 +354,13 @@
 
 /* ----------------------------- responsive ------------------------------- */
 
+/* A phone window has its own full screen button. */
+@container (max-width: 900px) {
+  .mwin .grains__btn--icon[aria-label='Toggle full screen'] {
+    display: none;
+  }
+}
+
 @container (max-width: 580px) {
   .grains__body {
     flex-direction: column;
@@ -385,6 +390,42 @@
   }
 }
 
+/* Upright and narrow: the box takes its own shape and the materials get the rest, so no dead space. */
+@media (orientation: portrait) {
+  @container (max-width: 580px) {
+    .grains__stage {
+      flex: none;
+      aspect-ratio: 320 / 200;
+    }
+
+    .grains__canvas {
+      position: absolute;
+      inset: 0;
+    }
+
+    .grains__panel {
+      flex: 1 1 0;
+      max-height: none;
+    }
+
+    .grains__swatches {
+      grid-auto-rows: minmax(36px, 1fr);
+      align-content: stretch;
+    }
+
+    .grains__sep {
+      display: none;
+    }
+  }
+}
+
+/* A short upright phone needs the room for the materials, not for their description. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .grains__hintbox {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .grains__btn,
   .grains__active-mat {
@@ -396,11 +437,16 @@
     width: 32px;
   }
 
-  .grains__btn--size {
-    min-width: 28px;
+  .grains .grains__btn--size {
+    min-width: 32px;
   }
 
-  .grains__swatch {
+  .grains__toast-close {
+    width: 32px;
+    height: 32px;
+  }
+
+  .grains .grains__swatch {
     min-height: 32px;
     padding: 5px 6px;
   }
@@ -419,6 +465,10 @@
     gap: 4px;
   }
 
+  .grains__bar > * {
+    flex: none;
+  }
+
   .grains__body {
     padding: 4px;
     gap: 4px;
@@ -427,5 +477,19 @@
   .grains__hintbox,
   .grains__keys {
     display: none;
+  }
+
+  /* A phone held sideways: the box beside the materials, not above them. */
+  .grains__body {
+    flex-direction: row;
+  }
+
+  .grains__panel {
+    width: 204px;
+    max-height: none;
+  }
+
+  .grains__swatches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

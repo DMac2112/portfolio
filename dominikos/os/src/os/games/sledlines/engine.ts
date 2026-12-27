@@ -24,6 +24,10 @@ export const MOUNT_BREAK_RATIO = 0.36;
 export const MAX_UNDO = 60;
 export const MAX_DECODE_LINES = 8000;
 export const MIN_LINE_LEN = 1.5;
+/** Falling this far under everything drawn: nothing can catch the sled any more. */
+export const FALL_MARGIN = 200;
+export const REST_SPEED = 0.6;
+export const REST_STEPS = 60;
 
 export const POINT_COUNT = 10;
 export const SCARF_COUNT = 5;
@@ -126,6 +130,8 @@ export interface SledState {
   distance: number;
   maxX: number;
   speed: number;
+  floorY: number;
+  stillSteps: number;
   grid: SpatialGrid;
   undoStack: TrackSnapshot[];
   redoStack: TrackSnapshot[];
@@ -290,10 +296,12 @@ export function rebuildGrid(state: SledState): void {
     grid.seenStamp.fill(0);
   }
   grid.stampId = 1;
+  state.floorY = -Infinity;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.kind === 2) continue; // scenery never collides
+    state.floorY = Math.max(state.floorY, line.y1, line.y2);
     insertLineDDA(grid.cells, line, i);
   }
 }
@@ -383,6 +391,8 @@ export function createState(track?: TrackLoadInput): SledState {
     distance: 0,
     maxX: 0,
     speed: INITIAL_VX,
+    floorY: -Infinity,
+    stillSteps: 0,
     grid: {
       cells: new Map<number, number[]>(),
       seenStamp: new Int32Array(256),
@@ -446,6 +456,7 @@ export function resetToFlag(state: SledState): void {
   state.distance = 0;
   state.maxX = 0;
   state.speed = INITIAL_VX;
+  state.stillSteps = 0;
 }
 
 /** Load a track snapshot/preset, clearing undo/redo stacks and optionally auto-playing. */
@@ -511,6 +522,7 @@ export function addLine(
       state.grid.seenStamp = new Int32Array(Math.max(state.lines.length, state.grid.seenStamp.length * 2, 64));
     }
     insertLineDDA(state.grid.cells, line, idx);
+    state.floorY = Math.max(state.floorY, line.y1, line.y2);
   }
   return line;
 }
@@ -899,6 +911,17 @@ export function stepFixed(state: SledState, events?: GameEvent[]): void {
   state.distance = relX > 0 ? relX : 0;
   if (relX > state.maxX) state.maxX = relX;
   state.speed = Math.hypot(points[0].x - points[0].ox, points[0].y - points[0].oy);
+  state.stillSteps = state.stepCount > 80 && state.speed < REST_SPEED ? state.stillSteps + 1 : 0;
+}
+
+/** Why the ride is over: fallen off everything, thrown off the sled, or come to a stop. */
+export function rideEnd(state: SledState): 'off' | 'crash' | 'rest' | null {
+  if (state.mode !== 'play') return null;
+  const tail = state.points[1];
+  const floor = state.floorY === -Infinity ? state.flagY : state.floorY;
+  if (tail.y > floor + FALL_MARGIN && tail.y > tail.oy) return 'off';
+  if (!state.mounted) return 'crash';
+  return state.stillSteps >= REST_STEPS ? 'rest' : null;
 }
 
 /** Advance simulation by variable frame dt using fixed 40 Hz accumulator. */

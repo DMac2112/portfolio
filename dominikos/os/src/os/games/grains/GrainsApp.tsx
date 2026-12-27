@@ -304,7 +304,8 @@ export default function GrainsApp({ windowId, focused }: AppProps) {
 
   const visible = useProgramVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
+  const touch = input === 'touch';
   const active = focused && visible && !minimized;
 
   const activeRef = useRef(active);
@@ -588,6 +589,7 @@ export default function GrainsApp({ windowId, focused }: AppProps) {
 
       if (key === ' ') {
         e.preventDefault();
+        if (e.repeat) return;
         togglePause();
         return;
       }
@@ -644,7 +646,8 @@ export default function GrainsApp({ windowId, focused }: AppProps) {
     (e: ReactPointerEvent<HTMLCanvasElement>) => {
       const canvas = e.currentTarget;
       const s = gameRef.current;
-      if (!s) return;
+      // One brush at a time: a second finger or a resting palm does not take the stroke over.
+      if (!s || strokeRef.current) return;
       canvas.focus({ preventScroll: true });
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -856,7 +859,11 @@ export default function GrainsApp({ windowId, focused }: AppProps) {
             onPointerCancel={endStroke}
             onPointerLeave={onPointerLeave}
             onContextMenu={onContextMenu}
-            aria-label="Grains falling-sand canvas. Drag to paint the active material; right-click to erase."
+            aria-label={
+              touch
+                ? 'Grains falling-sand canvas. Drag to paint the chosen material.'
+                : 'Grains falling-sand canvas. Drag to paint the active material; right-click to erase.'
+            }
           />
 
           <div className="grains__toast" data-hidden={hintDismissed}>
@@ -874,7 +881,7 @@ export default function GrainsApp({ windowId, focused }: AppProps) {
           {!active && (
             <div className="grains__paused">
               <strong>PAUSED</strong>
-              <span>Click the window to resume</span>
+              <span>{touch ? 'Tap to resume' : 'Click the window to resume'}</span>
             </div>
           )}
         </div>
