@@ -396,7 +396,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
           : s.mode === 'cpu'
             ? (ev.winner === 0 ? 'You win' : 'Computer wins')
             : (ev.winner === 0 ? 'Red wins' : 'Blue wins');
-        const overReason = ev.timedOut ? '4-minute clock ran out' : `First to ${ROUNDS_TO_WIN} rounds`;
+        const overReason = ev.timedOut ? '10-minute clock ran out' : `First to ${ROUNDS_TO_WIN} rounds`;
         announce(`Match over. ${winnerName}. ${overReason}. Score ${ev.scores[0]} to ${ev.scores[1]}. Longest shot ${ev.longestShot} meters.`);
       }
     }
@@ -931,7 +931,7 @@ export default function LongShotApp({ windowId, focused }: AppProps) {
             <h2>{matchTitle}</h2>
             <p className="longshot__card-reason">
               {hud.timedOut
-                ? '4-minute clock ran out'
+                ? '10-minute clock ran out'
                 : `${hud.roundReason ? `${ROUND_REASON_TEXT[hud.roundReason]} won the last round. ` : ''}First to ${ROUNDS_TO_WIN}.`}
             </p>
             <p className="longshot__final-score">{hud.wins0} – {hud.wins1}</p>

@@ -1,7 +1,7 @@
 // Long Shot engine tests (vitest, headless — no DOM/canvas/React).
 // Covers determinism, terrain geometry, wind drift, first-fifth preview, ghost trails,
 // crater carving & cannon sliding, all 4 ammo types, special ammo economy,
-// Round 1 CPU intentional misses, 2P mode, 4-minute timeout, and full bot-vs-bot matches.
+// Round 1 CPU intentional misses, 2P mode, ten-minute timeout, and full bot-vs-bot matches.
 import { describe, it, expect } from 'vitest';
 import {
   WORLD_W, WORLD_H, FIXED_DT, GRAVITY, WIND_MAX,
@@ -614,7 +614,7 @@ describe('CPU AI levels & Round 1 intentional misses', () => {
 
 /* ----------------------- 2P mode, timeout & draws ------------------------- */
 
-describe('pass-and-play, 4-minute timeout & draw rounds', () => {
+describe('pass-and-play, ten-minute timeout & draw rounds', () => {
   it('alternates turns and round starters in 2P mode and completes first-to-3', () => {
     const s = createGame({ mode: 'pvp', seed: 52 });
     const ev: LongShotEvent[] = [];
@@ -656,7 +656,7 @@ describe('pass-and-play, 4-minute timeout & draw rounds', () => {
     }
   });
 
-  it('enforces MAX_MATCH_TIME = 240 timeout cleanly with tie-breakers', () => {
+  it('enforces MAX_MATCH_TIME timeout cleanly with tie-breakers', () => {
     const s = createGame({ mode: 'pvp', seed: 60 });
     const ev: LongShotEvent[] = [];
     s.cannons[0].wins = 1;
@@ -997,7 +997,7 @@ describe('timestep parity, round/timeout reasons & 200-play proof', () => {
       let firingSteps = 0;
       let settlingSteps = 0;
 
-      while (s.phase !== 'match_over' && totalSteps < 9000) {
+      while (s.phase !== 'match_over' && totalSteps < 16000) {
         if (s.phase === 'aim' && (s.mode === 'pvp' || s.turn === 0)) {
           const shooter = s.cannons[s.turn];
           const chosenAmmo = ammos[Math.floor(botRand(playRng) * ammos.length)];
