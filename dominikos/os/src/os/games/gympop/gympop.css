@@ -206,11 +206,16 @@
 
 .gympop__field {
   position: relative;
+  align-self: stretch;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   line-height: 0;
-  box-shadow: 0 0 0 2px var(--gp-ink);
 }
 
 .gympop__canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   touch-action: none;
 }
@@ -220,27 +225,28 @@
 .gympop__banner {
   position: absolute;
   left: 50%;
-  top: 18%;
+  bottom: 5px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 8px 18px;
+  gap: 1px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  box-sizing: border-box;
+  padding: 4px 14px;
   background: var(--gp-cream);
   color: var(--gp-ink);
   border: 2.5px solid var(--gp-ink);
   border-radius: 8px;
-  box-shadow: inset 0 0 0 2.5px var(--gp-wood), 0 4px 0 rgba(35, 30, 36, 0.42);
+  box-shadow: 0 3px 0 rgba(35, 30, 36, 0.42);
   line-height: 1.2;
   text-align: center;
-  max-width: calc(100% - 16px);
-  white-space: normal;
   pointer-events: none;
 }
 
 .gympop__banner strong {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 800;
 }
 
@@ -260,7 +266,6 @@
 }
 
 .gympop__banner--hit {
-  top: 26%;
   background: #ffe8e5;
 }
 
@@ -408,16 +413,44 @@
 
 .gympop__keystrip {
   flex: none;
-  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
   background: var(--gp-navy);
   border-top: 2px solid var(--gp-ink);
   color: var(--gp-cream);
   font-size: 12px;
   font-weight: 700;
-  text-align: center;
+}
+
+.gympop__keys {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.gympop__keystrip button.gympop__pill {
+  flex: none;
+}
+
+/* on the floor, above the level card */
+.gympop button.gympop__resume {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 18px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background: var(--gp-amber);
+  border: 2px solid var(--gp-ink);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 var(--gp-ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
 }
 
 /* -------------------------- short & wide (data-side) ------------------------ */
@@ -524,11 +557,11 @@
   }
 
   .gympop__banner {
-    padding: 6px 12px;
+    padding: 3px 8px;
   }
 
   .gympop__banner strong {
-    font-size: 15px;
+    font-size: 14px;
   }
 }
 
@@ -581,11 +614,6 @@
   color: #fffdf5;
 }
 
-.gympop__stat {
-  margin-top: 8px;
-  font-size: 14px;
-}
-
 .gympop__best {
   display: inline-block;
   margin-top: 4px;
@@ -598,8 +626,19 @@
   font-weight: 800;
 }
 
+.gympop__card:focus {
+  outline: none;
+}
+
+.gympop__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  margin-top: 12px;
+}
+
 .gympop button.gympop__again {
-  margin-top: 14px;
   min-width: 146px;
   min-height: 44px;
   padding: 0 22px;
@@ -611,6 +650,12 @@
   font-size: 18px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.gympop button.gympop__again--quiet {
+  background: var(--gp-cream);
+  color: var(--gp-ink);
+  font-size: 15px;
 }
 
 .gympop button.gympop__again:active {
@@ -632,9 +677,8 @@
     font-size: 30px;
   }
 
-  .gympop button.gympop__again {
-    margin-top: 8px;
-    min-height: 44px;
+  .gympop__choices {
+    margin-top: 6px;
   }
 }
 

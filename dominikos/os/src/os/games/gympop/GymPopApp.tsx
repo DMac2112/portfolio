@@ -10,17 +10,34 @@ import { canvasDpr } from '../../hooks/canvasDpr';
 import { useSystem } from '../../context/SystemContext';
 import { noise, sweep, tone } from '../../sound';
 import {
-  BALL_SIZES, LEVEL_COUNT, START_LIVES, WORLD_H, WORLD_W,
+  BALL_SIZES, FLOOR_Y, LEVEL_COUNT, START_LIVES, WORLD_H, WORLD_W,
   createGame, releaseStart, restartGame, setPlayerInput, step,
   type GameMode, type GymPopEvent, type GymPopState, type LossReason, type Phase, type PickupKind,
 } from './engine';
 import {
   BALL_COLORS, addLabel, addPopBurst, addRopeSparks, clearFx, createFx, drawScene, stepFx,
+  type View,
 } from './scene';
 import './gympop.css';
 
 const STORAGE_KEY = 'dmos.v1.gympop';
 const AGAIN_DELAY_MS = 650;
+const TITLE_MS = 2600;
+/** Floor kept free under the janitor's feet, in CSS pixels, for the level card. */
+const CARD_ROOM = 56;
+
+const LEVEL_TIPS: readonly string[] = [
+  'Split every ball. Do not let one touch you.',
+  'Two balls now. Take one at a time.',
+  'A big red ball splits three times.',
+  'The box stops your rope. Go around it.',
+  'Two big reds. Do not split both at once.',
+  'Beams block the rope. Catch balls beside them.',
+  'One big ball and two quick little ones.',
+  'Three balls and two beams.',
+  'Two big reds and a blue one.',
+  'Everything at once. Good luck.',
+];
 
 interface SavedStats {
   bestScore: number;
@@ -165,7 +182,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
   const movePadRef = useRef<HTMLDivElement>(null);
   const shootBtnRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const againRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const gameRef = useRef<GymPopState>();
   if (!gameRef.current) gameRef.current = createGame({ mode: '1p' });
@@ -186,6 +203,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
   const shootPointersRef = useRef<Set<number>>(new Set());
   const backingSizeRef = useRef<{ pw: number; ph: number }>({ pw: 0, ph: 0 });
   const sideRef = useRef(false);
+  const viewRef = useRef<View>({ x0: 0, y0: 0, x1: WORLD_W, y1: WORLD_H, k: 1 });
   const fitRef = useRef<(() => void) | null>(null);
   const soundCancelsRef = useRef<(() => void)[]>([]);
 
@@ -254,8 +272,11 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       canvas.width = pw;
       canvas.height = ph;
     }
-    ctx.setTransform(canvas.width / WORLD_W, 0, 0, canvas.height / WORLD_H, 0, 0);
-    drawScene(ctx, gameRef.current!, fxRef.current, prefs.reducedMotion);
+    const view = viewRef.current;
+    const sx = canvas.width / (view.x1 - view.x0);
+    const sy = canvas.height / (view.y1 - view.y0);
+    ctx.setTransform(sx, 0, 0, sy, -view.x0 * sx, -view.y0 * sy);
+    drawScene(ctx, gameRef.current!, fxRef.current, prefs.reducedMotion, view);
   }, [prefs.reducedMotion]);
 
   const drawRef = useRef(draw);
@@ -308,6 +329,11 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
         }
       } else if (ev.type === 'level_clear') {
         lastTimeBonusRef.current = ev.timeBonus;
+        statsRef.current = {
+          bestScore: Math.max(statsRef.current.bestScore, ev.totalScore),
+          bestLevel: Math.max(statsRef.current.bestLevel, Math.min(LEVEL_COUNT, ev.levelIndex + 2)),
+        };
+        saveStats(statsRef.current);
         setLive(`Level ${ev.levelIndex + 1} cleared. Time bonus ${ev.timeBonus}. Score ${ev.totalScore}.`);
       } else if (ev.type === 'game_over' || ev.type === 'victory') {
         overAtRef.current = performance.now();
@@ -333,19 +359,26 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     sync();
   }, [prefs.muted, prefs.reducedMotion, sync]);
 
-  const again = useCallback(() => {
-    if (performance.now() - overAtRef.current < AGAIN_DELAY_MS) return;
+  const begin = useCallback((startLevel: number) => {
     const s = gameRef.current!;
     bestScoreBeforeRef.current = statsRef.current.bestScore;
     newBestScoreRef.current = false;
     lastTimeBonusRef.current = 0;
     clearFx(fxRef.current);
     resetInput();
-    restartGame(s, touch ? { mode: '1p' } : undefined);
+    restartGame(s, { startLevel, ...(touch ? { mode: '1p' as const } : null) });
+    // Nothing moves until the player does.
+    s.waitingStart = true;
     sync();
     draw();
     if (!touch) canvasRef.current?.focus({ preventScroll: true });
   }, [draw, resetInput, sync, touch]);
+
+  const again = useCallback((startLevel?: number) => {
+    if (performance.now() - overAtRef.current < AGAIN_DELAY_MS) return;
+    const s = gameRef.current!;
+    begin(startLevel ?? (s.phase === 'game_over' ? s.levelIndex : 0));
+  }, [begin]);
 
   // Phone touch mode strictly plays 1P.
   useEffect(() => {
@@ -374,7 +407,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     draw();
   }, [draw]);
 
-  // Fit 800:500 gym cleanly across 320x568, 390x844, 844x390 and desktop windows.
+  // The canvas fills the stage. The field keeps its shape inside; the hall and floor take the rest.
   useLayoutEffect(() => {
     const root = rootRef.current;
     const bar = barRef.current;
@@ -395,16 +428,18 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       }
       root.toggleAttribute('data-side', short);
 
-      const barH = bar.offsetHeight;
-      const leftW = short && touch ? (leftCtrlRef.current?.offsetWidth ?? 116) : 0;
-      const rightW = short && touch ? (rightCtrlRef.current?.offsetWidth ?? 104) : 0;
-      const deckH = !short ? (deckRef.current?.offsetHeight ?? 0) : 0;
-
-      const roomW = Math.max(120, w - leftW - rightW);
-      const roomH = Math.max(90, h - barH - deckH);
-      const scale = Math.max(0.1, Math.min(roomW / WORLD_W, roomH / WORLD_H));
-      const cssW = Math.floor(WORLD_W * scale);
-      const cssH = Math.floor(WORLD_H * scale);
+      const stage = canvas.parentElement!;
+      const sw = stage.clientWidth;
+      const sh = stage.clientHeight;
+      if (!sw || !sh) return;
+      const k = Math.max(0.1, Math.min(sw / WORLD_W, (sh - CARD_ROOM) / FLOOR_Y, sh / WORLD_H));
+      const tall = sh / k;
+      const under = Math.max(WORLD_H - FLOOR_Y, CARD_ROOM / k, (tall - FLOOR_Y) * 0.32);
+      const y0 = -Math.max(0, tall - FLOOR_Y - under);
+      const x0 = -(sw / k - WORLD_W) / 2;
+      viewRef.current = { x0, y0, x1: x0 + sw / k, y1: y0 + tall, k };
+      const cssW = sw;
+      const cssH = sh;
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
 
@@ -413,10 +448,9 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       const ph = Math.max(1, Math.round(cssH * dpr));
       backingSizeRef.current = { pw, ph };
 
-      if (!activeRef.current) {
-        cancelAnimationFrame(paintRaf);
-        paintRaf = requestAnimationFrame(() => drawRef.current());
-      }
+      // Sizing the canvas clears it, so paint again even while the game loop is stopped.
+      cancelAnimationFrame(paintRaf);
+      paintRaf = requestAnimationFrame(() => drawRef.current());
     };
 
     fitRef.current = fit;
@@ -435,10 +469,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
       resizeRaf = requestAnimationFrame(fit);
     });
     ro.observe(root);
-    ro.observe(bar);
-    if (deckRef.current) ro.observe(deckRef.current);
-    if (leftCtrlRef.current) ro.observe(leftCtrlRef.current);
-    if (rightCtrlRef.current) ro.observe(rightCtrlRef.current);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
     return () => {
       fitRef.current = null;
       cancelAnimationFrame(resizeRaf);
@@ -508,11 +539,7 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
         keysRef.current.w = true;
       } else if (c === 'Space') {
         e.preventDefault();
-        if (ended) {
-          if (!e.repeat) again();
-        } else {
-          keysRef.current.space = true;
-        }
+        if (!ended) keysRef.current.space = true;
       } else if (c === 'Enter') {
         if (ended) {
           e.preventDefault();
@@ -552,9 +579,17 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
 
   useEffect(() => {
     if (!ended || !active) return;
-    const t = window.setTimeout(() => againRef.current?.focus({ preventScroll: true }), AGAIN_DELAY_MS);
+    const t = window.setTimeout(() => cardRef.current?.focus({ preventScroll: true }), AGAIN_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [ended, active]);
+
+  const [titleLevel, setTitleLevel] = useState<number | null>(0);
+  useEffect(() => {
+    setTitleLevel(hud.levelIndex);
+    if (!active) return;
+    const t = window.setTimeout(() => setTitleLevel(null), TITLE_MS);
+    return () => window.clearTimeout(t);
+  }, [hud.levelIndex, hud.mode, active]);
 
   const switchMode = () => {
     if (touch) return;
@@ -651,19 +686,8 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
     <div ref={rootRef} className="gympop" data-active={active || undefined} data-touch={touch || undefined}>
       <header ref={barRef} className="gympop__bar">
         <div className="gympop__bar-left">
-          {!touch && (
-            <button
-              type="button"
-              className="gympop__pill"
-              onClick={switchMode}
-              title="Switch between 1 Player and 2 Player co-op"
-              aria-label={hud.mode === '1p' ? 'One player mode. Switch to two players' : 'Two player co-op mode. Switch to one player'}
-            >
-              {hud.mode === '1p' ? '1P' : '2P'}
-            </button>
-          )}
           <span className="gympop__lvl">
-            <b>Lvl {levelNum}/{LEVEL_COUNT}</b>
+            <b>Level {levelNum}/{LEVEL_COUNT}</b>
             <span className="gympop__lvlname"> · {hud.levelName}</span>
           </span>
         </div>
@@ -749,17 +773,30 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
               }}
             />
 
-            {active && hud.phase === 'level_intro' && (
-              <div className="gympop__banner gympop__banner--intro" aria-hidden="true">
+            {active && titleLevel === hud.levelIndex && (hud.phase === 'level_intro' || hud.phase === 'play') && (
+              <div className="gympop__banner" aria-hidden="true">
                 <strong>Level {levelNum} · {hud.levelName}</strong>
-                {hud.waitingStart && (
-                  <span className="gympop__prompt">
-                    {touch
-                      ? 'Slide left to move · Tap Shoot to split balls'
-                      : 'Move with arrows or A / D · Shoot ropes straight up'}
-                  </span>
-                )}
+                <span className="gympop__prompt">{LEVEL_TIPS[hud.levelIndex]}</span>
               </div>
+            )}
+
+            {active && hud.waitingStart && hud.phase === 'level_intro' && titleLevel !== hud.levelIndex && (
+              <div className="gympop__banner" aria-hidden="true">
+                <strong>{touch ? 'Slide to move. Shoot sends the rope up.' : 'Arrow keys move. Space shoots the rope.'}</strong>
+              </div>
+            )}
+
+            {active && hud.waitingStart && hud.levelIndex === 0 && statsRef.current.bestLevel > 1 && (
+              <button
+                type="button"
+                className="gympop__resume"
+                onClick={() => {
+                  begin(statsRef.current.bestLevel - 1);
+                  canvasRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                Go on at level {statsRef.current.bestLevel}
+              </button>
             )}
 
             {active && hud.phase === 'level_clear' && (
@@ -798,37 +835,52 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
         </div>
       )}
 
-      {!touch && !side && (
+      {!touch && (
         <div ref={deckRef} className="gympop__keystrip">
-          {hud.mode === '1p'
-            ? 'Move: Arrows or A / D · Shoot: Space, Up or W'
-            : 'P1: A / D + W or Space · P2: Arrows + Up or Enter'}
+          <span className="gympop__keys">
+            {hud.mode === '1p'
+              ? 'Move: arrows or A / D. Shoot: Space, Up or W'
+              : 'Blue: A / D and W or Space. Green: arrows and Up or Enter'}
+          </span>
+          <button type="button" className="gympop__pill" onClick={switchMode}>
+            {hud.mode === '1p' ? 'Two players' : 'One player'}
+          </button>
         </div>
       )}
 
       {ended && (
         <div className="gympop__over">
-          <div className="gympop__card" role="dialog" aria-label={hud.phase === 'victory' ? 'Victory' : 'Game over'}>
+          <div
+            ref={cardRef}
+            tabIndex={-1}
+            className="gympop__card"
+            role="dialog"
+            aria-label={hud.phase === 'victory' ? 'You won' : 'Game over'}
+          >
             <h2>{hud.phase === 'victory' ? 'All 10 cleared' : 'Out of lives'}</h2>
-            {hud.phase === 'game_over' && (
-              <p className="gympop__reason">
-                {hud.lastLossReason === 'timeout'
-                  ? `Time ran out on Level ${levelNum}`
-                  : `Hit by a ball on Level ${levelNum}`}
-              </p>
-            )}
-            <p className="gympop__final">{hud.totalScore}</p>
-            <p className="gympop__stat">
-              Level reached: <strong>Level {levelNum} of {LEVEL_COUNT}</strong>
+            <p className="gympop__reason">
+              {hud.phase === 'victory'
+                ? 'Every ball is back in the closet.'
+                : hud.lastLossReason === 'timeout'
+                  ? `Time ran out on level ${levelNum}`
+                  : `A ball hit you on level ${levelNum}`}
             </p>
+            <p className="gympop__final">{hud.totalScore}</p>
             <p className="gympop__best">
               {newBestScoreRef.current && hud.totalScore > 0
                 ? 'New best score'
                 : `Best score: ${statsRef.current.bestScore}`}
             </p>
-            <button ref={againRef} type="button" className="gympop__again" onClick={again}>
-              Again
-            </button>
+            <div className="gympop__choices">
+              <button type="button" className="gympop__again" onClick={() => again()}>
+                {hud.phase === 'game_over' && hud.levelIndex > 0 ? `Try level ${levelNum} again` : 'Again'}
+              </button>
+              {hud.phase === 'game_over' && hud.levelIndex > 0 && (
+                <button type="button" className="gympop__again gympop__again--quiet" onClick={() => again(0)}>
+                  Start at level 1
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
