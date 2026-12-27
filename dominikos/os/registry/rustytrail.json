@@ -1,0 +1,17 @@
+{
+  "id": "rustytrail",
+  "title": "Rusty Trail",
+  "kind": "react",
+  "icon": "/os/icons/rustytrail.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 860,
+    "height": 560,
+    "minWidth": 360,
+    "minHeight": 360,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
