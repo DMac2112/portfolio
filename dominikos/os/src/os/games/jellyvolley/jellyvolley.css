@@ -574,9 +574,9 @@
   font-size: 14px;
 }
 
-.jellyvolley__best {
-  display: inline-block;
-  margin-top: 4px;
+.jellyvolley__card .jellyvolley__best {
+  width: max-content;
+  margin: 4px auto 0;
   padding: 2px 10px;
   background: var(--jv-amber);
   color: var(--jv-ink);
