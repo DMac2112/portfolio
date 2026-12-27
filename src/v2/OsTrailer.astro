@@ -5,7 +5,9 @@ const icons = [
   ['my-computer', 'My Computer'], ['folder-games', 'Games'], ['frostbyte', 'Frostbyte'],
   ['pinball', 'Pinball'], ['dialtone', 'Dialtone'], ['resume', 'Resume']
 ];
-const more = ['mines', 'pasjans', 'pajak', 'kierki', 'freecell', 'bubble', 'flappy', 'curves', 'sledlines', 'towerhop', 'grains', 'snowsmash', 'tinbirds', 'bighill'];
+const more = ['mines', 'pasjans', 'pajak', 'kierki', 'freecell', 'bubble', 'flappy', 'curves', 'sledlines', 'towerhop', 'grains', 'snowsmash', 'tinbirds', 'bighill', 'longshot', 'jellyvolley', 'gympop', 'cornerpocket', 'rustytrail'];
+// one row has room for fourteen of them
+const shown = more.filter((id) => !['pajak', 'kierki', 'freecell', 'bubble', 'grains'].includes(id));
 ---
 <div class="tr" translate="no" role="group" aria-label={`Animated preview: DominikOS boots to its desktop, then shows its games: Frostbyte, Space Pinball and ${more.length} more.`} hidden={hidden}>
   <div class="tr-boot tr-scene" aria-hidden="true">
@@ -37,7 +39,7 @@ const more = ['mines', 'pasjans', 'pajak', 'kierki', 'freecell', 'bubble', 'flap
       <div class="tr-art"><img src="/v2-media/trailer-pinball.webp" loading="lazy" decoding="async" alt="" /><i class="tr-shine"></i></div>
       <strong class="tr-sticker">Space Pinball</strong><span class="tr-caption">Warps, beacons and a reactor bumper.</span>
     </div>
-    <div class="tr-classics"><div class="tr-classic-icons">{more.map((icon) => <img src={`/os/icons/${icon}.svg`} loading="lazy" decoding="async" alt="" />)}</div><strong>+ {more.length} more, from Minesweeper to ski jumping</strong></div>
+    <div class="tr-classics"><div class="tr-classic-icons">{shown.map((icon) => <img src={`/os/icons/${icon}.svg`} loading="lazy" decoding="async" alt="" />)}</div><strong>+ {more.length} more, from Minesweeper to a pool table</strong></div>
     {Array.from({ length: 6 }, (_, i) => <i class="tr-sparkle" style={`--i:${i}`}></i>)}
   </div>
   <div class="tr-outro tr-scene" aria-hidden="true"><strong>Boot DominikOS to play</strong><i class="tr-outro-ring"></i></div>

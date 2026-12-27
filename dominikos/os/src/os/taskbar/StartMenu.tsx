@@ -20,6 +20,13 @@ interface Props {
   onShutDown: () => void;
 }
 
+/** The games list is longer than the room beside its row, so it moves up until it ends where the menu ends. */
+const endAboveTaskbar = (list: HTMLDivElement | null) => {
+  if (!list) return;
+  const below = list.getBoundingClientRect().bottom - list.closest('.start-menu')!.getBoundingClientRect().bottom;
+  if (below > 0) list.style.top = `${list.offsetTop - below}px`;
+};
+
 export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const trash = useTrash();
@@ -169,6 +176,7 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
                 </button>
                 {gamesOpen && gameApps.length > 0 && (
                   <div
+                    ref={endAboveTaskbar}
                     className="start-menu__submenu"
                     role="menu"
                     aria-label="Games"
