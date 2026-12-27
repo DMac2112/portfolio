@@ -761,6 +761,7 @@ export default function JellyVolleyApp({ windowId, focused }: AppProps) {
             {active && hud.phase === 'serve' && hud.firstServe && (
               <div className="jellyvolley__prompt" aria-hidden="true">
                 {touch ? 'Slide to move. Tap Jump to serve.' : toServe}
+                {touch && <span className="jellyvolley__turn">Turn your phone for a bigger picture</span>}
               </div>
             )}
 

@@ -738,3 +738,15 @@
     animation: none !important;
   }
 }
+
+/* Upright phones see the wide court small. */
+.gympop__turn {
+  display: none;
+  font-size: 12px;
+}
+
+@media (orientation: portrait) {
+  .gympop__turn {
+    display: block;
+  }
+}

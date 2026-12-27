@@ -212,7 +212,7 @@
   max-width: calc(100% - 16px);
   padding: 4px 11px;
   border: 1.5px solid var(--jv-ink);
-  border-radius: 999px;
+  border-radius: 14px;
   background: rgba(33, 56, 43, 0.88);
   color: var(--jv-chalk);
   font-size: 12px;
@@ -668,5 +668,17 @@
   .jellyvolley button {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Upright phones see the wide court small. */
+.jellyvolley__turn {
+  display: none;
+  font-size: 12px;
+}
+
+@media (orientation: portrait) {
+  .jellyvolley__turn {
+    display: block;
   }
 }

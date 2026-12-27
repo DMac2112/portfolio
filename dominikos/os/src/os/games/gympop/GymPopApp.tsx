@@ -788,12 +788,18 @@ export default function GymPopApp({ windowId, focused }: AppProps) {
               <div className="gympop__banner" aria-hidden="true">
                 <strong>Level {levelNum} · {hud.levelName}</strong>
                 <span className="gympop__prompt">{LEVEL_TIPS[hud.levelIndex]}</span>
+                {touch && hud.waitingStart && hud.levelIndex === 0 && (
+                  <span className="gympop__turn">Turn your phone for a bigger picture</span>
+                )}
               </div>
             )}
 
             {active && hud.waitingStart && hud.phase === 'level_intro' && titleLevel !== hud.levelIndex && (
               <div className="gympop__banner" aria-hidden="true">
                 <strong>{touch ? 'Slide to move. Shoot sends the rope up.' : 'Arrow keys move. Space shoots the rope.'}</strong>
+                {touch && hud.levelIndex === 0 && (
+                  <span className="gympop__turn">Turn your phone for a bigger picture</span>
+                )}
               </div>
             )}
 
