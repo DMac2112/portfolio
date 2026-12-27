@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Grains falling-sand icon authored for DominikOS. -->
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="#161b24" stroke="#5c6b82" stroke-width="1.5"/>
+  <!-- stone shelf & water pool -->
+  <rect x="6" y="21" width="14" height="4" fill="#6b7280"/>
+  <rect x="26" y="34" width="16" height="8" fill="#2e8be6"/>
+  <!-- golden sand dune -->
+  <polygon points="6,42 15,28 27,42" fill="#e6be5a"/>
+  <rect x="13" y="13" width="3" height="3" fill="#f5d57a"/>
+  <rect x="16" y="17" width="3" height="3" fill="#e6be5a"/>
+  <rect x="14" y="23" width="3" height="3" fill="#d9aa42"/>
+  <!-- plant sprout & bright ember -->
+  <rect x="29" y="26" width="3" height="8" fill="#46b856"/>
+  <rect x="26" y="24" width="3" height="3" fill="#69d478"/>
+  <rect x="32" y="23" width="3" height="3" fill="#69d478"/>
+  <rect x="33" y="11" width="4" height="4" fill="#ff6b2b"/>
+  <rect x="35" y="15" width="3" height="3" fill="#ffc43d"/>
+  <rect x="31" y="16" width="3" height="3" fill="#e6392e"/>
+</svg>

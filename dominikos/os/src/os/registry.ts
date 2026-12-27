@@ -38,6 +38,7 @@ export const componentById: Record<string, LazyApp> = {
   pajak: lazy(() => import('./games/pajak/SpiderApp')),
   kierki: lazy(() => import('./games/kierki/HeartsApp')),
   mines: lazy(() => import('./games/mines/MinesApp')),
+  grains: lazy(() => import('./games/grains/GrainsApp')),
   paint: lazy(() => import('./apps/paint/PaintApp')),
   dialtone: lazy(() => import('./apps/dialtone/DialtoneApp')),
   explorer: lazy(() => import('./apps/browser/BrowserApp')),

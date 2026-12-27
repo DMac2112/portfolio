@@ -2,6 +2,7 @@
 // original WebAudio chimes only. One shared AudioContext, created lazily on a user gesture
 // (mobile autoplay policy). Callers gate on prefs.muted; sound is opt-in (§11.3).
 let ctx: AudioContext | null = null;
+let noiseBuf: AudioBuffer | null = null;
 
 function ac(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -10,6 +11,20 @@ function ac(): AudioContext | null {
   if (!ctx) ctx = new Ctor();
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   return ctx;
+}
+
+function sharedNoise(a: AudioContext): AudioBuffer {
+  if (noiseBuf && noiseBuf.sampleRate === a.sampleRate) return noiseBuf;
+  const len = Math.max(1, Math.floor(a.sampleRate * 1.0));
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const data = buf.getChannelData(0);
+  let seed = 0x9e3779b9;
+  for (let i = 0; i < len; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    data[i] = (seed / 0xffffffff) * 2 - 1;
+  }
+  noiseBuf = buf;
+  return buf;
 }
 
 /** Low-level synth voice — exported so in-app games (Space Pinball) share the one AudioContext.
@@ -37,6 +52,122 @@ export function tone(at: number, freq: number, dur: number, gainPeak: number, ty
     } catch {
       /* already stopped */
     }
+  };
+}
+
+/** Frequency-gliding synth voice (jump arcs, bounces, impact thuds, whistle sweeps). */
+export function sweep(
+  at: number,
+  fromFreq: number,
+  toFreq: number,
+  dur: number,
+  gainPeak: number,
+  type: OscillatorType = 'triangle',
+): () => void {
+  const a = ac();
+  if (!a) return () => {};
+  const t0 = a.currentTime + at;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(20, fromFreq), t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, toFreq), t0 + Math.max(0.01, dur));
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + Math.min(0.015, dur * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(a.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.04);
+  return () => {
+    try {
+      gain.gain.cancelScheduledValues(0);
+      gain.gain.value = 0;
+      osc.stop();
+      gain.disconnect();
+    } catch {
+      /* already stopped */
+    }
+  };
+}
+
+/** Short filtered noise burst (snow landing, ski scrape, fizz, crackle, boom) using one cached buffer. */
+export function noise(
+  at: number,
+  dur: number,
+  gainPeak: number,
+  filterFreq = 1200,
+  filterType: BiquadFilterType = 'bandpass',
+  q = 1.2,
+): () => void {
+  const a = ac();
+  if (!a) return () => {};
+  const t0 = a.currentTime + at;
+  const src = a.createBufferSource();
+  src.buffer = sharedNoise(a);
+  src.loop = true;
+  const filter = a.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(filterFreq, t0);
+  filter.Q.setValueAtTime(q, t0);
+  const gain = a.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + Math.min(0.018, dur * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(filter).connect(gain).connect(a.destination);
+  src.start(t0, Math.random() * 0.5);
+  src.stop(t0 + dur + 0.04);
+  return () => {
+    try {
+      gain.gain.cancelScheduledValues(0);
+      gain.gain.value = 0;
+      src.stop();
+      gain.disconnect();
+    } catch {
+      /* already stopped */
+    }
+  };
+}
+
+export interface NoiseBed {
+  set: (freq: number, gain: number) => void;
+  stop: () => void;
+}
+
+/** Continuous filtered noise bed (e.g. quiet alpine wind during ski flight). Call stop() on pause/mute/unmount. */
+export function createNoiseBed(initialFreq = 420, q = 1.6): NoiseBed {
+  const a = ac();
+  if (!a) return { set: () => {}, stop: () => {} };
+  const src = a.createBufferSource();
+  src.buffer = sharedNoise(a);
+  src.loop = true;
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = initialFreq;
+  filter.Q.value = q;
+  const gain = a.createGain();
+  gain.gain.value = 0.0001;
+  src.connect(filter).connect(gain).connect(a.destination);
+  src.start();
+  let stopped = false;
+  return {
+    set(freq: number, g: number) {
+      if (stopped) return;
+      const now = a.currentTime;
+      filter.frequency.setTargetAtTime(Math.max(60, Math.min(8000, freq)), now, 0.05);
+      gain.gain.setTargetAtTime(Math.max(0.0001, g), now, 0.06);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      try {
+        gain.gain.cancelScheduledValues(0);
+        gain.gain.value = 0;
+        src.stop();
+        gain.disconnect();
+      } catch {
+        /* already stopped */
+      }
+    },
   };
 }
 
