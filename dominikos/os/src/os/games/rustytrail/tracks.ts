@@ -1,4 +1,4 @@
-// Rusty Trail — 8 handcrafted Polish countryside tracks.
+// Rusty Trail — 10 handcrafted Polish countryside tracks.
 // Pure data and geometry builders: ZERO DOM, ZERO React, ZERO audio, ZERO randomness.
 
 export interface Vec2 {
@@ -700,6 +700,228 @@ function buildTrack8(): TrackDef {
   };
 }
 
+function buildTrack9(): TrackDef {
+  const g: Vec2[] = [];
+  addFlat(g, -12, 0, 16);
+  addCosineSlope(g, 16, 0, 50, -4.0, 12);
+  addCosineSlope(g, 50, -4.0, 66, -3.0, 6);
+  addCosineSlope(g, 66, -3.0, 82, -4.0, 6);
+  addCosineSlope(g, 82, -4.0, 108, -1.0, 10);
+  addCosineSlope(g, 108, -1.0, 128, -4.2, 8);
+  addCosineSlope(g, 128, -4.2, 142, 2.8, 8);
+  addFlat(g, 142, 2.8, 164);
+  addCosineSlope(g, 164, 2.8, 186, -1.0, 10);
+  addCosineSlope(g, 186, -1.0, 226, -14.5, 14);
+  addCosineSlope(g, 226, -14.5, 274, 0, 16);
+  addFlat(g, 274, 0, 326);
+  addCosineSlope(g, 326, 0, 346, -2.2, 8);
+  addCosineSlope(g, 346, -2.2, 358, 4.2, 6);
+  addFlat(g, 358, 4.2, 382);
+  addCosineSlope(g, 382, 4.2, 398, 0, 8);
+  addFlat(g, 398, 0, 414);
+  addCosineSlope(g, 414, 0, 446, -8.0, 12);
+  addFlat(g, 446, -8.0, 458);
+  addCosineSlope(g, 458, -8.0, 498, 0, 14);
+  addFlat(g, 498, 0, 538);
+
+  return {
+    id: 'twin-silos',
+    name: 'Twin Silos',
+    difficulty: 'Tough',
+    startX: 6,
+    ground: g,
+    props: [
+      {
+        kind: 'roof',
+        thickness: 0.42,
+        points: [
+          { x: 50, y: -4.0 },
+          { x: 66, y: -8.4 },
+          { x: 82, y: -4.0 },
+        ],
+      },
+      {
+        kind: 'bridge',
+        oneWay: true,
+        thickness: 0.38,
+        points: [
+          { x: 128, y: -4.2 },
+          { x: 174, y: -4.2 },
+        ],
+      },
+      {
+        kind: 'loop',
+        thickness: 0.44,
+        points: buildLoopRing(298, -4.0, 4.0, 32),
+      },
+      {
+        kind: 'ramp',
+        oneWay: true,
+        thickness: 0.36,
+        points: [
+          { x: 342, y: -1.8 },
+          { x: 358, y: -5.8 },
+        ],
+      },
+      {
+        kind: 'bridge',
+        oneWay: true,
+        thickness: 0.38,
+        points: [
+          { x: 366, y: -2.8 },
+          { x: 398, y: 0 },
+        ],
+      },
+    ],
+    bells: [
+      { x: 66, y: -9.1 },
+      { x: 152, y: 2.1 },
+      { x: 298, y: -7.2 },
+      { x: 364, y: -6.2 },
+      { x: 452, y: -8.7 },
+    ],
+    gate: { x: 516, y: 0 },
+    barns: [
+      { x: -4, y: 0, w: 12, h: 4.5, roofH: 2.6 },
+      { x: 50, y: -4.0, w: 32, h: 4.5, roofH: 4.4 },
+      { x: 520, y: 0, w: 14, h: 5.0, roofH: 2.8 },
+    ],
+    trees: [
+      { x: 24, y: -0.6, r: 2.8 },
+      { x: 98, y: -2.0, r: 3.0 },
+      { x: 204, y: -6.8, r: 2.9 },
+      { x: 332, y: -0.6, r: 2.7 },
+      { x: 480, y: -3.2, r: 3.1 },
+    ],
+    fences: [
+      { x1: 6, x2: 24 },
+      { x1: 274, x2: 290 },
+      { x1: 500, x2: 514 },
+    ],
+    creeks: [{ x1: 356, x2: 384, y: 3.2 }],
+    skyTint: 'morning',
+  };
+}
+
+function buildTrack10(): TrackDef {
+  const g: Vec2[] = [];
+  addFlat(g, -12, 0, 16);
+  addCosineSlope(g, 16, 0, 38, -2.5, 8);
+  addCosineSlope(g, 38, -2.5, 54, -1.5, 6);
+  addCosineSlope(g, 54, -1.5, 68, -4.0, 6);
+  addCosineSlope(g, 68, -4.0, 85, -3.0, 6);
+  addCosineSlope(g, 85, -3.0, 102, -4.0, 6);
+  addCosineSlope(g, 102, -4.0, 124, -0.5, 8);
+  addCosineSlope(g, 124, -0.5, 144, -2.0, 8);
+  addCosineSlope(g, 144, -2.0, 156, 4.2, 6);
+  addFlat(g, 156, 4.2, 184);
+  addCosineSlope(g, 184, 4.2, 196, 0, 6);
+  addFlat(g, 196, 0, 206);
+  addCosineSlope(g, 206, 0, 226, -5.5, 8);
+  addFlat(g, 226, -5.5, 234);
+  addCosineSlope(g, 234, -5.5, 252, -10.8, 8);
+  addFlat(g, 252, -10.8, 258);
+  addCosineSlope(g, 258, -10.8, 270, -15.5, 8);
+  addFlat(g, 270, -15.5, 284);
+  addCosineSlope(g, 284, -15.5, 332, 2.0, 16);
+  addFlat(g, 332, 2.0, 382);
+  addCosineSlope(g, 382, 2.0, 416, -7.6, 12);
+  addFlat(g, 416, -7.6, 438);
+  addCosineSlope(g, 438, -7.6, 448, 1.6, 8);
+  addFlat(g, 448, 1.6, 478);
+  addCosineSlope(g, 478, 1.6, 504, -1.0, 10);
+  addCosineSlope(g, 504, -1.0, 522, -2.5, 8);
+  addCosineSlope(g, 522, -2.5, 540, 0, 8);
+  addFlat(g, 540, 0, 576);
+
+  return {
+    id: 'harvest-crown',
+    name: 'Harvest Crown',
+    difficulty: 'Mean',
+    startX: 6,
+    ground: g,
+    props: [
+      {
+        kind: 'ramp',
+        oneWay: true,
+        thickness: 0.36,
+        points: [
+          { x: 44, y: -1.9 },
+          { x: 60, y: -5.2 },
+        ],
+      },
+      {
+        kind: 'roof',
+        thickness: 0.42,
+        points: [
+          { x: 68, y: -4.0 },
+          { x: 85, y: -9.6 },
+          { x: 102, y: -4.0 },
+        ],
+      },
+      {
+        kind: 'ramp',
+        oneWay: true,
+        thickness: 0.36,
+        points: [
+          { x: 134, y: -1.4 },
+          { x: 150, y: -6.0 },
+        ],
+      },
+      {
+        kind: 'bridge',
+        oneWay: true,
+        thickness: 0.38,
+        points: [
+          { x: 164, y: 1.0 },
+          { x: 196, y: 0 },
+        ],
+      },
+      {
+        kind: 'loop',
+        thickness: 0.44,
+        points: buildLoopRing(354, -2.0, 4.0, 32),
+      },
+      {
+        kind: 'bridge',
+        oneWay: true,
+        thickness: 0.38,
+        points: [
+          { x: 438, y: -7.6 },
+          { x: 480, y: -3.8 },
+        ],
+      },
+    ],
+    bells: [
+      { x: 85, y: -10.3 },
+      { x: 158, y: -5.8 },
+      { x: 277, y: -16.2 },
+      { x: 354, y: -5.2 },
+      { x: 459, y: 0.9 },
+    ],
+    gate: { x: 556, y: 0 },
+    barns: [
+      { x: -4, y: 0, w: 12, h: 4.5, roofH: 2.6 },
+      { x: 68, y: -4.0, w: 34, h: 4.6, roofH: 5.6 },
+      { x: 560, y: 0, w: 15, h: 5.4, roofH: 3.2 },
+    ],
+    trees: [
+      { x: 24, y: -0.9, r: 2.7 },
+      { x: 114, y: -1.8, r: 3.0 },
+      { x: 240, y: -7.2, r: 2.8 },
+      { x: 398, y: -2.2, r: 3.1 },
+      { x: 516, y: -1.8, r: 2.9 },
+    ],
+    fences: [
+      { x1: 6, x2: 20 },
+      { x1: 332, x2: 346 },
+      { x1: 540, x2: 554 },
+    ],
+    creeks: [{ x1: 144, x2: 186, y: 3.2 }],
+    skyTint: 'dusk',
+  };
+}
+
 export const TRACKS: readonly TrackDef[] = [
   buildTrack1(),
   buildTrack2(),
@@ -709,4 +931,6 @@ export const TRACKS: readonly TrackDef[] = [
   buildTrack6(),
   buildTrack7(),
   buildTrack8(),
+  buildTrack9(),
+  buildTrack10(),
 ];

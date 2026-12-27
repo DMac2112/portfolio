@@ -97,12 +97,12 @@ function assertWheelsAboveGround(state: BikeState): void {
 }
 
 describe('Rusty Trail tracks', () => {
-  it('exports 8 handcrafted countryside tracks with unique IDs and names', () => {
-    expect(TRACKS).toHaveLength(8);
+  it('exports 10 handcrafted countryside tracks with unique IDs and names', () => {
+    expect(TRACKS).toHaveLength(10);
     const ids = new Set(TRACKS.map((t) => t.id));
     const names = new Set(TRACKS.map((t) => t.name));
-    expect(ids.size).toBe(8);
-    expect(names.size).toBe(8);
+    expect(ids.size).toBe(10);
+    expect(names.size).toBe(10);
   });
 
   it('has strictly increasing ground X coordinates spanning beyond start and gate', () => {
@@ -617,7 +617,7 @@ describe('Gate rules, 360 loop physics, landings, and stress', () => {
     expect(lands.length).toBeLessThanOrEqual(4);
   });
 
-  it('produces zero NaN or Infinity across all 8 tracks under chaotic inputs', () => {
+  it('produces zero NaN or Infinity across all 10 tracks under chaotic inputs', () => {
     const events: BikeEvent[] = [];
     for (let t = 0; t < TRACKS.length; t++) {
       const state = createRide(t);
@@ -696,5 +696,106 @@ describe('Gate rules, 360 loop physics, landings, and stress', () => {
     expect(run.phase).toBe('finished');
     expect(run.timeSec).toBeGreaterThanOrEqual(20);
     expect(run.timeSec).toBeLessThanOrEqual(90);
+  });
+
+  it('completes the 360-degree barrel loops on Track 9 and Track 10 upside-down and exits alive', () => {
+    for (const [idx, loopCx, crownYMax, bellIdx] of [
+      [8, 298, -6.0, 2],
+      [9, 354, -4.0, 3],
+    ] as const) {
+      const state = createRide(idx);
+      const events: BikeEvent[] = [];
+      let minFrameY = Infinity;
+      let passedInverted = false;
+      let exitedPastLoop = false;
+
+      for (let i = 0; i < 60 * 60 && state.phase !== 'crashed' && state.phase !== 'finished'; i++) {
+        const inLoop = Math.abs(state.frame.x - loopCx) < 7;
+        const a = wrapAngle(state.frame.angle);
+        const bothAir = !state.wheelL.grounded && !state.wheelR.grounded;
+        const err = a + state.frame.omega * 0.14 - (bothAir ? 0.1 : 0);
+
+        stepRide(
+          state,
+          1 / 60,
+          {
+            gas: true,
+            brake: false,
+            leanLeft: !inLoop && (bothAir ? err > 0.08 : a > 0.3),
+            leanRight: !inLoop && (bothAir ? err < -0.08 : a < -0.3),
+          },
+          events,
+        );
+
+        if (state.frame.x > loopCx - 4 && state.frame.x < loopCx + 4) {
+          if (state.frame.y < minFrameY) minFrameY = state.frame.y;
+          if (Math.abs(wrapAngle(state.frame.angle)) > Math.PI * 0.75) {
+            passedInverted = true;
+          }
+        }
+        if (state.frame.x > loopCx + 12 && state.phase === 'riding') {
+          exitedPastLoop = true;
+          break;
+        }
+      }
+
+      expect(state.phase).toBe('riding');
+      expect(passedInverted).toBe(true);
+      expect(minFrameY).toBeLessThan(crownYMax);
+      expect(state.bells[bellIdx].collected).toBe(true);
+      expect(exitedPastLoop).toBe(true);
+    }
+  });
+
+  it('completes Track 9 (Twin Silos) and Track 10 (Harvest Crown) start-to-finish with all 5 bells and zero tunneling', () => {
+    for (const [idx, turnAt, backTarget, reqBells, loopCx] of [
+      [8, 190, 152, 2, 298],
+      [9, 500, 459, 5, 354],
+    ] as const) {
+      const state = createRide(idx);
+      const events: BikeEvent[] = [];
+      let stage = 0;
+
+      for (let i = 0; i < 60 * 90 && state.phase !== 'finished' && state.phase !== 'crashed'; i++) {
+        let turn = false;
+        if (stage === 0 && state.frame.x > turnAt) {
+          turn = true;
+          stage = 1;
+        } else if (
+          stage === 1 &&
+          state.bellsCollected >= reqBells &&
+          state.frame.x < backTarget + 1
+        ) {
+          turn = true;
+          stage = 2;
+        }
+
+        const inLoop = Math.abs(state.frame.x - loopCx) < 7;
+        const a = wrapAngle(state.frame.angle);
+        const bothAir = !state.wheelL.grounded && !state.wheelR.grounded;
+        const err = a + state.frame.omega * 0.14 - (bothAir ? 0.1 : 0);
+
+        stepRide(
+          state,
+          1 / 60,
+          {
+            gas: true,
+            brake: false,
+            leanLeft: !inLoop && (bothAir ? err > 0.08 : a > 0.3),
+            leanRight: !inLoop && (bothAir ? err < -0.08 : a < -0.3),
+            turn,
+          },
+          events,
+        );
+        assertWheelsAboveGround(state);
+        assertAllFinite(state);
+      }
+
+      expect(state.phase).toBe('finished');
+      expect(state.bellsCollected).toBe(BELL_COUNT);
+      expect(state.gateOpen).toBe(true);
+      expect(state.timeSec).toBeGreaterThanOrEqual(20);
+      expect(state.timeSec).toBeLessThanOrEqual(90);
+    }
   });
 });
