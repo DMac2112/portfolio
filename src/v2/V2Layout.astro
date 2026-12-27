@@ -19,6 +19,8 @@ interface Props {
   webPage?: {
     breadcrumb: string;
   };
+  /** The error page: kept out of search, and with no address of its own. */
+  noindex?: boolean;
 }
 
 const { site } = loadContent();
@@ -28,14 +30,17 @@ const {
   creativeWork,
   webPage,
   ogImage,
+  noindex,
 } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" data-theme="carbon" class={creativeWork || webPage ? 'v2-sub' : undefined}>
+<html lang="en" data-theme="carbon" class={creativeWork || webPage || noindex ? 'v2-sub' : undefined}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <SeoHead title={title} description={description} ogImage={ogImage} creativeWork={creativeWork} webPage={webPage} />
+    {noindex
+      ? <><meta name="description" content={description} /><meta name="robots" content="noindex" /></>
+      : <SeoHead title={title} description={description} ogImage={ogImage} creativeWork={creativeWork} webPage={webPage} />}
     <meta name="theme-color" content="#3D22A8" />
     <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />

@@ -1,0 +1,56 @@
+---
+// Shown at any depth, so every address on this page starts at the root. Built to /404.html.
+import V2Layout from '../v2/V2Layout.astro';
+import Nav from '../v2/Nav.astro';
+import ContactWindow from '../v2/ContactWindow.astro';
+import '../v2/shell.css';
+---
+
+<V2Layout title="Page not found | Dominik Machowiak" description="There is no page at this address." noindex>
+  <Nav back="/#work" backLabel="Back to work" />
+  <main class="nf">
+    <div class="nf-win">
+      <div class="nf-bar">
+        <span>Page not found</span>
+        <a class="nf-close" href="/" aria-label="Close and go to the homepage"></a>
+      </div>
+      <div class="nf-body">
+        <img src="/os/icons/my-computer.svg" alt="" width="48" height="48" />
+        <h1>There is no page at this address.</h1>
+        <div class="nf-actions">
+          <a class="nf-home" href="/">Go to the homepage</a>
+          <a class="nf-boot" href="/os/?boot=chooser" data-boot>Boot DominikOS</a>
+        </div>
+      </div>
+    </div>
+  </main>
+  <ContactWindow />
+</V2Layout>
+
+<style>
+  .nf { display: grid; place-items: center; box-sizing: border-box; min-height: 100svh; padding: calc(var(--nav-offset) + 16px) 16px 16px; }
+  /* A window as DominikOS draws it. */
+  .nf-win { width: min(400px, 100%); padding: 0 3px 3px; border-radius: 8px 8px 0 0; background: #1c5fc4; box-shadow: 0 6px 18px #0006; }
+  .nf-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0 -3px; padding: 0 5px 0 10px;
+    border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #3f8cf3, #2f71cd 14%, #1c5fc4 72%, #0a3d91);
+    color: #fff; font: bold 13px "Trebuchet MS", "Segoe UI", Tahoma, sans-serif; text-shadow: 1px 1px 1px #0a2864e6;
+  }
+  .nf-close {
+    flex: none; width: 22px; height: 22px; border: 1px solid #fff9; border-radius: 3px;
+    background: url("/os/chrome/xp/close.svg") center / 10px 10px no-repeat, linear-gradient(180deg, #eba28d, #dd6a4f 30%, #d24a3a 65%, #a83226);
+  }
+  .nf-body {
+    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 22px 16px; padding: 24px 20px 20px;
+    background: #ece9d8; color: #000; font-family: Tahoma, "DejaVu Sans", sans-serif;
+  }
+  .nf-body h1 { margin: 0; font-size: 1.05rem; font-weight: 400; line-height: 1.4; }
+  .nf-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 22px; }
+  .nf-home {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid #003c74; border-radius: 3px;
+    background: linear-gradient(180deg, #fff, #ece9d8 85%, #d6d2c2); color: #000; font-size: .95rem; text-decoration: none;
+  }
+  .nf-boot { display: inline-flex; align-items: center; min-height: 40px; color: #0033cc; font-size: .9rem; }
+  .nf-win a:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+  .nf-bar a:focus-visible { outline-color: #ffd54a; outline-offset: 1px; }
+</style>
