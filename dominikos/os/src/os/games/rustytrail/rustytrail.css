@@ -444,6 +444,34 @@
   }
 }
 
+/* The narrowest phones: all five pads inside the screen */
+@media (max-width: 360px) {
+  .rt-touch-overlay {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .rt-touch-left,
+  .rt-touch-right,
+  .rt-touch-brake-col {
+    gap: 4px;
+  }
+  .rt-root .rt-pad {
+    box-sizing: border-box;
+    min-width: 0;
+    padding-inline: 2px;
+  }
+  .rt-root .rt-pad-lean {
+    width: 66px;
+  }
+  .rt-root .rt-pad-turn,
+  .rt-root .rt-pad-brake {
+    width: 66px;
+  }
+  .rt-root .rt-pad-gas {
+    width: 80px;
+  }
+}
+
 /* ----------------------------- Finish Card ------------------------------- */
 
 .rt-finish-overlay {

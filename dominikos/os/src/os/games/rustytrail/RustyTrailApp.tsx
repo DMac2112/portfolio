@@ -216,6 +216,8 @@ interface HudState {
   bellsCollected: number;
   gateOpen: boolean;
   timeSec: number;
+  /** Bells still missing while the rider is at the gate or past it, else 0. */
+  gateShort: number;
 }
 
 function hudOf(s: BikeState): HudState {
@@ -225,6 +227,7 @@ function hudOf(s: BikeState): HudState {
     bellsCollected: s.bellsCollected,
     gateOpen: s.gateOpen,
     timeSec: s.timeSec,
+    gateShort: !s.gateOpen && s.frame.x > s.track.gate.x - 8 ? BELL_COUNT - s.bellsCollected : 0,
   };
 }
 
@@ -364,6 +367,7 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
       prev.phase === next.phase &&
       prev.bellsCollected === next.bellsCollected &&
       prev.gateOpen === next.gateOpen &&
+      prev.gateShort === next.gateShort &&
       Math.floor(prev.timeSec * 100) === Math.floor(next.timeSec * 100)
         ? prev
         : next,
@@ -757,6 +761,12 @@ export default function RustyTrailApp({ windowId }: { windowId: string }) {
           }
           onPointerDown={handleCanvasPointerDown}
         />
+
+        {hud.phase === 'riding' && hud.gateShort > 0 && active && (
+          <div className="rt-start-prompt" role="status">
+            Gate shut. {hud.gateShort} {hud.gateShort === 1 ? 'bell' : 'bells'} missing.
+          </div>
+        )}
 
         {hud.phase === 'ready' && active && (
           <div className="rt-start-prompt">
