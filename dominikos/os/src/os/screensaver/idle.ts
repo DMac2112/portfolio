@@ -43,7 +43,7 @@ export function mayAutoStart(f: Front): boolean {
   if (f.dialogOpen || f.partFullscreen || f.mediaPlaying || f.frameFocused || f.writing) return false;
   const w = f.window;
   if (!w) return true;
-  return !(w.marked || w.category === 'games' || BUSY_APPS.has(w.appId) || BUSY_KINDS.has(w.kind));
+  return !(w.marked || (w.category === 'games' && w.appId !== 'goat') || BUSY_APPS.has(w.appId) || BUSY_KINDS.has(w.kind));
 }
 
 export interface WakeInput {

@@ -1,0 +1,19 @@
+{
+  "id": "goat",
+  "title": "Desktop Goat",
+  "kind": "react",
+  "icon": "/os/icons/goat.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 320,
+    "height": 268,
+    "minWidth": 300,
+    "minHeight": 240,
+    "resizable": false,
+    "maximizable": false,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}

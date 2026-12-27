@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- A goat's head with a red scarf, drawn for DominikOS. -->
+  <g stroke="#3b2a22" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M23 15C22 5 12 2 5 9c7-2 12 1 13 9z" fill="#b8894a"/>
+    <path d="M30 37q1 6-4 10-1-6-5-8z" fill="#d9cbb0"/>
+    <path d="M14 45c2-8 3-13 4-19l12 3c-1 6 0 12 2 16z" fill="#f6efdf"/>
+    <path d="M15 24c-1-11 14-15 20-6l9 8c4 4 2 11-4 11-9 0-25-3-25-13z" fill="#f6efdf"/>
+    <path d="M28 14C28 5 18 0 11 7c7-2 11 2 11 9z" fill="#d6a85a"/>
+    <path d="M18 21C10 19 6 22 3 27c7 3 11 1 16-2z" fill="#a8673a"/>
+    <path d="M12 37q10 6 22 3l-1 6q-11 3-21-3z" fill="#d3342a"/>
+    <path d="M14 43q-6 0-10 3 5 2 11 1z" fill="#9c1f1d"/>
+    <circle cx="29.5" cy="22" r="4" fill="#ffd45c" stroke-width="1.4"/>
+  </g>
+  <path d="M27 21h5v2.200h-5z" fill="#3b2a22"/>
+  <ellipse cx="41.5" cy="29" rx="1.4" ry="2" fill="#3b2a22"/>
+</svg>

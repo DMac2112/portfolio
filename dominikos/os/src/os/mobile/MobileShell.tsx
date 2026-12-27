@@ -42,7 +42,7 @@ function MobileWindow({ instanceId, visible }: { instanceId: string; visible: bo
         <div className="mwin__titlebar">
           <img src={win.icon} alt="" />
           <span>{win.title}</span>
-          {manifest.category === 'games' && (
+          {manifest.category === 'games' && manifest.id !== 'goat' && (
             <button
               type="button"
               className="mwin__full"
@@ -65,7 +65,7 @@ function MobileWindow({ instanceId, visible }: { instanceId: string; visible: bo
       <div className={`mwin__body win-body${manifest.kind === 'iframe' ? ' win__body--stage' : ''}`}>
         <AppHost manifest={manifest} windowId={instanceId} focused={visible} />
       </div>
-      {manifest.category === 'games' && <FullscreenExit targetRef={ref} variant="bar" />}
+      {manifest.category === 'games' && manifest.id !== 'goat' && <FullscreenExit targetRef={ref} variant="bar" />}
     </div>
   );
 }

@@ -116,7 +116,8 @@ export const Window = memo(function Window({ instanceId }: { instanceId: string 
       };
 
   const resizable = (manifest.window.resizable ?? true) && !maximized && isFreeFloat();
-  const isGame = manifest.category === 'games';
+  // the goat's little window is in Games but there is nothing to fill a screen with
+  const isGame = manifest.category === 'games' && manifest.id !== 'goat';
 
   return (
     <div
