@@ -123,7 +123,8 @@ describe('Rusty Trail tracks', () => {
     for (const track of TRACKS) {
       expect(track.bells).toHaveLength(BELL_COUNT);
       for (const bell of track.bells) {
-        expect(bell.x).toBeGreaterThan(track.startX);
+        // one bell may hang behind the start: the rider has to turn round for it
+        expect(bell.x).toBeGreaterThan(track.ground[0].x + 1.5);
         expect(bell.x).toBeLessThan(track.gate.x);
         expect(bell.y).toBeLessThan(groundYAt(track, bell.x));
       }
@@ -879,5 +880,97 @@ describe('Gate rules, 360 loop physics, landings, and stress', () => {
     expect(totalSteps).toBeGreaterThan(200);
     expect(endedCount).toBeGreaterThan(0);
     expect(elapsedMs).toBeLessThan(3000);
+  });
+});
+
+describe('Difficulty: more than the Go button from track 3 on', () => {
+  interface Plan {
+    /** Ride no faster than `max` between these x positions. */
+    slow?: readonly [number, number, number];
+    /** Only lean from this x on. */
+    leanFrom?: number;
+    /** No leaning inside the loop. */
+    loop?: number;
+    /** Turn round at the start for a bell behind it. */
+    backFirst?: number;
+    /** Turn back at `at`, then forwards again at `back` once `bells` are held. */
+    turnBack?: readonly [number, number, number];
+  }
+
+  const PLANS: readonly Plan[] = [
+    {},
+    {},
+    { slow: [308, 341, 6] },
+    { leanFrom: 280 },
+    { backFirst: 11 },
+    { loop: 152 },
+    { turnBack: [305, 275, 4] },
+    { turnBack: [534, 511, 5] },
+    { turnBack: [190, 153, 2], loop: 298 },
+    { turnBack: [500, 460, 5], loop: 354 },
+  ];
+
+  /** Plays one track with every button press arriving `lag` frames late. */
+  function ride(track: number, plan: Plan, lag: number): BikeState {
+    const state = createRide(track);
+    const queue: RideInput[] = [];
+    const events: BikeEvent[] = [];
+    let turns = 0;
+    for (let i = 0; i < 60 * 90; i++) {
+      const x = state.frame.x;
+      const angle = wrapAngle(state.frame.angle);
+      const air = !state.wheelL.grounded && !state.wheelR.grounded;
+      const err = angle + state.frame.omega * 0.14 - (air ? 0.1 : 0);
+      const input: RideInput = {
+        gas: true,
+        brake: false,
+        leanLeft: air ? err > 0.08 : angle > 0.3,
+        leanRight: air ? err < -0.08 : angle < -0.3,
+        turn: false,
+      };
+      const inLoop = plan.loop !== undefined && Math.abs(x - plan.loop) < 7;
+      if (inLoop || x < (plan.leanFrom ?? -Infinity)) input.leanLeft = input.leanRight = false;
+      if (plan.slow && x > plan.slow[0] && x < plan.slow[1] && state.facing === 1) {
+        const speed = bikeSpeed(state);
+        input.gas = speed <= plan.slow[2];
+        input.brake = speed > plan.slow[2] + 1.5;
+      }
+      const back = plan.backFirst;
+      const loopBack = plan.turnBack;
+      if (
+        (back !== undefined &&
+          ((turns === 0 && state.timeSec >= 0) || (turns === 1 && state.bellsCollected > 0 && x < back))) ||
+        (loopBack &&
+          ((turns === 0 && x > loopBack[0]) ||
+            (turns === 1 && state.bellsCollected >= loopBack[2] && x < loopBack[1])))
+      ) {
+        input.turn = true;
+        turns++;
+      }
+      queue.push(input);
+      stepRide(state, 1 / 60, queue.length > lag ? queue.shift()! : GAS_ONLY, events);
+      if (state.phase === 'finished' || state.phase === 'crashed') break;
+    }
+    return state;
+  }
+
+  it('lets tracks 1 and 2 be won with Go alone, and no track after them', () => {
+    for (let t = 0; t < TRACKS.length; t++) {
+      const state = createRide(t);
+      const events: BikeEvent[] = [];
+      for (let i = 0; i < 60 * 60 && state.phase !== 'finished' && state.phase !== 'crashed'; i++) {
+        stepRide(state, 1 / 60, GAS_ONLY, events);
+      }
+      expect([t, state.phase === 'finished']).toEqual([t, t < 2]);
+    }
+  });
+
+  it('can be won on all ten tracks, also with presses 100 ms late', () => {
+    for (const lag of [0, 6]) {
+      for (let t = 0; t < TRACKS.length; t++) {
+        const state = ride(t, PLANS[t], lag);
+        expect([t, lag, state.phase, state.bellsCollected]).toEqual([t, lag, 'finished', BELL_COUNT]);
+      }
+    }
   });
 });

@@ -96,6 +96,18 @@ function addCosineSlope(
   }
 }
 
+/** A kicker, a sharp drop into a hollow and a gentle climb out. Ends at x0 + up + floor + 14. */
+function addLeap(pts: Vec2[], x0: number, up: number, rise: number, fall: number, floor: number): void {
+  pushPoint(pts, x0, 0);
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 6;
+    pushPoint(pts, x0 + up * t, -rise * t * t);
+  }
+  pushPoint(pts, x0 + up + 1, fall);
+  addFlat(pts, x0 + up + 1, fall, x0 + up + floor);
+  addCosineSlope(pts, x0 + up + floor, fall, x0 + up + floor + 14, 0, 6);
+}
+
 function buildLoopRing(cx: number, cy: number, radius: number, segments = 32): Vec2[] {
   const pts: Vec2[] = [];
   for (let i = 0; i <= segments; i++) {
@@ -232,7 +244,10 @@ function buildTrack3(): TrackDef {
   addCosineSlope(g, 256, -3.2, 270, -2.4, 6);
   addCosineSlope(g, 270, -2.4, 284, -3.2, 6);
   addCosineSlope(g, 284, -3.2, 326, 0, 12);
-  addFlat(g, 326, 0, 362);
+  addFlat(g, 326, 0, 330);
+  // Brake before the drop
+  addLeap(g, 330, 8, 3.5, 4, 14);
+  addFlat(g, 366, 0, 406);
 
   return {
     id: 'old-barn-roof',
@@ -276,7 +291,7 @@ function buildTrack3(): TrackDef {
       { x: 164, y: -8.1 },
       { x: 270, y: -6.9 },
     ],
-    gate: { x: 342, y: 0 },
+    gate: { x: 382, y: 0 },
     barns: [
       { x: 56, y: -4.2, w: 28, h: 4.5, roofH: 3.0 },
       { x: 148, y: -3.8, w: 32, h: 4.2, roofH: 3.6 },
@@ -291,7 +306,7 @@ function buildTrack3(): TrackDef {
     fences: [
       { x1: 6, x2: 30 },
       { x1: 96, x2: 126 },
-      { x1: 326, x2: 340 },
+      { x1: 370, x2: 380 },
     ],
     creeks: [],
     skyTint: 'noon',
@@ -309,7 +324,10 @@ function buildTrack4(): TrackDef {
   addCosineSlope(g, 184, -4.5, 222, 4.0, 12);
   addCosineSlope(g, 222, 4.0, 262, -3.5, 12);
   addCosineSlope(g, 262, -3.5, 298, 0, 12);
-  addFlat(g, 298, 0, 336);
+  addFlat(g, 298, 0, 302);
+  // Lean on the leap
+  addLeap(g, 302, 8, 3.5, 2, 24);
+  addFlat(g, 348, 0, 388);
 
   return {
     id: 'orchard-dip',
@@ -336,10 +354,10 @@ function buildTrack4(): TrackDef {
       { x: 222, y: 3.3 },
       { x: 262, y: -4.2 },
     ],
-    gate: { x: 316, y: 0 },
+    gate: { x: 364, y: 0 },
     barns: [
       { x: -4, y: 0, w: 12, h: 4.4, roofH: 2.5 },
-      { x: 320, y: 0, w: 14, h: 5.0, roofH: 2.9 },
+      { x: 368, y: 0, w: 14, h: 5.0, roofH: 2.9 },
     ],
     trees: [
       { x: 30, y: 2.4, r: 2.8 },
@@ -350,7 +368,7 @@ function buildTrack4(): TrackDef {
     ],
     fences: [
       { x1: 6, x2: 24 },
-      { x1: 298, x2: 314 },
+      { x1: 350, x2: 362 },
     ],
     creeks: [],
     skyTint: 'noon',
@@ -380,7 +398,8 @@ function buildTrack5(): TrackDef {
     id: 'timber-bridge',
     name: 'Timber Bridge',
     difficulty: 'Medium',
-    startX: 6,
+    // One bell hangs behind the start: turn round for it
+    startX: 28,
     ground: g,
     props: [
       {
@@ -411,7 +430,7 @@ function buildTrack5(): TrackDef {
       },
     ],
     bells: [
-      { x: 57, y: -0.7 },
+      { x: 10, y: -0.7 },
       { x: 122, y: -7.2 },
       { x: 189, y: -5.8 },
       { x: 266, y: -3.7 },
@@ -429,7 +448,7 @@ function buildTrack5(): TrackDef {
       { x: 326, y: -2.8, r: 3.0 },
     ],
     fences: [
-      { x1: 8, x2: 30 },
+      { x1: 2, x2: 22 },
       { x1: 230, x2: 252 },
       { x1: 342, x2: 356 },
     ],
@@ -453,7 +472,10 @@ function buildTrack6(): TrackDef {
   addCosineSlope(g, 242, 2.0, 284, -3.5, 14);
   addCosineSlope(g, 284, -3.5, 326, 1.0, 14);
   addCosineSlope(g, 326, 1.0, 362, 0, 12);
-  addFlat(g, 362, 0, 404);
+  addFlat(g, 362, 0, 366);
+  // One more leap after the loop
+  addLeap(g, 366, 5, 3.5, 4, 24);
+  addFlat(g, 409, 0, 449);
 
   return {
     id: 'mill-wheel-loop',
@@ -484,10 +506,10 @@ function buildTrack6(): TrackDef {
       { x: 218, y: -5.0 },
       { x: 284, y: -4.2 },
     ],
-    gate: { x: 382, y: 0 },
+    gate: { x: 425, y: 0 },
     barns: [
       { x: -6, y: -16, w: 13, h: 4.5, roofH: 2.6 },
-      { x: 386, y: 0, w: 14, h: 5.0, roofH: 2.8 },
+      { x: 429, y: 0, w: 14, h: 5.0, roofH: 2.8 },
     ],
     trees: [
       { x: 24, y: -16.4, r: 2.8 },
@@ -498,7 +520,7 @@ function buildTrack6(): TrackDef {
     fences: [
       { x1: 6, x2: 26 },
       { x1: 126, x2: 142 },
-      { x1: 364, x2: 380 },
+      { x1: 413, x2: 423 },
     ],
     creeks: [],
     skyTint: 'noon',
