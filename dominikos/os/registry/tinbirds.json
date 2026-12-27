@@ -1,0 +1,17 @@
+{
+  "id": "tinbirds",
+  "title": "Tin Birds",
+  "kind": "react",
+  "icon": "/os/icons/tinbirds.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 960,
+    "height": 620,
+    "minWidth": 380,
+    "minHeight": 380,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
