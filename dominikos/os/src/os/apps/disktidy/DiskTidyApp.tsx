@@ -451,11 +451,17 @@ export default function DiskTidyApp({ windowId, focused }: AppProps): JSX.Elemen
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    // One frame later: painting changes the size again, which Safari reports as a loop.
     const ro = new ResizeObserver(() => {
-      repaint();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => repaint());
     });
     ro.observe(canvas);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [repaint]);
 
   const openCvWindow = useCallback(() => {
