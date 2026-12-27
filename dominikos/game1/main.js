@@ -43,6 +43,7 @@ window.__osBridge?.onReady({
 });
 
 const SCALE = 3;               // map tile 16px -> 48 world px
+const MAP_W = 1024;            // px width of assets/map.png
 const SPEED = 250;
 const INTERACT_R = 168;
 // road spans world y 336..480; let the player roam the full width of the road
@@ -261,7 +262,10 @@ k.scene("main", () => {
     }
     player.z = player.pos.y;
 
-    k.setCamPos(player.pos.x, player.pos.y - 50);
+    // The camera stops at both ends of the street; a window wider than the street shows it centred.
+    const half = k.width() / 2 / k.getCamScale().x, world = MAP_W * SCALE;
+    const camX = world > half * 2 ? Math.max(half, Math.min(world - half, player.pos.x)) : world / 2;
+    k.setCamPos(camX, player.pos.y - 50);
 
     // nearest interactable
     let best = null, bestD = INTERACT_R;
