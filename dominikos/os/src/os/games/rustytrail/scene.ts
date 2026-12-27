@@ -2280,15 +2280,15 @@ function drawOffscreenTarget(
   if (sx >= 18 && sx <= w - 18) return;
 
   const isRight = sx > w * 0.5;
-  const px = isRight ? w - 36 : 36;
+  const px = isRight ? w - 44 : 44;
   const py = clamp(sy, 76, Math.max(76, h - 126));
   const distM = Math.max(1, Math.round(Math.abs(targetX - state.frame.x)));
 
   ctx.save();
   ctx.translate(px, py);
 
-  // Brass pill badge (52x28 px)
-  const bw = 52;
+  // Brass pill badge: bell, distance and arrow each have their own room
+  const bw = 76;
   const bh = 28;
   drawRoundBox(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 14, isGate ? '#e3f0d3' : CREAM, 2);
 
@@ -2298,18 +2298,18 @@ function drawOffscreenTarget(
   ctx.lineWidth = 2.2;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(dir * 13, -4.5);
-  ctx.lineTo(dir * 18, 0);
-  ctx.lineTo(dir * 13, 4.5);
+  ctx.moveTo(dir * 25, -4.5);
+  ctx.lineTo(dir * 30, 0);
+  ctx.lineTo(dir * 25, 4.5);
   ctx.stroke();
 
   // Mini bell or gate dot + distance
-  drawDisc(ctx, -dir * 15, 0, 5, isGate ? '#2d6a26' : BRASS, 1.4);
+  drawDisc(ctx, -dir * 26, 0, 5, isGate ? '#2d6a26' : BRASS, 1.4);
   ctx.fillStyle = INK;
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${distM}m`, -dir * 0.5, 0.5);
+  ctx.fillText(`${distM}m`, 0, 0.5);
 
   ctx.restore();
 }
