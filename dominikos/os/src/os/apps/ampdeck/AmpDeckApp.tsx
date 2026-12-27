@@ -1273,7 +1273,7 @@ export default function AmpDeckApp({ windowId, focused, setTitle }: AppProps): J
             </div>
 
             {!playing && !showMuteBanner && (
-              <div className="ampdeck__helper-line">Press Play or Space to start</div>
+              <div className="ampdeck__helper-line">{input === 'touch' ? 'Tap Play to start' : 'Press Play or Space to start'}</div>
             )}
           </div>
 

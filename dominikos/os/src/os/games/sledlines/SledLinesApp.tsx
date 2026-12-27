@@ -444,7 +444,8 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
 
   const visible = usePageVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
-  const { prefs } = useSystem();
+  const { prefs, input } = useSystem();
+  const touch = input === 'touch';
   const active = focused && visible && !minimized;
 
   const activeRef = useRef(active);
@@ -606,7 +607,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
               }
             }
             syncHudState(true);
-            setLiveMsg('Rider dismounted. Press R to return to flag or Space to stop.');
+            setLiveMsg('Rider dismounted. Restart from the flag or stop.');
             break;
           case 'stop':
             break;
@@ -2203,14 +2204,14 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
                   doBackToFlag();
                 }}
               >
-                Restart (R)
+                {touch ? 'Restart' : 'Restart (R)'}
               </button>
             </>
           )}
         </div>
 
         <div className="sled__hint" data-hidden={hintDismissed}>
-          <span>Drag to draw track · Space Play/Stop</span>
+          <span>{touch ? 'Drag to draw track · Two fingers move and zoom' : 'Drag to draw track · Space Play/Stop'}</span>
           <button
             type="button"
             className="sled__hint-close"
@@ -2224,7 +2225,7 @@ export default function SledLinesApp({ windowId, focused }: AppProps) {
         {!active && (
           <div className="sled__paused">
             <strong>PAUSED</strong>
-            <span>Click the window to resume</span>
+            <span>{touch ? 'Tap to resume' : 'Click the window to resume'}</span>
           </div>
         )}
       </div>

@@ -370,6 +370,10 @@
 /* ----------------------------- responsive ------------------------------- */
 
 @container (max-width: 560px) {
+  .mwin .sled__btn--icon[aria-label='Toggle full screen'] {
+    display: none;
+  }
+
   .sled__bar {
     flex-wrap: nowrap;
     overflow-x: auto;
