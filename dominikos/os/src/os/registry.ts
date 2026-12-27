@@ -49,6 +49,7 @@ export const componentById: Record<string, LazyApp> = {
   longshot: lazy(() => import('./games/longshot/LongShotApp')),
   jellyvolley: lazy(() => import('./games/jellyvolley/JellyVolleyApp')),
   gympop: lazy(() => import('./games/gympop/GymPopApp')),
+  cornerpocket: lazy(() => import('./games/cornerpocket/CornerPocketApp')),
   paint: lazy(() => import('./apps/paint/PaintApp')),
   dialtone: lazy(() => import('./apps/dialtone/DialtoneApp')),
   explorer: lazy(() => import('./apps/browser/BrowserApp')),

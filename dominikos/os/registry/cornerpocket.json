@@ -1,0 +1,17 @@
+{
+  "id": "cornerpocket",
+  "title": "Corner Pocket",
+  "kind": "react",
+  "icon": "/os/icons/cornerpocket.svg",
+  "category": "games",
+  "desktop": { "show": false },
+  "startMenu": { "show": true, "group": "Games" },
+  "window": {
+    "width": 860,
+    "height": 580,
+    "minWidth": 360,
+    "minHeight": 380,
+    "singleton": true,
+    "maximizedOnMobile": true
+  }
+}
