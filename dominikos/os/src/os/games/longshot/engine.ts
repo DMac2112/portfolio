@@ -40,7 +40,8 @@ const CPU_THINK_DURATION = 0.65;
 const ROUND_OVER_DURATION = 2.4;
 const BOUNCE_RESTITUTION = 0.62;
 const EARTH_MOUND_RADIUS = 32;
-/** Against the computer, the player's cannon always survives round one. */
+/** Against the computer, the player's cannon survives the first eight shots of each side in round one. */
+const SHELTERED_TURNS = 16;
 const FIRST_ROUND_SAFE_HP = 40;
 const CANDIDATE_ELEVS: readonly number[] = [34, 42, 50, 58, 66, 74];
 const REWARD_CYCLE: readonly AmmoType[] = ['triple', 'bouncer', 'earth'];
@@ -913,7 +914,7 @@ function planCpuShot(s: LongShotState): void {
   const solved = solveBallisticShot(s, 1, targetX, targetY);
 
   // Round 1 intentional-miss-twice rule: always miss P1 cleanly by > 75 px with iron
-  if (s.round === 1 && (s.cpu.round1MissesDone < 2 || opp.hp <= FIRST_ROUND_SAFE_HP)) {
+  if (s.round === 1 && (s.cpu.round1MissesDone < 2 || (sheltered(s) && opp.hp <= FIRST_ROUND_SAFE_HP))) {
     const offset = 18 + rand(s) * 7;
     const pLow = clamp(solved.power - offset, MIN_POWER, MAX_POWER);
     const pHigh = clamp(solved.power + offset, MIN_POWER, MAX_POWER);
@@ -1116,8 +1117,12 @@ function resolveProjectileImpact(
   }
 }
 
+function sheltered(s: LongShotState): boolean {
+  return s.mode === 'cpu' && s.round === 1 && s.turnNumber <= SHELTERED_TURNS;
+}
+
 function lowestHp(s: LongShotState, c: CannonState): number {
-  return s.mode === 'cpu' && s.round === 1 && c.id === 0 ? 1 : 0;
+  return sheltered(s) && c.id === 0 ? 1 : 0;
 }
 
 function grantSpecialAmmo(shooter: CannonState, events: LongShotEvent[]): void {

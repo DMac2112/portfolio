@@ -1080,7 +1080,7 @@ describe('timestep parity, round/timeout reasons & 200-play proof', () => {
 });
 
 describe('first round against the computer', () => {
-  it('leaves the player standing however long they miss', () => {
+  it('leaves the player standing for eight shots, then lets the computer win the round', () => {
     const s = createGame({ mode: 'cpu', seed: 5 });
     s.cpuLevel = 'good';
     const ev: LongShotEvent[] = [];
@@ -1093,9 +1093,10 @@ describe('first round against the computer', () => {
         step(s, 0.05, ev);
         if (s.phase === 'round_over') break;
       }
-      expect(s.cannons[0].hp).toBeGreaterThan(0);
+      if (s.turnNumber <= 16) expect(s.cannons[0].hp).toBeGreaterThan(0);
       if (s.phase === 'round_over') break;
     }
-    expect(s.cannons[1].wins).toBe(0);
+    expect(s.turnNumber).toBeGreaterThan(16);
+    expect(s.cannons[1].wins).toBe(1);
   });
 });
