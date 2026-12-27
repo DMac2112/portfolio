@@ -42,6 +42,7 @@ export const componentById: Record<string, LazyApp> = {
   dialtone: lazy(() => import('./apps/dialtone/DialtoneApp')),
   explorer: lazy(() => import('./apps/browser/BrowserApp')),
   ampdeck: lazy(() => import('./apps/ampdeck/AmpDeckApp')),
+  disktidy: lazy(() => import('./apps/disktidy/DiskTidyApp')),
 };
 
 export const AppRegistry: Record<string, AppManifest> = Object.values(files).reduce<
