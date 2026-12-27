@@ -6,5 +6,5 @@
   "category": "games",
   "desktop": { "show": false },
   "startMenu": { "show": false },
-  "window": { "width": 780, "height": 580, "minWidth": 620, "minHeight": 460, "singleton": true, "maximizedOnMobile": true }
+  "window": { "width": 780, "height": 580, "minWidth": 620, "minHeight": 460, "singleton": true, "maximizedOnMobile": true, "grow": true }
 }
