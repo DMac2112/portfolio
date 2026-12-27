@@ -49,6 +49,7 @@
     html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
       font-family: ui-rounded, "Segoe UI", system-ui, sans-serif; overflow:hidden; overscroll-behavior:none; }
     #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+    #game.by-tab:focus { outline:3px solid var(--accent) !important; outline-offset:-3px; } /* the engine sets outline:none on the element itself */
 
     /* ---- HUD ---- */
     .hud { position:fixed; z-index:5; pointer-events:none; }

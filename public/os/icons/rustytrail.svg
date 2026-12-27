@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Original Rusty Trail farm moped icon authored for DominikOS. -->
+  <defs>
+    <linearGradient id="rtSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#96c3d4"/>
+      <stop offset=".7" stop-color="#dfe6cc"/>
+      <stop offset="1" stop-color="#ebd9a8"/>
+    </linearGradient>
+  </defs>
+  <!-- Framed countryside tile -->
+  <rect x="3" y="3" width="42" height="42" rx="7" fill="url(#rtSky)" stroke="#2c1d13" stroke-width="1.8"/>
+  <!-- Earth hill & green grass turf -->
+  <path d="M4 35 Q16 26 28 32 T44 29 V42 C44 43.2 43.2 44 42 44 H6 C4.8 44 4 43.2 4 42 Z" fill="#7c5231"/>
+  <path d="M4 35 Q16 26 28 32 T44 29 V33.5 Q32 36.5 24 34 Q14 30 4 38 Z" fill="#5b8c3e"/>
+  <!-- Brass farm bell floating ahead -->
+  <path d="M35.5 11.5 C33.5 11.5 32.5 13.5 32 16.5 H39 C38.5 13.5 37.5 11.5 35.5 11.5 Z" fill="#e8b838" stroke="#2c1d13" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="35.5" cy="17.3" r="1.2" fill="#2c1d13"/>
+  <!-- Spoked wheels -->
+  <circle cx="14.5" cy="31.5" r="5.6" fill="#26211d" stroke="#1a1512" stroke-width="1.2"/>
+  <circle cx="14.5" cy="31.5" r="3" fill="#cfc7b4" stroke="#2c1d13" stroke-width=".9"/>
+  <circle cx="31.5" cy="29" r="5.6" fill="#26211d" stroke="#1a1512" stroke-width="1.2"/>
+  <circle cx="31.5" cy="29" r="3" fill="#cfc7b4" stroke="#2c1d13" stroke-width=".9"/>
+  <!-- Rusty-red moped frame & forks -->
+  <path d="M14.5 31.5 L20 24 L28 21.5 L31.5 29 M20 24 L23 30 L14.5 31.5 M28 21.5 L26.5 17.5 L29 17" fill="none" stroke="#b8442a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Tank & seat -->
+  <rect x="21" y="21.5" width="6.5" height="3.2" rx="1.4" fill="#c74e31" stroke="#2c1d13" stroke-width="1" transform="rotate(-10 24 23)"/>
+  <rect x="14.5" y="22.8" width="6.2" height="2.6" rx="1.2" fill="#4a3120" stroke="#2c1d13" stroke-width=".9" transform="rotate(-8 17 24)"/>
+  <!-- Rider in leather helmet -->
+  <path d="M18 22.5 L21 16.5 L26.5 18.5" fill="none" stroke="#465b42" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="22.5" cy="13.5" r="3.4" fill="#6b4024" stroke="#2c1d13" stroke-width="1.1"/>
+  <rect x="23.4" y="12.4" width="2.4" height="1.6" rx=".6" fill="#f4e6be" stroke="#2c1d13" stroke-width=".6"/>
+</svg>
