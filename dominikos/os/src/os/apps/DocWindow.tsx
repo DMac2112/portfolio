@@ -8,6 +8,7 @@ import matter from 'gray-matter';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { AppProps } from '../types';
+import { onSiteLink, openSite } from '../openSite';
 
 interface DocMeta {
   layout?: 'project' | 'skills' | 'testimonials';
@@ -30,7 +31,7 @@ interface DocState {
 
 marked.use({ gfm: true, breaks: false });
 
-// external links open outside the OS window
+// Links leave DominikOS in a new tab, unless DM Explorer can show them (onSiteLink)
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A' && node.getAttribute('href')?.startsWith('http')) {
     node.setAttribute('target', '_blank');
@@ -91,8 +92,8 @@ export default function DocWindow({ manifest }: AppProps) {
           <div dangerouslySetInnerHTML={{ __html: doc.intro }} />
           {live && (
             <p>
-              <button type="button" className="proj-live" onClick={() => window.open(live, '_blank', 'noopener')}>
-                Open live site ↗
+              <button type="button" className="proj-live" onClick={(e) => openSite(live, e.currentTarget)}>
+                Open live site
               </button>
             </p>
           )}
@@ -161,5 +162,5 @@ export default function DocWindow({ manifest }: AppProps) {
       </div>
     );
   // a page without a single link still has to scroll from the keyboard
-  return <div className="doc" tabIndex={layout === 'testimonials' ? 0 : undefined}>{body}</div>;
+  return <div className="doc" tabIndex={layout === 'testimonials' ? 0 : undefined} onClick={onSiteLink}>{body}</div>;
 }

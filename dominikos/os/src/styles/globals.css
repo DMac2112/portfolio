@@ -2151,7 +2151,14 @@ li > .weblink { padding: 4px 0; }
 
 .webext { height: 100%; padding: 0; display: flex; flex-direction: column; }
 .webext .iframe-stage { flex: 1; min-height: 0; }
-.webext__hint { flex: none; font-size: 11px; color: var(--ink-subtle); background: var(--surface); border-top: 1px solid #c8c2ae; padding: 3px 8px; }
+/* The yellow bar a browser of the time put above a page it had to hold back */
+.webext__bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; padding: 5px 10px; font: 12px/1.4 var(--font-ui); color: #1a1a1a; background: #ffffe1; border-bottom: 1px solid #aca899; }
+.webext__bar .weblink { min-height: 24px; }
+.webext__still { flex: 1; min-height: 0; overflow: auto; }
+.webext__still img { display: block; width: 100%; height: auto; cursor: pointer; }
+.portal__real { flex: 1 1 100%; }
+.portal__real ul { columns: 2 300px; column-gap: 24px; }
+.portal__real li { break-inside: avoid; margin: 0 0 6px; }
 
 .dm404 { text-align: center; padding-top: 40px; }
 .dm404 h1 { font-size: 20px; color: #0a3d91; }

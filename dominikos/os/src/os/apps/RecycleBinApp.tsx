@@ -8,6 +8,7 @@ import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { RelicIcon } from '../shell/SystemDialog';
 import type { AppProps } from '../types';
 import { useFreeze } from '../freeze/freezeStore';
+import { onSiteLink } from '../openSite';
 
 export default function RecycleBinApp({ windowId }: AppProps) {
   const [showNote, setShowNote] = useState(false);
@@ -90,7 +91,7 @@ export default function RecycleBinApp({ windowId }: AppProps) {
         <div className="recyclebin__note">
           <p>
             <strong>old-portfolio.html</strong> — Nah, the old site's still live at{' '}
-            <a href="https://dominikmachowiak.com" target="_blank" rel="noopener noreferrer">
+            <a href="https://dominikmachowiak.com" target="_blank" rel="noopener noreferrer" onClick={onSiteLink}>
               dominikmachowiak.com
             </a>
             .

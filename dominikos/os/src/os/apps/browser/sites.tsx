@@ -14,6 +14,7 @@ import { useSystem } from '../../context/SystemContext';
 import { HOME } from './history';
 import FitStage from './FitStage';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
+import { PORTFOLIO_URL, REAL_SITES, realAddress, realSite, siteHost, type RealSite } from './realSites';
 
 const FlappyApp = lazy(() => import('../../games/flappy/FlappyApp'));
 const BubbleApp = lazy(() => import('../../games/bubble/BubbleApp'));
@@ -35,7 +36,7 @@ export interface Site {
 export const SKY_URL = 'http://games.dominikos.net/sky-hopper/';
 export const BUBBLE_URL = 'http://games.dominikos.net/bubble-shooter/';
 export const FROSTBYTE_URL = 'http://games.dominikos.net/frostbyte/';
-export const REAL_URL = 'https://dominikmachowiak.com/';
+export const REAL_URL = PORTFOLIO_URL;
 
 const noop = (): void => {};
 
@@ -199,10 +200,6 @@ const SITES: Site[] = [
                 <button type="button" className="weblink" onClick={() => ctx.go(BUBBLE_URL)}>Bubble Shooter</button>
                 {' '}— match three, clear the board.
               </li>
-              <li>
-                <button type="button" className="weblink" onClick={() => ctx.go(REAL_URL)}>dominikmachowiak.com</button>
-                {' '}— the webmaster's real site (opens inside DominikNet).
-              </li>
             </ul>
           </section>
           <aside className="portal__box portal__side">
@@ -213,6 +210,17 @@ const SITES: Site[] = [
             <p>Today's weather: pixels, clearing later.</p>
             <p>Now with 100% more pixels.</p>
           </aside>
+          <section className="portal__box portal__real">
+            <h2>Real websites, built by the webmaster</h2>
+            <ul>
+              {REAL_SITES.map((s) => (
+                <li key={s.url}>
+                  <button type="button" className="weblink" onClick={() => ctx.go(s.url)}>{s.title}</button>
+                  {' '}— {s.about}.
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
         <footer className="portal__foot">
           Best viewed at 1024×768 · © 2003 DominikNet · no popups, no cookies, no answers (see Skajp)
@@ -250,20 +258,6 @@ const SITES: Site[] = [
       </GamePage>
     ),
   },
-  {
-    url: REAL_URL,
-    title: 'dominikmachowiak.com',
-    favicon: '/os/icons/ie-doc.svg',
-    render: (ctx) => (
-      <div className="webpage webext">
-        <ExternalFrame src={REAL_URL} title="dominikmachowiak.com" windowId={ctx.windowId} focused={ctx.active} reloadToken={ctx.reloadToken} />
-        <div className="webext__hint">
-          Page looks empty? Some sites refuse to be framed —{' '}
-          <button type="button" className="weblink" onClick={() => window.open(REAL_URL, '_blank', 'noopener')}>open it in a new tab ↗</button>.
-        </div>
-      </div>
-    ),
-  },
 ];
 
 /** Era-flavoured 404 (original copy — deliberately NOT the classic MS wording). */
@@ -284,10 +278,41 @@ function notFound(url: string): Site {
   };
 }
 
+/** One of Dominik's own websites: the site itself where its server allows that, else a picture of it. */
+function realPage(site: RealSite, address: string): Site {
+  return {
+    url: address,
+    title: site.title,
+    favicon: site.favicon,
+    render: (ctx) => {
+      if (!site.picture) {
+        return (
+          <div className="webpage webext">
+            <ExternalFrame src={address} title={site.title} windowId={ctx.windowId} focused={ctx.active} reloadToken={ctx.reloadToken} trusted />
+          </div>
+        );
+      }
+      const leave = () => window.open(site.url, '_blank', 'noopener');
+      return (
+        <div className="webpage webext">
+          <p className="webext__bar">
+            <span>This is a picture. {siteHost(site)} can't be shown inside another page.</span>
+            <button type="button" className="weblink" onClick={leave}>Open the real site ↗</button>
+          </p>
+          <div className="webext__still" tabIndex={0} role="group" aria-label={`Picture of ${site.title}'s home page`}>
+            <img src={site.picture} alt={`Home page of ${site.title}`} width={1280} height={1900} onClick={leave} />
+          </div>
+        </div>
+      );
+    },
+  };
+}
+
 const stripSlash = (u: string): string => (u.endsWith('/') ? u.slice(0, -1) : u);
 
 /** Exact match after normalize (tolerant of a missing trailing slash), else the 404 page. */
 export function lookup(url: string): Site {
   const target = stripSlash(url);
-  return SITES.find((s) => stripSlash(s.url) === target) ?? notFound(url);
+  const real = realSite(url);
+  return SITES.find((s) => stripSlash(s.url) === target) ?? (real ? realPage(real, realAddress(url)) : notFound(url));
 }

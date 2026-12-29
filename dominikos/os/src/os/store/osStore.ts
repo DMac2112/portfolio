@@ -148,6 +148,7 @@ export const useOSStore = create<OSStore>((set, get) => ({
     if (m.window.singleton) {
       const existing = s.order.find((id) => s.windows[id].appId === appId);
       if (existing) {
+        if (opts?.props) set((st) => ({ windows: { ...st.windows, [existing]: { ...st.windows[existing], props: opts.props } } }));
         if (s.windows[existing].state === 'minimized') get().setState(existing, 'normal');
         get().focus(existing);
         focusWindow(existing);

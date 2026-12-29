@@ -8,6 +8,7 @@
 // Dominik fills it in /os/content/contact.json (§15.4).
 import { useEffect, useState } from 'react';
 import type { AppProps } from '../types';
+import { openSite } from '../openSite';
 
 interface ContactData {
   email: string;
@@ -85,7 +86,7 @@ export default function ContactApp({ manifest }: AppProps) {
           ✉ {sendState === 'sending' ? 'Sending…' : 'Send'}
         </button>
         <button type="button" onClick={() => window.open(data.linkedin, '_blank', 'noopener')}>LinkedIn</button>
-        <button type="button" onClick={() => window.open(data.classic, '_blank', 'noopener')}>Classic site</button>
+        <button type="button" onClick={(e) => openSite(data.classic, e.currentTarget)}>Classic site</button>
       </div>
       <div className="contact__main">
         <nav className="contact__rail" aria-hidden="true">

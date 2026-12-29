@@ -11,6 +11,7 @@ import { usePageVisible } from '../../hooks/usePageVisible';
 import { tone } from '../../sound';
 import { newNav, current, navigate, back, forward, canBack, canForward, normalize, HOME, type Nav } from './history';
 import { lookup, SKY_URL, BUBBLE_URL, FROSTBYTE_URL, REAL_URL } from './sites';
+import { realAddress, realSite } from './realSites';
 
 interface Load { url: string; progress: number }
 
@@ -29,7 +30,7 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
   const active = focused && visible && !minimized;
 
   const initialUrl = (props as { url?: string } | undefined)?.url;
-  const [nav, setNav] = useState<Nav>(() => (initialUrl ? navigate(newNav(), normalize(initialUrl)) : newNav()));
+  const [nav, setNav] = useState<Nav>(() => (initialUrl ? navigate(newNav(), realAddress(normalize(initialUrl))) : newNav()));
   const navRef = useRef(nav); navRef.current = nav;
 
   const [displayed, setDisplayed] = useState<string>(() => current(nav)); // last COMPLETED load
@@ -58,12 +59,21 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
   }, [sfx]);
 
   const go = useCallback((input: string) => {
-    const url = normalize(input);
+    const url = realAddress(normalize(input));
     const next = navigate(navRef.current, url);
     navRef.current = next;
     setNav(next);
     startLoad(url);
   }, [startLoad]);
+
+  // A link somewhere else in DominikOS was used while this window was already open.
+  const launch = useRef(props);
+  useEffect(() => {
+    if (launch.current === props) return;
+    launch.current = props;
+    const url = (props as { url?: string } | undefined)?.url;
+    if (url) go(url);
+  }, [props, go]);
 
   const goBack = useCallback(() => {
     const next = back(navRef.current);
@@ -141,6 +151,7 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
   };
 
   const site = lookup(displayed);
+  const real = realSite(displayed);
   const pct = loading ? Math.min(100, Math.round(loading.progress * 100)) : 0;
 
   return (
@@ -152,6 +163,11 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
         <button type="button" className="browser__tb browser__stop" onClick={stopLoad} disabled={!loading} aria-label="Stop"><span aria-hidden="true">■</span><span className="browser__tb-label"> Stop</span></button>
         <button type="button" className="browser__tb" onClick={refresh} aria-label="Refresh"><span aria-hidden="true">⟳</span><span className="browser__tb-label"> Refresh</span></button>
         <button type="button" className="browser__tb" onClick={() => go(HOME)} aria-label="Home"><span aria-hidden="true">⌂</span><span className="browser__tb-label"> Home</span></button>
+        {real && (
+          <button type="button" className="browser__tb browser__own" onClick={() => window.open(displayed, '_blank', 'noopener')} aria-label="Open this website in its own tab">
+            <span aria-hidden="true">↗</span><span className="browser__tb-label"> Own tab</span>
+          </button>
+        )}
         <span className={loading ? 'browser__throb is-loading' : 'browser__throb'} aria-hidden="true"><b>DM</b></span>
       </div>
 
@@ -192,7 +208,7 @@ export default function BrowserApp({ windowId, focused, setTitle, props }: AppPr
             <span style={{ width: `${pct}%` }} />
           </span>
         )}
-        <span className="browser__zone">DominikNet zone</span>
+        <span className="browser__zone">{real ? 'Internet' : 'DominikNet zone'}</span>
       </div>
 
       <div className="sr-only" aria-live="polite">{live}</div>

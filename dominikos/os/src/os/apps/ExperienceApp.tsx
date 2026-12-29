@@ -2,6 +2,7 @@
 // entry carries star:true and gets the highlight treatment.
 import { useEffect, useState } from 'react';
 import type { AppProps } from '../types';
+import { onSiteLink } from '../openSite';
 
 interface Entry {
   year: string;
@@ -46,8 +47,8 @@ export default function ExperienceApp({ manifest }: AppProps) {
               {e.org && <p className="timeline__role">{e.role}{e.kind === 'education' ? ' · Education' : ''}</p>}
               <p>{e.body}</p>
               {e.live && (
-                <a href={e.live} target="_blank" rel="noopener noreferrer">
-                  Visit {e.org}'s site ↗
+                <a href={e.live} target="_blank" rel="noopener noreferrer" onClick={onSiteLink}>
+                  Visit {e.org}'s site
                 </a>
               )}
             </div>

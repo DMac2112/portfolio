@@ -18,13 +18,15 @@ const BRIDGE_CH = 'os-bridge-v1';
 /** Hardened external frame (§7.9), reusable outside IframeHost (DM Explorer renders the real
  *  portfolio site through this — BROWSER-PLAN §2.4). Sandbox WITHOUT allow-same-origin, focus
  *  shield while the window is unfocused, about:blank teardown on unmount. Bump `reloadToken`
- *  to force a reload of the same src. */
-export function ExternalFrame({ src, title, windowId, focused, reloadToken = 0 }: {
+ *  to force a reload of the same src. `trusted` is for Dominik's own sites on another domain: they
+ *  keep their origin, which their fonts and saved settings need, and still cannot reach this page. */
+export function ExternalFrame({ src, title, windowId, focused, reloadToken = 0, trusted = false }: {
   src: string;
   title: string;
   windowId: string;
   focused: boolean;
   reloadToken?: number;
+  trusted?: boolean;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
@@ -37,15 +39,16 @@ export function ExternalFrame({ src, title, windowId, focused, reloadToken = 0 }
     };
   }, [src, reloadToken]);
 
+  const own = trusted && new URL(src).origin !== window.location.origin;
+
   return (
     <div className="iframe-stage">
       <iframe
         ref={frameRef}
         title={title}
-        sandbox="allow-scripts allow-popups allow-forms"
+        sandbox={`allow-scripts allow-popups allow-forms${own ? ' allow-same-origin allow-popups-to-escape-sandbox' : ''}`}
         allow="fullscreen; autoplay; gamepad"
         allowFullScreen
-        loading="lazy"
         tabIndex={0}
       />
       {!focused && (

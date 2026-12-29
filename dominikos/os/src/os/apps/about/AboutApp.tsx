@@ -1,5 +1,5 @@
 // About Me, laid out like the era's own "what is this computer?" window: one person and his specs.
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useOSStore } from '../../store/osStore';
 import type { AppProps } from '../../types';
 import './about.css';
@@ -77,8 +77,10 @@ function Portrait() {
 }
 
 export default function AboutApp({ props }: AppProps) {
-  // "About DominikOS" in the desktop's menu opens this window on its last tab
-  const [tab, setTab] = useState(() => Math.max(0, TABS.indexOf((props as { tab?: string } | undefined)?.tab ?? '')));
+  // "About DominikOS" in the desktop's menu opens this window on its last tab, also when it is already open
+  const wanted = (props as { tab?: string } | undefined)?.tab;
+  const [tab, setTab] = useState(() => Math.max(0, TABS.indexOf(wanted ?? '')));
+  useEffect(() => { if (wanted) setTab(Math.max(0, TABS.indexOf(wanted))); }, [props, wanted]);
   const list = useRef<HTMLMenuElement>(null);
 
   const onKeys = (e: KeyboardEvent) => {
