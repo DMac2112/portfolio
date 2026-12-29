@@ -1,200 +1,88 @@
-// The goat's rules: where it can stand, when it falls, what it does next. Pure, in CSS pixels.
-// x is the middle of the goat, y is where its feet are.
+// The desktop zoo's rules: where animals can stand, when they fall, and what each kind does next.
+// Pure math in CSS pixels: x is the animal's horizontal centre, y is where its feet (or claws) are.
+import {
+  EDGE_L,
+  GOAT_H,
+  GRAVITY,
+  HALF,
+  MAX_FALL,
+  MOUTH_X,
+  MOUTH_Y,
+  NOSE,
+  REACH,
+  between,
+  clamp,
+  drop,
+  landOn,
+  ledges,
+  offLimits,
+  setMode,
+  topSpans,
+  within,
+  type Goat,
+  type GoatEvent,
+  type Label,
+  type Ledge,
+  type Pet,
+  type Rng,
+  type StepContext,
+  type World,
+} from './core';
+import { stepCat, stepDog, stepRabbit } from './behaviors/furry';
+import { stepCapybara, stepHyrax, stepTortoise } from './behaviors/chill';
+import { stepBird, stepSloth, stepSnake } from './behaviors/acrobats';
 
-export const GOAT_H = 44;
-export const HALF = 16;
-/** how far the head reaches from the middle, whichever way it looks */
-const NOSE = 30;
-/** The right end of a title bar belongs to its buttons. */
-export const BUTTONS_W = 104;
-const EDGE_L = 8;
+export {
+  BUTTONS_W,
+  GOAT_H,
+  HALF,
+  MOUTH_X,
+  MOUTH_Y,
+  REACH,
+  bottomSpans,
+  carry,
+  createGoat,
+  createPet,
+  drop,
+  grounded,
+  hop,
+  ledges,
+  ledgesFor,
+  letGo,
+  offLimits,
+  petHalf,
+  petHeight,
+  petNose,
+  petSpeed,
+  pickUp,
+  place,
+  snakePerimeterPoint,
+  type Box,
+  type ClickEvent,
+  type CrawlState,
+  type Goat,
+  type GoatEvent,
+  type Label,
+  type Ledge,
+  type MeetKind,
+  type Mode,
+  type Perch,
+  type Pet,
+  type PetEvent,
+  type PointerState,
+  type Rng,
+  type StepContext,
+  type Win,
+  type World,
+} from './core';
+
 const SPEED = 20;
 const CLIMB_SPEED = 26;
 const REACH_SPEED = 150;
-const GRAVITY = 900;
-const MAX_FALL = 520;
-/** how far below a window's side a goat can still catch hold of it */
-export const REACH = 130;
 /** how high above its feet a goat will leap for an icon's label */
 const LEAP_UP = 170;
 const LEAP_SIDE = 90;
 const LEAP_S = 0.55;
-/** from the feet to the mouth */
-export const MOUTH_X = 27;
-export const MOUTH_Y = 29;
-
-export interface Box { left: number; top: number; right: number; bottom: number }
-export interface Win extends Box {
-  id: string;
-  /** being dragged or resized: it covers, but nothing can stand on it */
-  moving?: boolean;
-}
-export interface Label extends Box { id: string }
-export interface World {
-  w: number;
-  floor: number;
-  /** windows on screen, the lowest first */
-  wins: Win[];
-  /** the game being played: goats keep off it */
-  game: (Box & { id: string }) | null;
-  labels: Label[];
-}
-
-export type Mode = 'fall' | 'stand' | 'walk' | 'sit' | 'sleep' | 'climb' | 'leap' | 'chew' | 'held';
-export interface Perch { id: string; left: number; top: number }
-
-export interface Goat {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  dir: 1 | -1;
-  mode: Mode;
-  /** seconds left in this mode */
-  t: number;
-  /** seconds since the last sleep */
-  awake: number;
-  perch: Perch | null;
-  /** the window whose side it climbs, or the label it bites */
-  target: (Perch & { fromX: number; fromY: number; p: number }) | null;
-}
-
-export type GoatEvent =
-  | { type: 'bite'; goat: number; label: string; side: 1 | -1 }
-  | { type: 'release'; goat: number; label: string }
-  | { type: 'nap'; goat: number }
-  | { type: 'fall'; goat: number };
-
-export type Rng = () => number;
-
-export const grounded = (m: Mode): boolean => m === 'stand' || m === 'walk' || m === 'sit' || m === 'sleep';
-
-export function createGoat(id: number, x: number, y: number, dir: 1 | -1 = 1): Goat {
-  return { id, x, y, vx: 0, vy: 0, dir, mode: 'fall', t: 0, awake: 0, perch: null, target: null };
-}
-
-export interface Ledge { id: string; y: number; x0: number; x1: number }
-
-type Span = [number, number];
-
-function cut(spans: Span[], a: number, b: number): Span[] {
-  const out: Span[] = [];
-  for (const [x0, x1] of spans) {
-    if (b <= x0 || a >= x1) { out.push([x0, x1]); continue; }
-    if (a - x0 >= 2) out.push([x0, a]);
-    if (x1 - b >= 2) out.push([b, x1]);
-  }
-  return out;
-}
-
-/** True when a goat with its feet at y would be drawn over this box. */
-const reaches = (b: Box, y: number) => b.top <= y + 2 && b.bottom > y - GOAT_H;
-
-/** The stretches of one window's top edge a goat can stand on. */
-function topSpans(world: World, i: number): Span[] {
-  const win = world.wins[i];
-  if (win.moving || win.id === world.game?.id) return [];
-  if (win.top < GOAT_H || win.top > world.floor - 8) return [];
-  const x0 = Math.max(HALF, win.left + EDGE_L + 2);
-  const x1 = Math.min(world.w - HALF, win.right - BUTTONS_W - HALF);
-  if (x1 - x0 < 8) return [];
-  let spans: Span[] = [[x0, x1]];
-  for (let j = i + 1; j < world.wins.length; j++) {
-    const over = world.wins[j];
-    if (reaches(over, win.top)) spans = cut(spans, over.left - HALF + 4, over.right + HALF - 4);
-  }
-  const g = world.game;
-  if (g && reaches(g, win.top)) spans = cut(spans, g.left - NOSE, g.right + NOSE);
-  return spans;
-}
-
-/** Every place to walk. The floor is the top of the taskbar. */
-export function ledges(world: World): Ledge[] {
-  let floor: Span[] = [[HALF, Math.max(HALF, world.w - HALF)]];
-  const g = world.game;
-  if (g && reaches(g, world.floor)) floor = cut(floor, g.left - NOSE, g.right + NOSE);
-  const out: Ledge[] = floor.map(([x0, x1]) => ({ id: 'floor', y: world.floor, x0, x1 }));
-  world.wins.forEach((win, i) => {
-    for (const [x0, x1] of topSpans(world, i)) out.push({ id: win.id, y: win.top, x0, x1 });
-  });
-  return out;
-}
-
-/** True while any of the goat would be over the game being played. */
-export function offLimits(goat: Goat, world: World): boolean {
-  const g = world.game;
-  if (!g) return false;
-  // climbing, it lies along the wall: all of it left of the edge, head up
-  if (goat.mode === 'climb') {
-    return goat.x > g.left && goat.x - GOAT_H < g.right
-      && goat.y + 18 > g.top && goat.y - NOSE < g.bottom;
-  }
-  return goat.x + NOSE > g.left && goat.x - NOSE < g.right
-    && goat.y > g.top + 2 && goat.y - GOAT_H < g.bottom;
-}
-
-const within = (l: Ledge, x: number) => x >= l.x0 - 0.5 && x <= l.x1 + 0.5;
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const between = (rng: Rng, a: number, b: number) => a + rng() * (b - a);
-
-function set(goat: Goat, mode: Mode, t: number): void {
-  goat.mode = mode;
-  goat.t = t;
-}
-
-export function drop(goat: Goat, vy = 0): void {
-  set(goat, 'fall', 0);
-  goat.vy = vy;
-  goat.perch = null;
-  goat.target = null;
-}
-
-function land(goat: Goat, ledge: Ledge, world: World, rng: Rng): void {
-  const win = world.wins.find((w) => w.id === ledge.id);
-  goat.y = ledge.y;
-  goat.vx = 0;
-  goat.vy = 0;
-  goat.perch = { id: ledge.id, left: win?.left ?? 0, top: win?.top ?? 0 };
-  set(goat, 'stand', between(rng, 1.2, 3));
-}
-
-/** Set down at once, for a visitor who wants things still. */
-export function place(goat: Goat, world: World): void {
-  goat.x = clamp(goat.x, HALF, Math.max(HALF, world.w - HALF));
-  goat.y = world.floor;
-  goat.vx = 0;
-  goat.vy = 0;
-  goat.target = null;
-  goat.perch = { id: 'floor', left: 0, top: 0 };
-  set(goat, 'sit', 1e9);
-}
-
-/** A little jump of surprise. */
-export function hop(goat: Goat): void {
-  if (!grounded(goat.mode)) return;
-  drop(goat, -180);
-}
-
-export function pickUp(goat: Goat): void {
-  set(goat, 'held', 0);
-  goat.perch = null;
-  goat.target = null;
-  goat.vx = 0;
-  goat.vy = 0;
-}
-
-export function carry(goat: Goat, x: number, y: number, world: World): void {
-  goat.x = clamp(x, HALF, Math.max(HALF, world.w - HALF));
-  goat.y = clamp(y, Math.min(GOAT_H, world.floor), world.floor);
-}
-
-export function letGo(goat: Goat, world: World): void {
-  // released just under an edge still counts as putting it on the edge
-  const near = ledges(world).find((l) => within(l, goat.x) && l.y <= goat.y && goat.y - l.y <= 14);
-  if (near) goat.y = near.y - 0.5;
-  drop(goat);
-}
 
 /** Can the goat go up the left side of this window at height y? */
 function sideClear(world: World, i: number, y: number): boolean {
@@ -218,7 +106,7 @@ function tryClimb(goat: Goat, nx: number, world: World, rng: Rng): boolean {
     if (!topSpans(world, i).some(([x0]) => x0 <= win.left + EDGE_L + 2.5)) continue;
     const y = Math.min(goat.y - 22, win.bottom - 24);
     if (!sideClear(world, i, y)) continue;
-    set(goat, 'climb', 0);
+    setMode(goat, 'climb', 0);
     goat.perch = null;
     goat.target = { id: win.id, left: win.left, top: win.top, fromX: goat.x, fromY: y, p: 0 };
     goat.x = win.left;
@@ -248,7 +136,7 @@ export function leapFor(goat: Goat, world: World, taken: ReadonlySet<string>): b
   const found = labelInReach(goat, world, taken);
   if (!found) return false;
   goat.dir = found.dir;
-  set(goat, 'leap', 0);
+  setMode(goat, 'leap', 0);
   goat.perch = null;
   goat.target = { id: found.label.id, left: 0, top: 0, fromX: goat.x, fromY: goat.y, p: 0 };
   return true;
@@ -268,41 +156,42 @@ function labelSpot(goat: Goat, world: World, taken: ReadonlySet<string>): number
   return best;
 }
 
-function choose(goat: Goat, world: World, rng: Rng, taken: ReadonlySet<string>, events: GoatEvent[]): void {
+function chooseGoat(goat: Goat, world: World, rng: Rng, taken: ReadonlySet<string>, events: GoatEvent[]): void {
   const r = rng();
-  if (goat.mode === 'sleep') { goat.awake = 0; set(goat, 'stand', between(rng, 2, 4)); return; }
+  const speed = SPEED * (goat.pace || 1);
+  if (goat.mode === 'sleep') { goat.awake = 0; setMode(goat, 'stand', between(rng, 2, 4)); return; }
   if (goat.mode === 'sit') {
-    if (goat.awake > 45 && r < 0.6) { set(goat, 'sleep', between(rng, 14, 30)); events.push({ type: 'nap', goat: goat.id }); }
-    else set(goat, 'stand', between(rng, 2, 4));
+    if (goat.awake > 45 && r < 0.6) { setMode(goat, 'sleep', between(rng, 14, 30)); events.push({ type: 'nap', goat: goat.id }); }
+    else setMode(goat, 'stand', between(rng, 2, 4));
     return;
   }
   if (r < (goat.mode === 'walk' ? 0.6 : 0.3) && leapFor(goat, world, taken)) return;
   if (goat.mode === 'walk') {
-    if (r < 0.75) set(goat, 'stand', between(rng, 2, 6));
-    else set(goat, 'sit', between(rng, 6, 14));
+    if (r < 0.75) setMode(goat, 'stand', between(rng, 2, 6));
+    else setMode(goat, 'sit', between(rng, 6, 14));
     return;
   }
   if (r < 0.62) {
     // now and then it is hungry and walks up to a label
     const spot = rng() < 0.4 ? labelSpot(goat, world, taken) : null;
-    if (spot !== null && Math.abs(spot - goat.x) > SPEED / 2) {
+    if (spot !== null && Math.abs(spot - goat.x) > speed / 2) {
       goat.dir = spot > goat.x ? 1 : -1;
-      set(goat, 'walk', Math.abs(spot - goat.x) / SPEED);
+      setMode(goat, 'walk', Math.abs(spot - goat.x) / speed);
       return;
     }
     if (rng() < 0.3) goat.dir = goat.dir === 1 ? -1 : 1;
-    set(goat, 'walk', between(rng, 4, 11));
-  } else if (r < 0.84) set(goat, 'sit', between(rng, 6, 14));
-  else { goat.dir = goat.dir === 1 ? -1 : 1; set(goat, 'stand', between(rng, 2, 5)); }
+    setMode(goat, 'walk', between(rng, 4, 11));
+  } else if (r < 0.84) setMode(goat, 'sit', between(rng, 6, 14));
+  else { goat.dir = goat.dir === 1 ? -1 : 1; setMode(goat, 'stand', between(rng, 2, 5)); }
 }
 
-export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: ReadonlySet<string> = new Set()): GoatEvent[] {
-  const events: GoatEvent[] = [];
-  if (goat.mode === 'held') return events;
+function stepGoat(goat: Goat, world: World, dt: number, rng: Rng, taken: ReadonlySet<string>, events: GoatEvent[]): void {
+  if (goat.mode === 'held') return;
   const maxX = Math.max(HALF, world.w - HALF);
   if (goat.mode !== 'climb') goat.x = clamp(goat.x, HALF, maxX);
   goat.y = Math.min(goat.y, world.floor);
   goat.awake += dt;
+  const pace = goat.pace || 1;
 
   if (goat.mode === 'climb') {
     const at = goat.target!;
@@ -313,17 +202,17 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
       goat.x = clamp(goat.x - 14, HALF, maxX);
       drop(goat);
       events.push({ type: 'fall', goat: goat.id });
-      return events;
+      return;
     }
     // first a scramble up to the window, then a slow climb
-    goat.y = goat.y > at.fromY ? goat.y - REACH_SPEED * dt : goat.y - CLIMB_SPEED * dt;
+    goat.y = goat.y > at.fromY ? goat.y - REACH_SPEED * dt : goat.y - CLIMB_SPEED * pace * dt;
     if (goat.y - 22 <= win.top) {
       const [x0] = topSpans(world, i)[0];
       goat.x = x0;
-      land(goat, { id: win.id, y: win.top, x0, x1: x0 }, world, rng);
+      landOn(goat, { id: win.id, y: win.top, x0, x1: x0 }, world, rng, events);
       goat.dir = 1;
     }
-    return events;
+    return;
   }
 
   if (goat.mode === 'leap' || goat.mode === 'chew') {
@@ -336,7 +225,7 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
     if (gone || (goat.mode === 'chew' && (goat.t -= dt) <= 0)) {
       if (goat.mode === 'chew') events.push({ type: 'release', goat: goat.id, label: at.id });
       drop(goat);
-      return events;
+      return;
     }
     if (goat.mode === 'leap') {
       at.p = Math.min(1, at.p + dt / LEAP_S);
@@ -345,11 +234,11 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
       if (at.p >= 1) {
         goat.x = clamp(toX, HALF, maxX);
         goat.y = Math.min(world.floor, toY);
-        set(goat, 'chew', between(rng, 2.2, 3.2));
+        setMode(goat, 'chew', between(rng, 2.2, 3.2));
         events.push({ type: 'bite', goat: goat.id, label: at.id, side: goat.dir === 1 ? -1 : 1 });
       }
     }
-    return events;
+    return;
   }
 
   if (goat.mode === 'fall') {
@@ -364,10 +253,10 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
       }
       // the floor catches everything, game window or not
       if (!best && to >= world.floor) best = { id: 'floor', y: world.floor, x0: goat.x, x1: goat.x };
-      if (best) { land(goat, best, world, rng); return events; }
+      if (best) { landOn(goat, best, world, rng, events); return; }
     }
     goat.y = to;
-    return events;
+    return;
   }
 
   // standing on something: is it still there?
@@ -375,9 +264,9 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
   const all = ledges(world);
   let here: Ledge | undefined;
   if (perch?.id === 'floor') {
-    if (world.floor - goat.y > 1) { drop(goat); events.push({ type: 'fall', goat: goat.id }); return events; }
+    if (world.floor - goat.y > 1) { drop(goat); events.push({ type: 'fall', goat: goat.id }); return; }
     goat.y = world.floor;
-    if (offLimits(goat, world)) return events;
+    if (offLimits(goat, world)) return;
     here = all.find((l) => l.id === 'floor' && within(l, goat.x));
   } else {
     const win = perch && world.wins.find((w) => w.id === perch.id);
@@ -385,12 +274,12 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
       here = all.find((l) => l.id === perch.id && within(l, goat.x));
     }
   }
-  if (!here) { drop(goat); events.push({ type: 'fall', goat: goat.id }); return events; }
+  if (!here) { drop(goat); events.push({ type: 'fall', goat: goat.id }); return; }
 
   goat.t -= dt;
   if (goat.mode === 'walk') {
-    const nx = goat.x + goat.dir * SPEED * dt;
-    if (tryClimb(goat, nx, world, rng)) return events;
+    const nx = goat.x + goat.dir * SPEED * pace * dt;
+    if (tryClimb(goat, nx, world, rng)) return;
     if (nx < here.x0 || nx > here.x1) {
       const win = world.wins.find((w) => w.id === here!.id);
       // off the left end of a window it may simply carry on walking
@@ -399,15 +288,63 @@ export function step(goat: Goat, world: World, dt: number, rng: Rng, taken: Read
         drop(goat);
         goat.vx = -18;
         events.push({ type: 'fall', goat: goat.id });
-        return events;
+        return;
       }
       goat.x = clamp(goat.x, here.x0, here.x1);
       goat.dir = goat.dir === 1 ? -1 : 1;
-      set(goat, 'stand', between(rng, 0.8, 2.5));
-      return events;
+      setMode(goat, 'stand', between(rng, 0.8, 2.5));
+      return;
     }
     goat.x = nx;
   }
-  if (goat.t <= 0) choose(goat, world, rng, taken, events);
+  if (goat.t <= 0) chooseGoat(goat, world, rng, taken, events);
+}
+
+export function step(
+  pet: Pet,
+  world: World,
+  dt: number,
+  rng: Rng,
+  taken: ReadonlySet<string> = new Set(),
+  ctx: StepContext = {},
+): GoatEvent[] {
+  const events: GoatEvent[] = [];
+  switch (pet.kind) {
+    case 'goat': stepGoat(pet, world, dt, rng, taken, events); break;
+    case 'cat': stepCat(pet, world, dt, rng, ctx, events); break;
+    case 'dog': stepDog(pet, world, dt, rng, ctx, events); break;
+    case 'rabbit': stepRabbit(pet, world, dt, rng, ctx, events); break;
+    case 'capybara': stepCapybara(pet, world, dt, rng, ctx, events); break;
+    case 'hyrax': stepHyrax(pet, world, dt, rng, ctx, events); break;
+    case 'tortoise': stepTortoise(pet, world, dt, rng, ctx, events); break;
+    case 'snake': stepSnake(pet, world, dt, rng, ctx, events); break;
+    case 'bird': stepBird(pet, world, dt, rng, ctx, events); break;
+    case 'sloth': stepSloth(pet, world, dt, rng, ctx, events); break;
+  }
   return events;
+}
+
+/** Step a whole group of animals together so peer meetings and nearby landings propagate in one tick. */
+export function stepAll(
+  pets: readonly Pet[],
+  world: World,
+  dt: number,
+  rng: Rng,
+  taken: ReadonlySet<string> = new Set(),
+  ctx: Omit<StepContext, 'peers' | 'landings'> = {},
+  prevLandings: ReadonlyArray<{ id: number; x: number; y: number }> = [],
+): { events: GoatEvent[]; landings: Array<{ id: number; x: number; y: number }> } {
+  const allEvents: GoatEvent[] = [];
+  const landings: Array<{ id: number; x: number; y: number }> = [...prevLandings];
+  const fullCtx: StepContext = { ...ctx, peers: pets, landings };
+  for (let i = 0; i < pets.length; i++) {
+    const evs = step(pets[i], world, dt, rng, taken, fullCtx);
+    for (let j = 0; j < evs.length; j++) {
+      const e = evs[j];
+      allEvents.push(e);
+      if (e.type === 'land') landings.push({ id: e.goat, x: e.x, y: e.y });
+    }
+  }
+  // Return only fresh landings from this tick for callers that persist across ticks
+  return { events: allEvents, landings: landings.slice(prevLandings.length) };
 }
