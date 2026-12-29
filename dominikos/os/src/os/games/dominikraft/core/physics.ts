@@ -48,6 +48,17 @@ function sweep(w:Reader,b:Body,a:number,d:number) {
 
 function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean) {
   const prop=a===0 ? 'x' : 'z', start=b[prop], y=b.y
+  // Clip before step-up and sneak tests. Snap to the exact face on contact
+  // so repeated input can't accumulate rounding error or interrupt sliding.
+  let edge:number|undefined
+  if (w.wall && delta) {
+    const {x0,x1,z0,z1}=w.wall,r=b.width/2
+    const limit=delta<0 ? (a===0?x0:z0)*16+r : (a===0?x1:z1)*16-r
+    if (delta<0 ? start+delta<=limit : start+delta>=limit) {
+      edge=limit
+      delta=limit-start
+    }
+  }
   let d=sweep(w,b,a,delta)
   if (canStep && d!==delta) {
     b.y+=sweep(w,b,1,.6)
@@ -69,6 +80,9 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
     b[prop]=start+d*lo
     if (b.y>y) b.y+=sweep(w,b,1,y-b.y)
   }
+  if (edge===undefined || Math.abs(b[prop]-edge)>epsilon) return false
+  b[prop]=edge
+  return true
 }
 
 export function canStand(w:Reader,b:Body,targetHeight:number) {
@@ -99,15 +113,15 @@ export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
   const {x,y,z}=b, dy=sweep(w,b,1,delta.y)
   b.y+=dy
   const supported=delta.y<=0 && sweep(w,b,1,-.0001)>-.0001
-  horizontal(w,b,0,delta.x,supported,sneak)
-  horizontal(w,b,2,delta.z,supported,sneak)
+  const side=horizontal(w,b,0,delta.x,supported,sneak)
+  const end=horizontal(w,b,2,delta.z,supported,sneak)
   b.grounded=sweep(w,b,1,-.0001)>-.0001
   environment(w,b)
   b.fall+=Math.max(0,y-b.y)
   if (b.water || b.ladder) b.fall=0
   const landed=b.grounded ? b.fall : 0
   if (b.grounded) b.fall=0
-  return {x:b.x-x,y:b.y-y,z:b.z-z,landed}
+  return {x:b.x-x,y:b.y-y,z:b.z-z,landed,touched:side || end}
 }
 
 /** 20 Hz. Horizontal velocity comes from input, all velocities in blocks/tick. */

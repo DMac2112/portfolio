@@ -1,4 +1,5 @@
-import { Chunk, key } from './core/chunk'
+import { B } from './core/blocks'
+import { Chunk, key, type Vec3 } from './core/chunk'
 import { meshChunk } from './core/mesh'
 import { decodeChunks, encodeChunks } from './core/save'
 import type { World } from './core/world'
@@ -27,6 +28,7 @@ export class Stream {
   private pump = new MessageChannel()
   private pending = false
   private active = true
+  private opening?:Set<string>
   private shown = new Set<string>()
 
   constructor(private w:World,ports:MessagePort[],readonly edits:Map<string,Uint8Array>,
@@ -93,18 +95,45 @@ export class Stream {
     if (!this.failed) this.send({type:'error'})
     this.failed=true
   }
+  get removingWall() { return !!this.opening }
+  open(player:Vec3) {
+    const wall=this.w.wall
+    if (wall) {
+      const x=Math.floor(player.x),z=Math.floor(player.z)
+      for (const [a,b] of [[wall.x0*16-1,z],[wall.x1*16,z],[x,wall.z0*16-1],[x,wall.z1*16]]) {
+        if (Math.hypot(a-x,b-z)>16) continue
+        const y=Math.min(Math.floor(player.y+1),this.w.height(a,b)-1)
+        if (y>=0 && Math.abs(y-player.y)<16)
+          this.send({type:'effect',effect:{kind:'break',at:{x:a,y,z:b},id:B.stone_bricks}})
+      }
+    }
+    this.w.wall=undefined
+    this.opening=new Set(this.w.chunks.keys())
+    this.schedule()
+  }
+
   enable(active:boolean) { this.active=active; if (active) this.schedule() }
   schedule() {
-    if (this.pending || !this.active) return
+    if (this.pending || !this.active && !this.opening) return
     this.pending=true
     this.pump.port2.postMessage(null)
   }
 
   // Yield between meshes so input, saves and ticks can run while the ring fills.
   private work() {
-    if (!this.active || this.failed) return
+    if (!this.active && !this.opening || this.failed) return
     let attached = false
-    for (const {cx,cz} of this.order) {
+    // The generator ports always return plain terrain. Only already attached
+    // chunks need replacing, one per pump turn, in the current focus order.
+    if (this.opening) {
+      for (const {cx,cz} of this.order) {
+        if (!this.w.chunks.get(key(cx,cz))?.readOnly) continue
+        this.w.unload(cx,cz)
+        this.w.load(cx,cz)
+        attached=true
+        break
+      }
+    } else for (const {cx,cz} of this.order) {
       const k = key(cx,cz)
       if (this.w.chunks.has(k) || this.waiting.has(k)) continue
       const data = this.incoming.get(k), saved = this.edits.get(k)
@@ -124,18 +153,25 @@ export class Stream {
     }
     for (const {cx,cz,d} of this.order) {
       const k = key(cx,cz), c = this.w.chunks.get(k)
-      if (!c?.dirty) continue
+      if (!c?.dirty || this.opening && !this.opening.has(k)) continue
       // Coalesce seam changes until adjacent columns arrive.
-      if (d>2 && this.incomplete(cx,cz)) continue
+      if (!this.opening && d>2 && this.incomplete(cx,cz)) continue
       const mesh = meshChunk(c,(a,b)=>this.w.chunks.get(key(a,b)))
       c.dirty=false
+      // After the final replacement, redraw each remaining seam once. New
+      // edits from a running game must not keep the opening job alive.
+      if (!attached) this.opening?.delete(k)
       this.send({type:'mesh',cx,cz,mesh},[mesh.solid.buffer,mesh.cutout.buffer,mesh.transparent.buffer])
       this.shown.add(k)
       if (d<=2 && this.order.slice(0,9).every(t=>this.shown.has(key(t.cx,t.cz)))) this.ready()
       this.schedule()
       return
     }
-    if (attached) this.schedule()
+    if (this.opening && !attached) {
+      this.opening=undefined
+      this.send({type:'opened'})
+      if (this.active) this.schedule()
+    } else if (attached) this.schedule()
   }
 
   private incomplete(cx:number,cz:number) {

@@ -2,6 +2,7 @@ export const SIZE = 16, HEIGHT = 128, VOLUME = 32768, SEA = 62
 export const index = (x: number, y: number, z: number) => y << 8 | (z & 15) << 4 | x & 15
 export const key = (cx: number, cz: number) => cx + ',' + cz
 export interface Reader {
+  wall?:import('./wall').Wall
   get(x: number, y: number, z: number): number
   meta(x: number, y: number, z: number): number
 }
@@ -18,5 +19,6 @@ export class Chunk {
   neighbors: (Chunk | undefined)[] = new Array(4)
   dirty = true
   modified = false
+  readOnly = false
   constructor(readonly cx: number, readonly cz: number) {}
 }

@@ -2,6 +2,7 @@ import { ABSORB, B, BLOCKS, emission, SOLID } from './blocks'
 import { Chunk, index, key, VOLUME, type Reader } from './chunk'
 import { generateChunk } from './gen'
 import { relight, relightBorder, updateLight } from './light'
+import { inside, rampart, type Wall } from './wall'
 import { random } from './noise'
 import { delay, DX, DY, DZ, scheduled, randomTick } from './simulation'
 
@@ -26,7 +27,7 @@ export class World implements Reader {
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()
   private wheel=Array.from({length:32},()=>new Map<Chunk,Batch>())
-  constructor(readonly seed:number, private generate=generateChunk, readonly version=1) {
+  constructor(readonly seed:number, private generate=generateChunk, readonly version=1, public wall?:Wall) {
     this.rng=random(seed)
   }
 
@@ -37,6 +38,10 @@ export class World implements Reader {
   attach(c:Chunk) {
     const {cx,cz}=c
     if (this.chunks.has(key(cx,cz))) throw new Error('Chunk already loaded')
+    if (this.wall && !inside(this.wall,cx,cz)) {
+      c.readOnly=true
+      rampart(this.seed,this.wall,c)
+    }
     this.chunks.set(key(cx,cz),c)
     for (let d=0;d<4;d++) {
       const n=c.neighbors[d]=this.chunks.get(key(cx+sideX[d],cz+sideZ[d]))
@@ -47,6 +52,7 @@ export class World implements Reader {
       if (n) relightBorder(n,d^1)
     })
     this.invalidate(cx,cz)
+    if (c.readOnly) return c
     // Resume suspended updates, including liquid fronts on either side of a seam.
     for (let i=0;i<VOLUME;i++) {
       const id=c.ids[i]
@@ -60,7 +66,7 @@ export class World implements Reader {
       } else if (c.modified || id===B.sand || id===B.gravel) this.schedule(c,i)
     }
     c.neighbors.forEach((n,d)=>{
-      if (!n) return
+      if (!n || n.readOnly) return
       for (let y=0;y<128;y++) for (let t=0;t<16;t++)
         this.schedule(n,256*y+(d<2 ? t*16+(1-d)*15 : t+(3-d)*240))
     })
@@ -95,7 +101,13 @@ export class World implements Reader {
   }
 
   chunkAt(x:number,z:number) { return this.chunks.get(key(x>>4,z>>4)) }
-  loaded(x:number,z:number) { return !!this.chunkAt(x,z) }
+  // Simulation, spawning and placement see only playable chunks. Rendering
+  // and collision still read the entire linked terrain through get/chunkAt.
+  loaded(x:number,z:number) { return this.chunkAt(x,z)?.readOnly===false }
+  // Physics clips at the boundary even when the scenery is still in transit.
+  canApproach(x:number,z:number) {
+    return this.loaded(x,z) || !!this.wall && !inside(this.wall,x>>4,z>>4)
+  }
   get(x:number,y:number,z:number) {
     return y<0 ? B.bedrock : y>=128 ? 0 : this.chunkAt(x,z)?.ids[index(x,y,z)] ?? 0
   }
@@ -109,7 +121,7 @@ export class World implements Reader {
   /** Integer coordinates. Simulation never generates terrain beyond the loaded area. */
   set(x:number,y:number,z:number,id:number,m=0) {
     const c=this.chunkAt(x,z), i=index(x,y,z)
-    if (!c || y<0 || y>=128 || !BLOCKS[id] || c.ids[i]===id && c.meta[i]===m) return false
+    if (!c || c.readOnly || y<0 || y>=128 || !BLOCKS[id] || c.ids[i]===id && c.meta[i]===m) return false
     const oldId=c.ids[i], oldMeta=c.meta[i]
     // A replacement must wait for its own delay even if a faster block was pending.
     if (id!==oldId) {
@@ -125,7 +137,7 @@ export class World implements Reader {
     this.schedule(c,i)
     for (let d=0;d<6;d++) {
       const a=x+DX[d], b=y+DY[d], t=z+DZ[d], n=this.chunkAt(a,t)
-      if (n && b>=0 && b<128) this.schedule(n,index(a,b,t))
+      if (n && !n.readOnly && b>=0 && b<128) this.schedule(n,index(a,b,t))
     }
     return true
   }
@@ -155,7 +167,7 @@ export class World implements Reader {
       }
     }
     bucket.clear()
-    for (const c of this.chunks.values()) for (let s=0;s<8;s++)
+    for (const c of this.chunks.values()) if (!c.readOnly) for (let s=0;s<8;s++)
       for (let n=0;n<randomPerSection;n++) {
         const i=s*4096+Math.floor(this.rng()*4096)
         if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng,raining)

@@ -8,6 +8,7 @@ import { airBelow, body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes } from '../core/shapes'
 import { precipitationAt } from '../core/weather'
+import { confine, inside } from '../core/wall'
 import type { World } from '../core/world'
 import { findPath, findStepY, isCellSafe, type PathOptions } from './path'
 import {
@@ -226,6 +227,7 @@ function pushOutOfSolid(world: World, b: Body): void {
       }
     }
   }
+  if (world.wall) confine(world.wall,b,r)
 }
 
 function rayBox(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3, reach: number): number | null {
@@ -466,7 +468,7 @@ export class Creatures {
   }
 
   spawnAt(world: World, kind: LiveCreature, at: Vec3, coat?: string): boolean {
-    if (!isLiveCreature(kind)) return false
+    if (!isLiveCreature(kind) || world.wall && !inside(world.wall,Math.floor(at.x/16),Math.floor(at.z/16))) return false
     const e = this.createEntity(kind, at, { coat })
     pushOutOfSolid(world, e.body)
     const lit = readLight(world, e.body.x, e.body.y + 0.5, e.body.z)
@@ -807,6 +809,7 @@ export class Creatures {
         if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), spec.swimsByChoice)) continue
         const coat = sharedCoat ?? pickCoat(kind, rng)
         const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 }, { coat })
+        if (world.wall) confine(world.wall,spawned.body,spawned.body.width/2)
         const light = readLight(world, spawned.body.x, spawned.body.y, spawned.body.z)
         spawned.sky = light.sky
         spawned.block = light.block
@@ -980,6 +983,7 @@ export class Creatures {
         const spec = CREATURE_SPECS[kind]
         if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), spec.swimsByChoice)) continue
         const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 })
+        if (world.wall) confine(world.wall,spawned.body,spawned.body.width/2)
         spawned.sky = light.sky
         spawned.block = light.block
         passiveNear++
@@ -1036,6 +1040,7 @@ export class Creatures {
         const spec = CREATURE_SPECS[kind]
         if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), false)) continue
         const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 })
+        if (world.wall) confine(world.wall,spawned.body,spawned.body.width/2)
         spawned.sky = light.sky
         spawned.block = light.block
         hostileNear++
@@ -2063,6 +2068,7 @@ export class Creatures {
           e.body.x = wx + 0.5
           e.body.y = wy
           e.body.z = wz + 0.5
+          if (world.wall) confine(world.wall,e.body,e.body.width/2)
           e.vel.x = e.vel.y = e.vel.z = 0
           e.path = []
           return

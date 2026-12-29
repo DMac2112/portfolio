@@ -7,6 +7,8 @@ import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './
 import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
 import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
+import { confine, extendWall, wallFor, type Wall } from './core/wall'
+import type { SavedCreatures } from './creatures'
 import { World } from './core/world'
 import { generateChunk } from './core/gen'
 import { cageBreakXp, cageKind, dungeonsNear, tickCages, type CageKind } from './core/dungeon'
@@ -40,6 +42,7 @@ export interface Creatures {
 
 export const STEP = 1/20
 export interface Info {
+  wall?:Wall; open?:boolean
   id: string; name: string; seed: number; building: boolean; updated: number; version?: number
 }
 export interface Progress {
@@ -99,9 +102,23 @@ export class Game {
   private bodyYaw = 0
   private sprint = false
   private sneak = false
+  private touchedWall=false
 
-  constructor(readonly info:Info, spawn:Vec3, saved?:Progress, readonly effect:(e:Effect)=>void=()=>{}) {
-    this.world = new World(info.seed, generateChunk, info.version ?? 1)
+  constructor(readonly info:Info, spawn:Vec3, saved?:Progress, readonly effect:(e:Effect)=>void=()=>{},
+              areas:Iterable<string>=[]) {
+    if (info.id && info.open!==true && !info.wall) {
+      info.wall=wallFor(info.seed,spawn)
+      if (saved) {
+        const points=[saved.position]
+        if (saved.survival?.spawn) points.push(saved.survival.spawn)
+        for (const e of saved.survival?.entities??[]) points.push(e.p)
+        const pets=(saved.creatures as SavedCreatures | undefined)?.creatures
+        if (Array.isArray(pets)) for (const pet of pets) if (pet?.tame) points.push(pet)
+        info.wall=extendWall(info.wall,areas,points)
+      }
+    }
+    const wall=info.id && !info.open ? info.wall : undefined
+    this.world = new World(info.seed, generateChunk, info.version ?? 1,wall)
     this.state = saved ?? {
       position:spawn,yaw:0,pitch:0,time:0,flying:false,selected:0,
       slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
@@ -126,6 +143,10 @@ export class Game {
       chests:old.chests??base.chests,
       kilns:old.kilns??base.kilns,
     } : base
+    if (wall) {
+      confine(wall,this.player,this.player.width/2)
+      confine(wall,this.data.spawn,this.player.width/2)
+    }
     this.entities=new Entities(this,this.data.entities)
     if (!info.building) {
       this.milestones = new MilestoneTracker(this.state.milestones, () => this.effect({ kind: 'levelup', id: 0 }))
@@ -193,7 +214,8 @@ export class Game {
     const {yaw,pitch,slots,counts,selected,flying} = this.state
     const camera:CameraMode = this.state.camera ?? 0
     const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
-    const hit = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
+    const ray = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
+    const hit=ray && this.world.loaded(ray.x,ray.z) ? ray : null
     const isSubmerged=(pt:Vec3)=>{
       const a=Math.floor(pt.x), b=Math.floor(pt.y), c=Math.floor(pt.z)
       return this.world.get(a,b,c)===B.water &&
@@ -307,12 +329,16 @@ export class Game {
     v.x+=push.x; v.z+=push.z
     push.x*=.57; push.z*=.57
     // Do not walk over the edge of a chunk still in transit.
-    if (!w.loaded(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z))) v.x = 0
-    if (!w.loaded(Math.floor(p.x),Math.floor(p.z+Math.sign(v.z)))) v.z = 0
-    if (!w.loaded(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z+Math.sign(v.z)))) v.z=0
+    if (!w.canApproach(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z))) v.x = 0
+    if (!w.canApproach(Math.floor(p.x),Math.floor(p.z+Math.sign(v.z)))) v.z = 0
+    if (!w.canApproach(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z+Math.sign(v.z)))) v.z=0
     if (s.flying) v.y = (+c.jump-+c.sneak)*speed*STEP
     const jumped=p.grounded && c.jump
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
+    if (travel.touched && !this.touchedWall) {
+      this.touchedWall=true
+      this.notice('This wall keeps your world safe in this browser.')
+    }
     if (s.flying) p.fall = 0
     const walked = Math.hypot(travel.x,travel.z)
     this.walkDist += walked
@@ -364,6 +390,7 @@ export class Game {
 
   breakBlock(at:Vec3,held:number,blast=false) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
+    if (!w.loaded(x,z)) return
     if (id===B.chest || id===B.furnace || id===B.crafting_table) this.life.spill(at)
     if (!this.info.building) {
       for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))

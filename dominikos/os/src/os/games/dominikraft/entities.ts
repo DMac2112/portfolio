@@ -1,4 +1,5 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
+import { confine } from './core/wall'
 import { body, move, type Body } from './core/physics'
 import { stack, store, transfer, I, type Stack } from './core/items'
 import { ORB_MAGNET_RANGE, ORB_MAX_AGE, ORB_MERGE_RANGE, ORB_PICKUP_RANGE, orbSize, splitOrbs } from './core/experience'
@@ -15,23 +16,28 @@ export const center=({x,y,z}:Vec3)=>({x:x+.5,y:y+.5,z:z+.5})
 const scatter=()=>({x:Math.random()*.22-.11,y:.2,z:Math.random()*.22-.11})
 export class Entities {
   constructor(private g:Game,readonly all:Entity[]) {}
+  private at(p:Vec3,width:number) {
+    const b=body(p,width,width),w=this.g.world.wall
+    if (w) confine(w,b,width/2)
+    return b
+  }
   drop(s:Stack,at:Vec3,velocity?:Vec3) {
     if (!s.id) return
-    this.all.push({kind:'item',s:{...s},p:body(at,.24,.24),v:velocity??scatter(),age:0,delay:velocity?40:10,owner:0})
+    this.all.push({kind:'item',s:{...s},p:this.at(at,.24),v:velocity??scatter(),age:0,delay:velocity?40:10,owner:0})
   }
   orb(total:number,at:Vec3) {
     for (const value of splitOrbs(total)) {
       const v={x:(Math.random()-.5)*.26,y:.18+Math.random()*.12,z:(Math.random()-.5)*.26}
-      this.all.push({kind:'orb',s:stack(),p:body(at,.24,.24),v,age:0,delay:6,owner:0,xp:value})
+      this.all.push({kind:'orb',s:stack(),p:this.at(at,.24),v,age:0,delay:6,owner:0,xp:value})
     }
   }
   prime(at:Vec3,chain=false) {
-    this.all.push({kind:'fuse',s:stack(B.tnt),p:body(at,.94,.94),v:scatter(),age:0,
+    this.all.push({kind:'fuse',s:stack(B.tnt),p:this.at(at,.94),v:scatter(),age:0,
       delay:chain?10+Math.floor(Math.random()*20):80,owner:0})
     this.g.effect({kind:'fuse',id:B.tnt})
   }
   shoot(from:Vec3,v:Vec3,owner=0) {
-    this.all.push({kind:'arrow',s:stack(I.arrow),p:body(from,.06,.06),v,age:0,delay:8,owner,origin:{...from}})
+    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,origin:{...from}})
     this.g.effect({kind:'bow',id:0})
   }
   explode(at:Vec3,power:number,byFizzler=false) {
@@ -47,7 +53,7 @@ export class Entities {
       for (let y=Math.floor(at.y-power);y<=at.y+power;y++)
         for (let z=Math.floor(at.z-power);z<=at.z+power;z++) {
           const id=w.get(x,y,z),h=BLOCKS[id].hardness
-          if (!id || h<0 || h>=power*2) continue
+          if (!id || h<0 || h>=power*2 || !w.loaded(x,z)) continue
           const a={x,y,z},c=center(a)
           if (distance(c,at)+h*.22>=power*(.8+.2*Math.random())) continue
           if (id===B.tnt) { w.set(x,y,z,0); this.prime(c,true) }
@@ -101,8 +107,10 @@ export class Entities {
       const e=list[i],{p,v,s}=e
       if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
       e.age++
-      if (e.kind==='arrow') this.arrow(e)
-      else if (e.kind==='orb') {
+      if (e.kind==='arrow') {
+        this.arrow(e)
+        if (w.wall && confine(w.wall,p,p.width/2)) v.x=v.z=0
+      } else if (e.kind==='orb') {
         const alive=!g.data.body.death && !g.info.building && e.age>=e.delay && (e.xp??0)>0
         const d=alive?distance(p,near):Infinity
         if (alive && d<ORB_PICKUP_RANGE) {

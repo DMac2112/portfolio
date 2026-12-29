@@ -113,3 +113,35 @@ it('refuses a failed handover, then commits before releasing and fences off the 
     expect(db.writes).toEqual([])
   } finally { await owner?.release() }
 })
+
+it('persists a legacy boundary before ready and keeps the saved one on a stale menu resume',async()=>{
+  const legacy={...info,wall:undefined}
+  db.records.set('saves:"worker-test"',{info:legacy,state})
+  db.records.set('chunks:["worker-test","-75,0"]',new Uint8Array())
+  const w=await worker()
+  await w.next('ready')
+  expect(db.records.get('saves:"worker-test"')).toMatchObject({info:{wall:{x0:-77}}})
+  w.send({type:'close'})
+  await w.next('closed')
+  const next=await worker()
+  await next.next('ready')
+  next.send({type:'close'})
+  await next.next('closed')
+  expect(db.records.get('saves:"worker-test"')).toMatchObject({info:{wall:{x0:-77}}})
+})
+
+it('only reports opened after a successful write, even while paused',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  w.send({type:'active',active:false})
+  db.abortNext=true
+  w.send({type:'open'})
+  await w.next('failed')
+  expect(w.events).not.toContain('opened')
+  expect(db.records.get('saves:"worker-test"')).not.toMatchObject({info:{open:true}})
+  w.send({type:'open'})
+  await w.next('opened')
+  expect(db.records.get('saves:"worker-test"')).toMatchObject({info:{open:true}})
+  w.send({type:'close'})
+  await w.next('closed')
+})

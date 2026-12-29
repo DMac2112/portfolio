@@ -18,9 +18,14 @@ async function start(job:Extract<Job,{type:'start'}>) {
   if (!lock) { stopped=true; send({type:'busy'}); return }
   const saved = job.resume ? await load(job.info.id) : undefined
   if (job.resume && !saved) throw new Error('Missing world')
-  game = new Game(job.info,saved?.state.position ?? findSpawn(job.info.seed),saved?.state,
-    effect=>send({type:'effect',effect}))
-  if (job.info.id && !job.info.building) game.creatures=wildlife(game,radius)
+  // A second tab may have stale menu metadata after a handover.
+  const info=saved?.info ?? job.info
+  const migrate=!!saved && !info.open && !info.wall
+  const spawn=migrate || !saved ? findSpawn(info.seed) : saved.state.position
+  game = new Game(info,spawn,saved?.state,effect=>send({type:'effect',effect}),saved?.areas.keys)
+  if (info.id && (migrate || !saved))
+    await write(info.id,{info,state:game.snapshot(),chunks:new Map()})
+  if (info.id && !info.building) game.creatures=wildlife(game,radius)
   stream = new Stream(game.world,job.ports,new Map(),send,()=>{
     if (ready) return
     ready=true
@@ -32,7 +37,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
 
 type End='finish'|'close'|'moved'
 let ending:End | undefined
-let writing=false, again=false
+let writing=false, again=false, openingWall=false
 let retry:ReturnType<typeof setTimeout> | undefined
 const deferred:Job[]=[]
 
@@ -52,15 +57,26 @@ async function drain() {
   let ok=false
   do {
     again=false
+    const unlock=openingWall
     try {
       if (ready && game.info.id) {
         const info={...game.info,updated:Date.now()}
+        if (unlock) info.open=true
         const chunks=stream.save()
         await write(info.id,{info,state:structuredClone(game.snapshot()),chunks})
         stream.committed(chunks)
+        if (unlock) {
+          openingWall=false
+          game.info.open=true
+          stream.open(game.player)
+        }
       }
       ok=true
-    } catch { ok=false; send({type:'failed'}) }
+    } catch {
+      if (unlock) openingWall=false
+      ok=false
+      send({type:'failed'})
+    }
   } while (again)
   writing=false
   if (!ending) { if (ok) send({type:'saved'}); return }
@@ -94,6 +110,12 @@ function handle(data:Job) {
         await lock?.release()
         send({type:'error'})
       })
+      break
+    case 'open':
+      if (!ready || !game.info.id || openingWall || stream.removingWall) return
+      if (game.info.open) { send({type:'opened'}); return }
+      openingWall=true
+      request('save')
       break
     case 'save': request(data.type); break
     case 'finish': case 'close': {

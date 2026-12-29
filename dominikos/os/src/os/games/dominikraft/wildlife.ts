@@ -1,9 +1,13 @@
-import { Creatures as Population } from './creatures'
+import { inside } from './core/wall'
+import { Creatures as Population, type SavedCreatures } from './creatures'
 import { villagesNear } from './core/village'
 import type { Creatures, Game } from './game'
 import { ITEMS } from './core/items'
 
 export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):Creatures {
+  const wall=g.world.wall,old=saved as SavedCreatures | undefined
+  if (wall && Array.isArray(old?.creatures))
+    saved={...old,creatures:old.creatures.filter(e=>inside(wall,Math.floor(e.x/16),Math.floor(e.z/16)))}
   const animals=new Population(g.info.seed,{
     hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
     drop:(key,count,at)=>g.drop(key,count,at),
