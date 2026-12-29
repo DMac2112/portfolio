@@ -1,4 +1,5 @@
-import { CreatureRenderer } from './creatures'
+import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
+import { CreatureRenderer, interpolateView } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
 import type { Sprite } from '../entities'
@@ -9,9 +10,13 @@ import type { Mesh } from '../core/mesh'
 import type { Hit } from '../core/ray'
 import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
+import { WeatherRenderer, type WeatherFrame } from './weather'
 
 export interface Frame {
   creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
+  playerBody?:CreatureView; previousPlayerBody?:CreatureView
+  camera?:CameraMode; cameraPos?:Vec3; cameraYaw?:number; cameraPitch?:number
+  weather?:WeatherFrame
   charge?:number
   sprites?:Sprite[]
   eye: Vec3
@@ -46,6 +51,8 @@ interface Section {
   batches: (Batch | null)[]
 }
 interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number; size: number }
+const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
+const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
 const flat = (id: number) => id>=256 || ['torch','cross','ladder','door'].includes(BLOCKS[id]?.shape)
 const { sin, cos, PI } = Math
@@ -119,6 +126,7 @@ function sortFaces(gl: GL, section: Section, batch: Batch, eye: Vec3, cell: stri
 
 export class Renderer {
   private animals?:CreatureRenderer
+  private weather?:WeatherRenderer
   private gl: GL
   private shader!: WebGLProgram
   private texture!: WebGLTexture
@@ -148,6 +156,7 @@ export class Renderer {
   private onRestore = () => {
     this.init()
     this.animals?.restore(this.gl)
+    this.weather?.restore(this.gl)
     for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
     this.lost = false
   }
@@ -198,6 +207,7 @@ export class Renderer {
   }
   dispose() {
     this.animals?.dispose()
+    this.weather?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
@@ -244,22 +254,32 @@ export class Renderer {
   draw(frame: Frame) {
     if (this.lost) return
     const { gl, u } = this
-    const { eye, yaw, pitch, hit, held, day, time, underwater, bob } = frame
+    const { hit, held, day, time, underwater, bob } = frame
+    const eye = frame.cameraPos ?? frame.eye
+    const yaw = frame.cameraYaw ?? frame.yaw
+    const pitch = frame.cameraPitch ?? frame.pitch
     const aspect = this.resize(), lens = 1/Math.tan(frame.fov*PI/360)
     const a = day*2*PI, height = sin(a)
-    const reach = underwater ? 13 : Math.max(12, frame.distance*16-4)
-    this.time = time
-    gl.uniformMatrix3fv(u.camera, false, [
+    const wf = frame.weather
+    const rainAmt = wf && wf.kind !== 'dry' ? wf.strength : 0
+    const flashAmt = wf && wf.kind !== 'dry' ? wf.flash : 0
+    const reach = underwater ? 13 : Math.max(12, (frame.distance*16-4)*(1-rainAmt*.26))
+    const daylight = Math.min(1, Math.max(0, .45+height*2.7))
+    const camMat = new Float32Array([
       cos(yaw), 0, sin(yaw),
       -sin(yaw)*sin(pitch), cos(pitch), cos(yaw)*sin(pitch),
       -sin(yaw)*cos(pitch), -sin(pitch), cos(yaw)*cos(pitch),
     ])
+    this.time = time
+    gl.uniformMatrix3fv(u.camera, false, camMat)
     gl.uniform2f(u.lens, lens/aspect, lens)
     gl.uniform3f(u.eye, eye.x, eye.y, eye.z)
     gl.uniform3f(u.sunDir, cos(a), height, 0)
-    gl.uniform1f(u.daylight, Math.min(1, Math.max(0, .45+height*2.7)))
+    gl.uniform1f(u.daylight, daylight)
     gl.uniform1f(u.dusk, Math.max(0, 1-Math.abs(height)*3.1))
     gl.uniform1f(u.reach, reach)
+    gl.uniform1f(u.rain, rainAmt)
+    gl.uniform1f(u.flash, flashAmt)
     gl.uniform1f(u.time, time)
     gl.uniform1i(u.submerged, +underwater)
     gl.disable(gl.BLEND)
@@ -281,11 +301,15 @@ export class Renderer {
     const cell = [eye.x, eye.y, eye.z].map(Math.floor).join(',')
     for (let layer = 0; layer < 3; layer++) {
       if (layer === 2) {
-        if (frame.creatures?.length) {
+        const list = frame.playerBody ? [...(frame.creatures ?? []), frame.playerBody] : frame.creatures
+        if (list?.length) {
+          const prevList = frame.previousPlayerBody
+            ? [...(frame.previousCreatures ?? []), frame.previousPlayerBody]
+            : frame.previousCreatures
           gl.bindVertexArray(null)
           this.animals??=new CreatureRenderer(gl)
-          this.animals.draw(frame.creatures,frame.previousCreatures,frame.mix??1,
-            {eye,yaw,pitch,fov:frame.fov,aspect},frame)
+          this.animals.draw(list,prevList,frame.mix??1,
+            {eye,yaw,pitch,fov:frame.fov,aspect},{...frame,rain:rainAmt,flash:flashAmt})
           gl.useProgram(this.shader)
           gl.enable(gl.CULL_FACE)
         }
@@ -307,6 +331,13 @@ export class Renderer {
       }
     }
     gl.bindVertexArray(null)
+    if (wf && rainAmt > 0.01 && !underwater) {
+      this.weather ??= new WeatherRenderer(gl)
+      this.weather.draw(wf, eye, camMat, lens / aspect, lens, daylight, time)
+      gl.useProgram(this.shader)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
+    }
     gl.enable(gl.CULL_FACE)
     if (hit) {
       gl.uniform1i(u.pass, 4)
@@ -341,12 +372,27 @@ export class Renderer {
         const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
         const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
         gl.uniform3f(u.origin,e.x,e.y+(arrow?0:fuse?.47:.22+.055*sin(time*3+e.x)),e.z)
-        gl.uniform3f(u.size,r,r,flat(e.id)?.018:r)
-        gl.uniform2f(u.angles,arrow?e.yaw+PI/2:fuse?0:time*2+e.x,arrow?e.pitch:0)
-        gl.drawArrays(gl.TRIANGLES,0,36)
+        gl.uniform3f(u.size,r,r,flat(e.id)?r/16:r)
+        gl.uniform2f(u.angles,arrow?PI/2-e.yaw:fuse?0:time*2+e.x,arrow?e.pitch-PI/4:0)
+        gl.drawArraysInstanced(gl.TRIANGLES,0,36,flat(e.id)?LAYERS:1)
       }
     }
-    if (held < 0) return
+    if (frame.playerBody && held > 0) {
+      const pb = interpolateView(frame.playerBody, frame.previousPlayerBody, frame.mix ?? 1)
+      const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
+      gl.uniform1i(u.pass, 7)
+      this.material(held)
+      const isFlat = flat(held)
+      const r = isFlat ? .62 : .3
+      // A tool is held by the handle in its corner and turns with the arm; a block sits in front of the hand.
+      const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + (isFlat ? HELD_ASIDE : .5)
+      const out = isFlat ? cos(PI/4 + lift)*.35 : .17, up = isFlat ? sin(PI/4 + lift)*.35 : .04
+      gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
+      gl.uniform3f(u.size, r, r, isFlat ? .04 : r)
+      gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
+    }
+    if (held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.uniform1i(u.pass, 6)
     this.material(held || -1)
@@ -356,9 +402,9 @@ export class Renderer {
     gl.uniform2f(u.lens, 1/aspect, 1)
     gl.uniform3f(u.origin, x, y, -1-.06*swing)
     gl.uniform2f(u.angles, flat(held) ? .62+.5*swing : -.54-.64*swing, flat(held) ? .12-.7*swing : held ? .36-.45*swing : -.91-.64*swing)
-    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.028*scale)
+    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.045*scale)
     else if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
     else gl.uniform3f(u.size, .27*scale, 1.05, .27*scale)
-    gl.drawArrays(gl.TRIANGLES, 0, 36)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, flat(held) ? LAYERS : 1)
   }
 }

@@ -17,6 +17,11 @@ export interface CreatureView {
   fuse:number                    // 0 to 1, a fizzler about to blow up
   pose:number                    // 0 to 1: sheep grazing, wings, a drawn bow, bathing
   sky:number; block:number       // light at its place, 0 to 15
+  swing?:number                  // 0 to 1, player arm swing in third person
+  armour?:string[]               // equipped armour item keys for player model
+  sneaking?:boolean              // player crouched stance
+  above?:number                  // blocks of air under the feet, so the shadow stays on the ground
+  holding?:boolean               // something in the hand: the arm sits a little forward
 }
 
 export interface PlayerInfo {

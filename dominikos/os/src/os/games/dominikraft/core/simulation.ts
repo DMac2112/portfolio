@@ -1,12 +1,14 @@
 import { B, BLOCKS, FACING, OPAQUE, SOLID, WOODS } from './blocks'
 import { index, type Reader } from './chunk'
 import { tree } from './trees'
+import { precipitationAt } from './weather'
 
 interface Grid extends Reader {
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   seed: number
   set(x:number,y:number,z:number,id:number,meta?:number): boolean
   brightness(x:number,y:number,z:number): number
+  height(x:number,z:number): number
   loaded(x:number,z:number): boolean
 }
 
@@ -44,17 +46,19 @@ function flow(w:Grid,x:number,y:number,z:number,id:number,m:number) {
     }
     if (best!==m) w.set(x,y,z,id,m=best)
   }
-  const under=w.get(x,y-1,z)
+  const under=w.get(x,y-1,z), underMeta=w.meta(x,y-1,z)
   if (!under || BLOCKS[under].shape==='cross' || under===B.torch) {
-    w.set(x,y-1,z,id,8)
+    if (w.set(x,y-1,z,id,8) && under && id===B.water) w.dislodged?.(x,y-1,z,under,underMeta)
     return
   }
   const next=(m&7)+1
   if (!SOLID[under] || next>max) return
   for (const d of horizontal) {
-    const a=x+DX[d], b=z+DZ[d], old=w.get(a,y,b)
+    const a=x+DX[d], b=z+DZ[d], old=w.get(a,y,b), oldMeta=w.meta(a,y,b)
     if (!old || old===B.torch || BLOCKS[old].shape==='cross' ||
-        old===id && (w.meta(a,y,b)&7)>next) w.set(a,y,b,id,next)
+        old===id && (oldMeta&7)>next) {
+      if (w.set(a,y,b,id,next) && old && old!==id && id===B.water) w.dislodged?.(a,y,b,old,oldMeta)
+    }
   }
 }
 
@@ -80,8 +84,10 @@ export function scheduled(w:Grid,x:number,y:number,z:number) {
   if (id===B.water || id===B.lava) flow(w,x,y,z,id,m)
   else if (id===B.sand || id===B.gravel) {
     if (y>0 && !SOLID[under]) {
-      w.set(x,y,z,BLOCKS[under].shape==='liquid' ? under : 0,w.meta(x,y-1,z))
-      w.set(x,y-1,z,id,m)
+      const underMeta=w.meta(x,y-1,z)
+      w.set(x,y,z,0,0)
+      if (w.set(x,y-1,z,id,m) && under && BLOCKS[under].shape!=='liquid')
+        w.dislodged?.(x,y-1,z,under,underMeta)
     }
   } else if (delay(id) && !supported(w,x,y,z,id,m,under)) {
     if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
@@ -112,9 +118,12 @@ function attached(w:Grid,x:number,y:number,z:number) {
   return false
 }
 
-export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number) {
+export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number,raining=false) {
   const id=w.get(x,y,z), m=w.meta(x,y,z)
-  if (id===B.grass) {
+  if (id===B.farmland) {
+    if (raining && m<7 && y+1>=w.height(x,z) && precipitationAt(w.seed,x,z,y)==='rain')
+      w.set(x,y,z,B.farmland,7)
+  } else if (id===B.grass) {
     if (OPAQUE[w.get(x,y+1,z)] || w.brightness(x,y+1,z)<4) w.set(x,y,z,B.dirt)
     else if (w.brightness(x,y+1,z)>=9) for (let n=0;n<4;n++) {
       const a=x+Math.floor(rng()*3)-1, b=y+Math.floor(rng()*5)-3, c=z+Math.floor(rng()*3)-1

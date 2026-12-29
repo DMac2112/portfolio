@@ -7,7 +7,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
     drop:(key,count,at)=>g.drop(key,count,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
-    explode:(at,power)=>g.explode(at,power),
+    explode:(at,power)=>g.explode(at,power,true),
     sound:(kind,at,volume=1)=>{
       const p=g.player, d=Math.hypot(p.x-at.x,p.y-at.y,p.z-at.z)
       if (d<24) g.effect({kind,id:0,volume:volume*(1-d/24)})
@@ -22,7 +22,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     save:()=>animals.save(),
     views:()=>animals.view(),
     clear:at=>animals.clear(at,24),
-    tick(sneaking) {
+    tick(sneaking, raining = false) {
       const {world,player:body,state}=g
       if (fresh) {
         fresh=false
@@ -33,7 +33,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
       const held=state.slots[state.selected]
       animals.tick(world,{body,eye:g.eye(),yaw:state.yaw,sneaking,
         held:held?ITEMS[held].key:'',safe:!!(g.data.body.sleep || g.data.body.death)},
-        (.18+world.time/24000)%1)
+        (.18+world.time/24000)%1,raining)
     },
   }
 }

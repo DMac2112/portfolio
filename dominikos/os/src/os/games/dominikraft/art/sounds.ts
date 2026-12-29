@@ -35,6 +35,8 @@ export type SoundKind =
   | 'explosion'
   | 'levelup'
   | 'click'
+  | 'rain'
+  | 'thunder'
   | 'cow'
   | 'pig'
   | 'sheep'
@@ -94,6 +96,8 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'explosion',
   'levelup',
   'click',
+  'rain',
+  'thunder',
   'cow',
   'pig',
   'sheep',
@@ -912,6 +916,20 @@ function synthSound(s: VoiceSynth, kind: SoundKind, rawMaterial?: string): void 
     case 'click':
       s.osc(0, 'sine', 1100, 650, 0.032, 0.16)
       s.noise(0, 0.022, 0.1, 'bandpass', 2200, 1800, 2.0, 0.002)
+      break
+    case 'rain': {
+      const indoors = rawMaterial === 'indoors'
+      s.noise(0, 1.05, indoors ? 0.14 : 0.24, 'lowpass', indoors ? 520 : 1950, indoors ? 440 : 1750, 0.7, 0.18)
+      if (!indoors) {
+        s.noise(0.08, 0.9, 0.09, 'bandpass', 3600, 3200, 1.2, 0.2)
+      }
+      break
+    }
+    case 'thunder':
+      s.osc(0, 'sine', 74, 26, 1.55, 0.34, { attack: 0.04 })
+      s.osc(0.14, 'triangle', 92, 32, 1.35, 0.2, { attack: 0.06, filterType: 'lowpass', filterStart: 220, filterEnd: 95 })
+      s.noise(0, 1.75, 0.34, 'lowpass', 620, 110, 0.85, 0.03)
+      s.noise(0.22, 0.95, 0.22, 'bandpass', 920, 260, 1.1, 0.06)
       break
     default:
       if (CREATURE_SET.has(kind)) {

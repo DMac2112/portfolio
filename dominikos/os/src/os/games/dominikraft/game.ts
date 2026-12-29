@@ -1,6 +1,11 @@
 import { B, BLOCKS } from './core/blocks'
-import type { Vec3 } from './core/chunk'
-import { body, move, physicsTick, type Body } from './core/physics'
+import { index, type Vec3 } from './core/chunk'
+import { random } from './core/noise'
+import { initialWeather, precipitationAt, tickWeather, type WeatherState } from './core/weather'
+import { MilestoneTracker, type MilestoneState } from './core/milestones'
+import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
+import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
+import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
 import { boxes } from './core/shapes'
@@ -11,14 +16,15 @@ import { center, Entities, type Sprite } from './entities'
 import { Life, status, survival, type Survival } from './survival'
 import { Use } from './use'
 import type { CreatureView } from './creatures/types'
-import type { Bag } from './core/inventory'
+import { bag, type Bag } from './core/inventory'
+import { vitals } from './core/vitals'
 
 export interface Creatures {
-  aim(eye:Vec3,dir:Vec3,reach:number):{id:number}|null|undefined
+  aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
   hit(id:number,amount:number,from:Vec3):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string}
   blast(at:Vec3,power:number):void
-  tick(sneaking:boolean):void
+  tick(sneaking:boolean,raining?:boolean):void
   views():CreatureView[]
   clear(at:Vec3):void
   save():unknown
@@ -29,7 +35,7 @@ export interface Info {
   id: string; name: string; seed: number; building: boolean; updated: number
 }
 export interface Progress {
-  survival?:Survival; creatures?:unknown
+  survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState; milestones?:MilestoneState
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -41,6 +47,8 @@ export interface Controls {
 }
 export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
+  camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
+  milestones?:string[]
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
@@ -62,6 +70,9 @@ export class Game {
   readonly use=new Use(this)
   readonly data:Survival
   readonly entities:Entities
+  readonly weather:WeatherState
+  readonly milestones?:MilestoneTracker
+  private weatherRng:()=>number
   creatures?:Creatures
   private text=''
   private timer=0
@@ -72,6 +83,9 @@ export class Game {
   private delay = 0
   private bob = 0
   private stride = 0
+  private walkDist = 0
+  private walkSpeed = 0
+  private bodyYaw = 0
   private sprint = false
   private sneak = false
 
@@ -82,11 +96,26 @@ export class Game {
       slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
     }
     this.world.time = this.state.time
+    this.weather = initialWeather(info.seed, this.state.weather)
+    this.state.weather = this.weather
+    this.weatherRng = random(info.seed ^ (this.state.time + 0x2c91))
+    this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
     this.state.counts??=Array(9).fill(0)
-    this.data=this.state.survival??survival(this.state,spawn)
+    const base=survival(this.state,spawn)
+    const old=this.state.survival
+    this.data=old ? {
+      ...base,...old,
+      bag:{...bag(this.state.slots,this.state.counts),...old.bag},
+      body:{...vitals(),...old.body},
+      spawn:old.spawn??base.spawn,
+      entities:old.entities??base.entities,
+      chests:old.chests??base.chests,
+      kilns:old.kilns??base.kilns,
+    } : base
     this.entities=new Entities(this,this.data.entities)
     if (!info.building) {
+      this.milestones = new MilestoneTracker(this.state.milestones, () => this.effect({ kind: 'levelup', id: 0 }))
       this.world.dislodged=(x,y,z,id,m)=>{
         for (const s of loot(id,m,0)) this.entities.drop(s,center({x,y,z}))
       }
@@ -96,6 +125,10 @@ export class Game {
   }
 
   notice(text:string) { this.text=text; this.timer=40 }
+  cycleCamera() {
+    this.state.camera = cycleCameraMode(this.state.camera ?? 0)
+    this.notice('View: ' + cameraLabel(this.state.camera))
+  }
   aim() { return direction(this.state.yaw,this.state.pitch) }
   eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
   hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
@@ -103,29 +136,64 @@ export class Game {
     this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
   }
   shoot(from:Vec3,velocity:Vec3,by=0) { this.entities.shoot(from,velocity,by) }
-  explode(at:Vec3,power=4) { this.entities.explode(at,power) }
+  explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
   snapshot() {
     if (this.creatures) this.state.creatures=this.creatures.save()
+    if (this.milestones) this.state.milestones=this.milestones.save()
     return this.state
   }
   view(full=true):View {
     const {x,y,z} = this.player
     const {yaw,pitch,slots,counts,selected,flying} = this.state
+    const camera:CameraMode = this.state.camera ?? 0
     const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
     const hit = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
-    const a=Math.floor(x), b=Math.floor(eye.y), c=Math.floor(z)
-    const underwater=this.world.get(a,b,c)===B.water &&
-      (this.world.get(a,b+1,c)===B.water || eye.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
+    const isSubmerged=(pt:Vec3)=>{
+      const a=Math.floor(pt.x), b=Math.floor(pt.y), c=Math.floor(pt.z)
+      return this.world.get(a,b,c)===B.water &&
+        (this.world.get(a,b+1,c)===B.water || pt.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
+    }
+    const underwater=isSubmerged(eye)
+    const cam=resolveCamera(this.world,eye,yaw,pitch,camera)
+    const cameraUnderwater=camera?isSubmerged(cam.pos):underwater
     const view:View={eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
-      day:(.18+this.world.time/24000)%1, underwater}
+      day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
     if (full) {
-      if (!this.info.building) view.status=status(this.data,underwater)
+      if (!this.info.building) {
+        view.status=status(this.data,underwater)
+        if (this.milestones) view.milestones=this.milestones.list()
+      }
       if (this.life.open) view.bag=this.data.bag
       if (this.timer) view.notice=this.text
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites()
       if (this.creatures) view.creatures=this.creatures.views()
+      if (this.weather.strength > 0.01) {
+        const ox = Math.floor(x), oz = Math.floor(z)
+        const kind = precipitationAt(this.info.seed, ox, oz, Math.floor(y))
+        const roofs = new Uint8Array(ROOF_SPAN * ROOF_SPAN)
+        for (let dz = -ROOF_RADIUS; dz <= ROOF_RADIUS; dz++)
+          for (let dx = -ROOF_RADIUS; dx <= ROOF_RADIUS; dx++)
+            roofs[(dz + ROOF_RADIUS) * ROOF_SPAN + (dx + ROOF_RADIUS)] = this.world.height(ox + dx, oz + dz)
+        const indoors = this.world.height(ox, oz) > y + this.player.height
+        view.weather = { strength: this.weather.strength, kind, flash: this.weather.flash, indoors, originX: ox, originZ: oz, roofs }
+      }
+      if (camera) {
+        const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
+        const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
+        let headYaw=yaw-this.bodyYaw
+        while (headYaw>Math.PI) headYaw-=Math.PI*2
+        while (headYaw<-Math.PI) headYaw+=Math.PI*2
+        view.playerBody={
+          id:-1,kind:'player',coat:'default',baby:false,tame:false,sitting:false,sheared:false,
+          x,y,z,yaw:this.bodyYaw,headYaw:Math.max(-1,Math.min(1,headYaw)),headPitch:pitch,
+          walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
+          death:this.data.body.death?1:0,fuse:0,pose:0,
+          sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,above:airBelow(this.world,this.player),
+          armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
+        }
+      }
     }
     return view
   }
@@ -141,8 +209,15 @@ export class Game {
     s.pitch = c.pitch
     s.selected = c.selected
     if (this.info.building && c.toggleFlight) { s.flying = !s.flying; v.y = 0 }
-    this.sneak = c.sneak && !s.flying
-    this.sprint = c.sprint && !c.sneak && c.forward > 0 && vital.food>=6
+    const wantSneak = c.sneak && !s.flying
+    if (wantSneak) {
+      p.height = 1.5
+      this.sneak = true
+    } else if (p.height < 1.8) {
+      if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
+      else this.sneak = true
+    } else this.sneak = false
+    this.sprint = c.sprint && !this.sneak && c.forward > 0 && vital.food>=6
     const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
@@ -160,6 +235,15 @@ export class Game {
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
     if (s.flying) p.fall = 0
     const walked = Math.hypot(travel.x,travel.z)
+    this.walkDist += walked
+    const normSpd = Math.min(1, walked / (4.32 * STEP))
+    this.walkSpeed = this.walkSpeed * .65 + normSpd * .35
+    if (this.walkSpeed < .01) this.walkSpeed = 0
+    let dyaw = s.yaw - this.bodyYaw
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2
+    if (walked > .001) this.bodyYaw += dyaw * .45
+    else if (Math.abs(dyaw) > .85) this.bodyYaw += dyaw - Math.sign(dyaw) * .85
     if (p.grounded && !s.flying && walked > .001) {
       this.bob += walked*3.6
       this.stride += walked
@@ -170,15 +254,27 @@ export class Game {
     } else this.bob = 0
     s.position = {x:p.x,y:p.y,z:p.z}
     const view=this.view(false)
+    const thunder = tickWeather(this.weather, this.weatherRng)
+    const raining = this.weather.strength > 0.35
+    const px = Math.floor(p.x), pz = Math.floor(p.z)
+    const localPrecip = this.weather.strength > 0.01 ? precipitationAt(this.info.seed, px, pz, Math.floor(p.y)) : 'dry'
+    const outdoors = p.y + p.height >= w.height(px, pz)
+    if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
     if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
     if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view)
     else this.use.cancel()
     if (this.entities.all.length) this.entities.tick()
-    this.creatures?.tick(this.sneak)
+    this.creatures?.tick(this.sneak, raining)
     this.life.sync()
-    w.tick()
+    w.tick(3, raining)
     s.time=w.time
-    return this.view()
+    const out = this.view()
+    if (this.milestones) {
+      this.milestones.checkTick(out.day, p, this.data.bag.pack, this.data.bag.armour, out.creatures)
+      out.milestones = this.milestones.list()
+    }
+    return out
   }
 
   breakBlock(at:Vec3,held:number,blast=false) {

@@ -43,8 +43,13 @@ export class Use {
     if (this.delay) return true
     const result=!this.charge && target!==undefined?g.creatures?.use(target,a.id?a.key:''):undefined
     if (result?.used) {
-      if (result.gives) life.replace(s,I[result.gives])
-      else if (result.consume || s.id===I.shears) life.spend(s)
+      if (result.gives) {
+        life.replace(s,I[result.gives])
+        if (result.gives==='milk_bucket') g.milestones?.onMilk()
+      } else if (result.consume || s.id===I.shears) {
+        life.spend(s)
+        if (s.id===I.shears) g.milestones?.onShear()
+      }
       this.delay=6
       return true
     }
@@ -116,6 +121,7 @@ export class Use {
       w.set(x,y,z,id,Math.min(7,w.meta(x,y,z)+2+Math.floor(Math.random()*4)))
     } else if (held===I.bone_meal && ITEMS[id].key.endsWith('_sapling')) {
       randomTick(w,x,y,z,()=>0)
+      if (w.get(x,y,z)===id) return false
     } else if (held===I.water_bucket || held===I.lava_bucket) {
       if (!place(w,g.player,h,held===I.water_bucket?B.water:B.lava,c.yaw,true)) return false
       life.replace(s,I.bucket)

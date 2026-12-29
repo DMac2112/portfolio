@@ -1,4 +1,4 @@
-import { B, BLOCKS } from './blocks'
+import { ABSORB, B, BLOCKS, emission, SOLID } from './blocks'
 import { Chunk, index, key, VOLUME, type Reader } from './chunk'
 import { generateChunk } from './gen'
 import { relight, relightBorder, updateLight } from './light'
@@ -110,15 +110,17 @@ export class World implements Reader {
   set(x:number,y:number,z:number,id:number,m=0) {
     const c=this.chunkAt(x,z), i=index(x,y,z)
     if (!c || y<0 || y>=128 || !BLOCKS[id] || c.ids[i]===id && c.meta[i]===m) return false
+    const oldId=c.ids[i], oldMeta=c.meta[i]
     // A replacement must wait for its own delay even if a faster block was pending.
-    if (id!==c.ids[i]) {
+    if (id!==oldId) {
       const flags=this.pending.get(c)
       if (flags) flags[i]=0
     }
     c.ids[i]=id
     c.meta[i]=m
     c.dirty=c.modified=true
-    updateLight(c,i)
+    if (ABSORB[oldId]!==ABSORB[id] || emission(oldId,oldMeta)!==emission(id,m) || SOLID[oldId]!==SOLID[id])
+      updateLight(c,i)
     if (!(x&15) || (x&15)===15 || !(z&15) || (z&15)===15) this.invalidate(c.cx,c.cz)
     this.schedule(c,i)
     for (let d=0;d<6;d++) {
@@ -141,7 +143,7 @@ export class World implements Reader {
     if (!batch) bucket.set(c,batch=new Batch())
     batch.push(i)
   }
-  tick(randomPerSection=3) {
+  tick(randomPerSection=3, raining=false) {
     const slot=++this.time&31, bucket=this.wheel[slot]
     for (const [c,batch] of bucket) {
       const flags=this.pending.get(c)!
@@ -156,7 +158,7 @@ export class World implements Reader {
     for (const c of this.chunks.values()) for (let s=0;s<8;s++)
       for (let n=0;n<randomPerSection;n++) {
         const i=s*4096+Math.floor(this.rng()*4096)
-        if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng)
+        if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng,raining)
       }
   }
 

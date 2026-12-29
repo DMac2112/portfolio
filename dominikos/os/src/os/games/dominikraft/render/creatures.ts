@@ -9,8 +9,11 @@ import {
   type CreatureName,
   type ModelBox,
 } from '../art/skins'
+import { HOLD_LIFT } from '../camera'
+import { SHADOW_DROP } from '../core/physics'
 import type { Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
+import { ARMOUR_MATERIALS, ARMOUR_PIECES, paintArmourFace, parseArmour } from './armour'
 
 export interface CreatureCamera {
   eye: Vec3
@@ -25,6 +28,8 @@ export interface CreatureEnvironment {
   distance: number
   underwater: boolean
   time?: number
+  rain?: number
+  flash?: number
 }
 
 export interface PartInstance {
@@ -118,6 +123,7 @@ export function interpolateView(
     pose: lerp(before.pose, now.pose, t),
     sky: lerp(before.sky, now.sky, t),
     block: lerp(before.block, now.block, t),
+    above: lerp(before.above ?? 0, now.above ?? 0, t),
   }
 }
 
@@ -395,8 +401,18 @@ export function buildCreatureParts(
 
       // Biped arms
       if (kind === 'player') {
-        if (name === 'arm_r') rx = -swing * 0.85
-        else if (name === 'arm_l') rx = swing * 0.85
+        if (view.sneaking) {
+          if (name === 'body') { rx = 0.35; oy -= 1.8 }
+          else if (isHead) oy -= 2.4
+          else if (name === 'arm_r' || name === 'arm_l') oy -= 1.8
+        }
+        const hitSwing = view.swing ? sin(clamp(view.swing, 0, 1) * PI) : 0
+        if (name === 'arm_r') {
+          rx = (view.holding ? -swing * 0.42 - HOLD_LIFT : -swing * 0.85) - hitSwing * 1.45
+          ry = -hitSwing * 0.32
+        } else if (name === 'arm_l') {
+          rx = swing * 0.85
+        }
       } else if (kind === 'shambler') {
         const sway = sin(time * 2.4 + view.id) * 0.08
         if (name === 'arm_r') {
@@ -485,6 +501,34 @@ export function buildCreatureParts(
       sky: view.sky,
       block: view.block,
     })
+
+    if (kind === 'player' && view.armour?.length) {
+      const eq = parseArmour(view.armour)
+      const addLayer = (piece: string, matName: string, isx: number, isy: number, isz: number) => {
+        const lm = new Float32Array(mat)
+        for (let k = 0; k < 3; k++) {
+          lm[k] *= isx
+          lm[4 + k] *= isy
+          lm[8 + k] *= isz
+        }
+        out.push({
+          part: name,
+          box,
+          matrix: lm,
+          skinKey: `armour:${matName}:${piece}`,
+          hurt: view.hurt,
+          flashWhite,
+          sky: view.sky,
+          block: view.block,
+        })
+      }
+      if (name === 'head' && eq.helmet) addLayer('helmet', eq.helmet, 1.12, 1.12, 1.12)
+      if (name === 'body' && eq.chestplate) addLayer('chestplate', eq.chestplate, 1.14, 1.06, 1.24)
+      if ((name === 'arm_l' || name === 'arm_r') && eq.chestplate) addLayer('pauldron', eq.chestplate, 1.16, 1.04, 1.18)
+      if (name === 'body' && eq.leggings) addLayer('belt', eq.leggings, 1.1, 1.04, 1.18)
+      if ((name === 'leg_l' || name === 'leg_r') && eq.leggings) addLayer('leggings', eq.leggings, 1.12, 1.04, 1.14)
+      if ((name === 'leg_l' || name === 'leg_r') && eq.boots) addLayer('boots', eq.boots, 1.18, 1.05, 1.2)
+    }
   }
 
   return out
@@ -608,6 +652,14 @@ export function buildSkinAtlas(): SkinAtlasData {
     'bone_archer:bow',
     BOX_FACES.map((f) => addTile(paintBowBox(f))) as [number, number, number, number, number, number],
   )
+  for (const mat of ARMOUR_MATERIALS) {
+    for (const piece of ARMOUR_PIECES) {
+      lookup.set(
+        `armour:${mat}:${piece}`,
+        BOX_FACES.map((f) => addTile(paintArmourFace(mat, piece, f))) as [number, number, number, number, number, number],
+      )
+    }
+  }
 
   cachedAtlas = { width: ATLAS_W, height: ATLAS_H, pixels, tileCount: nextSlot, lookup }
   return cachedAtlas
@@ -680,7 +732,7 @@ layout(location=10) in vec4 iFx;
 
 uniform mat3 camera;
 uniform vec2 lens;
-uniform float daylight, dusk;
+uniform float daylight, dusk, rain, flash;
 
 out vec3 vRel;
 out vec2 vUv;
@@ -700,6 +752,8 @@ void main() {
   float torch = iFacesB.w;
   vec3 sun = mix(vec3(0.34, 0.41, 0.60), vec3(1.0, 0.99, 0.96), daylight);
   sun += dusk * vec3(0.20, 0.025, -0.09);
+  sun *= 1.0 - rain * 0.38;
+  sun += vec3(0.32, 0.36, 0.46) * flash;
   vLight = shade * max(vec3(0.065, 0.065, 0.09) + sun * sky * sky * 0.95, vec3(1.23, 0.86, 0.49) * torch * torch);
 
   int fi = int(aFace + 0.5);
@@ -716,7 +770,7 @@ const CREATURE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D skinAtlas;
 uniform vec3 sunDir;
-uniform float daylight, dusk, reach;
+uniform float daylight, dusk, reach, rain, flash;
 uniform bool submerged;
 
 in vec3 vRel;
@@ -729,11 +783,14 @@ out vec4 color;
 vec3 skyColor(vec3 ray) {
   if (submerged) return vec3(0.035, 0.21, 0.41) * (0.55 + 0.45 * daylight);
   vec3 horizon = mix(vec3(0.095, 0.13, 0.245), vec3(0.76, 0.88, 0.98), daylight);
-  float glow = dusk * (0.36 + 0.64 * abs(dot(ray, sunDir)));
+  float glow = dusk * (1.0 - rain) * (0.36 + 0.64 * abs(dot(ray, sunDir)));
   horizon = mix(horizon, vec3(1.0, 0.565, 0.344), glow);
   vec3 zenith = mix(vec3(0.022, 0.035, 0.115), vec3(0.18, 0.48, 0.86), daylight);
   float h = smoothstep(-0.075, 0.79, ray.y);
-  return mix(horizon, zenith, mix(h, floor(h * 16.0) / 16.0, dusk * 0.56));
+  vec3 base = mix(horizon, zenith, mix(h, floor(h * 16.0) / 16.0, dusk * 0.56));
+  vec3 storm = mix(mix(vec3(0.06, 0.07, 0.11), vec3(0.34, 0.38, 0.44), daylight),
+                   mix(vec3(0.03, 0.035, 0.06), vec3(0.20, 0.24, 0.30), daylight), h);
+  return mix(base, storm, rain * 0.85) + vec3(0.42, 0.46, 0.55) * flash;
 }
 
 void main() {
@@ -742,6 +799,7 @@ void main() {
   vec2 clamped = clamp(vUv, vec2(0.002), vec2(0.998));
   vec2 atlasUv = (vec2(float(col), float(row)) + clamped) / vec2(64.0, 32.0);
   vec4 texel = texture(skinAtlas, atlasUv);
+  if (texel.a < 0.5) discard;
   vec3 lit = texel.rgb * vLight;
   lit = mix(lit, vec3(0.95, 0.18, 0.15), vFx.x * 0.55);
   lit = mix(lit, vec3(1.0, 1.0, 1.0), vFx.y * 0.85);
@@ -867,7 +925,7 @@ export class CreatureRenderer {
 
     // 1. Programs & uniforms
     this.boxProg = compileProgram(gl, CREATURE_VS, CREATURE_FS)
-    for (const name of ['camera', 'lens', 'sunDir', 'daylight', 'dusk', 'reach', 'submerged', 'skinAtlas']) {
+    for (const name of ['camera', 'lens', 'sunDir', 'daylight', 'dusk', 'reach', 'rain', 'flash', 'submerged', 'skinAtlas']) {
       this.boxUniforms[name] = gl.getUniformLocation(this.boxProg, name)
     }
     this.shadowProg = compileProgram(gl, SHADOW_VS, SHADOW_FS)
@@ -1043,11 +1101,12 @@ export class CreatureRenderer {
         boxCount++
       }
 
-      if (shadowCount < MAX_SHADOW_INSTANCES) {
+      const above = view.above ?? 0
+      if (shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
         const so = shadowCount * FLOATS_PER_SHADOW
-        const alpha = 0.34 * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
+        const alpha = 0.34 * (1 - above / SHADOW_DROP) * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
         this.shadowData[so] = relX
-        this.shadowData[so + 1] = relY + 0.02
+        this.shadowData[so + 1] = relY - above + 0.02
         this.shadowData[so + 2] = relZ
         this.shadowData[so + 3] = shadowRadiusFor(view.kind, view.baby)
         this.shadowData[so + 4] = alpha
@@ -1068,6 +1127,8 @@ export class CreatureRenderer {
     gl.uniform1f(this.boxUniforms.daylight, daylight)
     gl.uniform1f(this.boxUniforms.dusk, dusk)
     gl.uniform1f(this.boxUniforms.reach, reach)
+    gl.uniform1f(this.boxUniforms.rain, environment.rain ?? 0)
+    gl.uniform1f(this.boxUniforms.flash, environment.flash ?? 0)
     gl.uniform1i(this.boxUniforms.submerged, +environment.underwater)
     gl.uniform1i(this.boxUniforms.skinAtlas, 0)
 

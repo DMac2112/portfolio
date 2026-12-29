@@ -56,6 +56,7 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
     else b.y=y
   }
   b[prop]+=d
+  if (b.y>y) b.y+=sweep(w,b,1,y-b.y)
   if (sneak && canStep && sweep(w,b,1,-.61)===-.61) {
     // Bisect the last supported position, preserving motion along the ledge.
     let lo=0, hi=1
@@ -66,8 +67,13 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
       else lo=t
     }
     b[prop]=start+d*lo
+    if (b.y>y) b.y+=sweep(w,b,1,y-b.y)
   }
-  if (b.y>y) b.y+=sweep(w,b,1,y-b.y)
+}
+
+export function canStand(w:Reader,b:Body,targetHeight:number) {
+  const need=targetHeight-b.height
+  return need<=0 || sweep(w,b,1,need)>=need-epsilon
 }
 
 function environment(w:Reader,b:Body) {
@@ -81,6 +87,12 @@ function environment(w:Reader,b:Body) {
         if (id===B.ladder) b.ladder=true
       }
 }
+
+/** The deepest drop at which something in the air still throws a shadow. */
+export const SHADOW_DROP = 6
+
+/** Blocks of air under the feet, counted up to SHADOW_DROP. */
+export const airBelow = (w:Reader,b:Body) => b.grounded || b.water ? 0 : -sweep(w,b,1,-SHADOW_DROP)
 
 /** Feet-centred position. Move by a displacement, returning actual travel and landed height. */
 export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
@@ -101,11 +113,13 @@ export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
 /** 20 Hz. Horizontal velocity comes from input, all velocities in blocks/tick. */
 export function physicsTick(w:Reader,b:Body,v:Vec3,jump=false,sneak=false) {
   environment(w,b)
-  if (b.ladder) v.y=jump ? .2 : Math.max(v.y,sneak ? 0 : -.15)
-  else if (b.water) v.y=Math.min(.18,v.y+(jump ? .04 : 0))
+  const inWater=b.water
+  if (b.ladder) v.y=jump ? .2 : sneak ? 0 : Math.max(v.y,-.15)
+  else if (inWater) v.y=Math.min(.22,v.y+(jump ? .05 : 0))
   else if (jump && b.grounded) v.y=.42
   const travel=move(w,b,v,sneak)
   if (Math.abs(travel.y-v.y)>epsilon) v.y=0
-  v.y=b.water ? v.y*.8-.02 : (v.y-.08)*.98
+  if (inWater && jump && (Math.abs(travel.x-v.x)>epsilon || Math.abs(travel.z-v.z)>epsilon)) v.y=.3
+  else v.y=b.water ? v.y*.8-.02 : (v.y-.08)*.98
   return travel
 }

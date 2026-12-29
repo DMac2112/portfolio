@@ -6,7 +6,7 @@ import { raycast } from './core/ray'
 import type { Game } from './game'
 
 export interface Entity {
-  kind:'item'|'arrow'|'fuse'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3
+  kind:'item'|'arrow'|'fuse'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3; origin?:Vec3
 }
 export interface Sprite extends Vec3 { id:number; kind:Entity['kind']; yaw:number; pitch:number; age:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
@@ -24,13 +24,16 @@ export class Entities {
     this.g.effect({kind:'fuse',id:B.tnt})
   }
   shoot(from:Vec3,v:Vec3,owner=0) {
-    this.all.push({kind:'arrow',s:stack(I.arrow),p:body(from,.06,.06),v,age:0,delay:8,owner})
+    this.all.push({kind:'arrow',s:stack(I.arrow),p:body(from,.06,.06),v,age:0,delay:8,owner,origin:{...from}})
     this.g.effect({kind:'bow',id:0})
   }
-  explode(at:Vec3,power:number) {
+  explode(at:Vec3,power:number,byFizzler=false) {
     const g=this.g,w=g.world,p=g.player
-    const impact=1-distance(at,{...p,y:p.y+.8})/(power*2)
+    const dist=distance(at,{...p,y:p.y+.8})
+    const hpBefore=g.data.body.health
+    const impact=1-dist/(power*2)
     if (impact>0) g.hurt(Math.floor((impact*impact+impact)*7*power+1),'You were caught in a blast.',at)
+    if (byFizzler && !g.info.building) g.milestones?.onFizzlerBlast(g.data.body.health<hpBefore,dist)
     g.creatures?.blast(at,power)
     g.effect({kind:'explosion',id:B.tnt,at})
     for (let x=Math.floor(at.x-power);x<=at.x+power;x++)
@@ -53,11 +56,17 @@ export class Entities {
         store(e.s,g.data.bag.pack)
       return
     }
-    const speed=Math.hypot(v.x,v.y,v.z), d={x:v.x/speed,y:v.y/speed,z:v.z/speed}
-    const hit=raycast(g.world,p,d,speed),range=hit?.distance??speed
+    const speed=Math.hypot(v.x,v.y,v.z)
+    if (!speed) return
+    const d={x:v.x/speed,y:v.y/speed,z:v.z/speed}
+    const hit=raycast(g.world,p,d,speed,false,true),range=hit?.distance??speed
     const target=g.creatures?.aim(p,d,range)
     if (target && target.id!==owner) {
       g.creatures?.hit(target.id,Math.ceil(speed*2),p)
+      if (!owner && e.origin) {
+        const dt=target.distance??0
+        g.milestones?.onBowHit(distance({x:p.x+d.x*dt,y:p.y+d.y*dt,z:p.z+d.z*dt},e.origin))
+      }
       e.s=stack()
       return
     }

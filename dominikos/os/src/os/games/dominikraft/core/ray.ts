@@ -1,4 +1,4 @@
-import { BLOCKS } from './blocks'
+import { BLOCKS, SOLID } from './blocks'
 import type { Reader, Vec3 } from './chunk'
 import { boxes, FULL } from './shapes'
 import { DX, DY, DZ } from './simulation'
@@ -11,7 +11,7 @@ export interface Hit extends Vec3 {
 }
 
 /** Grid DDA, then intersect individual boxes. Distances are in blocks. */
-export function raycast(w:Reader, origin:Vec3, dir:Vec3, reach=4.5, liquids=false):Hit|null {
+export function raycast(w:Reader, origin:Vec3, dir:Vec3, reach=4.5, liquids=false, solidOnly=false):Hit|null {
   const len=Math.hypot(dir.x,dir.y,dir.z)
   if (!len || !Number.isFinite(len+reach)) return null
   const p=Float64Array.of(origin.x,origin.y,origin.z)
@@ -24,7 +24,7 @@ export function raycast(w:Reader, origin:Vec3, dir:Vec3, reach=4.5, liquids=fals
   while (entry<=reach) {
     const x=cell[0], y=cell[1], z=cell[2], id=w.get(x,y,z)
     const shape=BLOCKS[id].shape
-    if (id && (liquids || shape!=='liquid')) {
+    if (id && (solidOnly ? SOLID[id] : (liquids || shape!=='liquid'))) {
       const b=shape==='liquid' && w.get(x,y+1,z)===id ? FULL : boxes(id,w.meta(x,y,z))
       let best=Infinity, face=-1
       if (shape==='cross') {
