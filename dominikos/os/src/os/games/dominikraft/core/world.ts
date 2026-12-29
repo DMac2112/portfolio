@@ -143,7 +143,7 @@ export class World implements Reader {
     if (!batch) bucket.set(c,batch=new Batch())
     batch.push(i)
   }
-  tick(randomPerSection=3) {
+  tick(randomPerSection=3, raining=false) {
     const slot=++this.time&31, bucket=this.wheel[slot]
     for (const [c,batch] of bucket) {
       const flags=this.pending.get(c)!
@@ -158,7 +158,7 @@ export class World implements Reader {
     for (const c of this.chunks.values()) for (let s=0;s<8;s++)
       for (let n=0;n<randomPerSection;n++) {
         const i=s*4096+Math.floor(this.rng()*4096)
-        if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng)
+        if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng,raining)
       }
   }
 

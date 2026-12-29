@@ -1,6 +1,9 @@
 import { B, BLOCKS } from './core/blocks'
 import { index, type Vec3 } from './core/chunk'
+import { random } from './core/noise'
+import { initialWeather, precipitationAt, tickWeather, type WeatherState } from './core/weather'
 import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
+import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
 import { body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
@@ -20,7 +23,7 @@ export interface Creatures {
   hit(id:number,amount:number,from:Vec3):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string}
   blast(at:Vec3,power:number):void
-  tick(sneaking:boolean):void
+  tick(sneaking:boolean,raining?:boolean):void
   views():CreatureView[]
   clear(at:Vec3):void
   save():unknown
@@ -31,7 +34,7 @@ export interface Info {
   id: string; name: string; seed: number; building: boolean; updated: number
 }
 export interface Progress {
-  survival?:Survival; creatures?:unknown; camera?:CameraMode
+  survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -43,7 +46,7 @@ export interface Controls {
 }
 export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
-  camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView
+  camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
@@ -65,6 +68,8 @@ export class Game {
   readonly use=new Use(this)
   readonly data:Survival
   readonly entities:Entities
+  readonly weather:WeatherState
+  private weatherRng:()=>number
   creatures?:Creatures
   private text=''
   private timer=0
@@ -88,6 +93,9 @@ export class Game {
       slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
     }
     this.world.time = this.state.time
+    this.weather = initialWeather(info.seed, this.state.weather)
+    this.state.weather = this.weather
+    this.weatherRng = random(info.seed ^ (this.state.time + 0x2c91))
     this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
     this.state.counts??=Array(9).fill(0)
@@ -153,6 +161,16 @@ export class Game {
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites()
       if (this.creatures) view.creatures=this.creatures.views()
+      if (this.weather.strength > 0.01) {
+        const ox = Math.floor(x), oz = Math.floor(z)
+        const kind = precipitationAt(this.info.seed, ox, oz, Math.floor(y))
+        const roofs = new Uint8Array(ROOF_SPAN * ROOF_SPAN)
+        for (let dz = -ROOF_RADIUS; dz <= ROOF_RADIUS; dz++)
+          for (let dx = -ROOF_RADIUS; dx <= ROOF_RADIUS; dx++)
+            roofs[(dz + ROOF_RADIUS) * ROOF_SPAN + (dx + ROOF_RADIUS)] = this.world.height(ox + dx, oz + dz)
+        const indoors = this.world.height(ox, oz) > y + this.player.height
+        view.weather = { strength: this.weather.strength, kind, flash: this.weather.flash, indoors, originX: ox, originZ: oz, roofs }
+      }
       if (camera) {
         const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
         const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
@@ -228,13 +246,20 @@ export class Game {
     } else this.bob = 0
     s.position = {x:p.x,y:p.y,z:p.z}
     const view=this.view(false)
+    const thunder = tickWeather(this.weather, this.weatherRng)
+    const raining = this.weather.strength > 0.35
+    const px = Math.floor(p.x), pz = Math.floor(p.z)
+    const localPrecip = this.weather.strength > 0.01 ? precipitationAt(this.info.seed, px, pz, Math.floor(p.y)) : 'dry'
+    const outdoors = p.y + p.height >= w.height(px, pz)
+    if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
     if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
     if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view)
     else this.use.cancel()
     if (this.entities.all.length) this.entities.tick()
-    this.creatures?.tick(this.sneak)
+    this.creatures?.tick(this.sneak, raining)
     this.life.sync()
-    w.tick()
+    w.tick(3, raining)
     s.time=w.time
     return this.view()
   }

@@ -28,6 +28,7 @@ export class Session {
   private picking = false
   private lastHud = ''
   private lastDebug = 0
+  private rainSound = 0
   private frames = 0
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   debug = false
@@ -170,8 +171,16 @@ export class Session {
     }
     const playerBody=!title && v.playerBody?{...v.playerBody,swing:this.swing}:undefined
     const previousPlayerBody=!title && old.playerBody?{...old.playerBody,swing:this.swing}:undefined
+    const weather=!title && v.weather ? {...v.weather, flash: this.reduced ? 0 : v.weather.flash} : undefined
+    if (weather && weather.kind==='rain' && weather.strength>.05 && (input.playing || v.bag) && this.audible && this.options.sound) {
+      this.rainSound-=dt
+      if (this.rainSound<=0) {
+        play('rain', weather.indoors ? 'indoors' : 'outdoors', weather.strength * (weather.indoors ? .16 : .38))
+        this.rainSound=.82
+      }
+    } else this.rainSound=0
     this.renderer.draw({
-      eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,
+      eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,weather,
       creatures:v.creatures,previousCreatures:old.creatures,mix:this.transition,
       sprites:v.sprites,charge:this.reduced?0:v.charge,
       fov:title ? 68 : this.options.angle*(v.sprint?1.1:1),distance:this.radius,

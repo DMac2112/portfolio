@@ -10,11 +10,13 @@ import type { Mesh } from '../core/mesh'
 import type { Hit } from '../core/ray'
 import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
+import { WeatherRenderer, type WeatherFrame } from './weather'
 
 export interface Frame {
   creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
   playerBody?:CreatureView; previousPlayerBody?:CreatureView
   camera?:CameraMode; cameraPos?:Vec3; cameraYaw?:number; cameraPitch?:number
+  weather?:WeatherFrame
   charge?:number
   sprites?:Sprite[]
   eye: Vec3
@@ -122,6 +124,7 @@ function sortFaces(gl: GL, section: Section, batch: Batch, eye: Vec3, cell: stri
 
 export class Renderer {
   private animals?:CreatureRenderer
+  private weather?:WeatherRenderer
   private gl: GL
   private shader!: WebGLProgram
   private texture!: WebGLTexture
@@ -151,6 +154,7 @@ export class Renderer {
   private onRestore = () => {
     this.init()
     this.animals?.restore(this.gl)
+    this.weather?.restore(this.gl)
     for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
     this.lost = false
   }
@@ -201,6 +205,7 @@ export class Renderer {
   }
   dispose() {
     this.animals?.dispose()
+    this.weather?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
@@ -253,19 +258,26 @@ export class Renderer {
     const pitch = frame.cameraPitch ?? frame.pitch
     const aspect = this.resize(), lens = 1/Math.tan(frame.fov*PI/360)
     const a = day*2*PI, height = sin(a)
-    const reach = underwater ? 13 : Math.max(12, frame.distance*16-4)
-    this.time = time
-    gl.uniformMatrix3fv(u.camera, false, [
+    const wf = frame.weather
+    const rainAmt = wf && wf.kind !== 'dry' ? wf.strength : 0
+    const flashAmt = wf && wf.kind !== 'dry' ? wf.flash : 0
+    const reach = underwater ? 13 : Math.max(12, (frame.distance*16-4)*(1-rainAmt*.26))
+    const daylight = Math.min(1, Math.max(0, .45+height*2.7))
+    const camMat = new Float32Array([
       cos(yaw), 0, sin(yaw),
       -sin(yaw)*sin(pitch), cos(pitch), cos(yaw)*sin(pitch),
       -sin(yaw)*cos(pitch), -sin(pitch), cos(yaw)*cos(pitch),
     ])
+    this.time = time
+    gl.uniformMatrix3fv(u.camera, false, camMat)
     gl.uniform2f(u.lens, lens/aspect, lens)
     gl.uniform3f(u.eye, eye.x, eye.y, eye.z)
     gl.uniform3f(u.sunDir, cos(a), height, 0)
-    gl.uniform1f(u.daylight, Math.min(1, Math.max(0, .45+height*2.7)))
+    gl.uniform1f(u.daylight, daylight)
     gl.uniform1f(u.dusk, Math.max(0, 1-Math.abs(height)*3.1))
     gl.uniform1f(u.reach, reach)
+    gl.uniform1f(u.rain, rainAmt)
+    gl.uniform1f(u.flash, flashAmt)
     gl.uniform1f(u.time, time)
     gl.uniform1i(u.submerged, +underwater)
     gl.disable(gl.BLEND)
@@ -295,7 +307,7 @@ export class Renderer {
           gl.bindVertexArray(null)
           this.animals??=new CreatureRenderer(gl)
           this.animals.draw(list,prevList,frame.mix??1,
-            {eye,yaw,pitch,fov:frame.fov,aspect},frame)
+            {eye,yaw,pitch,fov:frame.fov,aspect},{...frame,rain:rainAmt,flash:flashAmt})
           gl.useProgram(this.shader)
           gl.enable(gl.CULL_FACE)
         }
@@ -317,6 +329,13 @@ export class Renderer {
       }
     }
     gl.bindVertexArray(null)
+    if (wf && rainAmt > 0.01 && !underwater) {
+      this.weather ??= new WeatherRenderer(gl)
+      this.weather.draw(wf, eye, camMat, lens / aspect, lens, daylight, time)
+      gl.useProgram(this.shader)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
+    }
     gl.enable(gl.CULL_FACE)
     if (hit) {
       gl.uniform1i(u.pass, 4)

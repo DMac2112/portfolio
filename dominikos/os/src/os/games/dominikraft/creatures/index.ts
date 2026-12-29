@@ -4,6 +4,7 @@ import { hash, random } from '../core/noise'
 import { body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes } from '../core/shapes'
+import { precipitationAt } from '../core/weather'
 import type { World } from '../core/world'
 import { findPath, findStepY, isCellSafe, type PathOptions } from './path'
 import {
@@ -662,7 +663,7 @@ export class Creatures {
     }
   }
 
-  tick(world: World, player: PlayerInfo, day: number): void {
+  tick(world: World, player: PlayerInfo, day: number, raining = false): void {
     this.ticks++
     const daylight = computeDaylight(day)
 
@@ -696,7 +697,7 @@ export class Creatures {
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      this.tickEntity(e, world, player, daylight, capybaras, cats, lovers)
+      this.tickEntity(e, world, player, daylight, raining, capybaras, cats, lovers)
     }
   }
 
@@ -812,6 +813,7 @@ export class Creatures {
     world: World,
     player: PlayerInfo,
     daylight: number,
+    raining: boolean,
     capybaras: Entity[],
     cats: Entity[],
     lovers: Entity[],
@@ -868,7 +870,7 @@ export class Creatures {
     const effLight = Math.max(light.sky * daylight, light.block)
 
     // Environmental hazards: lava, cactus, sunburn, fire
-    this.tickEnvironment(e, world, daylight)
+    this.tickEnvironment(e, world, daylight, raining)
     if (e.dying) return
 
     // Chicken egg laying
@@ -904,7 +906,7 @@ export class Creatures {
     e.headPitch = e.headPitch + (clamp(e.lookPitchTarget, -0.8, 0.7) - e.headPitch) * 0.2
   }
 
-  private tickEnvironment(e: Entity, world: World, daylight: number): void {
+  private tickEnvironment(e: Entity, world: World, daylight: number, raining: boolean): void {
     const cx = Math.floor(e.body.x)
     const cy = Math.floor(e.body.y)
     const cz = Math.floor(e.body.z)
@@ -928,10 +930,15 @@ export class Creatures {
       this.damageEntity(e, 1, { x: cx + 0.5, y: cy, z: cz + 0.5 }, 0.25, false)
     }
 
-    // Undead burn only in direct sunlight (sky === 15 at head), never in shade
+    // Undead burn only in direct sunlight (sky === 15 at head), never in shade or rain
     const headLight = readLight(world, e.body.x, e.body.y + e.body.height - 0.1, e.body.z)
-    if (e.spec.burnsInSun && daylight > 0.65 && headLight.sky === 15 && !e.body.water) {
+    const wetRain = raining && precipitationAt(this.seed, cx, cz, cy) === 'rain'
+    if (e.spec.burnsInSun && daylight > 0.65 && headLight.sky === 15 && !e.body.water && !wetRain) {
       e.fireTicks = Math.max(e.fireTicks, 40)
+    }
+    // Rain extinguishes burning creatures exposed to open sky
+    if (wetRain && headLight.sky === 15 && e.fireTicks > 0) {
+      e.fireTicks = 0
     }
 
     // Living creatures drown if trapped with their head underwater

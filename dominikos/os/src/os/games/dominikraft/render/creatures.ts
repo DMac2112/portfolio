@@ -26,6 +26,8 @@ export interface CreatureEnvironment {
   distance: number
   underwater: boolean
   time?: number
+  rain?: number
+  flash?: number
 }
 
 export interface PartInstance {
@@ -727,7 +729,7 @@ layout(location=10) in vec4 iFx;
 
 uniform mat3 camera;
 uniform vec2 lens;
-uniform float daylight, dusk;
+uniform float daylight, dusk, rain, flash;
 
 out vec3 vRel;
 out vec2 vUv;
@@ -747,6 +749,8 @@ void main() {
   float torch = iFacesB.w;
   vec3 sun = mix(vec3(0.34, 0.41, 0.60), vec3(1.0, 0.99, 0.96), daylight);
   sun += dusk * vec3(0.20, 0.025, -0.09);
+  sun *= 1.0 - rain * 0.38;
+  sun += vec3(0.32, 0.36, 0.46) * flash;
   vLight = shade * max(vec3(0.065, 0.065, 0.09) + sun * sky * sky * 0.95, vec3(1.23, 0.86, 0.49) * torch * torch);
 
   int fi = int(aFace + 0.5);
@@ -763,7 +767,7 @@ const CREATURE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D skinAtlas;
 uniform vec3 sunDir;
-uniform float daylight, dusk, reach;
+uniform float daylight, dusk, reach, rain, flash;
 uniform bool submerged;
 
 in vec3 vRel;
@@ -776,11 +780,14 @@ out vec4 color;
 vec3 skyColor(vec3 ray) {
   if (submerged) return vec3(0.035, 0.21, 0.41) * (0.55 + 0.45 * daylight);
   vec3 horizon = mix(vec3(0.095, 0.13, 0.245), vec3(0.76, 0.88, 0.98), daylight);
-  float glow = dusk * (0.36 + 0.64 * abs(dot(ray, sunDir)));
+  float glow = dusk * (1.0 - rain) * (0.36 + 0.64 * abs(dot(ray, sunDir)));
   horizon = mix(horizon, vec3(1.0, 0.565, 0.344), glow);
   vec3 zenith = mix(vec3(0.022, 0.035, 0.115), vec3(0.18, 0.48, 0.86), daylight);
   float h = smoothstep(-0.075, 0.79, ray.y);
-  return mix(horizon, zenith, mix(h, floor(h * 16.0) / 16.0, dusk * 0.56));
+  vec3 base = mix(horizon, zenith, mix(h, floor(h * 16.0) / 16.0, dusk * 0.56));
+  vec3 storm = mix(mix(vec3(0.06, 0.07, 0.11), vec3(0.34, 0.38, 0.44), daylight),
+                   mix(vec3(0.03, 0.035, 0.06), vec3(0.20, 0.24, 0.30), daylight), h);
+  return mix(base, storm, rain * 0.85) + vec3(0.42, 0.46, 0.55) * flash;
 }
 
 void main() {
@@ -915,7 +922,7 @@ export class CreatureRenderer {
 
     // 1. Programs & uniforms
     this.boxProg = compileProgram(gl, CREATURE_VS, CREATURE_FS)
-    for (const name of ['camera', 'lens', 'sunDir', 'daylight', 'dusk', 'reach', 'submerged', 'skinAtlas']) {
+    for (const name of ['camera', 'lens', 'sunDir', 'daylight', 'dusk', 'reach', 'rain', 'flash', 'submerged', 'skinAtlas']) {
       this.boxUniforms[name] = gl.getUniformLocation(this.boxProg, name)
     }
     this.shadowProg = compileProgram(gl, SHADOW_VS, SHADOW_FS)
@@ -1116,6 +1123,8 @@ export class CreatureRenderer {
     gl.uniform1f(this.boxUniforms.daylight, daylight)
     gl.uniform1f(this.boxUniforms.dusk, dusk)
     gl.uniform1f(this.boxUniforms.reach, reach)
+    gl.uniform1f(this.boxUniforms.rain, environment.rain ?? 0)
+    gl.uniform1f(this.boxUniforms.flash, environment.flash ?? 0)
     gl.uniform1i(this.boxUniforms.submerged, +environment.underwater)
     gl.uniform1i(this.boxUniforms.skinAtlas, 0)
 

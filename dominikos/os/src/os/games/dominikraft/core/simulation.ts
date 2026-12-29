@@ -1,12 +1,14 @@
 import { B, BLOCKS, FACING, OPAQUE, SOLID, WOODS } from './blocks'
 import { index, type Reader } from './chunk'
 import { tree } from './trees'
+import { precipitationAt } from './weather'
 
 interface Grid extends Reader {
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   seed: number
   set(x:number,y:number,z:number,id:number,meta?:number): boolean
   brightness(x:number,y:number,z:number): number
+  height(x:number,z:number): number
   loaded(x:number,z:number): boolean
 }
 
@@ -116,9 +118,12 @@ function attached(w:Grid,x:number,y:number,z:number) {
   return false
 }
 
-export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number) {
+export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number,raining=false) {
   const id=w.get(x,y,z), m=w.meta(x,y,z)
-  if (id===B.grass) {
+  if (id===B.farmland) {
+    if (raining && m<7 && y+1>=w.height(x,z) && precipitationAt(w.seed,x,z,y)==='rain')
+      w.set(x,y,z,B.farmland,7)
+  } else if (id===B.grass) {
     if (OPAQUE[w.get(x,y+1,z)] || w.brightness(x,y+1,z)<4) w.set(x,y,z,B.dirt)
     else if (w.brightness(x,y+1,z)>=9) for (let n=0;n<4;n++) {
       const a=x+Math.floor(rng()*3)-1, b=y+Math.floor(rng()*5)-3, c=z+Math.floor(rng()*3)-1

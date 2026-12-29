@@ -8,7 +8,7 @@ uniform int pass;
 uniform mat3 camera;
 uniform vec2 lens;
 uniform vec3 origin, eye;
-uniform float time, daylight, dusk, reach;
+uniform float time, daylight, dusk, reach, rain, flash;
 uniform bool submerged;
 out vec3 relative;
 out vec2 uv;
@@ -66,6 +66,8 @@ void main() {
   }
   vec3 sun=mix(vec3(.34,.41,.60),vec3(1.,.99,.96),daylight);
   sun+=dusk*vec3(.20,.025,-.09);
+  sun*=1.-rain*.38;
+  sun+=vec3(.32,.36,.46)*flash;
   light=shade*max(vec3(.065,.065,.09)+sun*sky*sky*.95,vec3(1.23,.86,.49)*torch*torch);
   vec3 view=pass==HAND ? relative : transpose(camera)*relative;
   gl_Position=vec4(view.xy*lens,-view.z-.08,-view.z);
@@ -86,35 +88,43 @@ float hash(vec2 p){
 vec3 skyColor(vec3 ray){
   if(submerged) return vec3(.035,.21,.41)*(.55+.45*daylight);
   vec3 horizon=mix(vec3(.095,.13,.245),vec3(.76,.88,.98),daylight);
-  float glow=dusk*(.36+.64*abs(dot(ray,sunDir)));
+  float glow=dusk*(1.-rain)*(.36+.64*abs(dot(ray,sunDir)));
   horizon=mix(horizon,vec3(1.,.565,.344),glow);
   vec3 zenith=mix(vec3(.022,.035,.115),vec3(.18,.48,.86),daylight);
   float h=smoothstep(-.075,.79,ray.y);
-  return mix(horizon,zenith,mix(h,floor(h*16.)/16.,dusk*.56));
+  vec3 base=mix(horizon,zenith,mix(h,floor(h*16.)/16.,dusk*.56));
+  vec3 stormH=mix(vec3(.06,.07,.11),vec3(.34,.38,.44),daylight);
+  vec3 stormZ=mix(vec3(.03,.035,.06),vec3(.20,.24,.30),daylight);
+  vec3 storm=mix(stormH,stormZ,h);
+  return mix(base,storm,rain*.85)+vec3(.42,.46,.55)*flash;
 }
 vec3 sky(vec3 ray){
   vec3 c=skyColor(ray);
   if(submerged) return c;
+  float clearSky=1.-smoothstep(.05,.65,rain);
   float alignment=dot(ray,sunDir);
   vec2 tangent=vec2(dot(ray.xy,vec2(-sunDir.y,sunDir.x)),ray.z);
   float box=max(abs(tangent.x),abs(tangent.y));
   vec2 stars=ray.xz/(1.+max(0.,ray.y))*170.;
   float seed=hash(floor(stars));
-  if(seed>.982 && all(lessThan(abs(fract(stars)-.5),vec2(.115))))
-    c+=(1.-daylight)*smoothstep(.01,.25,ray.y)*vec3(.9,.94,1.)*(.75+.2*sin(time+seed*700.));
-  if(alignment>0.){
-    c+=vec3(.38,.23,.09)*exp(-9.*box)*smoothstep(-.12,.03,sunDir.y);
-    if(box<.072) c=vec3(1.,.98,.78);
-  } else if(box<.055){
-    c=vec3(.81,.88,1.)-.13*step(.74,hash(floor(tangent*92.)));
+  if(clearSky>.01 && seed>.982 && all(lessThan(abs(fract(stars)-.5),vec2(.115))))
+    c+=clearSky*(1.-daylight)*smoothstep(.01,.25,ray.y)*vec3(.9,.94,1.)*(.75+.2*sin(time+seed*700.));
+  if(clearSky>.01){
+    if(alignment>0.){
+      c+=clearSky*vec3(.38,.23,.09)*exp(-9.*box)*smoothstep(-.12,.03,sunDir.y);
+      if(box<.072) c=mix(c,vec3(1.,.98,.78),clearSky);
+    } else if(box<.055){
+      c=mix(c,vec3(.81,.88,1.)-.13*step(.74,hash(floor(tangent*92.))),clearSky);
+    }
   }
   if(ray.y>.025){
     vec2 cell=floor((eye.xz+ray.xz/ ray.y*63.+vec2(time*1.35,0.))/vec2(11.,8.));
     float cl=hash(floor(cell/vec2(4.,3.)))*.62+hash(cell)*.38;
-    if(cl>.66){
+    if(cl>.66-rain*.22){
       vec3 cloud=mix(vec3(.15,.17,.29),vec3(.99,.99,1.),daylight);
-      cloud+=dusk*vec3(.32,.08,-.06);
-      c=mix(c,cloud,(cl>.75?.94:.75)*smoothstep(.025,.19,ray.y));
+      cloud+=dusk*(1.-rain)*vec3(.32,.08,-.06);
+      cloud=mix(cloud,mix(vec3(.07,.08,.12),vec3(.30,.33,.39),daylight),rain*.85)+vec3(.35,.38,.46)*flash;
+      c=mix(c,cloud,(cl>.75-rain*.18?.94:.75)*smoothstep(.025,.19,ray.y));
     }
   }
   return c;
@@ -148,7 +158,7 @@ void main() {
   }
   if(texel.a<(pass==CUTOUT?.42:.04)) discard;
   if(pass==CUTOUT) texel.a=1.;
-  float fog=pass==HAND ? 0. : smoothstep(reach*(submerged?.06:.53),reach,length(relative));
+  float fog=pass==HAND ? 0. : smoothstep(reach*(submerged?.06:mix(.53,.35,rain)),reach,length(relative));
   color=vec4(mix(texel.rgb*light,skyColor(normalize(relative)),fog),texel.a);
 }
 `
