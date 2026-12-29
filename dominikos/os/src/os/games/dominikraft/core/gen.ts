@@ -3,7 +3,7 @@ import { Chunk, index, SEA, type Vec3 } from './chunk'
 import { hash, noise, smooth } from './noise'
 import { carve, veins } from './geology'
 import { applyDungeons } from './dungeon'
-import { applyVillages } from './village'
+import { applyVillages, keptClear } from './village'
 import { tree } from './trees'
 
 export const BIOMES = ['plains','forest','birch_forest','spruce_forest','desert',
@@ -74,16 +74,18 @@ export function generateChunk(seed: number,cx: number,cz: number,version = 1): C
     ids[p]=id
     if (SOLID[id]) height[p&255]=Math.max(height[p&255],y+1)
   }
+  const clear = version>=2 ? keptClear(seed,c.cx,c.cz) : null
   for (let k=-2;k<18;k++) for (let i=-2;i<18;i++) {
     const p=(k+2)*20+i+2, s=map[p], b=s&15, y=(s>>4)+1
     const x=x0+i, z=z0+k, r=hash(seed,x,z,45)
     if (r%1000<frequency[b] && y<=87) {
-      tree(seed,x,y,z,b===3 ? 2 : b===2 ? 1 : 0,put)
+      if (!clear?.(x,z)) tree(seed,x,y,z,b===3 ? 2 : b===2 ? 1 : 0,put)
       continue
     }
     if ((i|k)>>>4 || y<=SEA) continue
     if (b===3 || y>91) put(x,y,z,B.snow)
     else if (b===4 && r%53===0) {
+      if (clear?.(x,z)) continue
       for (let j=0;j<1+r%3;j++) put(x,y+j,z,B.cactus)
     } else if (b===7 && y===SEA+1 && r%5===0 &&
         Math.min(map[p-1],map[p+1],map[p-20],map[p+20])<SEA*16) {

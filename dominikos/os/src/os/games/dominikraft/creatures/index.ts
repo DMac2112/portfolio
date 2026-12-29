@@ -1,4 +1,4 @@
-import { B, SOLID } from '../core/blocks'
+import { B, BLOCKS, SOLID } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
@@ -132,6 +132,14 @@ interface Entity {
   door?: Vec3
   villageKey?: string
   villageCenter?: { x: number; z: number }
+  /** Where a villager is walking to. */
+  dest?: Vec3
+  /** The door a villager went through and still has to shut. */
+  doorway?: Vec3
+  /** Ticks a villager stands still for a swap. */
+  busy?: number
+  /** Ticks a villager still waits for a player who came close. */
+  patience?: number
   swapDay: number
   swapUses: [number, number, number]
 }
@@ -255,6 +263,7 @@ function pathOptsFor(e: Entity): PathOptions {
     maxDrop: 3,
     allowWater: e.spec.swimsByChoice,
     climbs: e.spec.climbs,
+    doors: e.kind === 'villager',
     maxNodes: 200,
   }
 }
@@ -274,11 +283,42 @@ function setDoorOpen(world: World, door: Vec3, open: boolean): boolean {
   return true
 }
 
+/** Ground to stand on near y in this column, or null. */
+function footing(world: World, x: number, y: number, z: number, reach: number): Vec3 | null {
+  const cx = Math.floor(x)
+  const cy = Math.floor(y + 0.05)
+  const cz = Math.floor(z)
+  for (let d = 0; d <= reach; d++) {
+    for (const ty of d ? [cy + d, cy - d] : [cy]) {
+      if (isCellSafe(world, cx, ty, cz, 2, false)) return { x: cx + 0.5, y: ty, z: cz + 0.5 }
+    }
+  }
+  return null
+}
+
+const ROOF = Uint8Array.from(BLOCKS, (b) => +(b.solid && !b.key.includes('leaves')))
+
+function underRoof(world: World, at: Vec3): boolean {
+  const x = Math.floor(at.x)
+  const y = Math.floor(at.y + 0.05)
+  const z = Math.floor(at.z)
+  for (let up = 2; up < 8; up++) {
+    if (ROOF[world.get(x, y + up, z)]) return true
+  }
+  return false
+}
+
+/** The spot outside a house door, one step away from it. */
+function doorstep(home: Vec3, door: Vec3): Vec3 {
+  return { x: 2 * door.x + 1 - home.x, y: home.y, z: 2 * door.z + 1 - home.z }
+}
+
 export class Creatures {
   private readonly rng: () => number
   private readonly entities: Entity[] = []
   private readonly byId = new Map<number, Entity>()
   private readonly populatedVillages = new Set<string>()
+  private readonly villages = new Map<string, VillagePlan>()
   private currentDayNum = 0
   private nextId = 1
   private ticks = 0
@@ -807,6 +847,7 @@ export class Creatures {
   }
 
   populateVillage(world: World, v: VillagePlan): void {
+    this.villages.set(v.key, v)
     if (this.populatedVillages.has(v.key)) return
     let existing = 0
     for (const e of this.entities) {
@@ -845,6 +886,7 @@ export class Creatures {
       e.swapUses = [0, 0, 0]
       e.swapDay = dayNum
     }
+    e.busy = 40
     const trade: VillagerTrade = isVillagerTrade(e.coat) ? e.coat : 'farmer'
     return { entityId: e.id, trade, uses: [...e.swapUses] }
   }
@@ -1158,63 +1200,117 @@ export class Creatures {
       e.lookPitchTarget *= 0.85
     }
 
-    // 1. Run from nearby shamblers
+    const still = { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+    const walk = (to: Vec3, speed: number) => ({ ...this.steerTo(e, world, to, speed, 0.6), highJump: false })
+    this.useDoors(e, world, player)
+
+    // 1. Run from nearby shamblers, home if that is not past them
     let threat: Entity | null = null
     let bestD = 10
     for (let i = 0; i < shamblers.length; i++) {
       const s = shamblers[i]
       const d = distXZ(e.body, s.body)
-      if (d < bestD) {
+      if (d < bestD && Math.abs(e.body.y - s.body.y) < 5) {
         bestD = d
         threat = s
       }
     }
-    if (threat) {
+    const dHome = e.home ? distXZ(e.body, e.home) : Infinity
+    const duskOrNight = day >= 0.48 && day < 0.96
+    const homeFirst = threat ? dHome < 24 && dHome < distXZ(threat.body, e.home!) : duskOrNight
+    if (threat && !homeFirst) {
+      e.dest = undefined
       const dx = e.body.x - threat.body.x
       const dz = e.body.z - threat.body.z
       const n = Math.hypot(dx, dz) || 1
       return { moveX: dx / n, moveZ: dz / n, speed: e.spec.runSpeed, jump: false, highJump: false }
     }
 
-    // 2. Dusk & night: go inside home and close the door behind them
-    const duskOrNight = day >= 0.48 && day < 0.96
-    if (duskOrNight && e.home) {
-      const dHome = distXZ(e.body, e.home)
-      if (dHome <= 1.25) {
-        if (e.door) setDoorOpen(world, e.door, false)
-        e.goal = null
-        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+    // 2. Home at dusk or when chased, and the door shut behind them
+    if (homeFirst && e.home) {
+      e.dest = undefined
+      if (dHome <= (e.doorway ? 0.12 : 0.35)) {
+        if (e.doorway && this.shut(world, e.doorway, player)) e.doorway = undefined
+        return still
       }
-      if (e.door && distXZ(e.body, e.door) < 2.4) setDoorOpen(world, e.door, true)
-      const target = e.door && distXZ(e.body, e.door) > 1.2 && dHome > 2.2 ? e.door : e.home
-      const dx = target.x - e.body.x
-      const dz = target.z - e.body.z
-      const n = Math.hypot(dx, dz) || 1
-      return { moveX: dx / n, moveZ: dz / n, speed: e.spec.walkSpeed * 1.2, jump: false, highJump: false }
+      return walk(e.home, threat ? e.spec.runSpeed : e.spec.walkSpeed * 1.2)
     }
 
-    // 3. Daytime: step outside and stroll between houses, fields, and the well
-    if (e.door && distXZ(e.body, e.door) < 2.2) setDoorOpen(world, e.door, true)
+    // 3. Wait a few seconds for a player who comes close, and as long as a swap takes
+    const patience = e.patience ?? 120
+    e.patience = dPlayer > 5 ? 120 : dPlayer < 2.6 ? Math.max(0, patience - 1) : patience
+    if (e.busy || (dPlayer < 2.6 && patience > 0)) {
+      if (e.busy) e.busy--
+      e.yaw = turnToward(e.yaw, yawTo(player.eye.x - e.body.x, player.eye.z - e.body.z), 0.15)
+      return still
+    }
+
+    // 4. By day: outside, from place to place, with a rest at each
     e.wanderTimer--
-    if (e.wanderTimer <= 0 || !e.goal || distXZ(e.body, e.goal) < 1.3) {
-      e.wanderTimer = 70 + Math.floor(this.rng() * 110)
-      if (this.rng() < 0.3) {
-        e.goal = null
-      } else {
-        const cx = e.villageCenter?.x ?? e.home?.x ?? e.body.x
-        const cz = e.villageCenter?.z ?? e.home?.z ?? e.body.z
-        const ang = this.rng() * TWO_PI
-        const rad = 3 + this.rng() * 18
-        e.goal = { x: cx + Math.cos(ang) * rad, y: e.body.y, z: cz + Math.sin(ang) * rad }
+    if (e.dest) {
+      if (e.wanderTimer > 0 && distXZ(e.body, e.dest) > 0.4) return walk(e.dest, e.spec.walkSpeed * 0.8)
+      e.dest = undefined
+      e.path = []
+      e.wanderTimer = 20 + Math.floor(this.rng() * 140)
+    }
+    if (e.wanderTimer <= 0) {
+      e.dest = this.villageSpot(e, world) ?? undefined
+      e.wanderTimer = e.dest ? 500 : 40
+      e.path = e.dest ? findPath(world, e.body, e.dest, pathOptsFor(e)) : []
+      e.pathIdx = 0
+    }
+    return still
+  }
+
+  /** Somewhere to go in the village: a doorstep, the well, a field, or a few steps away. */
+  private villageSpot(e: Entity, world: World): Vec3 | null {
+    if (e.home && e.door && underRoof(world, e.body)) {
+      const step = doorstep(e.home, e.door)
+      if (distXZ(e.body, step) > 0.6) return step
+    }
+    const v = e.villageKey ? this.villages.get(e.villageKey) : undefined
+    const r = this.rng()
+    const side = this.rng() < 0.5 ? -1 : 1
+    if (v && v.fields.length && r < (e.coat === 'farmer' ? 0.6 : 0.1)) {
+      const f = v.fields[Math.floor(this.rng() * v.fields.length)]
+      const x = f.x0 + this.rng() * f.w
+      return footing(world, x, f.floorY, side < 0 ? f.z0 - 1 : f.z0 + f.d, 3)
+    }
+    if (v && r < 0.35) return footing(world, v.cx + 0.5 + side * 3, v.wellY + 1, v.cz + (this.rng() - 0.5) * 6, 3)
+    if (v && r < 0.75) {
+      const h = v.houses[Math.floor(this.rng() * v.houses.length)]
+      return doorstep(h.home, h.door)
+    }
+    const a = this.rng() * TWO_PI
+    const far = 4 + this.rng() * 6
+    const spot = footing(world, e.body.x + Math.cos(a) * far, e.body.y, e.body.z + Math.sin(a) * far, 2)
+    const c = e.villageCenter
+    if (!spot || underRoof(world, spot) || (c && Math.hypot(spot.x - c.x, spot.z - c.z) > 30)) return null
+    return spot
+  }
+
+  /** Opens the door on a villager's way and shuts it once they are through. */
+  private useDoors(e: Entity, world: World, player: PlayerInfo): void {
+    const here = { x: Math.floor(e.body.x) + 0.5, y: Math.floor(e.body.y + 0.05), z: Math.floor(e.body.z) + 0.5 }
+    for (let i = e.pathIdx - 1; i < e.path.length && i < e.pathIdx + 2; i++) {
+      const at = i < e.pathIdx ? here : e.path[i]
+      if (distXZ(e.body, at) < 1.7 && world.get(Math.floor(at.x), at.y, Math.floor(at.z)) === B.oak_door) {
+        setDoorOpen(world, at, true)
+        e.doorway = at
+        return
       }
     }
-    if (e.goal) {
-      const dx = e.goal.x - e.body.x
-      const dz = e.goal.z - e.body.z
-      const n = Math.hypot(dx, dz) || 1
-      return { moveX: dx / n, moveZ: dz / n, speed: e.spec.walkSpeed, jump: false, highJump: false }
+    if (e.doorway && distXZ(e.body, e.doorway) > 1.3 && this.shut(world, e.doorway, player)) e.doorway = undefined
+  }
+
+  /** Shuts a door unless somebody stands in it. */
+  private shut(world: World, at: Vec3, player: PlayerInfo): boolean {
+    if (distXZ(player.body, at) < 1.1) return false
+    for (const o of this.entities) {
+      if (!o.dying && Math.abs(o.body.y - at.y) < 2 && distXZ(o.body, at) < 0.8) return false
     }
-    return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+    setDoorOpen(world, at, false)
+    return true
   }
 
   private think(
@@ -1755,10 +1851,11 @@ export class Creatures {
     world: World,
     target: Vec3,
     speed: number,
+    planBeyond = 1.5,
   ): { moveX: number; moveZ: number; speed: number; jump: boolean } {
     const dist = distXZ(e.body, target)
     // Run A* at most once per second (20 ticks), staggered by creature id
-    if (dist > 1.5 && ((this.ticks + e.id) % 20 === 0 || e.path.length === 0 && (this.ticks + e.id) % 10 === 0)) {
+    if (dist > planBeyond && ((this.ticks + e.id) % 20 === 0 || e.path.length === 0 && (this.ticks + e.id) % 10 === 0)) {
       e.path = findPath(world, e.body, target, pathOptsFor(e))
       e.pathIdx = 0
     }

@@ -1,4 +1,4 @@
-import { B, BLOCKS } from './core/blocks'
+import { B, BLOCKS, SOLID } from './core/blocks'
 import { index, type Vec3 } from './core/chunk'
 import { random } from './core/noise'
 import { initialWeather, precipitationAt, tickWeather, type WeatherState } from './core/weather'
@@ -391,7 +391,10 @@ export class Game {
       else if (building) slots[i]=id
     }
     if (this.attack) this.attack--
-    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),h?.distance??(building?5:4.5)):null
+    // Only solid blocks shield a creature: a torch or tall grass in front of it does not swallow the tap.
+    const reach=building?5:4.5
+    const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.aim(),reach,false,true) : h
+    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),shield?.distance??reach):null
     if (this.use.run(c,v,s,target?.id)) { this.cracks=0; return }
     if (target && c.mine) {
       if (!this.attack) {

@@ -208,7 +208,7 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     }
   })
 
-  it('populates <=10 villagers, runs swap limits + next-day reset, closes doors at dusk, flees shamblers, and unlocks goals', () => {
+  it('populates <=10 villagers, runs swap limits + next-day reset, flees shamblers, and unlocks goals', () => {
     const seed = 1837791561
     const v = starterVillage(seed)!
     const info = { id: 'vil-test', name: 'Village', seed, building: false, updated: 0, version: 2 }
@@ -248,24 +248,77 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     expect(g.doSwap(0)).toBe(true)
     g.closeSwap()
 
-    // At dusk, villager heads home and closes door behind them
-    const hs = v.houses[0]
-    g.world.set(hs.door.x, hs.door.y, hs.door.z, B.oak_door, hs.facing | 8)
-    g.world.set(hs.door.x, hs.door.y + 1, hs.door.z, B.oak_door, hs.facing | 4 | 8)
-    g.world.time = 10000 // dusk/evening (day ~ 0.60)
-    for (let i = 0; i < 60; i++) g.tick(neutral())
-    // Door closes once resident is home
-    expect(g.world.meta(hs.door.x, hs.door.y, hs.door.z) & 8).toBe(0)
-
-    // Fleeing a shambler
-    const runner = g.creatures.views().find((c) => c.kind === 'villager')!
+    // Fleeing a shambler, out in the village
+    g.world.time = 1500
+    const indoors = (c: { x: number; z: number }) => v.houses.some((h) => c.x > h.x0 && c.x < h.x0 + h.w && c.z > h.z0 && c.z < h.z0 + h.d)
+    const outside = () => g.creatures!.views().find((c) => c.kind === 'villager' && !indoors(c) && Math.hypot(c.x - g.player.x, c.z - g.player.z) > 4)
+    for (let i = 0; i < 1200 && !outside(); i++) g.tick(neutral())
+    const runner = outside()!
+    expect(runner).toBeTruthy()
     const startDist = 2
-    g.world.time = 2000 // daytime
     g.creatures.spawn!('shambler', { x: runner.x + startDist, y: runner.y, z: runner.z })
     const shamblerX = runner.x + startDist
     for (let i = 0; i < 20; i++) g.tick(neutral())
     const after = g.creatures.views().find((c) => c.id === runner.id)!
     expect(Math.hypot(after.x - shamblerX, after.z - runner.z)).toBeGreaterThan(startDist + 0.5)
+  })
+
+  it('sends villagers out by day and home at dusk, shutting the doors behind them', () => {
+    const seed = 1837791561
+    const v = starterVillage(seed)!
+    const info = { id: 'day-test', name: 'Village', seed, building: true, updated: 0, version: 2 }
+    const g = new Game(info, { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 })
+    for (let cx = (v.minX >> 4) - 1; cx <= (v.maxX >> 4) + 1; cx++) {
+      for (let cz = (v.minZ >> 4) - 1; cz <= (v.maxZ >> 4) + 1; cz++) g.world.load(cx, cz)
+    }
+    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    const people = () => g.creatures!.views().filter((c) => c.kind === 'villager')
+    const run = (ticks: number, time: number, look?: () => void) => {
+      for (let i = 0; i < ticks; i++) {
+        g.world.time = time + (i % 20)
+        g.tick(neutral())
+        if (look && i % 10 === 0) look()
+      }
+    }
+    run(25, 1500)
+    const born = new Map(people().map((c) => [c.id, { x: c.x, z: c.z }]))
+    expect(born.size).toBeGreaterThanOrEqual(5)
+    const furthest = new Map<number, number>()
+    run(1600, 1500, () => {
+      for (const c of people()) {
+        const from = born.get(c.id)!
+        furthest.set(c.id, Math.max(furthest.get(c.id) ?? 0, Math.hypot(c.x - from.x, c.z - from.z)))
+      }
+    })
+    for (const d of furthest.values()) expect(d).toBeGreaterThan(5)
+
+    run(1800, 7400)
+    for (const c of people()) {
+      const house = v.houses.find((h) => Math.hypot(h.home.x - c.x, h.home.z - c.z) < 0.6)
+      expect(house, `${c.coat} at ${c.x.toFixed(1)}/${c.z.toFixed(1)}`).toBeTruthy()
+      expect(g.world.get(house!.door.x, house!.door.y, house!.door.z)).toBe(B.oak_door)
+      expect(g.world.meta(house!.door.x, house!.door.y, house!.door.z) & 8).toBe(0)
+    }
+  })
+
+  it('opens a swap past tall grass, but not through a wall', () => {
+    const g = new Game({ id: 'tap-test', name: 'Tap', seed: 7, building: false, updated: 0, version: 2 }, { x: 0.5, y: 100, z: 4.5 })
+    for (let cx = -1; cx <= 1; cx++) for (let cz = -1; cz <= 1; cz++) g.world.load(cx, cz)
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 8; z++) g.world.set(x, 99, z, B.stone)
+    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.tick(neutral())
+    g.creatures.spawn!('villager' as never, { x: 0.5, y: 100, z: 1.5 })
+    const aimAndUse = (between: number) => {
+      g.closeSwap()
+      g.world.set(0, 100, 3, B.grass)
+      g.world.set(0, 101, 3, between)
+      for (let i = 0; i < 10; i++) g.tick(neutral())
+      expect(g.view().target).toBe(between)
+      g.tick({ ...neutral(), place: true })
+      return g.view().swap?.trade
+    }
+    expect(aimAndUse(B.stone)).toBeUndefined()
+    expect(aimAndUse(B.tall_grass)).toBeTruthy()
   })
 
   it('meets chunk generation overhead <=30% and full-village tick <8 ms, and reports seed coordinates', () => {

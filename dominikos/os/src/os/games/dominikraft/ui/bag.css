@@ -47,17 +47,19 @@
 .dk-gauges>div:last-child { text-align:right }
 .dk-gauges canvas { vertical-align:bottom; width:clamp(10px,4cqw,18px); height:auto; image-rendering:pixelated }
 .dk-xp {
-  position:relative; width:100%; height:7px; background:#14231b; border:2px solid var(--ink);
-  box-shadow:inset 0 1px #0c1711;
+  position:relative; width:100%; height:11px; background:#14231b; border:2px solid var(--ink);
 }
 .dk-xp>i {
-  display:block; height:100%; background:linear-gradient(#a4ea57,#5ab332);
-  box-shadow:inset 0 1px #d7ff99;
+  display:block; height:100%; background:linear-gradient(#b4f268,#5fbd34);
+}
+.dk-xp::after {
+  content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(100%/18 - 2px),#14231bcc 0 calc(100%/18));
 }
 .dk-xp>b {
-  position:absolute; left:50%; top:-11px; transform:translateX(-50%);
-  font-size:13px; line-height:1; color:#9df254;
-  text-shadow:1px 0 var(--ink),-1px 0 var(--ink),0 1px var(--ink),0 -1px var(--ink);
+  position:absolute; z-index:1; left:50%; bottom:2px; transform:translateX(-50%);
+  font-size:19px; line-height:1; color:#a8f95c;
+  text-shadow:2px 0 var(--ink),-2px 0 var(--ink),0 2px var(--ink),0 -2px var(--ink),1px 1px var(--ink),-1px -1px var(--ink),1px -1px var(--ink),-1px 1px var(--ink);
 }
 .dk-vignette,.dk-fade { position:absolute; inset:0; pointer-events:none }
 .dk-vignette { background:radial-gradient(ellipse,transparent 30%,#bb291cc9) }
@@ -75,8 +77,8 @@
 @container (max-width:460px) {
   .dk-gauges { width:220px }
   .dk-gauges canvas { width:10px }
-  .dk-xp { width:220px; height:6px }
-  .dk-xp>b { font-size:11px; top:-10px }
+  .dk-xp { width:220px; height:10px }
+  .dk-xp>b { font-size:15px; bottom:-5px }
 }
 @media (prefers-reduced-motion:reduce) {
   .dk-vignette { display:none }

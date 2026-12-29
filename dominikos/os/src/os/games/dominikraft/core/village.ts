@@ -358,6 +358,25 @@ export function villagesNear(seed: number, x: number, z: number, radius: number)
   return out
 }
 
+/** Trees and cacti stay this far from anything a village has built, so doors are free and houses can be seen. */
+const PLANT_GAP = 3
+
+/** Tells where nothing tall may grow in and around chunk (cx, cz), or null when no village is near. */
+export function keptClear(seed: number, cx: number, cz: number): ((x: number, z: number) => boolean) | null {
+  const list = villagesNear(seed, cx * 16 + 8, cz * 16 + 8, 112)
+  if (!list.length) return null
+  const boxes: [number, number, number, number][] = []
+  const box = (x0: number, z0: number, x1: number, z1: number) =>
+    boxes.push([x0 - PLANT_GAP, z0 - PLANT_GAP, x1 + PLANT_GAP, z1 + PLANT_GAP])
+  for (const v of list) {
+    box(v.cx - 1, v.cz - v.armN, v.cx + 2, v.cz + v.armS)
+    box(v.cx - v.armW, v.cz - 1, v.cx + v.armE, v.cz + 2)
+    for (const h of v.houses) box(h.x0, h.z0, h.x0 + h.w - 1, h.z0 + h.d - 1)
+    for (const f of v.fields) box(f.x0, f.z0, f.x0 + f.w - 1, f.z0 + f.d - 1)
+  }
+  return (x, z) => boxes.some((b) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3])
+}
+
 /** Stamps any village intersecting chunk `c` (v2 worlds only, deterministic & order-independent). */
 export function applyVillages(c: Chunk, seed: number): void {
   const list = villagesForChunk(seed, c.cx, c.cz)
