@@ -28,30 +28,30 @@ import '../v2/shell.css';
 </V2Layout>
 
 <style>
-  .nf { display: grid; place-items: center; box-sizing: border-box; min-height: 100svh; padding: calc(var(--nav-offset) + 16px) 16px 16px; }
+  .nf { display: grid; place-items: center; box-sizing: border-box; min-height: 100svh; padding: calc(var(--nav-offset) + 16px) var(--edge) 16px; }
   /* A window as DominikOS draws it. */
   .nf-win { width: min(400px, 100%); padding: 0 3px 3px; border-radius: 8px 8px 0 0; background: #1c5fc4; box-shadow: 0 6px 18px #0006; }
-  @media (min-width: 1100px) and (min-height: 640px) { .nf-win { zoom: 1.6; } }
   .nf-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0 -3px; padding: 0 5px 0 10px;
     border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #3f8cf3, #2f71cd 14%, #1c5fc4 72%, #0a3d91);
-    color: #fff; font: bold 13px "Trebuchet MS", "Segoe UI", Tahoma, sans-serif; text-shadow: 1px 1px 1px #0a2864e6;
+    color: #fff; font: bold var(--type-small) "Trebuchet MS", "Segoe UI", Tahoma, sans-serif; text-shadow: 1px 1px 1px #0a2864e6;
   }
   .nf-close {
-    flex: none; width: 22px; height: 22px; border: 1px solid #fff9; border-radius: 3px;
+    position: relative; flex: none; width: 22px; height: 22px; border: 1px solid #fff9; border-radius: 3px;
     background: url("/os/chrome/xp/close.svg") center / 10px 10px no-repeat, linear-gradient(180deg, #eba28d, #dd6a4f 30%, #d24a3a 65%, #a83226);
   }
+  .nf-close::after { content: ''; position: absolute; inset: -12px; }
   .nf-body {
     display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 22px 16px; padding: 24px 20px 20px;
     background: #ece9d8; color: #000; font-family: Tahoma, "DejaVu Sans", sans-serif;
   }
-  .nf-body h1 { margin: 0; font-size: 1.05rem; font-weight: 400; line-height: 1.4; }
+  .nf-body h1 { margin: 0; font-size: var(--type-h3); font-weight: 400; line-height: 1.4; }
   .nf-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 22px; }
   .nf-home {
-    display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid #003c74; border-radius: 3px;
-    background: linear-gradient(180deg, #fff, #ece9d8 85%, #d6d2c2); color: #000; font-size: .95rem; text-decoration: none;
+    display: inline-flex; align-items: center; min-height: var(--control); padding: 0 18px; border: 1px solid #003c74; border-radius: 3px;
+    background: linear-gradient(180deg, #fff, #ece9d8 85%, #d6d2c2); color: #000; font-size: var(--type-button); text-decoration: none;
   }
-  .nf-boot { display: inline-flex; align-items: center; min-height: 40px; color: #0033cc; font-size: .9rem; }
+  .nf-boot { display: inline-flex; align-items: center; min-height: var(--control); color: #0033cc; font-size: var(--type-button); }
   .nf-win a:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
   .nf-bar a:focus-visible { outline-color: #ffd54a; outline-offset: 1px; }
 </style>

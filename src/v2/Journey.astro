@@ -26,7 +26,7 @@ const tall: Step[] = [
   { id: 'wait', x: 60, y: 250, at: 40, label: 'Wait 2 days', lx: 114, ly: 257 },
   { id: 'opened', x: 60, y: 350, at: 59, label: 'Opened?', lx: 108, ly: 338 },
   { id: 'custom', x: 60, y: 456, at: 79, label: 'Custom step', lx: 116, ly: 463 },
-  { id: 'sms', x: 292, y: 456, at: 101, label: 'SMS', lx: 306, ly: 526 },
+  { id: 'sms', x: 340, y: 456, at: 101, label: 'SMS', lx: 354, ly: 526 },
   { id: 'report', x: 60, y: 566, at: 97, label: 'Report', lx: 60, ly: 636, anchor: 'middle' },
 ];
 const label = 'A customer journey. An audience gets an email and waits two days. Whoever opened it goes to a custom step, everyone else gets an SMS, and both end in a report.';
@@ -38,9 +38,9 @@ const label = 'A customer journey. An audience gets an email and waits two days.
     {wide.map((s) => <Fragment><g class="j-step" style={`--at: ${s.at}`} transform={`translate(${s.x} ${s.y})`} set:html={shape[s.id]} /><text x={s.lx} y={s.ly} text-anchor={s.anchor}>{s.label}</text></Fragment>)}
     <g class="j-contact"><circle r="19" /><circle class="j-face" cy="-5" r="5" /><path class="j-face" d="M-9.5 9A9.5 8 0 0 1 9.5 9Z" /></g>
   </svg>
-  <svg class="j j--tall" viewBox="0 0 360 648" role="img" aria-label={label}>
-    <path d="M60 86V118M60 182V214M60 286V312M60 388V414M60 498V528M98 350H292V426M292 494V566H104" />
-    <text x="72" y="407">Yes</text><text x="252" y="340">No</text>
+  <svg class="j j--tall" viewBox="0 0 410 648" role="img" aria-label={label}>
+    <path d="M60 86V118M60 182V214M60 286V312M60 388V414M60 498V528M98 350H340V426M340 494V566H104" />
+    <text x="72" y="407">Yes</text><text x="300" y="338">No</text>
     {tall.map((s) => <Fragment><g class="j-step" style={`--at: ${s.at}`} transform={`translate(${s.x} ${s.y})`} set:html={shape[s.id]} /><text x={s.lx} y={s.ly} text-anchor={s.anchor}>{s.label}</text></Fragment>)}
     <g class="j-contact"><circle r="19" /><circle class="j-face" cy="-5" r="5" /><path class="j-face" d="M-9.5 9A9.5 8 0 0 1 9.5 9Z" /></g>
   </svg>

@@ -1,5 +1,4 @@
-/* /marketing-automation/: built like a project page. The frost band with the name and the drawings under it on the left
-   are one piece, the text sits in the corner between them. */
+/* The introduction and facts share a row. The dot field opens the illustrated sections below. */
 .mc {
   --mc-sheet: var(--sheet);
   --mc-ink: var(--sheet-ink);
@@ -16,18 +15,28 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(32px, calc(6 * var(--pw)), 48px);
-  padding: clamp(36px, calc(7 * var(--pw)), 64px) var(--er) clamp(36px, calc(7 * var(--pw)), 64px) var(--el);
+  gap: 32px;
+  padding: var(--section-pad) var(--er) var(--section-pad) var(--el);
 }
 
-/* The intro keeps a project page's spacing. */
-.mc .cs-head { gap: 20px; padding-block: 26px 36px; }
+/* Keep the actions beside the facts and directly under the introduction. */
+.mc .cs-head { gap: 20px; padding-block: 28px; }
+@media (min-width: 760px) {
+  .mc-row--first .cs-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 20px 40px;
+    align-content: center;
+    align-items: start;
+  }
+  .mc-row--first .cs-facts { grid-area: 1 / 2 / 3; align-self: center; padding: 0; border: 0; }
+}
 .mc-text .cs-section p + p { margin-top: 1em; }
 .mc-teams .cs-acts { margin-top: 24px; }
 
 .mc .mc-question {
   margin-bottom: 16px;
-  font-size: clamp(1.6rem, 1.2rem + calc(1.3 * var(--pw)), 2.75rem);
+  font-size: var(--type-h2);
   font-weight: 750;
   line-height: 1.05;
   letter-spacing: -.03em;
@@ -36,7 +45,7 @@
 
 .mc .cs-section h3 {
   margin: 0 0 10px;
-  font-size: clamp(1.2rem, 1.05rem + calc(.35 * var(--pw)), 1.55rem);
+  font-size: var(--type-h3);
   font-weight: 650;
   line-height: 1.2;
   letter-spacing: -.015em;
@@ -55,7 +64,7 @@
 
 .mc-cap {
   margin: 16px 0 0;
-  font-size: 1rem;
+  font-size: var(--type-small);
   font-weight: 550;
   line-height: 1.3;
 }
@@ -149,7 +158,7 @@
 }
 
 .mc-more {
-  padding: clamp(24px, calc(4 * var(--pw)), 56px) 0;
+  padding: var(--section-pad) 0;
 }
 
 .mc-fact {
@@ -157,8 +166,8 @@
   align-content: start;
   gap: 4px;
   min-width: 0;
-  margin: 0 var(--er) 0 var(--el);
-  padding: 24px 0 clamp(28px, calc(4 * var(--pw)), 56px);
+  margin: 0 var(--edge);
+  padding: 24px 0 32px;
   border-top: 1px solid var(--line);
 }
 
@@ -170,7 +179,7 @@
   gap: .55em;
   margin: 16px 0 0;
   padding: 0;
-  font-size: clamp(1.5rem, calc(2.4 * var(--pw)), 2.75rem);
+  font-size: var(--type-h3);
   line-height: 1.15;
   letter-spacing: -.015em;
   text-wrap: balance;
@@ -191,7 +200,7 @@
 .mc-tools {
   margin: 0;
   color: var(--secondary);
-  font-size: clamp(1rem, .95rem + calc(.2 * var(--pw)), 1.15rem);
+  font-size: var(--type-body);
   line-height: 1.55;
 }
 
@@ -204,21 +213,16 @@
 .mc-tools dd:last-child { margin-bottom: 0; }
 
 @media (min-width: 1000px) {
-  .mc-row {
+  .mc-row:not(.mc-row--first) {
     display: grid;
     grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr);
   }
 
-  .mc-row--first { min-height: calc(100svh - var(--nav-offset) - var(--band-h)); }
-
-  .mc .mc-text {
+  .mc-row:where(:not(.mc-row--first)) .mc-text {
     grid-area: 1 / 2;
     align-self: start;
-    gap: clamp(28px, calc(2.6 * var(--pw)), 48px);
-    padding: clamp(36px, calc(3.6 * var(--pw)), 68px) var(--er) clamp(44px, calc(4.5 * var(--pw)), 88px) var(--gap);
+    padding: var(--section-pad) var(--er) var(--section-pad) var(--gap);
   }
-
-  .mc .cs-head { gap: clamp(18px, calc(1.6 * var(--pw)), 28px); padding-block: 26px 36px; }
 
   .mc-row + .mc-row:not(.mc-row--group) .mc-text {
     position: sticky;
@@ -229,26 +233,29 @@
     align-self: stretch;
     justify-content: space-between;
   }
-  .mc-row--group:has(.mc-pic--picked) { min-height: 100svh; }
 
   .mc-pic {
     grid-area: 1 / 1;
-    padding: 40px clamp(24px, calc(2.4 * var(--pw)), 40px) 32px var(--el);
+    padding: 32px var(--gap) 32px var(--el);
   }
 
-  .mc-row + .mc-row .mc-pic { min-height: clamp(520px, 86svh, 1000px); }
+  .mc-row + .mc-row .mc-pic { min-height: clamp(400px, 58svh, 620px); }
   /* The smaller pieces of work get smaller pieces of the sheet. */
-  .mc-row + .mc-row--short .mc-pic { min-height: clamp(400px, 58svh, 700px); }
+  .mc-row + .mc-row--short .mc-pic { min-height: clamp(300px, 40svh, 420px); }
 
-  .mc-pic--grid { height: auto; padding: 0; }
+  .mc-pic--grid { padding: 0; }
+  .mc-pic--picked { height: auto; }
+  .mc-pic--all { height: clamp(200px, 32svh, 400px); }
+  .mc-pic--grid .mc-grid { left: var(--el); }
+  .mc-pic--all .mc-grid { width: round(down, 100% - var(--el) - var(--er), 20px); }
+  .mc-pic--picked .mc-grid { width: round(down, 100% - var(--el), 20px); }
   /* Whole grid steps both ways, so no dot is halved where the sheet meets the dark or the band. */
-  .mc-pic--grid .mc-grid { width: round(down, 100%, 20px); }
   .mc-pic--all .mc-grid { top: auto; bottom: 0; height: round(down, 100%, 20px); }
   .mc-pic--picked .mc-grid { height: round(down, 100%, 20px); }
   .mc-at-16 { display: none; }
   .mc-at-20 { display: inline; }
-  .mc-pic--all .mc-cap { width: round(up, var(--el) + 11.5em, 20px); height: 60px; }
-  .mc-pic--picked .mc-cap { width: round(up, var(--el) + 14.5em, 20px); top: round(down, calc(100% - 50px), 20px); }
+  .mc-pic--all .mc-cap { width: calc(var(--el) + round(up, 11.5em, 20px)); height: 60px; }
+  .mc-pic--picked .mc-cap { width: calc(var(--el) + round(up, 14.5em, 20px)); top: round(down, calc(100% - 50px), 20px); }
 
   .mc-more {
     display: grid;
@@ -259,12 +266,6 @@
   .mc-fact { margin: 0; }
   .mc-teams, .mc-fact:last-child { padding-left: var(--gap); }
   .mc-clients, .mc-cert { padding-right: var(--gap); }
-}
-
-@media (min-width: 1800px) {
-  .mc .cs-section h3 { font-size: 2rem; margin-bottom: 14px; }
-  .mc .mc-question { font-size: 3rem; }
-  .mc-cap, .mc-tools { font-size: 1.25rem; }
 }
 
 /* The one movement on the page: everyone is there, then the query leaves only the picked ones lit. */

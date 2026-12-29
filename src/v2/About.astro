@@ -37,11 +37,11 @@ const middle = Math.ceil(entries.length / 2);
 
 <style>
   .about { background: var(--snow); color: var(--ink); scroll-margin-top: var(--nav-offset); }
-  .about-inner { padding: clamp(40px, 8svh, 80px) clamp(16px, calc(4 * var(--pw)), 40px); }
-  .about-title { margin: 0 0 clamp(28px, calc(4 * var(--pw)), 56px); }
+  .about-inner { padding: var(--section-pad) var(--edge); }
+  .about-title { margin: 0 0 28px; }
   .about-list { display: grid; align-items: start; }
   .about-entry { display: grid; align-content: start; gap: 10px; padding: 24px 0; border-top: 1px solid var(--line); }
-  .about-entry h3 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.2; }
+  .about-entry h3 { margin: 0; font-size: var(--type-h3); font-weight: 650; line-height: 1.2; }
   .about-entry p { margin: 0; max-width: 62ch; color: var(--secondary); }
   summary { position: relative; display: flex; align-items: center; width: fit-content; min-height: 44px; padding-left: 1.35em; list-style: none; font-weight: 600; cursor: pointer; }
   summary::-webkit-details-marker { display: none; }
@@ -49,7 +49,7 @@ const middle = Math.ceil(entries.length / 2);
   summary::after { transform: rotate(90deg); }
   details:not([open]) .less, details[open] .more, details[open] summary::after { display: none; }
   .about-entry details p { margin-top: 10px; }
-  .about-entry a { justify-self: start; margin-top: 10px; padding: .8em 1.4em; border-radius: 4px; background: var(--sheet); color: var(--sheet-ink); font-weight: 600; text-decoration: none; transition: background-color .2s; }
+  .about-entry a { justify-self: start; margin-top: 10px; display: inline-flex; align-items: center; min-height: var(--control); padding: 6px 18px; font-size: var(--type-button); border-radius: 4px; background: var(--sheet); color: var(--sheet-ink); font-weight: 600; text-decoration: none; transition: background-color .2s; }
   .about-entry a:is(:hover, :focus-visible) { background: #C6E0FA; }
   .about-entry a:focus-visible { outline-color: var(--ink); }
   @media print {
@@ -58,9 +58,8 @@ const middle = Math.ceil(entries.length / 2);
   }
   /* Same column line as the open project in Work. */
   @media (min-width: 1000px) {
-    .about-list { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; }
-    .about-entry { gap: 14px; padding: 24px 0 clamp(32px, 6svh, 64px); font-size: clamp(1.0625rem, .9rem + calc(.3 * var(--pw)), 1.3rem); }
-    .about-entry h3 { font-size: 1.25em; }
+    .about-list { grid-template-columns: 58% minmax(0, 1fr); column-gap: 24px; }
+    .about-entry { gap: 14px; padding-block: 24px 32px; }
     /* Room for two lines, so the second row starts level in both columns. */
     .about-entry:first-child > p { min-height: 2lh; }
   }

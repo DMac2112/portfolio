@@ -4,97 +4,81 @@
 
 .cs-split { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr)); }
 
-.cs-band { padding: clamp(24px, calc(6 * var(--pw)), 48px) var(--er) clamp(18px, calc(4 * var(--pw)), 32px) var(--el); background: var(--accent); color: var(--on-accent, #FFFBF5); }
-.cs-title { margin: 0; font-size: clamp(min(2.85rem, calc(14.5 * var(--pw))), calc(13 * var(--pw)), 5.25rem); font-weight: 750; line-height: .86; letter-spacing: -.04em; text-transform: uppercase; }
+.cs-band { padding: 40px var(--er) 40px var(--el); background: var(--accent); color: var(--on-accent, #FFFBF5); }
+.cs-title { margin: 0; font-size: var(--type-h1); font-weight: 750; line-height: 1; overflow-wrap: anywhere; letter-spacing: -.04em; text-transform: uppercase; }
 
 .cs-head { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-width: 0; padding: 26px var(--er) 36px var(--el); }
 .cs-head .wk-kind { margin-bottom: -8px; }
-.cs-lead { max-width: 50ch; margin: 0; font-size: clamp(1.0625rem, 1rem + calc(.4 * var(--pw)), 1.3125rem); line-height: 1.45; }
+.cs-lead { max-width: 50ch; margin: 0; font-size: var(--type-lead); line-height: 1.45; }
 
-.cs-facts { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); gap: 8px clamp(14px, calc(3 * var(--pw)), 24px); width: 100%; overflow-wrap: anywhere; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); font-size: .95rem; }
+.cs-facts { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); gap: 8px clamp(14px, calc(3 * var(--pw)), 24px); width: 100%; max-width: 64ch; overflow-wrap: anywhere; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); font-size: var(--type-small); }
 .cs-facts dt { color: var(--secondary); font-variant-numeric: tabular-nums; }
 .cs-facts dd { margin: 0; font-weight: 650; }
-.cs-facts dd a { text-underline-offset: 3px; }
+.cs-facts dd a { display: inline-flex; align-items: center; min-height: var(--control); text-underline-offset: 3px; }
 
 .cs-acts { display: flex; flex-wrap: wrap; gap: 12px; }
 :where(.cs-acts) button { color: inherit; }
-.cs-link, .cs-boot { min-height: 44px; }
 html .cs-boot { transition: background-color .2s, color .2s, box-shadow .2s; }
 html .cs-boot:is(:hover, :focus-visible) { background-color: #2A852A; color: #FFFBF5; box-shadow: inset 0 0 0 2px #2A852A; }
 
-.cs-stage { display: grid; justify-items: center; min-width: 0; padding: 28px var(--er) 0 var(--el); background: var(--accent); }
-.cs-stage--sky { padding-bottom: 28px; background: linear-gradient(180deg, #2F71CD 0%, #5C9DE6 45%, #A8D4F5 78%, #D3ECFC 100%); }
+.cs-stage { display: grid; justify-items: center; min-width: 0; padding: 0 var(--er) 24px var(--el); background: var(--accent); }
+.cs-stage--sky { padding-block: 24px; background: linear-gradient(180deg, #2F71CD 0%, #5C9DE6 45%, #A8D4F5 78%, #D3ECFC 100%); }
 /* As wide as its column from the start, so the picture's place is kept while it loads. */
 .cs-sticky { width: 100%; }
 .cs-stage--sky .cs-shot { border-radius: 6px; }
 .cs-shot { display: block; width: 100%; height: auto; }
-.cs-frame { height: auto; }
 
-.cs-body { display: flex; flex-direction: column; gap: clamp(32px, calc(6 * var(--pw)), 48px); min-width: 0; padding: clamp(36px, calc(7 * var(--pw)), 64px) var(--er) clamp(36px, calc(7 * var(--pw)), 64px) var(--el); }
-.cs-section h2 { margin: 0 0 10px; font-size: clamp(1.2rem, 1.05rem + calc(.35 * var(--pw)), 1.55rem); font-weight: 650; line-height: 1.2; letter-spacing: -.015em; }
-.cs-section p { max-width: 56ch; margin: 0; color: var(--secondary); font-size: clamp(1rem, .95rem + calc(.2 * var(--pw)), 1.15rem); line-height: 1.55; }
+.cs-body { display: flex; flex-direction: column; gap: 32px; min-width: 0; padding: 0 var(--er) var(--section-pad) var(--el); }
+.cs-section h2 { margin: 0 0 10px; font-size: var(--type-h3); font-weight: 650; line-height: 1.2; letter-spacing: -.015em; }
+.cs-section p { max-width: 56ch; margin: 0; color: var(--secondary); font-size: var(--type-body); line-height: 1.55; }
 /* The programs lie there as tiles in an open folder. The one you point at is marked the way the desktop marks it. */
 .cs-programs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 46%), 1fr)); gap: 4px 12px; max-width: 40rem; margin: 18px 0 0; padding: 0; list-style: none; }
-.cs-programs a { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--ink); font-size: 1rem; font-weight: 550; line-height: 1.2; text-decoration: none; }
+.cs-programs a { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--ink); font-size: var(--type-body); font-weight: 550; line-height: 1.2; text-decoration: none; }
 .cs-programs img { flex: none; width: 40px; height: 40px; }
 .cs-programs span { padding: 2px 5px; margin-left: -5px; }
 .cs-programs a:is(:hover, :focus-visible) span { background: #2F71CD; }
 .cs-quote { margin: 0; }
-.cs-quote p { max-width: 38ch; color: var(--ink); font-size: clamp(1.125rem, 1rem + calc(.5 * var(--pw)), 1.5rem); font-weight: 450; line-height: 1.38; }
-.cs-quote cite { display: block; margin-top: 14px; color: var(--secondary); font-size: .95rem; font-style: normal; line-height: 1.5; }
+.cs-quote p { max-width: 38ch; color: var(--ink); font-size: var(--type-lead); font-weight: 450; line-height: 1.38; }
+.cs-quote cite { display: block; margin-top: 14px; color: var(--secondary); font-size: var(--type-small); font-style: normal; line-height: 1.5; }
 
 /* Every page ends with the homepage's list of names, and the way back once more. */
 .mw { margin-inline: calc(-1 * var(--sl)) calc(-1 * var(--sr)); border-bottom: 1px solid var(--line); }
 .mw-label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 8px var(--er) 8px var(--el); }
-.mw-label h2 { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+.mw-label h2 { margin: 0; font-size: var(--type-h3); font-weight: 700; line-height: 1.3; }
 .mw-label a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-underline-offset: 4px; }
 .mw .wk-name { opacity: .5; transition: opacity .2s; }
 .mw .wk-bar--ma .wk-name { opacity: 1; }
 .mw .wk-bar--ma .wk-to { flex-direction: column; align-items: flex-start; padding-bottom: 22px; }
-.mw .wk-bar .wk-go { display: inline-flex; min-height: 44px; padding: 8px 18px; }
 .mw .wk-to:is(:hover, :focus-visible) .wk-go { background: #FFFFFF; color: var(--sheet-ink); }
 
+@media (max-width: 599px) {
+  .cs-split > :is(.cs-band, .cs-stage) { order: -1; }
+  .cs-frame { width: min(100%, 300px); }
+  .cs-acts { gap: 8px; }
+  .cs-acts > * { padding-inline: 12px; }
+}
 @media (min-width: 600px) and (max-width: 999px) {
+  .cs-stage { padding-top: 24px; }
   .cs-frame { aspect-ratio: 4 / 5; }
 }
 
 @media (min-width: 1000px) {
   main {
-    --stage-w: calc((100 * var(--pw) - 80px) * .58);
-    --gap: clamp(24px, calc(2.4 * var(--pw)), 64px);
-    --title: min(calc(7.4 * var(--pw)), 11rem);
-    --band-h: calc(var(--title) * .86 + 64px);
+    --stage-w: calc((100 * var(--pw) - 2 * var(--edge)) * .58);
+    --gap: 32px;
   }
-  .cs-band { display: flex; align-items: flex-end; height: var(--band-h); padding-block: 0 26px; }
-  .cs-title { font-size: var(--title); white-space: nowrap; }
 
   .cs-split { display: grid; grid-template-columns: calc(var(--el) + var(--stage-w)) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .cs-split > .cs-band { grid-column: 1 / -1; }
-  .cs-head { grid-area: 2 / 2; gap: clamp(18px, calc(1.6 * var(--pw)), 28px); padding: 26px var(--er) 0 var(--gap); }
-  .cs-stage { grid-area: 2 / 1 / 4; align-items: start; justify-items: start; padding: 0 24px 0 var(--el); }
-  .cs-body { grid-area: 3 / 2; gap: clamp(28px, calc(2.6 * var(--pw)), 48px); padding: clamp(36px, calc(3.6 * var(--pw)), 68px) var(--er) clamp(44px, calc(4.5 * var(--pw)), 88px) var(--gap); }
+  .cs-head { grid-area: 2 / 2; gap: 20px; padding: 26px var(--er) 0 var(--gap); }
+  .cs-stage { grid-area: 2 / 1 / 4; align-items: start; justify-items: start; padding: 0 var(--gap) 24px var(--el); }
+  .cs-body { grid-area: 3 / 2; padding: 36px var(--er) var(--section-pad) var(--gap); }
   .cs--full .cs-body { position: sticky; top: var(--cs-stick, var(--nav-offset)); align-self: start; }
   .cs--desktop .cs-sticky { position: sticky; top: calc(var(--nav-offset) + 24px); padding-bottom: 24px; }
 
-  .mw .wk-bar--ma .wk-to { flex: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 0; }
-  .mw .wk-bar .wk-go { min-height: 40px; padding-block: 6px; }
-  @container (max-width: 62.4em) { .mw .wk-bar--ma .wk-go { display: none; } }
+  .mw .wk-bar--ma .wk-to { flex: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding-block: 16px; }
 }
 
-/* On wide screens the client's page is drawn near full size, so the text beside it grows with it. */
-@media (min-width: 1800px) {
-  .cs-head .wk-kind { font-size: 1.625rem; }
-  .cs-facts { font-size: 1.25rem; }
-  .cs-lead { font-size: 1.875rem; }
-  .cs-link, .cs-boot { font-size: 1.25rem; }
-  .cs-section h2 { margin-bottom: 14px; font-size: 2rem; }
-  .cs-section p { font-size: 1.5rem; }
-  .cs-programs { grid-template-columns: repeat(3, 1fr); max-width: none; }
-  .cs-programs a { min-height: 72px; gap: 16px; font-size: 1.25rem; }
-  .cs-programs img { width: 52px; height: 52px; }
-  .cs-quote p { font-size: 2rem; }
-  .cs-quote cite { font-size: 1.25rem; }
-}
 @media (forced-colors: active) {
   .cs-band, .cs-stage { forced-color-adjust: none; }
   .mw .wk-name { opacity: 1; }
