@@ -13,7 +13,7 @@ export function seedNumber(seed:string) {
 type WorldProps = {open:(world:Info)=>void; back:()=>void}
 
 export function Create({open,back}:WorldProps) {
-  const [building,setBuilding]=useState(true)
+  const [building,setBuilding]=useState(false)
   return <form className="dk-panel" onSubmit={e=>{
     e.preventDefault()
     const data=new FormData(e.currentTarget)
@@ -23,9 +23,9 @@ export function Create({open,back}:WorldProps) {
     <h2>New world</h2>
     <label>World name<input name="name" placeholder="My world" maxLength={54} autoFocus/></label>
     <label>Seed<input name="seed" placeholder="Random" maxLength={64}/></label>
-    <div className="dk-pair">{['Building','Survival'].map((name,i)=>
-      <button key={name} type="button" aria-pressed={building===!i} onClick={()=>setBuilding(!i)}>{name}</button>)}</div>
-    <p>{building?'Unlimited blocks. Jump twice to fly.':'Dig by hand and build with what you gather.'}</p>
+    <div className="dk-pair">{['Survival','Building'].map((name,i)=>
+      <button key={name} type="button" aria-pressed={building===!!i} onClick={()=>setBuilding(!!i)}>{name}</button>)}</div>
+    <p>{building?'Unlimited blocks. Jump twice to fly.':'Dig, craft, eat, and find shelter before dark.'}</p>
     <div className="dk-pair"><button type="button" onClick={back}>Back</button><button className="dk-go">Create</button></div>
   </form>
 }
@@ -70,7 +70,8 @@ export function Settings({options:o,change,back,muted}:{options:Options;muted:bo
     <label>View angle · {o.angle}°
       <input type="range" min="50" max="100" value={o.angle} onChange={e=>change({...o,angle:+e.target.value})}/></label>
     <button aria-pressed={o.sound} onClick={()=>change({...o,sound:!o.sound})}>Sound {o.sound?'on':'off'}</button>
-    {muted && o.sound && <p>DominikOS is muted.</p>}
+    <button aria-pressed={o.music} onClick={()=>change({...o,music:!o.music})}>Music {o.music?'on':'off'}</button>
+    {muted && (o.sound || o.music) && <p>DominikOS is muted.</p>}
     <button aria-pressed={o.invert} onClick={()=>change({...o,invert:!o.invert})}>Invert look {o.invert?'on':'off'}</button>
     <button className="dk-go" onClick={back}>Done</button>
   </div>

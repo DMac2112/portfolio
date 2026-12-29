@@ -45,7 +45,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     w.set(other.x,other.y,other.z,target,current^12)
     return w.set(x,y,z,target,current^8)
   }
-  if (!id) return false
+  if (!id || !BLOCKS[id]) return false
   const {face,normal:n} = hit
   const shape = BLOCKS[id].shape
   const up = face === 2 || (!n.y && hit.point.y-y > .5)
@@ -78,7 +78,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
       // The lower tread faces the builder. The raised half is farther away.
       meta = (shape === 'stairs' ? facing : 0) | (up ? 4 : 0)
     } else if (BLOCKS[id].key.endsWith('_log')) meta = n.y ? 0 : n.x ? 1 : 2
-    else if ([B.pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
+    else if ([B.pumpkin,B.lit_pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
   }
   if (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4))) return false
   if (second) w.set(second.x,second.y,second.z,id,meta|4)

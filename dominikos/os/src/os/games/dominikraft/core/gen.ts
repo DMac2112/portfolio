@@ -97,16 +97,29 @@ const BLOCK_LEAF = new Set(WOODS.map(w => B[w+'_leaves']))
 
 export function findSpawn(seed: number): Vec3 {
   // Probe full columns to exclude canopies, snow, cactus and steep shorelines.
-  for (let ring=0;ring<=24;ring++) for (let dx=-ring;dx<=ring;dx++)
+  for (let ring=0;ring<=48;ring++) for (let dx=-ring;dx<=ring;dx++)
     for (let dz=-ring;dz<=ring;dz++) {
       if (Math.max(Math.abs(dx),Math.abs(dz))!==ring) continue
-      if (sample(seed,dx*16+8,dz*16+8)>>4 < SEA-3) continue
+      const land=sample(seed,dx*16+8,dz*16+8)
+      if ((land>>4)<SEA+2 || ![0,5,6].includes(land&15)) continue
       const c=generateChunk(seed,dx,dz)
-      for (let i=1;i<15;i++) for (let k=1;k<15;k++) {
+      for (let i=6;i<=9;i++) for (let k=6;k<=9;k++) {
         const p=k*16+i, y=c.height[p]
         if (y<=SEA || c.ids[p+256*(y-1)]!==B.grass || c.ids[p+256*y]) continue
-        if ([1,-1,16,-16].every(d => Math.abs(c.height[p+d]-y)<=1 && c.height[p+d]>SEA))
-          return {x:dx*16+i+.5,y,z:dz*16+k+.5}
+        const x=dx*16+i,z=dz*16+k
+        let clear=true
+        for (let a=-6;a<=6 && clear;a++) for (let b=-6;b<=6;b++) {
+          const q=p+a+16*b,top=c.height[q]
+          const id=c.ids[q+256*(top-1)]
+          if (top<=SEA+1 || top>y+1 || Math.abs(top-y)>1+Math.max(Math.abs(a),Math.abs(b))*.5 ||
+              BLOCK_LEAF.has(id) || logs.includes(id)) { clear=false; break }
+        }
+        // The initial camera looks north. Reject ridges and water across its sightline.
+        for (let d=7;d<=23 && clear;d+=2) for (let a=-d>>1;a<=d/2;a+=3) {
+          const h=sample(seed,x+a,z-d)>>4
+          if (h<=SEA || h>y+.12*d) { clear=false; break }
+        }
+        if (clear) return {x:x+.5,y,z:z+.5}
       }
     }
   throw new Error('No dry spawn within search radius')

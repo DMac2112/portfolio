@@ -65,3 +65,10 @@ it('wraps nine slots, keeps quick clicks for one tick and clears on focus loss',
   dispatch(window,'blur',{})
   expect(action).toHaveBeenCalledWith('pause')
 })
+it('holds use with the right mouse button even without pointer lock',()=>{
+  const point={pointerId:3,button:2,pointerType:'mouse',clientX:120,clientY:100}
+  dispatch(el,'pointerdown',point)
+  expect(input.sample(performance.now()+500)).toMatchObject({mine:false,place:true})
+  dispatch(window,'pointerup',point)
+  expect(input.sample()).toMatchObject({mine:false,place:false})
+})

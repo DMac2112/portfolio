@@ -61,8 +61,10 @@ void main() {
     tint=pigment;
     if(pigment==1 && face!=3) { tint=0; overlay=axis==1 ? 0 : 1; }
     if(pass==CHIP) uv=uv*.25+.375;
+    // The handle belongs at the lower right, where the hand is.
+    if(pass==HAND && size.z<.05) uv.x=1.-uv.x;
   }
-  vec3 sun=mix(vec3(.26,.32,.50),vec3(1.,.99,.96),daylight);
+  vec3 sun=mix(vec3(.34,.41,.60),vec3(1.,.99,.96),daylight);
   sun+=dusk*vec3(.20,.025,-.09);
   light=shade*max(vec3(.065,.065,.09)+sun*sky*sky*.95,vec3(1.23,.86,.49)*torch*torch);
   vec3 view=pass==HAND ? relative : transpose(camera)*relative;
@@ -140,7 +142,9 @@ void main() {
     texel.rgb=mix(texel.rgb,tuft.rgb*grass,tuft.a);
   }
   if(tile<0){
-    texel=uv.y<.34 ? vec4(.89,.64,.44,1) : uv.y<.43 ? vec4(.98,.75,.22,1) : vec4(.17,.33,.62,1);
+    vec2 q=floor(uv*vec2(4.,12.));
+    float grain=.965+.07*fract(sin(dot(q,vec2(12.9,78.2)))*43758.5);
+    texel=vec4((uv.y<.62 ? vec3(.80,.58,.43) : uv.y<.70 ? vec3(.80,.84,.88) : vec3(.94,.95,.97))*grain,1);
   }
   if(texel.a<(pass==CUTOUT?.42:.04)) discard;
   if(pass==CUTOUT) texel.a=1.;

@@ -1,0 +1,122 @@
+import { B, BLOCKS, SOLID } from './core/blocks'
+import { body, move, type Body } from './core/physics'
+import { stack, store, transfer, I, type Stack } from './core/items'
+import type { Vec3 } from './core/chunk'
+import { raycast } from './core/ray'
+import type { Game } from './game'
+
+export interface Entity {
+  kind:'item'|'arrow'|'fuse'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3
+}
+export interface Sprite extends Vec3 { id:number; kind:Entity['kind']; yaw:number; pitch:number; age:number }
+const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
+export const center=({x,y,z}:Vec3)=>({x:x+.5,y:y+.5,z:z+.5})
+const scatter=()=>({x:Math.random()*.22-.11,y:.2,z:Math.random()*.22-.11})
+export class Entities {
+  constructor(private g:Game,readonly all:Entity[]) {}
+  drop(s:Stack,at:Vec3,velocity?:Vec3) {
+    if (!s.id) return
+    this.all.push({kind:'item',s:{...s},p:body(at,.24,.24),v:velocity??scatter(),age:0,delay:velocity?40:10,owner:0})
+  }
+  prime(at:Vec3,chain=false) {
+    this.all.push({kind:'fuse',s:stack(B.tnt),p:body(at,.94,.94),v:scatter(),age:0,
+      delay:chain?10+Math.floor(Math.random()*20):80,owner:0})
+    this.g.effect({kind:'fuse',id:B.tnt})
+  }
+  shoot(from:Vec3,v:Vec3,owner=0) {
+    this.all.push({kind:'arrow',s:stack(I.arrow),p:body(from,.06,.06),v,age:0,delay:8,owner})
+    this.g.effect({kind:'bow',id:0})
+  }
+  explode(at:Vec3,power:number) {
+    const g=this.g,w=g.world,p=g.player
+    const impact=1-distance(at,{...p,y:p.y+.8})/(power*2)
+    if (impact>0) g.hurt(Math.floor((impact*impact+impact)*7*power+1),'You were caught in a blast.',at)
+    g.creatures?.blast(at,power)
+    g.effect({kind:'explosion',id:B.tnt,at})
+    for (let x=Math.floor(at.x-power);x<=at.x+power;x++)
+      for (let y=Math.floor(at.y-power);y<=at.y+power;y++)
+        for (let z=Math.floor(at.z-power);z<=at.z+power;z++) {
+          const id=w.get(x,y,z),h=BLOCKS[id].hardness
+          if (!id || h<0 || h>=power*2) continue
+          const a={x,y,z},c=center(a)
+          if (distance(c,at)+h*.22>=power*(.8+.2*Math.random())) continue
+          if (id===B.tnt) { w.set(x,y,z,0); this.prime(c,true) }
+          else g.breakBlock(a,0,true)
+        }
+  }
+  private arrow(e:Entity) {
+    const {p,v,owner}=e,g=this.g
+    if (e.stuck) {
+      const {x,y,z}=e.stuck
+      if (!SOLID[g.world.get(x,y,z)]) { delete e.stuck; v.x=v.z=0; v.y=-.05 }
+      else if (!owner && e.age>8 && distance(p,{...g.player,y:g.player.y+.8})<1.6)
+        store(e.s,g.data.bag.pack)
+      return
+    }
+    const speed=Math.hypot(v.x,v.y,v.z), d={x:v.x/speed,y:v.y/speed,z:v.z/speed}
+    const hit=raycast(g.world,p,d,speed),range=hit?.distance??speed
+    const target=g.creatures?.aim(p,d,range)
+    if (target && target.id!==owner) {
+      g.creatures?.hit(target.id,Math.ceil(speed*2),p)
+      e.s=stack()
+      return
+    }
+    if (owner) {
+      const a=g.player
+      const t=Math.max(0,Math.min(range,(a.x-p.x)*d.x+(a.y+.9-p.y)*d.y+(a.z-p.z)*d.z))
+      if (Math.hypot(a.x-p.x-d.x*t,a.z-p.z-d.z*t)<.45 && Math.abs(a.y+.9-p.y-d.y*t)<1) {
+        g.hurt(Math.ceil(speed*2),'An arrow struck you.',p)
+        e.s=stack()
+        return
+      }
+    }
+    if (hit && SOLID[g.world.get(hit.x,hit.y,hit.z)]) {
+      e.stuck={x:hit.x,y:hit.y,z:hit.z}
+      Object.assign(p,hit.point)
+      return
+    }
+    p.x+=v.x; p.y+=v.y; p.z+=v.z
+    v.x*=.99; v.z*=.99; v.y=v.y*.99-.05
+  }
+  tick() {
+    const g=this.g,w=g.world, list=this.all
+    const near={...g.player,y:g.player.y+.75}
+    for (let i=list.length-1;i>=0;i--) {
+      const e=list[i],{p,v,s}=e
+      if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
+      e.age++
+      if (e.kind==='arrow') this.arrow(e)
+      else {
+        v.y=p.water?Math.min(.08,v.y+.02):v.y-.04
+        move(w,p,v)
+        if (p.grounded) { v.y=0; v.x*=.65; v.z*=.65 }
+        if (e.kind==='fuse') {
+          if (e.age>=e.delay) { list.splice(i,1); this.explode(p,4) }
+          continue
+        }
+        if (e.age%10===0) for (let j=0;j<i && s.id;j++) {
+          const t=list[j]
+          if (t.kind==='item' && t.s.id===s.id && distance(p,t.p)<1.1 && transfer(s,t.s))
+            t.age=Math.min(t.age,e.age)
+        }
+        if (e.age>=e.delay && s.id && !g.data.body.death && !g.info.building) {
+          const d=distance(p,near)
+          if (d<1.3) {
+            const n=s.count
+            store(s,g.data.bag.pack)
+            if (n>s.count) g.effect({kind:'pickup',id:0})
+          } else if (d<2.6) {
+            v.x=(near.x-p.x)*.22; v.y=(near.y-p.y)*.22; v.z=(near.z-p.z)*.22
+          }
+        }
+      }
+      if (!e.s.id || p.y< -5 || e.age>=(e.kind==='arrow'?1200:6000)) list.splice(i,1)
+    }
+  }
+  sprites():Sprite[] {
+    const out:Sprite[]=[]
+    for (const {kind,s,p,v,age} of this.all) if (distance(p,this.g.player)<48)
+      out.push({kind,id:s.id,x:p.x,y:p.y,z:p.z,age,yaw:Math.atan2(v.x,v.z),pitch:Math.atan2(v.y,Math.hypot(v.x,v.z))})
+    return out
+  }
+}

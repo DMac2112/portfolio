@@ -1,0 +1,73 @@
+.dk .dk-bag { padding:5px }
+.dk-satchel {
+  --cell:clamp(26px,min(9.8cqw,9.3cqh),49px);
+  position:relative; padding:9px; display:grid; gap:7px; color:var(--frost);
+  background:#354a62; border:4px solid var(--ink);
+  box-shadow:inset 0 4px #738ba1,inset 0 -4px #24364e,0 6px #11203480;
+}
+.dk-satchel header,.dk-satchel footer,.dk-bench,.dk-smelt {
+  display:flex; align-items:center; gap:6px; justify-content:space-between;
+}
+.dk-satchel h2 { flex:1; font-size:clamp(15px,4cqw,21px); margin:0 }
+.dk-satchel :is(header,footer) button { min-height:34px; padding:4px 8px 6px; font-size:15px }
+.dk-bench { justify-content:center; min-height:calc(var(--cell)*3); gap:calc(var(--cell)*.3) }
+.dk-bench>span { font-size:calc(var(--cell)*.7); color:var(--sun) }
+.dk-portrait { display:block; height:calc(var(--cell)*4); width:calc(var(--cell)*2); background:#19253c; image-rendering:pixelated }
+.dk-cells { display:grid; background:#18283e }
+.dk-pack { border-top:4px solid #24364e; padding-top:5px }
+.dk button.dk-cell,.dk-carry {
+  width:var(--cell); height:var(--cell); min-height:0; border:0; display:block; position:relative;
+  padding:calc(var(--cell)*.09); background:#647e94; touch-action:none;
+  box-shadow:inset 2px 2px #1c3049,inset -2px -2px #8fa9bb;
+}
+.dk-pack .dk-cell { background:#51677f }
+.dk .dk-cell:is(:hover,:focus-visible) { background:#947439; outline:2px solid var(--sun); z-index:1 }
+.dk .dk-cell>i:not(.dk-wear) { opacity:.27; filter:grayscale(1) }
+.dk-satchel canvas:not(.dk-portrait) { display:block; width:100%; height:100%; image-rendering:pixelated }
+.dk-satchel b { position:absolute; bottom:1px; right:3px; font-size:clamp(11px,3cqw,16px) }
+.dk-wear { position:absolute; bottom:7%; left:10%; width:80%; height:5px; background:var(--ink); padding:1px }
+.dk-wear i { display:block; height:100% }
+.dk .dk-ghost { position:absolute; left:0; top:0; z-index:4; pointer-events:none; background:none; box-shadow:none }
+.dk-ghost span { position:absolute; left:70%; top:-48%; padding:4px 8px; background:var(--ink); white-space:nowrap; color:var(--sun) }
+.dk-book {
+  position:absolute; top:-4px; right:100%; bottom:-4px; width:235px; border:4px solid var(--ink);
+  overflow:auto; overscroll-behavior:contain; background:#253950; z-index:3; padding:6px;
+}
+.dk-book button { display:flex; align-items:center; gap:8px; width:100%; margin-bottom:5px; padding:6px; text-align:left }
+.dk-book :disabled { opacity:.68; background:#45576a; cursor:default; box-shadow:none }
+.dk-book button>canvas { max-width:32px; max-height:32px; flex:none }
+.dk-book small { display:block; font-size:12px; color:var(--frost) }
+.dk-smelt { gap:var(--cell) }
+.dk-flame,.dk-progress { background:#172a40; position:relative }
+.dk-flame { height:var(--cell); clip-path:polygon(55% 0,68% 50%,85% 32%,95% 78%,70% 100%,30% 100%,10% 70%,27% 18%,40% 51%) }
+.dk-flame i,.dk-progress i { position:absolute; bottom:0; left:0; width:100%; height:100%; background:var(--sun) }
+.dk-flame i { background:linear-gradient(#ff8239 40%,#ffe677 40%) }
+.dk-progress { height:calc(var(--cell)*.7); width:calc(var(--cell)*1.5); clip-path:polygon(0 26%,60% 26%,60% 0,100% 50%,60% 100%,60% 74%,0 74%) }
+.dk-gauges { display:flex; justify-content:space-between; align-items:end; width:100% }
+.dk-gauges>div:last-child { text-align:right }
+.dk-gauges canvas { vertical-align:bottom; width:clamp(10px,4cqw,18px); height:auto; image-rendering:pixelated }
+.dk-vignette,.dk-fade { position:absolute; inset:0; pointer-events:none }
+.dk-vignette { background:radial-gradient(ellipse,transparent 30%,#bb291cc9) }
+.dk-fade { background:#0b1528 }
+.dk-dead { background:#761f2999 }
+.dk-picker input { width:100%; flex:none }
+.dk-touch button:first-child:nth-last-child(3) { position:absolute; right:calc(100% + 6px); top:0 }
+@container (max-width:970px) {
+  .dk-book { right:-4px; width:calc(100% + 8px) }
+}
+@container (max-height:510px) {
+  .dk-satchel { --cell:clamp(25px,min(9.8cqw,9cqh),44px); padding:5px; gap:3px }
+  .dk-pack { border:0; padding:0 }
+}
+@container (max-width:460px) {
+  .dk-gauges { width:220px }
+  .dk-gauges canvas { width:10px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .dk-vignette { display:none }
+}
+.dk-target { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none }
+.dk-target canvas { width:32px; height:32px; display:block; image-rendering:pixelated }
+.dk-bar canvas:first-child:not(:last-of-type) { position:absolute; inset:0 }
+.dk-bar canvas+canvas { position:relative }
+.dk-ghost.dk-left span { left:auto; right:75% }

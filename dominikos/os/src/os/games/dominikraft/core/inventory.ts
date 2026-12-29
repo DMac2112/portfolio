@@ -1,0 +1,133 @@
+import { ITEMS, slots, stack, store, take, transfer, type Stack } from './items'
+import { match, plan, recipes } from './recipes'
+import { smelt, type Furnace } from './furnace'
+
+export interface Bag {
+  pack:Stack[]; armour:Stack[]; cursor:Stack; grid:Stack[]
+  station?:string; chest?:Stack[]; kiln?:Furnace
+}
+export function bag(ids:number[]=[],counts:number[]=[]):Bag {
+  const pack=slots(36)
+  ids.forEach((id,i)=>{ if (id) pack[i]=stack(id,counts[i]||1) })
+  return {pack,armour:slots(4),cursor:stack(),grid:slots(4)}
+}
+export type Action =
+  | {kind:'open'|'close'|'respawn'}
+  | {kind:'fill'; recipe:number}
+  | {kind:'spread'; indices:number[]; right:boolean}
+  | {kind:'click'|'shift'|'gather'|'drop'|'swap'; index:number; right?:boolean; hot?:number}
+
+// Stable addresses across all station layouts.
+export const ARM=36, GRID=40, RESULT=49, BOX=50, CURSOR=-1
+export function cell(b:Bag,i:number):Stack|undefined {
+  if (i===CURSOR) return b.cursor
+  if (i<ARM) return b.pack[i]
+  if (i<GRID) return b.armour[i-ARM]
+  if (i<RESULT) return b.grid[i-GRID]
+  if (i===RESULT) return match(b.grid)?.result
+  return (b.chest??b.kiln?.slots)?.[i-BOX]
+}
+function accepts(b:Bag,i:number,id:number) {
+  if (!id) return true
+  if (i>=ARM && i<GRID) return ITEMS[id].slot===i-ARM
+  if (i===RESULT) return false
+  if (b.kiln && i>=BOX) return i===BOX?!!smelt(id):i===BOX+1 && !!ITEMS[id].fuel
+  return true
+}
+function destinations(b:Bag,s:Stack,i:number) {
+  if (i>=ARM) return b.pack
+  if (b.chest) return b.chest
+  if (b.kiln) {
+    if (smelt(s.id)) return [b.kiln.slots[0]]
+    if (ITEMS[s.id].fuel) return [b.kiln.slots[1]]
+  }
+  const slot=ITEMS[s.id].slot
+  if (slot>=0 && !b.armour[slot].id) return [b.armour[slot]]
+  return i<9?b.pack.slice(9):b.pack.slice(0,9)
+}
+function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
+  const initial=match(b.grid)
+  if (!initial) return
+  do {
+    const out={...initial.result}
+    if (a.kind==='drop') drop(out)
+    else {
+      const into=a.kind==='shift'?b.pack:[a.kind==='swap'?b.pack[a.hot!]:b.cursor]
+      const space=into.reduce((n,t)=>n+(!t.id || t.id===out.id?ITEMS[out.id].stack-t.count:0),0)
+      if (space<out.count) break
+      store(out,into)
+    }
+    for (const t of b.grid) take(t)
+  } while (a.kind==='shift' && initial===match(b.grid))
+}
+
+export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
+  const hand=b.cursor
+  if (a.kind==='close') {
+    for (const s of [hand,...b.grid]) {
+      store(s,b.pack)
+      if (s.id) drop(take(s,s.count))
+    }
+    b.grid=slots(4)
+    delete b.station
+    delete b.chest
+    delete b.kiln
+    return
+  }
+  if (a.kind==='fill') {
+    const r=recipes[a.recipe]
+    if (!r || b.chest || b.kiln) return
+    const size=Math.sqrt(b.grid.length)
+    const result=plan(r,[...b.pack,...b.grid],size)
+    if (!result) return
+    const pack=result.rest.slice(0,36)
+    for (const t of result.rest.slice(36)) {
+      store(t,pack)
+      if (t.id) return
+    }
+    b.pack=pack
+    b.grid=result.grid
+    return
+  }
+  if (a.kind==='spread') {
+    const valid=[...new Set(a.indices)].filter(i=>{
+      const s=cell(b,i)
+      return s && s!==hand && accepts(b,i,hand.id) && (!s.id || s.id===hand.id && s.count<ITEMS[s.id].stack)
+    }).slice(0,hand.count)
+    const n=a.right?1:Math.floor(hand.count/valid.length)
+    for (const i of valid) transfer(hand,cell(b,i)!,n)
+    return
+  }
+  if (!('index' in a)) return
+  const i=a.index
+  if (i===RESULT) return craft(b,a,drop)
+  const s=cell(b,i)
+  if (!s) return
+  if (a.kind==='drop') { if (s.id) drop(take(s,a.right?s.count:1)); return }
+  if (a.kind==='shift') { if (s.id) store(s,destinations(b,s,i)); return }
+  if (a.kind==='swap') {
+    const t=b.pack[a.hot!]
+    if (t && accepts(b,i,t.id)) {
+      const old={...t}
+      Object.assign(t,s)
+      Object.assign(s,old)
+    }
+    return
+  }
+  if (a.kind==='gather') {
+    if (!hand.id) transfer(s,hand)
+    if (hand.id) for (const t of [...b.pack,...b.grid,...b.chest??[],...b.kiln?.slots??[]])
+      if (t.id===hand.id) transfer(t,hand)
+    return
+  }
+  if (!hand.id) transfer(s,hand,a.right?Math.ceil(s.count/2):s.count)
+  else if (b.kiln && i===BOX+2) transfer(s,hand,a.right?1:s.count)
+  else if (accepts(b,i,hand.id)) {
+    if (!s.id || hand.id===s.id && s.wear===hand.wear) transfer(hand,s,a.right?1:hand.count)
+    else {
+      const old={...hand}
+      Object.assign(hand,s)
+      Object.assign(s,old)
+    }
+  }
+}

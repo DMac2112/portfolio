@@ -1,3 +1,5 @@
+import { createMusic } from './art/music'
+import type { Action as BagAction } from './core/inventory'
 import { BLOCKS } from './core/blocks'
 import { play, stopAllSounds } from './art/sounds'
 import { STEP, type Info, type View } from './game'
@@ -5,13 +7,14 @@ import { Input, type Action } from './input'
 import { Pool, type Result } from './pool'
 import { Renderer } from './render'
 
-export interface Options { distance:number; angle:number; invert:boolean; sound:boolean }
+export interface Options { distance:number; angle:number; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'>
-export type Event = Action|'ready'|'finished'|'saved'|'failed'|'error'
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'>
+export type Event = Action|'bag'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
 
 export class Session {
   readonly input: Input
+  private music=createMusic()
   private renderer: Renderer
   private pool: Pool
   private view?: View
@@ -50,11 +53,11 @@ export class Session {
       case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
       case 'effect': {
         const {id,kind,at} = r.effect
-        if (at) this.renderer.burst(at,id)
-        if (kind!=='step') this.swing=.001
+        if (at) this.renderer.burst(at,id,kind==='eat')
+        if (['eat','break','place','dig','door','bow','hit'].includes(kind)) this.swing=.001
         if (this.audible && this.options.sound) {
-          const material=BLOCKS[id].sound
-          play(kind,material==='cloth'?'wool':material==='gravel'?'earth':material,kind==='step'?.22:.5)
+          const material=BLOCKS[id]?.sound
+          play(kind,material==='cloth'?'wool':material==='gravel'?'earth':material,r.effect.volume??(kind==='step'?.22:.5))
         }
         break
       }
@@ -64,10 +67,14 @@ export class Session {
         this.input.slot=r.view.selected
         this.previous=this.view=r.view
         this.updateHud()
-        if (this.info.id) { this.event('ready'); this.save() }
+        if (this.info.id) { this.event(r.view.status?.death?'dead':'ready'); this.save() }
         break
+      case 'refresh':
       case 'view':
-        this.pending--
+        if (r.type==='view') this.pending--
+        if (r.view.status?.death && !this.view?.status?.death) this.event('dead')
+        else if (r.view.bag && !this.view?.bag) this.event('bag')
+        else if (!r.view.bag && this.view?.bag && !this.input.playing) this.event('pause')
         this.previous=this.view
         this.view=r.view
         if (this.picking && !this.pending) {
@@ -83,12 +90,18 @@ export class Session {
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
-    const {slots,counts,flying}=this.view
+    const {slots,counts,flying,status,bag,notice}=this.view
     const selected=this.input.slot
-    const key=[...slots,...counts,selected,+flying].join(',')
+    const key=[...slots,...counts,selected,+flying,notice].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.hud({slots,counts,selected,flying})
+    this.hud({slots,counts,selected,flying,status,bag,notice})
+  }
+  command(action:BagAction) { this.pool.send({type:'bag',action}) }
+  musicFor(playing:boolean) {
+    if (playing && this.info.id && this.options.music && this.audible) {
+      if (!this.music.isPlaying()) this.music.start(.15)
+    } else if (this.music.isPlaying()) this.music.stop(.25)
   }
   configure(options:Options,audible:boolean) {
     this.audible=audible
@@ -96,6 +109,7 @@ export class Session {
     if (!audible || !options.sound) stopAllSounds()
     const old=this.radius
     this.options=options
+    this.musicFor(this.input.playing)
     if (this.radius!==old) this.pool.send({type:'radius',distance:this.radius})
   }
   active(active:boolean) {
@@ -113,6 +127,7 @@ export class Session {
   dispose() {
     window.clearInterval(this.autosave)
     window.removeEventListener('pagehide',this.save)
+    this.music.stop(.1)
     this.input.dispose()
     this.pool.dispose(!this.finished && !!this.info.id && !!this.view)
     this.renderer.dispose()
@@ -123,15 +138,15 @@ export class Session {
     const v=this.view, old=this.previous, input=this.input
     if (!v || !old) return
     const title=!this.info.id
-    if ((title && !this.reduced) || input.playing) this.time+=dt
-    if (input.playing) {
+    if ((title && !this.reduced) || input.playing || v.bag) this.time+=dt
+    if (input.playing || v.bag) {
       this.elapsed+=dt
       while (this.elapsed>=STEP) {
         this.elapsed-=STEP
         if (this.pending>=3 || this.picking) continue
         const controls=input.sample()
         this.picking=controls.pick
-        if ((controls.place || controls.mine) && !this.swing) this.swing=.001
+        if (((controls.place && !v.charge) || controls.mine) && !this.swing) this.swing=.001
         this.pool.send({type:'tick',controls})
         this.pending++
       }
@@ -142,7 +157,9 @@ export class Session {
     if (this.swing>0) this.swing+=dt*4.5
     if (this.swing>=1) this.swing=0
     this.renderer.draw({
-      eye,yaw:title ? .7+this.time*.032 : input.yaw,pitch:title ? -.31 : input.pitch,
+      eye,yaw:title ? .7+this.time*.032 : input.yaw,pitch:title ? -.31 : input.pitch+(this.reduced?0:Math.sin((v.status?.hurt??0)*Math.PI/10)*.065),
+      creatures:v.creatures,previousCreatures:old.creatures,mix:this.transition,
+      sprites:v.sprites,charge:this.reduced?0:v.charge,
       fov:title ? 68 : this.options.angle*(v.sprint?1.1:1),distance:this.radius,
       time:this.time,day:title ? .115 : v.day,underwater:!title && v.underwater,
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,

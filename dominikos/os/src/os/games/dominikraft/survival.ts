@@ -1,0 +1,140 @@
+import { B, SOLID } from './core/blocks'
+import type { Vec3 } from './core/chunk'
+import { act, bag, type Action } from './core/inventory'
+import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
+import { fire, furnace, type Furnace } from './core/furnace'
+import { damage, defence, hazards, vitals } from './core/vitals'
+import { body } from './core/physics'
+import { center, type Entity } from './entities'
+import type { Game, Progress } from './game'
+
+export const address=({x,y,z}:Vec3)=>[x,y,z].join(',')
+export function survival(s:Progress,spawn:Vec3) {
+  return {bag:bag(s.slots,s.counts),body:vitals(),spawn:{...spawn},entities:[] as Entity[],
+    chests:{} as Record<string,Stack[]>,kilns:{} as Record<string,Furnace>}
+}
+export type Survival=ReturnType<typeof survival>
+export function status(d:Survival,underwater=false) {
+  const b=d.body
+  return {underwater,health:Math.ceil(b.health),food:b.food,air:Math.ceil(Math.max(0,b.breath)/30),
+    armour:defence(d.bag.armour),hurt:b.safe,death:b.death,sleep:b.sleep,fire:b.fire>0,
+    wear:d.bag.pack.slice(0,9).map(s=>s.wear)}
+}
+
+export class Life {
+  open=false
+  private respawning=false
+  checkSpawn() {
+    if (!this.respawning) return
+    const {player:p,world:w}=this.g,x=Math.floor(p.x),z=Math.floor(p.z)
+    while (p.y<128 && (SOLID[w.get(x,Math.floor(p.y),z)] || SOLID[w.get(x,Math.floor(p.y)+1,z)])) p.y++
+    this.respawning=false
+  }
+  impulse={x:0,z:0}
+  constructor(private g:Game) {}
+  sync() {
+    const {state:s,data:d}=this.g
+    if (this.g.info.building) return
+    for (let i=0;i<9;i++) {
+      s.slots[i]=d.bag.pack[i].id
+      s.counts[i]=d.bag.pack[i].count
+    }
+  }
+  station(id:number,at:Vec3) {
+    const {data:d}=this.g,b=d.bag,k=address(at)
+    b.station=k
+    if (id===B.chest) {
+      b.chest=d.chests[k]??=slots(27)
+      this.g.effect({kind:'chest',id})
+    } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
+    else b.grid=slots(9)
+    this.open=true
+  }
+  spill(at:Vec3) {
+    const {data:d}=this.g,k=address(at)
+    if (d.bag.station===k) this.action({kind:'close'})
+    for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
+    delete d.chests[k]
+    delete d.kilns[k]
+  }
+  action(a:Action) {
+    const g=this.g,d=g.data
+    if (a.kind==='respawn' && d.body.death) {
+      d.body=vitals()
+      const p={...d.spawn}
+      this.respawning=true
+      Object.assign(g.player,body(p))
+      g.state.position=p
+      g.velocity={x:0,y:0,z:0}
+      this.impulse={x:0,z:0}
+      g.creatures?.clear(p)
+    } else if (a.kind==='open' && !d.body.death) this.open=true
+    else if (this.open || a.kind==='close') {
+      act(d.bag,a,s=>this.toss(s))
+      if (a.kind==='close') this.open=false
+    }
+    this.sync()
+  }
+  toss(s:Stack) {
+    const {x,y,z}=this.g.aim()
+    this.g.entities.drop(s,this.g.eye(),{x:x*.31,y:y*.31+.1,z:z*.31})
+  }
+  give(s:Stack) {
+    store(s,this.g.data.bag.pack)
+    if (s.id) this.g.entities.drop(s,this.g.player)
+  }
+  replace(s:Stack,id:number) {
+    if (this.g.info.building) return
+    take(s)
+    if (!s.id) Object.assign(s,stack(id))
+    else this.give(stack(id))
+  }
+  hurt(amount:number,cause:string,from?:Vec3,physical=true) {
+    const g=this.g,{bag:b,body:v}=g.data,p=g.player
+    if (g.info.building || !damage(v,b.armour,amount,cause,physical)) return
+    g.effect({kind:'hurt',id:0})
+    if (from) {
+      const dx=p.x-from.x,dz=p.z-from.z,n=Math.hypot(dx,dz)||1
+      this.impulse={x:dx*.42/n,z:dz*.42/n}
+      g.velocity.y=.34
+    }
+    if (v.death) {
+      for (const s of [...b.pack,...b.armour,...b.grid,b.cursor]) if (s.id)
+        g.entities.drop(take(s,s.count),{x:p.x,y:p.y+.5,z:p.z})
+      g.use.cancel()
+      this.action({kind:'close'})
+    }
+  }
+  tick(underwater:boolean,travel:number,fall:number,sprint:boolean,jumped:boolean) {
+    const g=this.g,{body:v,kilns}=g.data,w=g.world
+    v.exhaustion+=travel*(g.player.water?.01:sprint?.1:0)+(jumped?sprint?.2:.05:0)
+    hazards(w,g.player,v,underwater,fall,(n,c)=>this.hurt(n,c,undefined,false))
+    if (v.sleep && --v.sleep===20) {
+      // Keep the scheduling wheel in phase across the night.
+      w.time+=Math.floor((24000-w.time%24000)/32)*32
+    }
+    for (const [k,f] of Object.entries(kilns)) {
+      if (!f.burn && !f.slots[0].id && !f.cook) continue
+      const [x,y,z]=k.split(',').map(Number)
+      if (!w.loaded(x,z)) continue
+      fire(f)
+      const m=w.meta(x,y,z)
+      if (!!(m&4)!==!!f.burn && w.get(x,y,z)===B.furnace) w.set(x,y,z,B.furnace,m^4)
+    }
+  }
+  eat(s:Stack) {
+    const {body:v}=this.g.data,a=ITEMS[s.id]
+    v.food=Math.min(20,v.food+a.food)
+    v.saturation=Math.min(v.food,v.saturation+a.saturation)
+    if (s.id===I.golden_apple) v.regen=100
+    if (s.id===I.rotten_meat && Math.random()<.8 || s.id===I.chicken && Math.random()<.3) v.hunger=600
+    if (s.id===I.milk_bucket) { v.regen=v.hunger=0; this.replace(s,I.bucket) }
+    else if (s.id===I.mushroom_stew) this.replace(s,I.bowl)
+    else if (!this.g.info.building) take(s)
+  }
+  spend(s:Stack,n=1) {
+    if (this.g.info.building) return
+    if (ITEMS[s.id].uses) wear(s,n)
+    else take(s,n)
+  }
+}

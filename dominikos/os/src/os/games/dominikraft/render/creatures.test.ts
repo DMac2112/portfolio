@@ -1,0 +1,306 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it, vi } from 'vitest'
+import { CREATURE_NAMES, type CreatureName } from '../art/skins'
+import type { CreatureView } from '../creatures/types'
+import {
+  buildCreatureParts,
+  buildSkinAtlas,
+  CreatureRenderer,
+  interpolateView,
+  lerpAngle,
+} from './creatures'
+import { drawPortrait, renderPortraitPixels, type PortraitCanvas } from './portrait'
+
+function makeView(kind: CreatureName, extra?: Partial<CreatureView>): CreatureView {
+  return {
+    id: 1,
+    kind,
+    coat: 'default',
+    baby: false,
+    tame: false,
+    sitting: false,
+    sheared: false,
+    x: 0,
+    y: 0,
+    z: -4,
+    yaw: 0,
+    headYaw: 0,
+    headPitch: 0,
+    walk: 0,
+    speed: 0,
+    hurt: 0,
+    death: 0,
+    fuse: 0,
+    pose: 0,
+    sky: 15,
+    block: 0,
+    ...extra,
+  }
+}
+
+function makeMockGL() {
+  let idCounter = 1
+  const drawCalls: { mode: number; count: number; instances: number }[] = []
+  const createdTextures: number[] = []
+  const deletedTextures: number[] = []
+  const deletedPrograms: number[] = []
+
+  const gl = {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    TEXTURE_2D: 0x0de1,
+    TEXTURE0: 0x84c0,
+    RGBA8: 0x8058,
+    RGBA: 0x1908,
+    UNSIGNED_BYTE: 0x1401,
+    TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    NEAREST: 0x2600,
+    CLAMP_TO_EDGE: 0x812f,
+    ARRAY_BUFFER: 0x8892,
+    STATIC_DRAW: 0x88e4,
+    DYNAMIC_DRAW: 0x88e8,
+    FLOAT: 0x1406,
+    DEPTH_TEST: 0x0b71,
+    CULL_FACE: 0x0b44,
+    BLEND: 0x0be2,
+    SRC_ALPHA: 0x0302,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    TRIANGLES: 0x0004,
+    drawingBufferWidth: 800,
+    drawingBufferHeight: 600,
+    createProgram: vi.fn(() => ({ id: idCounter++ })),
+    createShader: vi.fn(() => ({ id: idCounter++ })),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    attachShader: vi.fn(),
+    deleteShader: vi.fn(),
+    getShaderParameter: vi.fn(() => true),
+    getShaderInfoLog: vi.fn(() => ''),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => true),
+    getProgramInfoLog: vi.fn(() => ''),
+    deleteProgram: vi.fn((p: { id: number }) => deletedPrograms.push(p.id)),
+    getUniformLocation: vi.fn((_p: unknown, name: string) => ({ name })),
+    createTexture: vi.fn(() => {
+      const t = { id: idCounter++ }
+      createdTextures.push(t.id)
+      return t
+    }),
+    bindTexture: vi.fn(),
+    texImage2D: vi.fn(),
+    texParameteri: vi.fn(),
+    deleteTexture: vi.fn((t: { id: number }) => deletedTextures.push(t.id)),
+    createVertexArray: vi.fn(() => ({ id: idCounter++ })),
+    bindVertexArray: vi.fn(),
+    deleteVertexArray: vi.fn(),
+    createBuffer: vi.fn(() => ({ id: idCounter++ })),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    bufferSubData: vi.fn(),
+    deleteBuffer: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    vertexAttribDivisor: vi.fn(),
+    useProgram: vi.fn(),
+    uniformMatrix3fv: vi.fn(),
+    uniform1i: vi.fn(),
+    uniform1f: vi.fn(),
+    uniform2f: vi.fn(),
+    uniform3f: vi.fn(),
+    activeTexture: vi.fn(),
+    enable: vi.fn(),
+    disable: vi.fn(),
+    depthMask: vi.fn(),
+    blendFunc: vi.fn(),
+    drawArraysInstanced: vi.fn((mode: number, _first: number, count: number, instances: number) => {
+      drawCalls.push({ mode, count, instances })
+    }),
+  }
+
+  return {
+    gl: gl as unknown as WebGL2RenderingContext,
+    raw: gl,
+    drawCalls,
+    createdTextures,
+    deletedTextures,
+    deletedPrograms,
+  }
+}
+
+describe('CreatureRenderer and skin atlas', () => {
+  it('packs all creature skins and variants into a single 1024x512 atlas', () => {
+    const atlas = buildSkinAtlas()
+    expect(atlas.width).toBe(1024)
+    expect(atlas.height).toBe(512)
+    expect(atlas.pixels.length).toBe(1024 * 512 * 4)
+    expect(atlas.tileCount).toBeGreaterThan(200)
+    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 32)
+    expect(atlas.lookup.has('sheep:blue:body')).toBe(true)
+    expect(atlas.lookup.has('sheep:sheared:body')).toBe(true)
+    expect(atlas.lookup.has('bone_archer:bow')).toBe(true)
+  })
+
+  it('interpolates creature state smoothly between ticks including shortest-arc yaw', () => {
+    expect(lerpAngle(3.0, -3.0, 0.5)).toBeCloseTo(Math.PI, 2)
+    const a = makeView('cow', { x: 0, y: 60, z: 0, yaw: 0.1, walk: 1, hurt: 0 })
+    const b = makeView('cow', { x: 2, y: 60, z: 4, yaw: 0.5, walk: 3, hurt: 1 })
+    const mid = interpolateView(b, a, 0.5)
+    expect(mid.x).toBeCloseTo(1, 5)
+    expect(mid.z).toBeCloseTo(2, 5)
+    expect(mid.yaw).toBeCloseTo(0.3, 5)
+    expect(mid.walk).toBeCloseTo(2, 5)
+    expect(mid.hurt).toBeCloseTo(0.5, 5)
+  })
+
+  it('articulates walk, head, sitting, sheared, baby big-head, fizzler swell, and tame collar', () => {
+    const wildDog = buildCreatureParts(makeView('dog', { tame: false }))
+    const tameDog = buildCreatureParts(makeView('dog', { tame: true }))
+    expect(wildDog.some((p) => p.part === 'collar')).toBe(false)
+    expect(tameDog.some((p) => p.part === 'collar')).toBe(true)
+
+    const adultCow = buildCreatureParts(makeView('cow', { baby: false }))
+    const babyCow = buildCreatureParts(makeView('cow', { baby: true }))
+    const adultBodyScale = Math.hypot(adultCow[4].matrix[0], adultCow[4].matrix[1], adultCow[4].matrix[2])
+    const babyBodyScale = Math.hypot(babyCow[4].matrix[0], babyCow[4].matrix[1], babyCow[4].matrix[2])
+    expect(babyBodyScale / adultBodyScale).toBeCloseTo(0.5, 2)
+    // Baby head is bigger relative to baby body (~0.75x adult head vs 0.5x body)
+    const adultHead = adultCow.find((p) => p.part === 'head')!
+    const babyHead = babyCow.find((p) => p.part === 'head')!
+    const headRatio =
+      Math.hypot(babyHead.matrix[0], babyHead.matrix[1], babyHead.matrix[2]) /
+      Math.hypot(adultHead.matrix[0], adultHead.matrix[1], adultHead.matrix[2])
+    expect(headRatio).toBeGreaterThan(0.68)
+
+    const sheared = buildCreatureParts(makeView('sheep', { coat: 'red', sheared: true }))
+    expect(sheared.find((p) => p.part === 'body')?.skinKey).toBe('sheep:sheared:body')
+
+    const calmFizz = buildCreatureParts(makeView('fizzler', { fuse: 0 }))
+    const litFizz = buildCreatureParts(makeView('fizzler', { fuse: 0.85 }))
+    const calmW = Math.hypot(calmFizz[4].matrix[0], calmFizz[4].matrix[1], calmFizz[4].matrix[2])
+    const litW = Math.hypot(litFizz[4].matrix[0], litFizz[4].matrix[1], litFizz[4].matrix[2])
+    expect(litW).toBeGreaterThan(calmW * 1.15)
+  })
+
+  it('draws 30 creatures in at most 3 draw calls with 1 texture, and handles restore + dispose', () => {
+    const { gl, drawCalls, createdTextures, deletedTextures, deletedPrograms } = makeMockGL()
+    const renderer = new CreatureRenderer(gl)
+    expect(createdTextures.length).toBe(1)
+
+    const views: CreatureView[] = []
+    for (let i = 0; i < 30; i++) {
+      const kind = CREATURE_NAMES[1 + (i % (CREATURE_NAMES.length - 1))]
+      views.push(
+        makeView(kind, {
+          id: i + 1,
+          x: (i % 6) * 2 - 5,
+          y: 0,
+          z: -5 - Math.floor(i / 6) * 2,
+          walk: i * 0.6,
+          speed: 0.8,
+        }),
+      )
+    }
+
+    renderer.draw(
+      views,
+      views,
+      0.5,
+      { eye: { x: 0, y: 2, z: 4 }, yaw: 0, pitch: -0.1, fov: 70, aspect: 4 / 3 },
+      { day: 0.25, distance: 8, underwater: false, time: 1.2 },
+    )
+
+    expect(drawCalls.length).toBeGreaterThanOrEqual(1)
+    expect(drawCalls.length).toBeLessThanOrEqual(3)
+    expect(drawCalls[0].instances).toBeGreaterThan(150) // 30 creatures batched in 1 instanced box call
+    expect(drawCalls[1].instances).toBe(30) // 30 round shadows in 1 instanced shadow call
+
+    // Context lost & restored
+    drawCalls.length = 0
+    renderer.restore(gl)
+    expect(createdTextures.length).toBe(2)
+    renderer.draw(
+      views.slice(0, 5),
+      undefined,
+      1,
+      { eye: { x: 0, y: 2, z: 4 }, yaw: 0, pitch: 0, fov: 70 },
+      { day: 0.75, distance: 6, underwater: true },
+    )
+    expect(drawCalls.length).toBe(2)
+
+    renderer.dispose()
+    expect(deletedTextures.length).toBe(1)
+    expect(deletedPrograms.length).toBe(2)
+  })
+})
+
+describe('2D player portrait (drawPortrait)', () => {
+  it('draws Dominik looking toward the mouse and overlays material-coloured armour', () => {
+    const leftPx = renderPortraitPixels(80, 110, { x: -0.9, y: -0.4 }, [])
+    const rightPx = renderPortraitPixels(80, 110, { x: 0.9, y: 0.4 }, [])
+    const armedPx = renderPortraitPixels(
+      80,
+      110,
+      { x: 0, y: 0 },
+      ['diamond_helmet', 'iron_chestplate', 'gold_leggings', 'leather_boots'],
+    )
+    const bareCenterPx = renderPortraitPixels(80, 110, { x: 0, y: 0 }, [])
+
+    const countOpaque = (buf: Uint8ClampedArray) => {
+      let n = 0
+      for (let i = 3; i < buf.length; i += 4) if (buf[i] === 255) n++
+      return n
+    }
+    const diffPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+      let d = 0
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 20) d++
+      }
+      return d
+    }
+
+    expect(countOpaque(bareCenterPx)).toBeGreaterThan(800)
+    expect(diffPixels(leftPx, rightPx)).toBeGreaterThan(200)
+    expect(diffPixels(bareCenterPx, armedPx)).toBeGreaterThan(400)
+
+    // Verify drawPortrait works against a 2D canvas mock
+    const putImageData = vi.fn()
+    const clearRect = vi.fn()
+    const mockCanvas: PortraitCanvas = {
+      width: 64,
+      height: 88,
+      getContext: () => ({
+        clearRect,
+        createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } as ImageData),
+        putImageData,
+      }),
+    }
+    drawPortrait(mockCanvas, { x: 0.3, y: -0.2 }, ['gold_helmet', 'diamond_chestplate'])
+    expect(clearRect).toHaveBeenCalledWith(0, 0, 64, 88)
+    expect(putImageData).toHaveBeenCalledTimes(1)
+  })
+
+  it('contains zero forbidden words in our render/ files', () => {
+    const dir = path.dirname(fileURLToPath(import.meta.url))
+    const banned = [
+      'bWluZWNyYWZ0',
+      'bW9qYW5n',
+      'Y3JlZXBlcg==',
+      'c3RldmU=',
+      'bmV0aGVy',
+      'ZW5kZXI=',
+      'cmVkc3RvbmU=',
+    ].map((s) => Buffer.from(s, 'base64').toString('utf8'))
+    const re = new RegExp(`\\b(${banned.join('|')})\\b|${banned[0]}|${banned[1]}`, 'i')
+    for (const file of ['creatures.ts', 'portrait.ts', 'creatures.test.ts']) {
+      const content = fs.readFileSync(path.join(dir, file), 'utf8')
+      expect(re.test(content), `forbidden word in ${file}`).toBe(false)
+    }
+  })
+})

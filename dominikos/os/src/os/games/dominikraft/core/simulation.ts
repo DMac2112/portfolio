@@ -3,6 +3,7 @@ import { index, type Reader } from './chunk'
 import { tree } from './trees'
 
 interface Grid extends Reader {
+  dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   seed: number
   set(x:number,y:number,z:number,id:number,meta?:number): boolean
   brightness(x:number,y:number,z:number): number
@@ -82,7 +83,9 @@ export function scheduled(w:Grid,x:number,y:number,z:number) {
       w.set(x,y,z,BLOCKS[under].shape==='liquid' ? under : 0,w.meta(x,y-1,z))
       w.set(x,y-1,z,id,m)
     }
-  } else if (delay(id) && !supported(w,x,y,z,id,m,under)) w.set(x,y,z,0)
+  } else if (delay(id) && !supported(w,x,y,z,id,m,under)) {
+    if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
+  }
 }
 
 const seen=new Uint8Array(4096), queue=new Uint16Array(4096)
@@ -120,7 +123,9 @@ export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number) {
     }
   } else if (id===B.wheat && m<7 && w.get(x,y-1,z)===B.farmland && w.brightness(x,y,z)>=9) {
     if (rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
-  } else if (leaves.includes(id) && !(m&1) && !attached(w,x,y,z)) w.set(x,y,z,0)
+  } else if (leaves.includes(id) && !(m&1) && !attached(w,x,y,z)) {
+    if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
+  }
   else if (saplings.includes(id) && rng()<.3 && w.brightness(x,y,z)>=9 &&
            supported(w,x,y,z,id,m,w.get(x,y-1,z))) {
     const kind=saplings.indexOf(id)

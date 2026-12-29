@@ -1,3 +1,7 @@
+import { CreatureRenderer } from './creatures'
+import type { CreatureView } from '../creatures/types'
+import { ITEM_NAMES, paintItem } from '../art/icons'
+import type { Sprite } from '../entities'
 import { boxes } from '../core/shapes'
 import { B, BLOCKS, TILE, TILES, faceTile } from '../core/blocks'
 import { key, type Vec3 } from '../core/chunk'
@@ -7,6 +11,9 @@ import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 
 export interface Frame {
+  creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
+  charge?:number
+  sprites?:Sprite[]
   eye: Vec3
   yaw: number
   pitch: number
@@ -38,7 +45,9 @@ interface Section {
   distance: number
   batches: (Batch | null)[]
 }
-interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number }
+interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number; size: number }
+// Things without a body of their own are flat pictures in the hand and on the ground.
+const flat = (id: number) => id>=256 || ['torch','cross','ladder','door'].includes(BLOCKS[id]?.shape)
 const { sin, cos, PI } = Math
 
 function program(gl: GL) {
@@ -109,6 +118,7 @@ function sortFaces(gl: GL, section: Section, batch: Batch, eye: Vec3, cell: stri
 }
 
 export class Renderer {
+  private animals?:CreatureRenderer
   private gl: GL
   private shader!: WebGLProgram
   private texture!: WebGLTexture
@@ -137,6 +147,7 @@ export class Renderer {
   }
   private onRestore = () => {
     this.init()
+    this.animals?.restore(this.gl)
     for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
     this.lost = false
   }
@@ -152,10 +163,13 @@ export class Renderer {
     const target = gl.TEXTURE_2D_ARRAY
     this.texture = gl.createTexture()!
     gl.bindTexture(target, this.texture)
-    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length)
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length+ITEM_NAMES.length)
     TILES.forEach((name, i) => {
       const pixels = new Uint8Array(paintTile(name))
       gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    })
+    ITEM_NAMES.forEach((name,i)=>{
+      gl.texSubImage3D(target,0,0,0,TILES.length+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintItem(name)))
     })
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
@@ -183,6 +197,7 @@ export class Renderer {
     this.sections.delete(id)
   }
   dispose() {
+    this.animals?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
@@ -192,11 +207,11 @@ export class Renderer {
     this.chips.length = 0
   }
 
-  burst(pos: Vec3, id: number) {
-    const jitter = () => Math.random() - .5
-    for (let i = 0; i < 13; i++) {
+  burst(pos: Vec3, id: number, crumbs = false) {
+    const reach = crumbs ? .22 : 1, jitter = () => (Math.random() - .5)*reach
+    for (let i = 0; i < (crumbs ? 6 : 13); i++) {
       this.chips.push({ x: pos.x+.5+jitter(), y: pos.y+.5+jitter(), z: pos.z+.5+jitter(),
-        vx: jitter()*4, vy: 1+Math.random()*3, vz: jitter()*4, birth: this.time, id })
+        vx: jitter()*4, vy: (1+Math.random()*3)*(crumbs ? .35 : 1), vz: jitter()*4, birth: this.time, id, size: crumbs ? .022 : .1 })
     }
     if (this.chips.length > 78) this.chips.splice(0, this.chips.length-78)
   }
@@ -222,8 +237,8 @@ export class Renderer {
   private material(id: number) {
     const { gl, u } = this
     const block = BLOCKS[id]
-    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => block ? faceTile(id,0,face) : -1))
-    gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' ? 2 : block?.tint==='water' ? 3 : 0)
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => block ? faceTile(id,0,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
+    gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 
   draw(frame: Frame) {
@@ -266,6 +281,14 @@ export class Renderer {
     const cell = [eye.x, eye.y, eye.z].map(Math.floor).join(',')
     for (let layer = 0; layer < 3; layer++) {
       if (layer === 2) {
+        if (frame.creatures?.length) {
+          gl.bindVertexArray(null)
+          this.animals??=new CreatureRenderer(gl)
+          this.animals.draw(frame.creatures,frame.previousCreatures,frame.mix??1,
+            {eye,yaw,pitch,fov:frame.fov,aspect},frame)
+          gl.useProgram(this.shader)
+          gl.enable(gl.CULL_FACE)
+        }
         visible.reverse()
         gl.enable(gl.BLEND)
         gl.depthMask(false)
@@ -305,22 +328,36 @@ export class Renderer {
       if (t >= .59 || t < 0) return false
       this.material(chip.id)
       gl.uniform3f(u.origin, chip.x+chip.vx*t, chip.y+chip.vy*t-10*t*t, chip.z+chip.vz*t)
-      const r = .1*(1-t*t*2.85)
+      const r = chip.size*(1-t*t*2.85)
       gl.uniform3f(u.size, r, r, r)
       gl.uniform2f(u.angles, chip.vy+t*7, t*9)
       gl.drawArrays(gl.TRIANGLES, 0, 36)
       return true
     })
+    if (frame.sprites?.length) {
+      gl.uniform1i(u.pass,7)
+      for (const e of frame.sprites) {
+        this.material(e.id)
+        const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
+        const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
+        gl.uniform3f(u.origin,e.x,e.y+(arrow?0:fuse?.47:.22+.055*sin(time*3+e.x)),e.z)
+        gl.uniform3f(u.size,r,r,flat(e.id)?.018:r)
+        gl.uniform2f(u.angles,arrow?e.yaw+PI/2:fuse?0:time*2+e.x,arrow?e.pitch:0)
+        gl.drawArrays(gl.TRIANGLES,0,36)
+      }
+    }
     if (held < 0) return
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.uniform1i(u.pass, 6)
     this.material(held || -1)
     const swing = sin(frame.swing*PI), scale = Math.min(1, aspect)
-    const x = (.60-.28*swing+.024*sin(bob))*aspect, y = -.71+.26*swing+.045*Math.abs(sin(bob))
+    const draw=held>=256 && ITEM_NAMES[held-256]==='bow'?Math.min(1,(frame.charge??0)/20):0
+    const x = (.60-.28*swing+.024*sin(bob)-draw*.29)*aspect, y = -.71+.26*swing+.045*Math.abs(sin(bob))+draw*.42
     gl.uniform2f(u.lens, 1/aspect, 1)
     gl.uniform3f(u.origin, x, y, -1-.06*swing)
-    gl.uniform2f(u.angles, -.54-.64*swing, held ? .36-.45*swing : -.91-.64*swing)
-    if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
+    gl.uniform2f(u.angles, flat(held) ? .62+.5*swing : -.54-.64*swing, flat(held) ? .12-.7*swing : held ? .36-.45*swing : -.91-.64*swing)
+    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.028*scale)
+    else if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
     else gl.uniform3f(u.size, .27*scale, 1.05, .27*scale)
     gl.drawArrays(gl.TRIANGLES, 0, 36)
   }

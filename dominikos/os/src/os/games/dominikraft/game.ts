@@ -4,13 +4,32 @@ import { body, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
 import { boxes } from './core/shapes'
-import { destroy, place } from './building'
+import { destroy } from './building'
+import { I, ITEMS, stack, take, wear } from './core/items'
+import { loot, ticks } from './core/mining'
+import { center, Entities, type Sprite } from './entities'
+import { Life, status, survival, type Survival } from './survival'
+import { Use } from './use'
+import type { CreatureView } from './creatures/types'
+import type { Bag } from './core/inventory'
+
+export interface Creatures {
+  aim(eye:Vec3,dir:Vec3,reach:number):{id:number}|null|undefined
+  hit(id:number,amount:number,from:Vec3):void
+  use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string}
+  blast(at:Vec3,power:number):void
+  tick(sneaking:boolean):void
+  views():CreatureView[]
+  clear(at:Vec3):void
+  save():unknown
+}
 
 export const STEP = 1/20
 export interface Info {
   id: string; name: string; seed: number; building: boolean; updated: number
 }
 export interface Progress {
+  survival?:Survival; creatures?:unknown
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -21,10 +40,11 @@ export interface Controls {
   selected: number; equip?: number
 }
 export interface View {
+  charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
-export type Effect = { kind: 'break'|'place'|'dig'|'door'|'step'|'pickup'; id: number; at?: Vec3 }
+export type Effect = { kind:string; volume?:number; id: number; at?: Vec3 }
 export const starter = [B.grass,B.stone,B.oak_planks,B.bricks,B.glass,B.oak_stairs,B.oak_door,B.torch,B.water]
 export const neutral = ():Controls => ({
   forward:0,right:0,yaw:0,pitch:0,sprint:false,sneak:false,jump:false,toggleFlight:false,
@@ -38,7 +58,15 @@ export class Game {
   readonly world: World
   readonly player: Body
   readonly state: Progress
-  private velocity = {x:0,y:0,z:0}
+  readonly life=new Life(this)
+  readonly use=new Use(this)
+  readonly data:Survival
+  readonly entities:Entities
+  creatures?:Creatures
+  private text=''
+  private timer=0
+  private attack=0
+  velocity = {x:0,y:0,z:0}
   private cracking = ''
   private cracks = 0
   private delay = 0
@@ -47,7 +75,7 @@ export class Game {
   private sprint = false
   private sneak = false
 
-  constructor(readonly info:Info, spawn:Vec3, saved?:Progress, private effect:(e:Effect)=>void=()=>{}) {
+  constructor(readonly info:Info, spawn:Vec3, saved?:Progress, readonly effect:(e:Effect)=>void=()=>{}) {
     this.world = new World(info.seed)
     this.state = saved ?? {
       position:spawn,yaw:0,pitch:0,time:0,flying:false,selected:0,
@@ -55,9 +83,32 @@ export class Game {
     }
     this.world.time = this.state.time
     this.player = body(this.state.position)
+    this.state.counts??=Array(9).fill(0)
+    this.data=this.state.survival??survival(this.state,spawn)
+    this.entities=new Entities(this,this.data.entities)
+    if (!info.building) {
+      this.world.dislodged=(x,y,z,id,m)=>{
+        for (const s of loot(id,m,0)) this.entities.drop(s,center({x,y,z}))
+      }
+      this.state.survival=this.data
+      this.life.action({kind:'close'})
+    }
   }
 
-  view():View {
+  notice(text:string) { this.text=text; this.timer=40 }
+  aim() { return direction(this.state.yaw,this.state.pitch) }
+  eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
+  hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
+  drop(item:string|number,count:number,at:Vec3) {
+    this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
+  }
+  shoot(from:Vec3,velocity:Vec3,by=0) { this.entities.shoot(from,velocity,by) }
+  explode(at:Vec3,power=4) { this.entities.explode(at,power) }
+  snapshot() {
+    if (this.creatures) this.state.creatures=this.creatures.save()
+    return this.state
+  }
+  view(full=true):View {
     const {x,y,z} = this.player
     const {yaw,pitch,slots,counts,selected,flying} = this.state
     const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
@@ -65,29 +116,47 @@ export class Game {
     const a=Math.floor(x), b=Math.floor(eye.y), c=Math.floor(z)
     const underwater=this.world.get(a,b,c)===B.water &&
       (this.world.get(a,b+1,c)===B.water || eye.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
-    return {eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
+    const view:View={eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
       day:(.18+this.world.time/24000)%1, underwater}
+    if (full) {
+      if (!this.info.building) view.status=status(this.data,underwater)
+      if (this.life.open) view.bag=this.data.bag
+      if (this.timer) view.notice=this.text
+      if (this.use.charge) view.charge=this.use.charge
+      if (this.entities.all.length) view.sprites=this.entities.sprites()
+      if (this.creatures) view.creatures=this.creatures.views()
+    }
+    return view
   }
 
   tick(c:Controls) {
     const p = this.player, s = this.state, v = this.velocity, w = this.world
+    const vital=this.data.body
+    if (vital.death || !w.loaded(Math.floor(p.x),Math.floor(p.z))) return this.view()
+    this.life.checkSpawn()
+    if (this.life.open || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
+    if (this.timer) this.timer--
     s.yaw = c.yaw
     s.pitch = c.pitch
     s.selected = c.selected
     if (this.info.building && c.toggleFlight) { s.flying = !s.flying; v.y = 0 }
     this.sneak = c.sneak && !s.flying
-    this.sprint = c.sprint && !c.sneak && c.forward > 0
+    this.sprint = c.sprint && !c.sneak && c.forward > 0 && vital.food>=6
     const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
     v.x = (sin*c.forward+cos*c.right)*scale
     v.z = (sin*c.right-cos*c.forward)*scale
+    const push=this.life.impulse
+    v.x+=push.x; v.z+=push.z
+    push.x*=.57; push.z*=.57
     // Do not walk over the edge of a chunk still in transit.
     if (!w.loaded(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z))) v.x = 0
     if (!w.loaded(Math.floor(p.x),Math.floor(p.z+Math.sign(v.z)))) v.z = 0
     if (!w.loaded(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z+Math.sign(v.z)))) v.z=0
     if (s.flying) v.y = (+c.jump-+c.sneak)*speed*STEP
+    const jumped=p.grounded && c.jump
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
     if (s.flying) p.fall = 0
     const walked = Math.hypot(travel.x,travel.z)
@@ -100,59 +169,72 @@ export class Game {
       }
     } else this.bob = 0
     s.position = {x:p.x,y:p.y,z:p.z}
-    const aim=this.view()
-    this.interact(c,aim.hit,aim.underwater)
+    const view=this.view(false)
+    if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view)
+    else this.use.cancel()
+    if (this.entities.all.length) this.entities.tick()
+    this.creatures?.tick(this.sneak)
+    this.life.sync()
     w.tick()
-    s.time = w.time
+    s.time=w.time
     return this.view()
   }
 
-  // Survival currently keeps block drops only. Non-block items plug in here.
-  private collect(id:number, pick:boolean) {
-    const {slots,counts,selected} = this.state
-    if (!id) return
-    const same = slots.findIndex((value,i)=>value===id && (pick || counts[i]<64))
-    if (pick) {
-      if (same>=0) this.state.selected = same
-      else if (this.info.building) slots[selected] = id
-    } else {
-      const i = same>=0 ? same : slots.indexOf(0)
-      if (i<0) return
-      slots[i] = id
-      counts[i]++
+  breakBlock(at:Vec3,held:number,blast=false) {
+    const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
+    if (id===B.chest || id===B.furnace || id===B.crafting_table) this.life.spill(at)
+    if (!this.info.building) {
+      for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))
+      if (w.get(x,y+1,z)===B.oak_door && id!==B.oak_door) this.drop(B.oak_door,1,center(at))
     }
+    destroy(w,at)
+    if (!blast) this.effect({kind:'break',id,at})
   }
 
-  private interact(c:Controls,h:Hit|null,underwater:boolean) {
-    const {slots,counts,selected:i} = this.state, building = this.info.building, w = this.world
-    if (building && c.equip) slots[i] = c.equip
-    const consume = () => { if (building || --counts[i]<=0) { slots[i]=0; counts[i]=0 } }
-    if (c.drop && slots[i]) consume()
-    const id = h ? w.get(h.x,h.y,h.z) : 0
-    if (c.pick && id) this.collect(id,true)
-    const target = h && c.mine ? [h.x,h.y,h.z,id].join(',') : ''
-    if (target!==this.cracking) { this.cracks=0; this.cracking=target }
-    if (this.delay>0) this.delay--
-    if (!h || !id || this.delay) return
-    const block = BLOCKS[id]
-    if (c.place) {
-      const door = id===B.oak_door && !c.sneak
-      if (place(w,this.player,h,slots[i],c.yaw,c.sneak)) {
-        this.effect({kind:door?'door':'place',id:door?id:slots[i]})
-        if (!building && !door) consume()
-        this.delay=4
-      }
-    } else if (c.mine && (building || block.hardness>=0)) {
-      const seconds = block.hardness*(block.minLevel ? 5 : 1.5)
-      const slow = (!this.player.grounded || underwater) ? 5 : 1
-      this.cracks += building ? 1 : 1/Math.max(1,Math.ceil(seconds*20*slow))
-      if (this.cracks>=1-1e-8) {
-        destroy(w,h)
-        this.effect({kind:'break',id,at:h})
-        if (!building && !block.minLevel && block.drop) this.collect(B[block.drop],false)
-        this.cracks=0
-        this.delay=building ? 4 : 2
-      } else if (w.time%5===0) this.effect({kind:'dig',id})
+  private interact(c:Controls,v:View) {
+    const {slots,selected:i}=this.state,building=this.info.building,h=v.hit,id=v.target
+    if (building && c.equip) slots[i]=c.equip
+    const s=building?stack(slots[i]):this.data.bag.pack[i]
+    if (c.drop && s.id) {
+      if (building) slots[i]=0
+      else this.life.toss(take(s))
     }
+    if (c.pick && id) {
+      const j=slots.indexOf(id)
+      if (j>=0) this.state.selected=j
+      else if (building) slots[i]=id
+    }
+    if (this.attack) this.attack--
+    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),h?.distance??(building?5:4.5)):null
+    if (this.use.run(c,v,s,target?.id)) { this.cracks=0; return }
+    if (target && c.mine) {
+      if (!this.attack) {
+        this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye)
+        if (!building) {
+          const tool=ITEMS[s.id].tool
+          if (tool!=='hand') wear(s,tool==='sword'?1:2)
+          this.data.body.exhaustion+=.1
+        }
+        this.attack=10
+      }
+      this.cracks=0
+      return
+    }
+    const key=h && c.mine?[h.x,h.y,h.z,id,s.id].join(','):''
+    if (key!==this.cracking) { this.cracks=0; this.cracking=key }
+    if (this.delay) this.delay--
+    if (!h || !id || this.delay || !c.mine) return
+    this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
+    if (this.cracks>=1-1e-8) {
+      this.breakBlock(h,s.id)
+      if (!building) {
+        this.data.body.exhaustion+=.005
+        const tool=ITEMS[s.id].tool
+        if (tool!=='hand' && (BLOCKS[id].hardness>0 || tool==='shears')) wear(s,tool==='sword'?2:1)
+      }
+      this.cracks=0
+      this.delay=building?4:2
+    } else if (this.world.time%5===0) this.effect({kind:'dig',id})
   }
 }

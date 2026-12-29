@@ -1,0 +1,74 @@
+import { ITEM_NAMES } from '../art/icons'
+import { BLOCKS, type Tool } from './blocks'
+
+export interface Item {
+  id:number; key:string; name:string; stack:number; tool:Tool|'sword'
+  level:number; speed:number; uses:number; damage:number; food:number; saturation:number
+  armour:number; slot:number; fuel:number
+}
+export const ITEMS:Item[]=[]
+export const I:Record<string,number>={}
+function register(id:number,key:string,name=key.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())) {
+  I[key]=id
+  ITEMS[id]={id,key,name,stack:64,tool:'hand',level:0,speed:1,uses:0,damage:1,
+    food:0,saturation:0,armour:0,slot:-1,fuel:0}
+}
+for (const b of BLOCKS) register(b.id,b.key,b.name)
+// The harvested grain and the planted crop have separate ids.
+ITEM_NAMES.forEach((key,i)=>register(256+i,key))
+const foods:Record<string,number[]> = {
+  bread:[5,6],apple:[4,2.4],golden_apple:[4,9.6],pork:[3,1.8],beef:[3,1.8],
+  cooked_pork:[8,12.8],cooked_beef:[8,12.8],mutton:[2,1.2],cooked_mutton:[6,9.6],
+  chicken:[2,1.2],cooked_chicken:[6,7.2],rotten_meat:[4,.8],mushroom_stew:[6,7.2],
+}
+for (const [k,[food,saturation]] of Object.entries(foods)) Object.assign(ITEMS[I[k]],{food,saturation})
+for (const [mat,level,speed,uses,bonus] of [
+  ['wood',1,2,59,0],['stone',2,4,131,1],['iron',3,6,250,2],['gold',1,12,32,0],['diamond',4,8,1561,3],
+] as const) {
+  for (const [tool,base] of Object.entries({sword:4,pickaxe:2,axe:3,shovel:1.5,hoe:1}))
+    Object.assign(ITEMS[I[mat+'_'+tool]],{stack:1,tool,level,speed,uses,damage:tool==='hoe'?1:base+bonus})
+}
+for (const [mat,mult,points] of [
+  ['leather',5,[1,3,2,1]],['iron',15,[2,6,5,2]],['gold',7,[2,5,3,1]],['diamond',33,[3,8,6,3]],
+] as const) {
+  ;['helmet','chestplate','leggings','boots'].forEach((piece,slot)=>{
+    Object.assign(ITEMS[I[mat+'_'+piece]],{slot,stack:1,armour:points[slot],uses:mult*[11,16,15,13][slot]})
+  })
+}
+for (const [key,uses] of Object.entries({shears:238,flint_and_steel:64,bow:384}))
+  Object.assign(ITEMS[I[key]],{stack:1,uses})
+Object.assign(ITEMS[I.shears],{tool:'shears',speed:15})
+for (const k of ['water_bucket','milk_bucket','lava_bucket','mushroom_stew','bed']) ITEMS[I[k]].stack=1
+ITEMS[I.egg].stack=ITEMS[I.bucket].stack=16
+for (const a of ITEMS) if (a) {
+  const k=a.key
+  a.fuel=k==='lava_bucket'?1000:k==='coal'||k==='charcoal'?80:
+    /(_log|_planks|oak_stairs|bookshelf|crafting_table|chest|ladder)$/.test(k)?15:
+    k==='oak_slab'?7.5:k.startsWith('wood_')||k==='oak_door'?10:
+    /(_sapling|stick|bowl)$/.test(k)?5:k.endsWith('_wool')?5:0
+}
+
+export interface Stack { id:number; count:number; wear:number }
+export const stack=(id=0,count=id?1:0,wear=0):Stack=>({id,count,wear})
+export const slots=(n:number)=>Array.from({length:n},()=>stack())
+export function take(s:Stack,n=1) {
+  const part=stack(s.id,Math.min(n,s.count),s.wear)
+  s.count-=part.count
+  if (!s.count) Object.assign(s,stack())
+  return part
+}
+export function wear(s:Stack,n=1) {
+  if (ITEMS[s.id].uses && (s.wear+=n)>=ITEMS[s.id].uses) take(s)
+}
+export function transfer(src:Stack,dst:Stack,n=src.count) {
+  if (!src.id || dst===src || (dst.id && (dst.id!==src.id || dst.wear!==src.wear))) return 0
+  const moved=take(src,Math.min(n,ITEMS[src.id].stack-dst.count))
+  if (moved.count) Object.assign(dst,moved,{count:dst.count+moved.count})
+  return moved.count
+}
+export function store(src:Stack,into:Stack[]) {
+  for (const filled of [true,false]) for (const s of into) {
+    if (!src.id) return
+    if (!!s.id===filled) transfer(src,s)
+  }
+}

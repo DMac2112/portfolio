@@ -4,15 +4,17 @@ import { useGameLoop } from '../../hooks/useGameLoop'
 import { useProgramVisible } from '../../hooks/useProgramVisible'
 import { useOSStore } from '../../store/osStore'
 import type { AppProps } from '../../types'
-import { BLOCKS } from './core/blocks'
+import { ITEMS } from './core/items'
+import { label } from './use'
+import { Inventory, Catalogue } from './ui/Bag'
 import type { Info } from './game'
 import { preview, Session, type Event, type Hud, type Options } from './session'
-import { Bar, BlockIcon, Touch } from './ui/Blocks'
+import { Bar, Gauges, Glyph, Touch } from './ui/Blocks'
 import { Create, Settings, Worlds } from './ui/Menus'
 import { Title } from './ui/Title'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'loading'|'start'|'playing'|'pause'|'blocks'|'saving'
+type Screen='title'|'new'|'list'|'options'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'dead'|'saving'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -43,7 +45,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
   const [failed,setFailed]=useState(false)
   const [error,setError]=useState<'gl'|'other'>()
   const [options,setOptions]=useState<Options>(()=>{
-    const initial={distance:touch?4:8,angle:70,invert:false,sound:true}
+    const initial={distance:touch?4:8,angle:70,invert:false,sound:true,music:true}
     try { return {...initial,...JSON.parse(localStorage.getItem('dominikraft.options')||'{}')} }
     catch { return initial }
   })
@@ -65,6 +67,11 @@ function WindowGame({focused,windowId,close}:AppProps) {
   }
   const play=()=>{
     if (!active || !session.current) return
+    if (screen==='bag') session.current.command({kind:'close'})
+    if (screen==='dead') {
+      session.current.command({kind:'respawn'})
+      session.current.input.pitch=0
+    }
     session.current.input.play(touch)
     setScreen('playing')
   }
@@ -72,13 +79,18 @@ function WindowGame({focused,windowId,close}:AppProps) {
   onEvent.current=e=>{
     switch (e) {
       case 'pause': pause(); break
-      case 'inventory': if (info.building) pause('blocks'); break
+      case 'inventory':
+        if (info.building) pause('blocks')
+        else session.current?.command({kind:'open'})
+        break
+      case 'dead': pause('dead'); break
+      case 'bag': pause('bag'); break
       case 'debug':
         if (session.current) session.current.debug=!session.current.debug
         setStats('')
         break
       case 'ready': setScreen('start'); break
-      case 'failed': setFailed(true); if (screen==='saving') setScreen('pause'); break
+      case 'failed': setFailed(true); if (screen==='saving') setScreen(hud?.status?.death?'dead':'pause'); break
       case 'finished': title(); break
       case 'saved': setFailed(false); break
       case 'error': setError('other'); break
@@ -101,6 +113,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
     if (active && screen!=='playing' && !root.current?.contains(document.activeElement))
       root.current?.focus({preventScroll:true})
   },[active,screen])
+  useEffect(()=>{ session.current?.musicFor(active && (screen==='playing' || screen==='bag')) },[active,screen,options,prefs.muted])
   useGameLoop(dt=>{
     try { session.current?.draw(dt) } catch { setError('other') }
   },active && !error)
@@ -115,28 +128,44 @@ function WindowGame({focused,windowId,close}:AppProps) {
     }
   }
   const playing=screen==='playing'
+  const keys=(e:Pick<KeyboardEvent,'code'|'repeat'|'target'|'stopPropagation'>)=>{
+    e.stopPropagation()
+    if (e.repeat || !active) return
+    if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
+    if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
+    else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
+    else if (e.code==='Escape' && ['options','new','list'].includes(screen)) back()
+    else if (e.code==='Escape' && screen==='pause') play()
+  }
+  // A button that disappears takes the focus with it, and then the desktop would close the window on Escape.
+  const lost=useRef(keys)
+  lost.current=keys
+  useEffect(()=>{
+    if (!active || playing) return
+    const key=(e:KeyboardEvent)=>{ if (e.target===document.body) lost.current(e) }
+    document.addEventListener('keydown',key,true)
+    return ()=>document.removeEventListener('keydown',key,true)
+  },[active,playing])
   const controls=touch?'Drag to look. Tap to place. Hold to break.':'WASD to move. Left click breaks. Right click places. Esc pauses.'
   return <div className="dk" ref={root} tabIndex={-1}
-    onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={e=>{
-      e.stopPropagation()
-      if (e.repeat || !active) return
-      if (screen==='blocks' && (e.code==='KeyE' || e.code==='Escape')) play()
-      else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-      else if (e.code==='Escape' && ['options','new','list'].includes(screen)) back()
-      else if (e.code==='Escape' && screen==='pause') play()
-    }}>
+    onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={keys}>
     <canvas className="dk-view" tabIndex={-1} aria-label="Dominikraft world" ref={canvas}/>
     {playing && hud && session.current && <>
-      <div className="dk-aim"/>
+      {hud.status && <>
+        <div className="dk-vignette" style={{opacity:Math.max(hud.status.hurt/10,hud.status.fire?.45:0)}}/>
+        <div className="dk-fade" style={{opacity:1-Math.abs(20-hud.status.sleep)/20}}/>
+      </>}
+      {hud.status?<div className="dk-target"><Glyph name="crosshair"/></div>:<div className="dk-aim"/>}
       <div className="dk-status">{stats}{hud.flying && '  Flying'}</div>
       <div className="dk-hot">
-        {hud.slots[hud.selected]!==0 && <span>{BLOCKS[hud.slots[hud.selected]].name}</span>}
+        {hud.notice?<span>{hud.notice}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
+        {hud.status && <Gauges value={hud.status}/>}
         <Bar hud={hud} select={select}/>
       </div>
       {touch && <>
-        <Touch input={session.current.input}/>
+        <Touch input={session.current.input} use={label(hud.slots[hud.selected])}/>
         <div className="dk-tools">
-          {info.building && <button onClick={()=>pause('blocks')}>Blocks</button>}
+          <button onClick={()=>onEvent.current('inventory')}>Bag</button>
           <button onClick={()=>pause()}>Pause</button>
         </div>
       </>}
@@ -162,19 +191,18 @@ function WindowGame({focused,windowId,close}:AppProps) {
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
         <h2>{screen==='start'?info.name:'Paused'}</h2>
         <button className="dk-go" onClick={play}>{touch?'Tap to play':'Click to play'}</button>
-        <p>{controls} {info.building && !touch && 'E opens blocks.'}</p>
+        <p>{controls} {!touch && 'E opens your bag.'}</p>
         <button onClick={()=>setScreen('options')}>Options</button>
         <button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}
       </div>}
-      {screen==='blocks' && hud && <div className="dk-panel dk-picker">
-        <div className="dk-pair"><h2>Blocks</h2><button onClick={play}>Done</button></div>
-        <div className="dk-grid">{BLOCKS.slice(1).map(b=>
-          <button key={b.id} title={b.name} aria-label={b.name} onClick={()=>{
-            session.current?.input.equip(b.id)
-            play()
-          }}><BlockIcon id={b.id}/></button>)}</div>
-        <Bar hud={hud} select={select}/>
+      {screen==='blocks' && hud && <Catalogue hud={hud} select={select} done={play}
+        equip={id=>{session.current?.input.equip(id);play()}}/>}
+      {screen==='bag' && hud?.bag && <Inventory b={hud.bag} send={a=>session.current?.command(a)} done={play} touch={touch}/>}
+      {screen==='dead' && <div className="dk-panel">
+        <h2>You died</h2><p>{hud?.status?.death}</p>
+        <button className="dk-go" onClick={play}>Respawn</button>
+        <button onClick={()=>{setScreen('saving');session.current?.finish()}}>Title</button>
       </div>}
     </div>}
     {failed && <div className="dk-warning" role="alert">Couldn’t save. Check your storage.</div>}
