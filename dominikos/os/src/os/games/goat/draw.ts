@@ -1,40 +1,44 @@
-// A small stubborn goat with a red scarf. Drawn facing right, feet on y = 0, about 44 high.
-import type { Mode } from './engine';
+// Drawing dispatcher for all ten Desktop Zoo animals plus the original red-scarfed goat.
+// Flat warm shapes, 1.5 px brown ink outline, drawn facing right with feet on y = 0.
+import type { Mode } from './core';
+import { SPECIES, type CoatPalette, type PetKind } from './species';
+import { INK, shape, type Ctx, type HitPoly, type Look } from './art/shared';
+import { catOutline, dogOutline, drawCat, drawDog, drawRabbit, rabbitOutline } from './art/furry';
+import { capybaraOutline, drawCapybara, drawHyrax, drawTortoise, hyraxOutline, tortoiseOutline } from './art/chill';
+import { birdOutline, drawBird, drawSloth, drawSnake, slothOutline, snakeOutline } from './art/acrobats';
 
-export interface Look {
-  mode: Mode;
-  /** walking: how far through the stride, 0 to 1. Chewing and dangling: any running number. */
-  phase: number;
-  shut: boolean;
-  /** head tilt towards the pointer, radians, up is negative */
-  gaze: number;
-}
+export type { HitPoly, Look } from './art/shared';
 
-const INK = '#3b2a22';
-const COAT = '#f6efdf';
-const SHADE = '#d9cbb0';
-const PATCH = '#a8673a';
 const HORN = '#d6a85a';
 const HOOF = '#3b2a22';
 const SCARF = '#d3342a';
 const SCARF_DARK = '#9c1f1d';
 
-type Ctx = CanvasRenderingContext2D;
-
-function shape(ctx: Ctx, fill: string, path: () => void, line = 1.5): void {
-  ctx.beginPath();
-  path();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (line) {
-    ctx.lineWidth = line;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-  }
-}
+/** Visual scale factors so all ten species stand in exact proportion to the 44 px goat. */
+const ART_SCALE: Record<PetKind, number> = {
+  goat: 1,
+  capybara: 0.93,
+  dog: 0.82,
+  sloth: 1,
+  cat: 0.78,
+  rabbit: 0.78,
+  hyrax: 1,
+  tortoise: 1,
+  bird: 0.88,
+  snake: 1,
+};
 
 /** A thin jointed leg from hip to hoof. */
-function leg(ctx: Ctx, hx: number, hy: number, fx: number, fy: number, far: boolean, bend: number): void {
+function leg(
+  ctx: Ctx,
+  hx: number,
+  hy: number,
+  fx: number,
+  fy: number,
+  far: boolean,
+  bend: number,
+  c: CoatPalette,
+): void {
   const kx = (hx + fx) / 2 + bend;
   const ky = (hy + fy) / 2;
   ctx.lineCap = 'round';
@@ -50,7 +54,7 @@ function leg(ctx: Ctx, hx: number, hy: number, fx: number, fy: number, far: bool
   ctx.lineWidth = 5;
   ctx.stroke();
   trace();
-  ctx.strokeStyle = far ? SHADE : COAT;
+  ctx.strokeStyle = far ? c.shade : c.coat;
   ctx.lineWidth = 2.4;
   ctx.stroke();
   shape(ctx, HOOF, () => {
@@ -71,20 +75,20 @@ function horn(ctx: Ctx, dx: number, fill: string): void {
   }, 1.3);
 }
 
-/** The head, around the middle of the skull. */
-function head(ctx: Ctx, look: Look, ears: number): void {
+/** The goat's head, around the middle of the skull. */
+function head(ctx: Ctx, look: Look, ears: number, c: CoatPalette): void {
   const chewing = look.mode === 'chew';
   const jaw = chewing ? Math.abs(Math.sin(look.phase * 9)) * 1.8 : 0;
   horn(ctx, 4, '#b8894a');
   // beard
-  shape(ctx, SHADE, () => {
+  shape(ctx, c.shade, () => {
     ctx.moveTo(10, 4.5 + jaw);
     ctx.quadraticCurveTo(12, 11 + jaw, 8, 16.5 + jaw);
     ctx.quadraticCurveTo(7.5, 11, 4, 5);
     ctx.closePath();
   }, 1.2);
   if (jaw) {
-    shape(ctx, COAT, () => {
+    shape(ctx, c.coat, () => {
       ctx.moveTo(2, 3);
       ctx.quadraticCurveTo(8, 8 + jaw, 11.5, 5 + jaw);
       ctx.lineTo(9, 3);
@@ -92,7 +96,7 @@ function head(ctx: Ctx, look: Look, ears: number): void {
     }, 1.2);
   }
   // face: a round skull running into a long blunt muzzle
-  shape(ctx, COAT, () => {
+  shape(ctx, c.coat, () => {
     ctx.moveTo(-5.5, -1);
     ctx.bezierCurveTo(-5.5, -8, 3, -9, 6, -4);
     ctx.lineTo(12, 0.5);
@@ -101,7 +105,7 @@ function head(ctx: Ctx, look: Look, ears: number): void {
     ctx.closePath();
   });
   // brown cheek and brow, so the face reads on pale things
-  shape(ctx, PATCH, () => {
+  shape(ctx, c.patch, () => {
     ctx.moveTo(-4.8, -1.5);
     ctx.bezierCurveTo(-5, -7.5, 2.5, -8.5, 5, -4.2);
     ctx.bezierCurveTo(4, -1, 1, 2, -2, 3);
@@ -113,7 +117,7 @@ function head(ctx: Ctx, look: Look, ears: number): void {
   ctx.save();
   ctx.translate(-3, -3);
   ctx.rotate(ears);
-  shape(ctx, PATCH, () => {
+  shape(ctx, c.patch, () => {
     ctx.moveTo(0, -1.5);
     ctx.quadraticCurveTo(-7, -3, -11, 1.5);
     ctx.quadraticCurveTo(-5, 4.5, 0, 2);
@@ -172,6 +176,7 @@ function scarf(ctx: Ctx, x: number, y: number, flap: number, hang: boolean): voi
 }
 
 export function drawGoat(ctx: Ctx, look: Look): void {
+  const c = look.coat ?? SPECIES.goat.coats[0];
   const { mode, phase } = look;
   const lying = mode === 'sit' || mode === 'sleep';
   const held = mode === 'held';
@@ -190,9 +195,7 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   const drop = lying ? 9.5 : 0;
   const by = -19 + drop + bob;
 
-  // where the four hooves are
   const feet: [number, number, number, number][] = [
-    // hip x, foot x, foot y, knee bend
     [-12, -13, 0, -2.5], [7, 7.5, 0, 0.8], [-8, -8, 0, -2.5], [10, 11, 0, 0.8],
   ];
   if (moving) {
@@ -206,7 +209,6 @@ export function drawGoat(ctx: Ctx, look: Look): void {
     feet[0][1] = -18; feet[2][1] = -13; feet[1][1] = 13; feet[3][1] = 17;
     feet.forEach((f) => { f[2] = -3; });
   } else if (held) {
-    // loose legs point at the ground, not along the tilted body
     feet.forEach((f, i) => { f[1] = f[0] - 8 + Math.sin(phase * 6 + i * 1.7) * 2.4; f[2] = -7 + (i % 2); f[3] = 0; });
   } else if (mode === 'chew') {
     const kick = Math.sin(phase * 7) * 3;
@@ -215,12 +217,12 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   }
 
   if (!lying) {
-    leg(ctx, feet[0][0], by + 3, feet[0][1], feet[0][2], true, feet[0][3]);
-    leg(ctx, feet[1][0], by + 3, feet[1][1], feet[1][2], true, feet[1][3]);
+    leg(ctx, feet[0][0], by + 3, feet[0][1], feet[0][2], true, feet[0][3], c);
+    leg(ctx, feet[1][0], by + 3, feet[1][1], feet[1][2], true, feet[1][3], c);
   }
 
   // tail, up and cheeky
-  shape(ctx, COAT, () => {
+  shape(ctx, c.coat, () => {
     ctx.moveTo(-14, by - 4);
     ctx.quadraticCurveTo(-20, by - 8, -18.5, by - 13);
     ctx.quadraticCurveTo(-13, by - 11, -10, by - 7);
@@ -231,7 +233,7 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   const low = mode === 'sleep';
   const hx = low ? 15 : mode === 'chew' ? 14.5 : 12.5;
   const hy = low ? -9 : mode === 'chew' ? -31 : -33 + drop + bob;
-  shape(ctx, COAT, () => {
+  shape(ctx, c.coat, () => {
     ctx.moveTo(1, by - 6);
     ctx.quadraticCurveTo(6, hy + 2, hx - 4, hy - 1);
     ctx.lineTo(hx + 3, hy + 4);
@@ -240,7 +242,7 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   });
 
   // barrel of a body
-  shape(ctx, COAT, () => {
+  shape(ctx, c.coat, () => {
     ctx.moveTo(-16, by - 1);
     ctx.bezierCurveTo(-17, by - 9, -8, by - 9.5, -2, by - 8);
     ctx.bezierCurveTo(4, by - 9, 14, by - 8, 13.5, by + 1);
@@ -249,7 +251,7 @@ export function drawGoat(ctx: Ctx, look: Look): void {
     ctx.closePath();
   });
   // saddle patch
-  shape(ctx, PATCH, () => {
+  shape(ctx, c.patch, () => {
     ctx.moveTo(-9, by - 7.8);
     ctx.bezierCurveTo(-5, by - 9, 0, by - 8, 3, by - 8);
     ctx.bezierCurveTo(3, by - 1, -1, by + 1.5, -5, by - 0.5);
@@ -258,14 +260,13 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   }, 0);
 
   if (lying) {
-    // legs folded under
     for (const x of [-10, 6]) {
-      shape(ctx, SHADE, () => ctx.ellipse(x, -2.8, 6, 2.8, 0, 0, Math.PI * 2), 1.2);
+      shape(ctx, c.shade, () => ctx.ellipse(x, -2.8, 6, 2.8, 0, 0, Math.PI * 2), 1.2);
       shape(ctx, HOOF, () => ctx.ellipse(x + 6, -1.8, 2, 1.8, 0, 0, Math.PI * 2), 0);
     }
   } else {
-    leg(ctx, feet[2][0], by + 4, feet[2][1], feet[2][2], false, feet[2][3]);
-    leg(ctx, feet[3][0], by + 4, feet[3][1], feet[3][2], false, feet[3][3]);
+    leg(ctx, feet[2][0], by + 4, feet[2][1], feet[2][2], false, feet[2][3], c);
+    leg(ctx, feet[3][0], by + 4, feet[3][1], feet[3][2], false, feet[3][3], c);
   }
 
   const flap = moving ? Math.sin(stride * 2) * 1.2 : falling ? -5 : held ? Math.sin(phase * 5) * 2 : 0;
@@ -274,8 +275,54 @@ export function drawGoat(ctx: Ctx, look: Look): void {
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(low ? 0.35 : mode === 'chew' ? -0.25 : look.gaze);
-  head(ctx, low ? { ...look, shut: true } : look, falling ? 0.75 : low ? -0.35 : -0.05);
+  head(ctx, low ? { ...look, shut: true } : look, falling ? 0.75 : low ? -0.35 : -0.05, c);
   ctx.restore();
   if (low) scarf(ctx, 7, -12, 0, false);
   ctx.restore();
+}
+
+export function goatOutline(mode: Mode): HitPoly {
+  if (mode === 'sleep') return [[-18, -18], [8, -22], [30, -14], [30, -1], [-18, -1]];
+  if (mode === 'sit') return [[-18, -20], [4, -24], [12, -34], [28, -20], [14, -2], [-18, -2]];
+  if (mode === 'held') return [[-14, -22], [8, -44], [30, -34], [22, -12], [2, 0], [-14, -2]];
+  return [[-18, -30], [4, -28], [10, -44], [28, -30], [22, -20], [13, -11], [-16, -11]];
+}
+
+export function drawPet(ctx: Ctx, kind: PetKind, look: Look): void {
+  const s = ART_SCALE[kind];
+  ctx.save();
+  if (s !== 1) ctx.scale(s, s);
+  switch (kind) {
+    case 'goat': drawGoat(ctx, look); break;
+    case 'cat': drawCat(ctx, look); break;
+    case 'dog': drawDog(ctx, look); break;
+    case 'rabbit': drawRabbit(ctx, look); break;
+    case 'capybara': drawCapybara(ctx, look); break;
+    case 'hyrax': drawHyrax(ctx, look); break;
+    case 'tortoise': drawTortoise(ctx, look); break;
+    case 'snake': drawSnake(ctx, look); break;
+    case 'bird': drawBird(ctx, look); break;
+    case 'sloth': drawSloth(ctx, look); break;
+  }
+  ctx.restore();
+}
+
+export function petOutline(kind: PetKind, mode: Mode, look?: Look): HitPoly {
+  const raw = (() => {
+    switch (kind) {
+      case 'goat': return goatOutline(mode);
+      case 'cat': return catOutline(mode);
+      case 'dog': return dogOutline(mode);
+      case 'rabbit': return rabbitOutline(mode);
+      case 'capybara': return capybaraOutline(mode);
+      case 'hyrax': return hyraxOutline(mode);
+      case 'tortoise': return tortoiseOutline(mode);
+      case 'snake': return snakeOutline(mode, look);
+      case 'bird': return birdOutline(mode);
+      case 'sloth': return slothOutline(mode);
+    }
+  })();
+  const s = ART_SCALE[kind];
+  if (s === 1) return raw;
+  return raw.map(([x, y]) => [Math.round(x * s), Math.round(y * s)] as const);
 }
