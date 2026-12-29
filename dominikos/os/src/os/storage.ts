@@ -16,6 +16,7 @@ export interface Prefs {
 }
 
 export interface SavedSession {
+  user?: string; // whose windows these are; missing = a guest's, or saved before there were accounts
   windows: Array<{ appId: string; rect: Rect; z: number; state: WindowDisplayState }>;
 }
 
@@ -49,7 +50,7 @@ function ensureVersion(): void {
 }
 ensureVersion();
 
-function read<T>(key: string): T | null {
+export function localRead<T>(key: string): T | null {
   if (!hasStorage) return null;
   try {
     const raw = localStorage.getItem(`${NS}.${key}`);
@@ -59,7 +60,7 @@ function read<T>(key: string): T | null {
   }
 }
 
-function write(key: string, value: unknown): void {
+export function localWrite(key: string, value: unknown): void {
   if (!hasStorage) return;
   try {
     if (value === null || value === undefined) localStorage.removeItem(`${NS}.${key}`);
@@ -69,13 +70,21 @@ function write(key: string, value: unknown): void {
   }
 }
 
+/** Another tab changed this key, or emptied the storage (null). */
+export function onOtherTab(fn: (key: string | null) => void): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (e) => {
+    if (e.key === null || e.key.startsWith(`${NS}.`)) fn(e.key && e.key.slice(NS.length + 1));
+  });
+}
+
 export const storage = {
-  getLastBoot: (): LastBoot => read<LastBoot>('lastBoot'),
-  setLastBoot: (v: LastBoot) => write('lastBoot', v),
-  getPrefs: (): Partial<Prefs> => read<Partial<Prefs>>('prefs') ?? {},
-  setPrefs: (p: Prefs) => write('prefs', p),
-  getSession: (): SavedSession | null => read<SavedSession>('session'),
-  setSession: (s: SavedSession | null) => write('session', s),
+  getLastBoot: (): LastBoot => localRead<LastBoot>('lastBoot'),
+  setLastBoot: (v: LastBoot) => localWrite('lastBoot', v),
+  getPrefs: (): Partial<Prefs> => localRead<Partial<Prefs>>('prefs') ?? {},
+  setPrefs: (p: Prefs) => localWrite('prefs', p),
+  getSession: (): SavedSession | null => localRead<SavedSession>('session'),
+  setSession: (s: SavedSession | null) => localWrite('session', s),
 };
 
 /* --- sessionStorage twins (BROWSER-PLAN §1.2): same NS + hardening, but the value dies with

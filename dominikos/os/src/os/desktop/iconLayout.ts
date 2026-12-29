@@ -7,8 +7,6 @@ export interface CellPos { col: number; row: number }
 export type IconLayout = Record<string, CellPos>; // appId → cell (sparse: dragged icons only)
 export interface Rect { left: number; top: number; right: number; bottom: number }
 
-export const USER_ID = 'dominik'; // single login tile today (§5.7); future-proof constant
-
 // Pixel geometry mirrors .icon-grid CSS: 88px cells, columns advance by (88 - 6) = 82px
 // (grid-auto-columns: calc(var(--icon-cell) - 6px)), content box padded 4px left / 6px top.
 export const CELL_W = 82;

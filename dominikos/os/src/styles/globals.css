@@ -507,53 +507,135 @@ body {
 /* ------------------------------- login --------------------------------- */
 
 .login {
+  --pic: clamp(50px, calc(20px + 5vh), 76px);
   position: fixed; inset: 0; z-index: 99999;
   display: flex; flex-direction: column;
-  background: linear-gradient(180deg, #0b2a8a 0%, #2660c8 12%, #5a8ade 50%, #2660c8 88%, #0b2a8a 100%);
+  background: linear-gradient(180deg, #0b2a8a 0%, #2660c8 12%, #3d6fd0 50%, #2660c8 88%, #0b2a8a 100%);
   color: var(--ink-on-blue);
-  font-family: var(--font-ui);
+  font: clamp(14px, calc(9px + .7vh), 17px)/1.35 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
-.login__band { height: 12%; min-height: 56px; background: #0b2a8a; position: relative; }
+.login button {
+  appearance: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.login button, .login button:hover, .login button:active { box-shadow: none; }
+.login button:focus { outline: none; }
+.login button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.login__band { flex: none; box-sizing: border-box; height: 12%; min-height: 56px; background: #0b2a8a; }
 .login__band--top { border-bottom: 2px solid #f7a944; box-shadow: 0 3px 12px rgba(0,0,0,.4); }
-.login__band--bottom { border-top: 2px solid rgba(255,255,255,.35); margin-top: auto; display: flex; align-items: center; padding: 0 26px; }
+.login__band--bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 0 26px env(safe-area-inset-bottom, 0px); border-top: 2px solid rgba(255,255,255,.35);
+}
 .login__center {
-  flex: 1; display: flex; align-items: center; justify-content: center; gap: clamp(24px, 6vw, 90px);
-  padding: 24px; flex-wrap: wrap;
+  flex: 1; min-height: 0; overflow-y: auto; padding: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); align-items: center;
+  column-gap: clamp(20px, 3.6vw, 68px);
 }
-.login__brand { text-align: right; max-width: 300px; }
-.login__brand img { width: 72px; height: 72px; }
-.login__brand h1 { font-size: 30px; margin: 8px 0 4px; font-weight: 600; }
+.login__brand { position: sticky; top: 10px; bottom: 10px; text-align: right; } /* stays in view beside a long list */
+.login__brand img { width: clamp(56px, 8.6vh, 92px); height: auto; }
+.login__brand h1 { margin: .2em 0 .1em; font-size: clamp(28px, calc(14px + 2.7vh), 42px); line-height: 1.15; font-weight: 600; }
 .login__brand h1 i { font-style: normal; color: #ffd88f; }
-.login__brand p { margin: 0; font-size: 14px; color: #cfe0fb; }
-.login__divider { width: 1px; align-self: stretch; background: linear-gradient(180deg, transparent, rgba(255,255,255,.5), transparent); }
-.login__tile {
-  appearance: none; border: 0; min-width: 0; min-height: 0; box-shadow: none; margin: 0;
-  display: flex; align-items: center; gap: 14px;
-  background: rgba(255,255,255,.06);
-  border-radius: 8px;
-  padding: 14px 22px 14px 14px;
-  color: var(--ink-on-blue);
-  cursor: pointer;
-  border: 2px solid transparent;
-  text-align: left;
+.login__brand p { margin: 0; }
+.login__divider { align-self: stretch; background: linear-gradient(180deg, transparent, rgba(255,255,255,.5), transparent); }
+
+.login__list { list-style: none; margin: 0; padding: 0; width: min(100%, 26em); display: grid; gap: 6px; }
+.login__list:has(> :nth-child(6)) { --pic: clamp(44px, 5.6vh, 60px); }
+.login__list:has(> :nth-child(6)) > li > * { padding-block: 6px; }
+.login__row { position: relative; min-width: 0; transition: opacity 120ms; }
+.login .login__tile, .login__open {
+  box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 1em;
+  padding: 10px; border-radius: 8px; text-align: left;
 }
-.login__tile:hover, .login__tile:focus-visible { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.7); outline: none; }
-.login__tile img { width: 60px; height: 60px; border-radius: 6px; border: 2px solid rgba(255,255,255,.85); }
-.login__tile strong { font-size: 19px; font-weight: 600; display: block; }
-.login__hint { font-size: 13px; color: #cfe0fb; }
-.login__off {
-  appearance: none; border: 0; background: transparent; box-shadow: none; min-width: 0; min-height: 0;
-  display: flex; align-items: center; gap: 8px;
-  color: var(--ink-on-blue); font: 13px var(--font-ui);
-  padding: 6px 10px; border-radius: 4px; cursor: pointer;
+.login .login__tile:hover, .login .login__tile:focus-visible { background: linear-gradient(90deg, rgba(11,42,138,.7), rgba(11,42,138,.1)); }
+.login .login__tile:disabled { cursor: default; background: none; opacity: .75; }
+.login__open { background: rgba(11,42,138,.62); }
+.login__tile > span, .login__ask { flex: 1; min-width: 0; }
+.login__tile strong, .login__ask strong {
+  display: block; font-size: 1.45em; line-height: 1.25; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.login__off:hover { background: rgba(255,255,255,.14); }
+.login__ask strong { white-space: normal; overflow-wrap: anywhere; } /* a question is never cut short */
+.login__tile small { display: block; font-size: 1em; }
+.login__tile:has(+ .login__remove) { padding-right: 54px; }
+
+/* the account picture; its frame lights up for whoever is chosen, as it used to */
+.login__tile > img, .login__open > img, .login__plus, .login .login__pic {
+  flex: none; box-sizing: border-box; width: var(--pic); height: var(--pic);
+  border: 2px solid rgba(255,255,255,.85); border-radius: 6px;
+}
+.login__tile:is(:hover, :focus-visible) > :first-child, .login__open > :first-child { border-color: var(--focus-ring); }
+.login__plus { padding: calc(var(--pic) * .2); background: rgba(255,255,255,.14); fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+
+/* one chosen, the others step back */
+.login__list:has(.login__open) .login__row:not(:has(.login__open)):not(:hover, :focus-within) { opacity: .7; }
+@media (hover: hover) {
+  .login__list:has(.login__tile:not(:disabled):hover) .login__row:not(:hover) { opacity: .7; }
+}
+
+.login .login__pic { position: relative; overflow: hidden; }
+.login__pic img { display: block; width: 100%; height: 100%; }
+.login__pic span {
+  position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,42,138,.8);
+  font-size: 11px; line-height: 1.3; text-align: center;
+}
+.login__ask label { display: block; font: inherit; }
+.login__field { display: flex; gap: 6px; margin: 4px 0; }
+.login__field input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 10px;
+  border: 1px solid #0b2a8a; border-radius: 4px; background: var(--field-bg); color: var(--ink);
+  font: 17px var(--font-ui);
+}
+.login__field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.login .login__go {
+  flex: none; width: 38px; height: 38px; border: 1px solid #fff; border-radius: 4px;
+  background: linear-gradient(180deg, var(--luna-start-green-1), var(--luna-start-green-2) 50%, var(--luna-start-green-3));
+}
+.login__go svg { display: block; width: 22px; margin: auto; fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.login__ask p { margin: 0; }
+.login__ask .is-problem { color: #ffd88f; }
+
+.login .login__remove { position: absolute; top: 50%; right: 5px; width: 44px; height: 44px; margin-top: -22px; opacity: .8; }
+.login .login__remove:hover { opacity: 1; background: rgba(11,42,138,.5); }
+.login__remove svg { display: block; width: 13px; margin: auto; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.login__choice { display: flex; gap: 8px; margin-top: 6px; }
+.login .login__choice button { height: 36px; padding: 0 16px; border: 1px solid rgba(255,255,255,.7); }
+.login .login__choice button:hover { background: rgba(255,255,255,.16); }
+
+.login__hint { text-align: right; text-wrap: balance; }
+.login .login__off { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.login .login__off:hover { background: rgba(255,255,255,.14); }
 .login__off i {
   width: 22px; height: 22px; border-radius: 50%;
   background: linear-gradient(180deg, #e88a75, #d24a3a 60%, #a83226);
   display: inline-flex; align-items: center; justify-content: center;
   font-style: normal; font-weight: bold; color: #fff;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+}
+:root[data-input="touch"] .login__field :is(input, button),
+:root[data-input="touch"] .login__choice button,
+:root[data-input="touch"] .login__off { height: var(--hit); }
+:root[data-input="touch"] .login .login__go { width: var(--hit); }
+
+/* upright phones: one column with everything on the same left edge */
+@media (max-width: 640px) {
+  .login__center { display: flex; flex-direction: column; align-items: stretch; gap: 20px; padding: 20px 16px; }
+  .login__brand {
+    position: static;
+    margin-top: auto; padding: 0 10px; text-align: left;
+    display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 10px;
+  }
+  .login__brand h1 { margin: 0; }
+  .login__brand p { grid-column: 1 / -1; }
+  .login__divider { flex: none; height: 1px; margin: 0 10px; background: linear-gradient(90deg, rgba(255,255,255,.55), transparent); }
+  .login__list { width: 100%; margin-bottom: auto; }
+  .login__band--bottom { padding-inline: 16px; }
+}
+@media (max-height: 480px) {
+  .login__band { min-height: 48px; }
+  .login__center { padding-block: 10px; }
 }
 
 /* ------------------------------ shutdown ------------------------------- */
@@ -892,6 +974,7 @@ body {
 }
 .mlauncher__head img { width: 36px; height: 36px; border-radius: 4px; border: 2px solid rgba(255,255,255,.8); }
 .mlauncher__head span { flex: 1; }
+.start-menu__header span, .mlauncher__head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlauncher__head button {
   appearance: none; border: 0; box-shadow: none; min-width: var(--hit); min-height: var(--hit);
   background: rgba(255,255,255,.18); border-radius: 8px; color: #fff; font-size: 16px;

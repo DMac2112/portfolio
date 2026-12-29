@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BiosScreen } from './BiosScreen';
 import { useSystem } from '../context/SystemContext';
+import { dropSecondClick } from '../secondClick';
 
 const BIOS_MS = 900;
 const LOGO_MS = 2100;
@@ -18,6 +19,11 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
     if (done.current) return;
     done.current = true;
     onDone();
+  };
+  // the sign-in screen appears under the same finger, or with a name already in focus for Enter
+  const skip = () => {
+    dropSecondClick();
+    finish();
   };
 
   useEffect(() => {
@@ -36,7 +42,7 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') finish();
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') skip();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -44,7 +50,7 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
   }, []);
 
   return (
-    <div onPointerDown={finish} role="status" aria-label="DominikOS is starting">
+    <div onPointerDown={skip} role="status" aria-label="DominikOS is starting">
       {phase === 'bios' && !prefs.reducedMotion ? (
         <BiosScreen />
       ) : (
@@ -62,7 +68,7 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
           </div>
         </div>
       )}
-      <button type="button" className="boot-skip" onClick={finish}>
+      <button type="button" className="boot-skip" onClick={skip}>
         Skip ⏭
       </button>
     </div>

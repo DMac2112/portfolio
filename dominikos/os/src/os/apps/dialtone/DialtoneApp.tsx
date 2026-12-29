@@ -10,6 +10,7 @@ import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
 import { usePageVisible } from '../../hooks/usePageVisible';
 import { tone } from '../../sound';
+import { pictureUrl, useUser } from '../../users';
 import { newCall, dial, tick, hangup, type CallState } from './callMachine';
 import { CONTACTS, contactById, initials, avatarColor, PRESENCE_LABEL, type Contact, type Presence } from './contacts';
 import { nudgeReply, nudgeWait } from './nudge';
@@ -57,7 +58,7 @@ function PresenceBadge({ p, size }: { p: Presence; size: number }): JSX.Element 
 function Avatar({ c, size, badge }: { c: Contact; size: number; badge?: boolean }): JSX.Element {
   const base = avatarColor(c.avatarSeed);
   const gid = `sk-ava-${c.id}-${size}`;
-  const art = (
+  const art = c.picture ? <img src={c.picture} width={size} height={size} className="dialtone__avatar" alt="" /> : (
     <svg viewBox="0 0 40 40" width={size} height={size} className="dialtone__avatar" aria-hidden="true">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
@@ -109,6 +110,7 @@ function CamOff(): JSX.Element {
 
 export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
   const { prefs } = useSystem();
+  const user = useUser();
   const visible = usePageVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const active = focused && visible && !minimized;
@@ -405,7 +407,7 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
 
   const inCall = call.phase !== 'idle';
   const callContact = contactById(call.contactId);
-  const me: Contact = { id: 'me', name: 'Dominik Machowiak', tagline: '', presence: myStatus, avatarSeed: 0 };
+  const me: Contact = { id: 'me', name: user.name, tagline: '', presence: myStatus, avatarSeed: 0, picture: pictureUrl(user) };
   const statusLine =
     call.phase === 'dialing' ? 'Calling…' :
     call.phase === 'ringing' ? 'Ringing…' :
@@ -456,7 +458,7 @@ export default function DialtoneApp({ windowId, focused, setTitle }: AppProps) {
           <div className="dialtone__me">
             <Avatar c={me} size={28} badge />
             <span className="dialtone__who">
-              <span>You — Dominik</span>
+              <span>{user.name} (you)</span>
               <StatusLine />
             </span>
             <select value={myStatus} aria-label="Your status (cosmetic — calls stay unanswered either way)" onChange={(e) => setMyStatus(e.target.value as Presence)}>

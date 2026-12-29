@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import { sessionRead, sessionWrite } from '../storage';
-import { USER_ID } from '../desktop/iconLayout';
+import { desktopRead, desktopWrite, onUserChange } from '../users';
 import { announce } from '../store/osStore';
 
-const KEY = `quicklaunch.${USER_ID}`;
 const MAX_PINS = 8;
 const FORBIDDEN = ['recycle-bin', 'game1'];
-let pins: string[] = sessionRead<string[]>(KEY) ?? ['explorer'];
+const load = (): string[] => desktopRead<string[]>('quicklaunch') ?? ['explorer'];
+let pins = load();
 const subs = new Set<() => void>();
+onUserChange(() => {
+  pins = load();
+  for (const fn of subs) fn();
+});
 
 export const getPins = (): string[] => pins;
 export const isPinned = (id: string): boolean => pins.includes(id);
@@ -18,14 +21,14 @@ export function pin(id: string): boolean {
     return false;
   }
   pins = [...pins, id];
-  sessionWrite(KEY, pins);
+  desktopWrite('quicklaunch', pins);
   for (const fn of subs) fn();
   return true;
 }
 export function unpin(id: string): void {
   if (!pins.includes(id)) return;
   pins = pins.filter((item) => item !== id);
-  sessionWrite(KEY, pins);
+  desktopWrite('quicklaunch', pins);
   for (const fn of subs) fn();
 }
 export function subscribe(fn: () => void): () => void {

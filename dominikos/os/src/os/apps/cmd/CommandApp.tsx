@@ -5,6 +5,7 @@ import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
 import { useSystem } from '../../context/SystemContext';
 import { useFreeze } from '../../freeze/freezeStore';
+import { currentUser } from '../../users';
 import { buildTree } from './fs';
 import { completions } from './complete';
 import { recall, remember } from './history';
@@ -117,6 +118,7 @@ export default function CommandApp({ windowId, focused, close, setTitle }: AppPr
       cwd: cwdRef.current,
       color: colorRef.current,
       now: new Date(),
+      user: currentUser().id,
       processes: processList(useOSStore.getState().windows),
       read: readFile,
     });

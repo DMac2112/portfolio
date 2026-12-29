@@ -14,6 +14,8 @@ import { useOSStore } from '../store/osStore';
 import { byId } from '../registry';
 import { isFreeFloat, isTouchPrimary } from '../env';
 import { storage, type Prefs } from '../storage';
+import { GUEST, currentUser, useUser } from '../users';
+import { dropSecondClick } from '../secondClick';
 import { sound } from '../sound';
 import { BootScreen } from '../boot/BootScreen';
 import { LoginScreen } from '../boot/LoginScreen';
@@ -33,7 +35,7 @@ const REHYDRATE_KINDS = new Set([
 
 function rehydrateSession(): void {
   const saved = storage.getSession();
-  if (!saved) return;
+  if (!saved || (saved.user ?? GUEST.id) !== currentUser().id) return;
   const s = useOSStore.getState();
   for (const w of [...saved.windows].sort((a, b) => a.z - b.z)) {
     const m = byId(w.appId);
@@ -47,6 +49,13 @@ function Shell({ entry, bootApp }: SessionInput) {
   const [state, send] = useMachine(sessionMachine, { input: { entry, bootApp } });
   const { prefs } = useSystem();
   const seeded = useRef(false);
+  const user = useUser();
+  const deskOf = useRef(user.id); // whose desktop is open
+
+  const press = (type: 'LOGIN' | 'LOGOFF' | 'SHUTDOWN' | 'RESTART') => {
+    dropSecondClick();
+    send({ type });
+  };
 
   // First desktop entry: rehydrate saved layout (desktop mode only), then the deep-linked game on top.
   useEffect(() => {
@@ -65,6 +74,7 @@ function Shell({ entry, bootApp }: SessionInput) {
       window.clearTimeout(t);
       t = window.setTimeout(() => {
         storage.setSession({
+          user: currentUser().id,
           windows: s.order.map((id) => {
             const w = s.windows[id];
             return { appId: w.appId, rect: w.rect, z: w.z, state: w.state };
@@ -81,17 +91,25 @@ function Shell({ entry, bootApp }: SessionInput) {
   const shutDown = () => {
     if (!prefs.muted) sound.shutdown();
     useOSStore.getState().closeAll();
-    send({ type: 'SHUTDOWN' });
+    press('SHUTDOWN');
   };
   const logOff = () => {
     useOSStore.getState().closeAll();
     window.dispatchEvent(new Event('dmos:logoff')); // what was typed goes with the visitor
-    send({ type: 'LOGOFF' });
+    press('LOGOFF');
   };
 
+  // The account was removed in another tab: its desktop closes here too.
+  useEffect(() => {
+    if (state.matches('desktop') && user.id !== deskOf.current) logOff();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
+
   if (state.matches('boot')) return <BootScreen onDone={() => send({ type: 'BOOT_DONE' })} />;
-  if (state.matches('login')) return <LoginScreen onLogin={() => send({ type: 'LOGIN' })} onShutDown={shutDown} />;
-  if (state.matches('shutdown')) return <ShutdownScreen onRestart={() => send({ type: 'RESTART' })} />;
+  if (state.matches('login')) {
+    return <LoginScreen onLogin={() => { deskOf.current = currentUser().id; press('LOGIN'); }} onShutDown={shutDown} />;
+  }
+  if (state.matches('shutdown')) return <ShutdownScreen onRestart={() => press('RESTART')} />;
   const Shell = isFreeFloat() ? Desktop : MobileShell;
   return (
     <Suspense fallback={<div className="app-loading" style={{ height: '100dvh' }}>Loading the desktop…</div>}>

@@ -10,6 +10,7 @@ import { useTrash } from '../desktop/trashStore';
 import { ContextMenu, type CtxMenuState } from '../desktop/ContextMenu';
 import { isPinned, pin, unpin } from './quickLaunchStore';
 import { useSaver } from '../screensaver/store';
+import { pictureUrl, useUser } from '../users';
 
 const RIGHT_DOC_IDS = ['resume', 'skills', 'testimonials'];
 const RIGHT_PLACE_IDS = ['my-projects', 'games', 'experience', 'my-computer'];
@@ -30,6 +31,7 @@ const endAboveTaskbar = (list: HTMLDivElement | null) => {
 export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const trash = useTrash();
+  const user = useUser();
   const [menu, setMenu] = useState<CtxMenuState | null>(null);
   const [gamesOpen, setGamesOpen] = useState(false);
 
@@ -95,8 +97,8 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
   return (
     <div ref={ref} className="start-menu" role="menu" aria-label="Start menu">
       <div className="start-menu__header">
-        <img src="/os/ui/avatar.svg" alt="" />
-        <span>Dominik Machowiak</span>
+        <img src={pictureUrl(user)} alt="" />
+        <span>{user.name}</span>
       </div>
       <div className="start-menu__accent" />
       <div className="start-menu__cols">

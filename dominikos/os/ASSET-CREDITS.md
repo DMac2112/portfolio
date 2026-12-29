@@ -25,7 +25,8 @@ that *evokes* the era. `npm run gate` enforces this on the repo + built output.
 | Kierki icon (`public/icons/kierki.svg`) | Original felt-backed playing card with a code-drawn red heart | Ours |
 | Titlebar glyphs `public/chrome/xp/*.svg` | Original SVGs authored for this project | Ours |
 | Start monogram `public/ui/start-flag.svg` ("DM" mark) | Original SVG authored for this project (not a four-pane flag) | Ours |
-| Login avatar `public/ui/avatar.svg` | Original SVG authored for this project | Ours |
+| Dominik's picture in About Me, `public/ui/avatar.svg` | Original SVG authored for this project | Ours |
+| Account pictures `public/ui/accounts/*.svg` | Own drawings: the ten Desktop Zoo animals and a suitcase for the guest, written by `scripts/account-pictures.mjs` | Ours |
 | Sounds | None shipped — short tones are synthesized at runtime with WebAudio (§5.8) | Ours |
 | Fonts referenced by NAME ONLY in CSS stacks (Tahoma, Trebuchet MS, Segoe UI) | User's own system, if installed | Not bundled (§5.4) |
 | CV `public/assets/cv.pdf` | Supplied by Dominik Machowiak (§15.5) | Ours |

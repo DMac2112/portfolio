@@ -5,6 +5,7 @@ import { storage } from '../storage';
 import { useTrash } from '../desktop/trashStore';
 import { fullscreenElement, requestOSFullscreen, useFullscreen } from '../hooks/useFullscreen';
 import { useSaver } from '../screensaver/store';
+import { pictureUrl, useUser } from '../users';
 
 interface Props {
   onClose: () => void;
@@ -14,6 +15,7 @@ interface Props {
 
 export function MobileStartLauncher({ onClose, onLogOff, onShutDown }: Props) {
   const trash = useTrash();
+  const user = useUser();
   const { isFullscreen } = useFullscreen();
   const supported = document.fullscreenEnabled || !!(document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled;
   const apps = Object.values(AppRegistry)
@@ -23,8 +25,8 @@ export function MobileStartLauncher({ onClose, onLogOff, onShutDown }: Props) {
   return (
     <div className="mlauncher" role="dialog" aria-modal="true" aria-label="All apps">
       <header className="mlauncher__head">
-        <img src="/os/ui/avatar.svg" alt="" />
-        <span>Dominik Machowiak</span>
+        <img src={pictureUrl(user)} alt="" />
+        <span>{user.name}</span>
         <button type="button" onClick={onClose} aria-label="Close the launcher">✕</button>
       </header>
       <div className="mlauncher__list">

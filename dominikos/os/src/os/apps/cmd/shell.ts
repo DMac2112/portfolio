@@ -57,6 +57,7 @@ export interface ShellEnv {
   cwd: string[];
   color: string;
   now: Date;
+  user: string;
   processes: Process[];
   read: (url: string) => Promise<string>;
 }
@@ -189,7 +190,7 @@ export async function execute(line: string, env: ShellEnv): Promise<Result> {
     case 'vol':
       return done(' Volume in drive C is PORTFOLIO');
     case 'whoami':
-      return done('dominikos\\visitor');
+      return done(`dominikos\\${env.user}`);
     case 'hostname':
       return done('dominikos');
     case 'ipconfig':

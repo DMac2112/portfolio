@@ -20,7 +20,7 @@ const processes: Process[] = [
 ];
 
 const env = (over: Partial<ShellEnv> = {}): ShellEnv => ({
-  root, cwd: [], color: '07', now: new Date(2026, 11, 27, 14, 5, 9), processes, read, ...over,
+  root, cwd: [], color: '07', now: new Date(2026, 11, 27, 14, 5, 9), user: 'guest', processes, read, ...over,
 });
 const run = (line: string, over?: Partial<ShellEnv>) => execute(line, env(over));
 const text = async (line: string, over?: Partial<ShellEnv>) => (await run(line, over)).out.join('\n');
@@ -86,7 +86,8 @@ describe('commands', () => {
     expect(await text('echo.')).toBe('');
     expect(await text('date')).toContain('27/12/2026');
     expect(await text('time')).toContain('14:05:09');
-    expect(await text('whoami')).toContain('visitor');
+    expect(await text('whoami')).toBe('dominikos\\guest');
+    expect(await text('whoami', { user: 'anna' })).toBe('dominikos\\anna');
     expect(await text('ver')).toContain('DominikOS');
   });
 

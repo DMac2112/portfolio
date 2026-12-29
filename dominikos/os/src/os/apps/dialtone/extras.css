@@ -1,7 +1,7 @@
 /* Status line and nudge, in the messenger's own blue. */
 .dialtone { position: relative; }
 .dialtone__me .dialtone__who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-.dialtone__who > span { font-weight: 600; }
+.dialtone__who > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .dialtone .dialtone__statusline {
   appearance: none; min-width: 0; min-height: 0; max-width: 100%; margin: 0; padding: 0;
   border: 0; border-radius: 0; background: none; box-shadow: none;
@@ -31,5 +31,7 @@
 .dialtone__nudgenote { margin: 0; padding: 0 10px; font-size: 11px; color: var(--sk-ink-soft); background: #fff; }
 .dialtone__nudgenote:not(:empty) { padding-block: 4px; }
 :root[data-input="touch"] .dialtone__statusline, :root[data-input="touch"] .dialtone .dialtone__ready { min-height: var(--hit); align-items: center; }
+/* its tap area reaches up over the name, so the two lines stay together beside the picture */
+:root[data-input="touch"] .dialtone .dialtone__statusline { margin-top: -22px; padding-top: 22px; }
 :root[data-input="touch"] .dialtone__statuspanel { bottom: 70px; }
 :root[data-input="touch"] .dialtone .dialtone__nudge { min-height: var(--hit); }

@@ -46,6 +46,9 @@ Node, bump `vite` to `^5`, `vitest` to `^1`, `tailwindcss` to `^4` and everythin
 - **`user-scalable=no` dropped** (§10.4) — it violates WCAG 1.4.4 zoom (§11.3); a11y wins.
 - **Session machine additions**: `LOGOFF` event (required by §7.10's Log Off) and
   `SHUTDOWN` from `login` (the login screen has a Turn Off button).
+- **Visitors sign in as themselves** (not §5.7's single tile): Guest, or an account that is only a
+  name. `src/os/users.ts` keeps accounts, their icon places and pinned programs in this browser's
+  localStorage; a guest's go with the tab. Nothing is sent anywhere.
 - **XP.css ships its own MIT pixel-font recreations** (`ms_sans_serif`, PerfectDOS) into
   `dist/assets` — they're redrawn bitmap fonts from the MIT xp.css package, not Microsoft
   files (credited in ASSET-CREDITS.md).

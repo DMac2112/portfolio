@@ -11,6 +11,7 @@ export interface Contact {
   presence: Presence;
   avatarSeed: number; // picks the monogram colour (deterministic)
   pinned?: boolean;   // Dominik's CTA card sorts to the top
+  picture?: string;   // the visitor's account picture, instead of a monogram
 }
 
 export const PRESENCE_LABEL: Record<Presence, string> = {
