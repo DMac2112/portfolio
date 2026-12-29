@@ -150,7 +150,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
   return (
     <div className="desktop">
       <a className="skip-link" href="/">
-        Exit to the accessible classic site
+        Exit to the portfolio website
       </a>
       <main id="os-main" aria-label="DominikOS desktop" className="desktop__work" onContextMenu={openDesktopMenu}>
         <Wallpaper />

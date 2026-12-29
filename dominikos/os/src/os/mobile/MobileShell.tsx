@@ -121,7 +121,7 @@ export default function MobileShell({ onLogOff, onShutDown }: Props) {
   return (
     <div className="mshell">
       <a className="skip-link" href="/">
-        Exit to the accessible classic site
+        Exit to the portfolio website
       </a>
       <main id="os-main" aria-label="DominikOS home" className="mshell__work">
         <Wallpaper />

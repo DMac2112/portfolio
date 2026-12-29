@@ -60,7 +60,7 @@ export function MobileStartLauncher({ onClose, onLogOff, onShutDown }: Props) {
         }}>{isFullscreen ? 'Exit full screen' : 'Full screen'}</button>}
         <button type="button" onClick={onLogOff}>Log Off</button>
         <button type="button" onClick={onShutDown}>Shut Down</button>
-        <a href="/">Exit to classic site</a>
+        <a href="/">Exit to the portfolio website</a>
         <a
           href="/os/?boot=chooser"
           onClick={() => storage.setLastBoot(null)}

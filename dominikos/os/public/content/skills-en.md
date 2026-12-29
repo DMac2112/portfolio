@@ -17,6 +17,6 @@ certs:
   - Salesforce Trailhead Mountaineer
 ---
 
-My core toolkit is HTML, CSS, JavaScript and React, and I keep reaching for more — TypeScript,
-Sass, Redux, Node, GraphQL, Git and Figma. On the Salesforce side I'm a certified Marketing
-Cloud Email Specialist and a Trailhead Mountaineer.
+Front end: HTML, CSS, JavaScript, TypeScript and React, with Sass, Redux, Node, GraphQL,
+Git and Figma around them. Salesforce: SQL, AMPscript and SSJS, a Marketing Cloud Email
+Specialist certificate and the Trailhead Mountaineer rank.

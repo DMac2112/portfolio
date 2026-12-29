@@ -6,6 +6,4 @@ tech: [MongoDB, Express, React, Node]
 badge: In progress
 ---
 
-A full-stack app on the **MERN** stack (MongoDB, Express, React, Node).
-
-In progress — watch this space!
+A full-stack app in development, built with MongoDB, Express, React and Node.

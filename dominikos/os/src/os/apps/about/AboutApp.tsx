@@ -13,29 +13,29 @@ const SPECS: { label: string; lines: string[] }[] = [
   },
   { label: 'Trained at', lines: ['The Open University', 'BSc Computing & IT Software'] },
   { label: 'Certified', lines: ['Salesforce Marketing Cloud Email Specialist'] },
-  { label: 'Worked on so far', lines: ['Around 300 email and SMS messages', 'Three client websites and this desktop'] },
+  { label: 'Worked on so far', lines: ['More than 200 automated journeys', 'Three client websites and this desktop'] },
 ];
 
 const WORK = [
   {
     icon: '/os/icons/email.svg',
     title: 'Marketing automation',
-    text: 'Email campaigns, segmentation, automation, triggered communication and custom Journey Builder activities in Marketing Cloud. Recently: a custom content centre that keeps email, SMS and push in one place.',
+    text: 'SQL segmentation, customer journeys, personalised email and SMS, and custom Journey Builder activities on Salesforce.',
   },
   {
     icon: '/os/icons/code.svg',
     title: 'Front-end',
-    text: 'I design and build custom user interfaces that look great and are satisfying to use, on a phone as much as on a big screen.',
+    text: 'Fast, accessible web interfaces in JavaScript, TypeScript and React, for desktop and mobile.',
   },
   {
     icon: '/os/icons/explorer.svg',
     title: 'Websites',
-    text: 'Since 2026 I also build websites and automation for whir.pl.',
+    text: 'Client websites and automation for whir.pl, since 2026.',
   },
   {
     icon: '/os/icons/skills.svg',
     title: 'Learning',
-    text: 'What I enjoy most. I can get into a new tool in days, then prove I understand it by building something real with it.',
+    text: 'I pick up new tools within days by building a working project with them.',
   },
 ];
 

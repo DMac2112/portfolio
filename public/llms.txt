@@ -2,7 +2,7 @@
 
 > Marketing automation developer and web developer. Native Polish and English.
 
-Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedica (https://e-arsmedica.pl/). He works as a marketing automation developer: email campaigns, segmentation, automation, triggered communication and custom Journey Builder activities in Salesforce Marketing Cloud. DominikOS is his side project. He builds websites and browser apps with HTML, CSS, JavaScript, TypeScript and React.
+Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedica (https://e-arsmedica.pl/). He works as a marketing automation developer on Salesforce: SQL segmentation that feeds more than 200 automated journeys, personalised email and SMS, custom Journey Builder activities, and applications and integrations that extend Marketing Cloud. He builds websites and browser apps with HTML, CSS, JavaScript, TypeScript and React. DominikOS is his side project.
 
 - Certificate: Salesforce Marketing Cloud Email Specialist
 - Degree: BSc Computing and IT Software, The Open University, 2018-2021
@@ -10,14 +10,14 @@ Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedic
 ## Websites for whir.pl
 
 - [whir.pl](https://whir.pl/): websites and automation
-- [RubiCall website](https://dominikmachowiak.com/work/rubicall/): website for a cleaning company in Belfast, extended when they moved into Airbnb management
+- [RubiCall website](https://dominikmachowiak.com/work/rubicall/): website for a cleaning company in Belfast, designed and developed in 2022 and rebuilt from scratch in 2026
 - [Welcom-Inn website](https://dominikmachowiak.com/work/welcom-inn/): website for a property management company in Belfast, with one route for owners and one for guests
-- [Arsmedica website](https://dominikmachowiak.com/work/arsmedica/): website for a primary-care clinic in Kalisz, Poland, with opening hours on every page and a form for ordering prescriptions
+- [Arsmedica website](https://dominikmachowiak.com/work/arsmedica/): accessible website for a primary-care clinic in Kalisz, Poland, with online prescription orders and a CMS
 
 ## Main page
 
 - [Portfolio](https://dominikmachowiak.com/): about, experience, skills, projects and contact
-- [Marketing Automation](https://dominikmachowiak.com/marketing-automation/): his work with audiences, customer journeys, emails and SMS, custom activities, Data Cloud segments, Sales Cloud data, custom Salesforce screens and visual reports, plus the kinds of clients, certificate and tools
+- [Marketing Automation](https://dominikmachowiak.com/marketing-automation/): SQL segmentation, customer journeys, email and SMS, custom Journey Builder activities, a content centre, Salesforce UI components, Data Cloud segments, CRM integration and campaign reports, plus the kinds of clients, certificate and tools
 
 ## Side project
 
@@ -25,7 +25,7 @@ Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedic
 
 ## To try in the browser
 
-- [DominikOS](https://dominikmachowiak.com/os/): the desktop itself, with its own apps, card games and a messenger
+- [DominikOS](https://dominikmachowiak.com/os/): the desktop itself, with its own apps and more than 20 games
 - [Frostbyte](https://dominikmachowiak.com/frostbyte/): a 2D snow-town game, drawn on a canvas with KAPLAY
 
 ## Contact

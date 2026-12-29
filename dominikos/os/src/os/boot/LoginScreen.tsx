@@ -39,7 +39,7 @@ export function LoginScreen({ onLogin, onShutDown }: Props) {
           <i>⏻</i> Turn off computer
         </button>
         <span className="login__hint" style={{ marginLeft: 'auto' }}>
-          One account, no password — it's a portfolio.
+          One account and no password: it's a portfolio.
         </span>
       </div>
     </div>

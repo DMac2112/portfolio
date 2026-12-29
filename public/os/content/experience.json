@@ -1,8 +1,8 @@
 [
-  { "year": "2018–2021", "org": "The Open University", "role": "BSc Computing & IT Software", "kind": "education", "body": "Where it began — a solid, theory-grounded foundation." },
-  { "year": "2021", "org": "Hawthorne Electronics", "role": "Intern Front-end Web Developer", "body": "Volunteer internship improving web pages' feel and functionality." },
-  { "year": "2022–2023", "org": "RubiCall", "role": "Front-end Web Developer", "live": "https://www.rubicall.co.uk/", "body": "Designed & built the cleaning-company site; brought back to expand it for their Airbnb business." },
-  { "year": "2023–2024", "org": "Welcom-Inn", "role": "Web Developer", "live": "https://welcom-inn.co.uk/", "body": "Designed & built a live property-management website (HTML/CSS/JS)." },
-  { "year": "2024–Present", "role": "Marketing Automation Developer", "star": true, "body": "Led a marketing automation project; technical consultation; worked on ~300 email and SMS messages in Email Studio using HTML, CSS, JavaScript and AMPscript as part of a marketing transformation." },
-  { "year": "2026–Present", "org": "whir.pl", "role": "Web and Automation Developer", "live": "https://whir.pl/", "body": "Websites and automation." }
+  { "year": "2018–2021", "org": "The Open University", "role": "BSc Computing & IT (Software)", "kind": "education", "body": "Bachelor's degree in computing and software." },
+  { "year": "2021", "org": "Hawthorne Electronics", "role": "Intern Front-end Web Developer", "body": "Volunteer internship at a small electronics company, improving the design and functionality of its web pages." },
+  { "year": "2022–2023", "org": "RubiCall", "role": "Front-end Web Developer", "live": "https://www.rubicall.co.uk/", "body": "Designed and developed the website of a cleaning company in Belfast, and returned to expand it when the company moved into Airbnb management." },
+  { "year": "2023–2024", "org": "Welcom-Inn", "role": "Web Developer", "live": "https://welcom-inn.co.uk/", "body": "Designed and developed the website of a property management company in Belfast, in HTML, CSS and JavaScript." },
+  { "year": "2024–Present", "role": "Marketing Automation Developer", "star": true, "body": "Led a marketing automation project from technical consultation to deployment. Wrote the SQL segmentation behind more than 200 automated journeys, coded around 300 email and SMS messages, and developed custom Journey Builder activities." },
+  { "year": "2026–Present", "org": "whir.pl", "role": "Web and Automation Developer", "live": "https://whir.pl/", "body": "Websites and automation for whir.pl." }
 ]

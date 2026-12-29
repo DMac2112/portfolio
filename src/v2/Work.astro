@@ -1,8 +1,9 @@
 ---
 import work from '../data/v2-work.json';
+import cases from '../data/case-studies.json';
 import Journey from './Journey.astro';
 
-const sites = work.filter((entry) => entry.site);
+const sites = work.filter((entry) => entry.site).map((site) => ({ ...site, page: cases.find(({ slug }) => slug === site.id)!.media }));
 const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
 ---
 <div class="wk" id="work">
@@ -19,15 +20,17 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
       <article class="wk-sheet wk-site" data-at={site.id} aria-labelledby={`${site.id}-name`} style={`--h: var(--h${i}); --rest: var(--r${i}); --t: --wk-${i}; --next: --wk-${i + 1}; --accent: ${site.accent}`}>
         <div class="wk-stage">
           <h3 class="wk-name" id={`${site.id}-name`} translate="no">{site.title}</h3>
-          <a class="wk-frame" href={`/work/${site.id}/`} tabindex="-1" aria-hidden="true">
-            <span class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></span>
-            <span class="wk-page">
-              <picture>
-                <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
-                <img class="wk-shot" src={`/v2-media/${site.id}-top-1280.webp`} srcset={`/v2-media/${site.id}-top-640.webp 640w, /v2-media/${site.id}-top-1280.webp 1280w, /v2-media/${site.id}-top-1920.webp 1920w`} sizes="(min-width: 1000px) 55vw, 90vw" width="1280" height="1900" alt="" loading="lazy" decoding="async" />
-              </picture>
-            </span>
-          </a>
+          <div class="wk-frame" aria-hidden="true">
+            <div class="wk-chrome"><span class="wk-dots"><i></i><i></i><i></i></span><span class="wk-domain" translate="no">{domain(site.link!.href)}</span></div>
+            <div class="wk-page" tabindex="-1">
+              <a class="wk-long" href={`/work/${site.id}/`} tabindex="-1" style={`--full: ${+(site.page.height / site.page.width).toFixed(4)}`}>
+                <picture>
+                  <source media="(max-width: 599px)" srcset={`/v2-media/${site.id}-phone.webp`} width="780" height="1300" />
+                  <img class="wk-shot" src={site.page.src} srcset={site.page.srcset} sizes="(min-width: 1000px) 56vw, 92vw" width={site.page.width} height={site.page.height} alt="" loading="lazy" decoding="async" />
+                </picture>
+              </a>
+            </div>
+          </div>
         </div>
         <div class="wk-text">
           <div class="wk-about">
@@ -52,9 +55,11 @@ const domain = (href: string) => new URL(href).hostname.replace(/^www\./, '');
   <section class="wk-sheet wk-ma" data-at="marketing-automation" aria-labelledby="wk-ma-name" style="--h: var(--h3)">
     <h2 class="wk-name" id="wk-ma-name">Marketing Automation</h2>
     <div class="wk-text">
-      <p class="wk-lead">Working as a marketing automation developer, I build the audiences, journeys, emails and custom screens behind campaigns, and the reports that show how they went.</p>
-      <p>In Salesforce Marketing Cloud, Data Cloud, Sales Cloud and Marketing Cloud Intelligence.</p>
-      <a class="wk-cta" href="/marketing-automation/">What I build, and for whom</a>
+      <div class="wk-about">
+        <p class="wk-lead">I develop marketing automation on Salesforce: SQL segmentation, customer journeys, email and SMS, and the custom applications that extend the platform.</p>
+        <p class="wk-stack">Marketing Cloud, Data Cloud and Sales Cloud</p>
+      </div>
+      <a class="wk-cta" href="/marketing-automation/">See what I build</a>
     </div>
     <Journey />
   </section>

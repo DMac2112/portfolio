@@ -7,8 +7,8 @@ live: https://www.rubicall.co.uk/
 screenshot: /os/content/media/rubicall.webp
 ---
 
-A modern, responsive site for **RubiCall**, a cleaning company. I built the original
-site and was brought back to expand it for their Airbnb business. Rebuilt from
-scratch in December 2026.
+The website of **RubiCall**, a cleaning company in Belfast. Designed and developed in 2022,
+expanded when the company moved into Airbnb management, and rebuilt from scratch in 2026 as a
+fast, illustrated site.
 
 [Visit the live site](https://www.rubicall.co.uk/)

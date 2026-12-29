@@ -38,7 +38,8 @@ Object.assign(name.style, { position: 'fixed', margin: '0', zIndex: '60', pointe
 brand.style.color = 'transparent';
 
 type Path = { x: number; y: number; scale: number };
-const dock = { handoff: 1, name: { x: 0, y: 0, scale: 1 } as Path, from: { x: 0, y: 0 }, runner: { x: 0, y: 0, scale: 1 } as Path };
+/** `handoff` is where the first section reaches the menu. The name is in its place a moment earlier, at `landed`. */
+const dock = { handoff: 1, landed: 1, name: { x: 0, y: 0, scale: 1 } as Path, from: { x: 0, y: 0 }, runner: { x: 0, y: 0, scale: 1 } as Path };
 
 // Where the browser can tie an animation to the scroll position it moves both on the same frame as the page.
 const Timeline = 'rangeStart' in Animation.prototype
@@ -51,7 +52,7 @@ function tie() {
   tied = [];
   if (!Timeline || reduced.matches) return;
   const timeline = new Timeline({ source: root, axis: 'block' });
-  const options = { timeline, fill: 'both', rangeStart: '0px', rangeEnd: `${dock.handoff}px` } as KeyframeAnimationOptions;
+  const options = { timeline, fill: 'both', rangeStart: '0px', rangeEnd: `${dock.landed}px` } as KeyframeAnimationOptions;
   const { name: to, from, runner: end } = dock;
   tied = [
     name.animate({ transform: ['translate3d(0, 0, 0) scale(1)', `translate3d(${to.x}px, ${to.y}px, 0) scale(${to.scale})`] }, options),
@@ -79,6 +80,7 @@ function measure() {
   const height = (seat.height * 24) / 18;
   const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
   dock.handoff = Math.max(1, place(work));
+  dock.landed = Math.max(1, dock.handoff * 0.88);
   dock.name = { x: to.left - left, y: to.top - top, scale: size(brand) / size(name) };
   dock.from = { x: sprite.left, y: sprite.top };
   dock.runner = { x: seat.left, y: seat.bottom - height, scale: sprite.height > 0 ? height / sprite.height : 1 };
@@ -92,7 +94,7 @@ let frame = '';
 
 function render() {
   const y = Math.max(0, scrollY);
-  const p = Math.min(1, y / dock.handoff);
+  const p = Math.min(1, y / dock.landed);
   // Zoomed in, a jump to the first section can come to rest a fraction of a pixel short of it.
   const docked = y >= dock.handoff - 1;
 
@@ -107,7 +109,7 @@ function render() {
     intro.style.opacity = String(1 - p);
   }
 
-  const next = docked ? 'docked' : p === 0 || reduced.matches ? 'landing' : 'between';
+  const next = docked ? 'docked' : p === 0 || reduced.matches ? 'landing' : p === 1 ? 'landed' : 'between';
   if (next === 'between') {
     const run = `run-${(Math.floor(y / 28) % 4) + 1}`;
     if (run !== frame) runnerSprite.dataset.frame = frame = run;
@@ -119,7 +121,7 @@ function render() {
   runner.style.visibility = next === 'between' ? 'visible' : 'hidden';
   name.style.color = docked ? 'var(--ink)' : 'var(--white)';
   name.style.zIndex = reduced.matches && !docked ? '40' : '60';
-  coder.style.opacity = docked ? '1' : '0';
+  coder.style.opacity = docked || next === 'landed' ? '1' : '0';
   nav.classList.toggle('is-solid', docked);
 }
 
@@ -132,22 +134,46 @@ function place(target: HTMLElement): number {
 }
 
 const sheets = [...document.querySelectorAll<HTMLElement>('.wk-sheet')];
+const pages = sheets.map((sheet) => sheet.querySelector<HTMLElement>('.wk-page'));
 const list = document.querySelector<HTMLElement>('.wk-list')!;
 /** Only where the old words can also fade away under the fingers. Everywhere else the projects follow each other like any page. */
 const rolls = CSS.supports('animation-timeline', 'view()') && CSS.supports('timeline-scope', '--a');
 /** Switches the roll on. A sheet taller than the screen is read to its end before the next one covers it, so the styles
  *  need to know how tall each is, and how far the client's page can move in its frame. */
 function measureSheets() {
-  const picture = matchMedia('(max-width: 599px)').matches ? 1300 / 780 : 1900 / 1280;
-  const sizes = sheets.map((sheet) => {
-    const page = sheet.querySelector<HTMLElement>('.wk-page');
-    return [sheet.offsetHeight, page ? Math.max(0, Math.floor(page.offsetWidth * picture - page.offsetHeight)) : 0];
+  const narrow = matchMedia('(max-width: 599px)').matches;
+  const sizes = sheets.map((sheet, i) => {
+    const page = pages[i];
+    const shot = page?.querySelector<HTMLImageElement>('.wk-shot');
+    const ratio = narrow || !shot ? 1300 / 780 : Number(shot.getAttribute('height')) / Number(shot.getAttribute('width'));
+    return [sheet.offsetHeight, page ? Math.max(0, Math.floor(page.clientWidth * ratio - page.clientHeight)) : 0];
   });
   sizes.forEach(([height, travel], i) => {
     list.style.setProperty(`--h${i}`, `${height}px`);
     list.style.setProperty(`--r${i}`, `min(var(--rest-max), ${travel}px)`);
   });
   root.classList.toggle('v2-roll', rolls);
+}
+
+/** With the pointer on a client's page, the wheel or the fingers move that page to its very end before they move this one.
+ *  Only while all of it that fits is on the screen: a sheet on its way in, or half covered, must not stop anybody. On touch
+ *  screens a finger always moves the whole page. */
+const pointer = matchMedia('(hover: hover) and (pointer: fine)');
+for (const page of pages) page?.addEventListener('scroll', () => page.style.setProperty('--left', `${page.scrollHeight - page.clientHeight - page.scrollTop}px`), { passive: true });
+function openPages() {
+  const head = nav.offsetHeight;
+  const foot = root.clientHeight;
+  const tops = sheets.map((sheet) => sheet.getBoundingClientRect().top);
+  const shown = pages.map((page, i) => {
+    if (!page) return 0;
+    const box = page.getBoundingClientRect();
+    return (Math.min(box.bottom, foot, tops[i + 1] ?? foot) - Math.max(box.top, head)) / Math.min(box.height, foot - head);
+  });
+  pages.forEach((page, i) => {
+    page?.classList.toggle('is-live', pointer.matches && shown[i] > 0.985);
+    // Out of sight it goes back to its top, so nobody has to scroll through it again on the way up.
+    if (page?.scrollTop && shown[i] <= 0) page.scrollTop = 0;
+  });
 }
 
 const stops = [landing, ...document.querySelectorAll<HTMLElement>('#work, .wk-at, #experience, #about, #dominikos')];
@@ -183,6 +209,7 @@ function onScroll() {
   // Turning the device moves the page before the resize event; the old measurements would lose the reader's place.
   if (!sameShape()) return;
   lastY = scrollY;
+  openPages();
   render();
   noteSpot(lastY);
 }
@@ -199,6 +226,7 @@ function onShape() {
   const back = before.width === width && (coarse.matches || before.height === height);
   jumpTo(back ? before.y : spotNow());
   lastY = before.rest = scrollY;
+  openPages();
   render();
   if (back) noteSpot(lastY);
 }
@@ -207,6 +235,7 @@ function refresh() {
   measure();
   measureStops();
   lastY = scrollY;
+  openPages();
   render();
   noteSpot(lastY);
 }
@@ -401,6 +430,8 @@ if (tour) {
     open();
   });
   tip.querySelector('.fin-tip-go')!.addEventListener('click', open);
+  // Somebody on the keyboard is never in a balloon that is still fading in.
+  tip.addEventListener('focusin', () => tip.getAnimations().forEach((a) => a.finish()));
   tip.querySelector('.fin-tip-close')!.addEventListener('click', () => {
     tip.hidden = true;
     icon.focus({ preventScroll: true });
@@ -484,6 +515,7 @@ if (location.hash && entry?.type !== 'reload' && entry?.type !== 'back_forward')
 markSeen();
 root.classList.remove('v2-pre-docked');
 lastY = scrollY;
+openPages();
 render();
 noteSpot(lastY);
 requestAnimationFrame(() => nav.style.removeProperty('transition'));

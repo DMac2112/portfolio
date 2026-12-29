@@ -1,9 +1,9 @@
 Dominik Machowiak
-Marketing automation developer, front-end included
+Marketing automation developer and web developer
 
-I work on email campaigns, segmentation, automation, triggered communication and custom
-Journey Builder activities in Marketing Cloud. I also design and build custom user
-interfaces, and since 2026 websites and automation for whir.pl.
+I develop marketing automation on Salesforce: SQL segmentation, customer journeys,
+personalised email and SMS, and custom Journey Builder activities. Since 2026 I also
+build websites and automation for whir.pl.
 
-Trained at: The Open University, BSc Computing & IT Software
-Certified: Salesforce Marketing Cloud Email Specialist
+Degree: BSc Computing & IT (Software), The Open University
+Certificate: Salesforce Marketing Cloud Email Specialist

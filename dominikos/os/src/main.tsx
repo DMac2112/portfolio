@@ -75,7 +75,7 @@ class LoadFailure extends Component<{ children: ReactNode }, { failed: boolean }
             <button type="button" className="chooser__opt chooser__opt--primary" onClick={() => window.location.reload()}>
               Reload DominikOS
             </button>
-            <a className="chooser__opt" href="/">Open the classic site</a>
+            <a className="chooser__opt" href="/">Open the portfolio website</a>
           </div>
         </main>
       </div>

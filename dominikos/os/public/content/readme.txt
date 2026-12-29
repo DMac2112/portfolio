@@ -1,6 +1,6 @@
 Welcome to Dominik's desktop.
 
 Double-click My Resume for the CV, open My Projects to see live sites,
-or open Games when you need a break.
+or open Games to play something.
 
 Contact me any time: contact@dominikmachowiak.com

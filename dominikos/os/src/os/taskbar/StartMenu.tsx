@@ -101,7 +101,7 @@ export function StartMenu({ onClose, onLogOff, onShutDown }: Props) {
       <div className="start-menu__accent" />
       <div className="start-menu__cols">
         <div className="start-menu__left">
-          {item('explorer', 'Browse the classic site')}
+          {item('explorer', 'Browse the portfolio website')}
           {item('ampdeck', 'Music player & visualiser')}
           {item('disktidy', 'Tidy drive C:')}
           {item('notepad', 'readme.txt')}

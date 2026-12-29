@@ -40,46 +40,37 @@
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --pw: calc((100vw - var(--sl) - var(--sr)) / 100);
-  --column: 1200px;
+  /* Text, pictures and the menu keep this far from the window's edge. Only a very wide window leaves more room at the sides. */
   --gutter: 40px;
-  --edge: max(var(--gutter), (100 * var(--pw) - var(--column)) / 2);
+  --edge: max(var(--gutter), 3.6 * var(--pw), (100 * var(--pw) - 2320px) / 2);
   --el: calc(var(--edge) + var(--sl));
   --er: calc(var(--edge) + var(--sr));
-  --section-pad: clamp(44px, 20px + 2.82 * var(--pw), 72px);
+  --section-pad: clamp(44px, 20px + 2.82 * var(--pw), 80px);
   --control: 42px;
-  --type-button: .96875rem;
-  --type-small: clamp(.875rem, .625rem + .3125 * var(--pw), .90625rem);
-  --type-body: 1rem;
-  --type-lead: clamp(1.125rem, .625rem + .625 * var(--pw), 1.1875rem);
-  --type-h3: clamp(1.1875rem, 1.16rem + .1125 * var(--pw), 1.25rem);
-  /* Interpolate to the laptop sizes first, then spend less width on type. */
-  --type-h2: clamp(1.6875rem, 1.523rem + .674 * var(--pw), 2.0625rem);
-  --type-project: min(clamp(1.875rem, 1.49rem + 1.575 * var(--pw), 2.75rem), max(1.75rem, 6.2 * var(--ph)));
-  --type-h1: min(clamp(2.125rem, 1.74rem + 1.575 * var(--pw), 3rem), max(1.875rem, 6.75 * var(--ph)));
-  --type-name: min(clamp(3.25rem, 1.716rem + 6.292 * var(--pw), 6.75rem), 14 * var(--pw), 15 * var(--ph));
+  --type-button: clamp(.96875rem, .85rem + .148 * var(--pw), 1.0625rem);
+  --type-small: clamp(.875rem, .59rem + .39 * var(--pw), 1.03125rem);
+  --type-body: clamp(1rem, .61rem + .483 * var(--pw), 1.1875rem);
+  --type-lead: clamp(1.125rem, .7rem + .6 * var(--pw), 1.4375rem);
+  --type-h3: clamp(1.1875rem, .9rem + .47 * var(--pw), 1.5rem);
+  --type-h2: clamp(1.6875rem, 1.35rem + 1.15 * var(--pw), 2.75rem);
+  --type-project: min(clamp(1.875rem, 1.36rem + 1.85 * var(--pw), 3.75rem), max(1.75rem, 7 * var(--ph)));
+  --type-h1: min(clamp(2.125rem, 1.35rem + 2.2 * var(--pw), 4.25rem), max(1.875rem, 8 * var(--ph)));
+  /* The homepage speaks louder: the name fills the first screen, and each project fills one of its own. */
+  --type-show: clamp(1.6875rem, 1rem + 1.84 * var(--pw), 3.25rem);
+  --type-section: max(var(--type-h2), min(3.5 * var(--pw), 6.6 * var(--ph), 4.375rem));
+  --type-card: max(var(--type-project), min(4.6 * var(--pw), 8 * var(--ph), 5.5rem));
+  --type-name: min(13.175 * var(--pw), 14.45rem);
   --ph: 1vh;
 }
 @supports (height: 1svh) { :root { --ph: 1svh; } }
-@media (min-width: 1280px) {
-  :root {
-    --type-h2: min(2.25rem, .5625rem + 1.875 * var(--pw));
-    --type-project: min(3.125rem, 3.75 * var(--pw) - .25rem, 6.6 * var(--ph));
-    --type-h1: min(3.375rem, 3.75 * var(--pw), 7.12 * var(--ph));
-    --type-name: min(7.75rem, 10 * var(--pw) - 1.25rem, 16.32 * var(--ph));
-  }
+/* A low window: the name takes the height the menu and the sentence above it leave. */
+@media (max-height: 640px) {
+  :root { --type-name: clamp(min(2.6rem, 13.175 * var(--pw)), min(13.175 * var(--pw), (91 * var(--ph) - 145px) / 1.6), 14.45rem); }
 }
-@media (min-width: 1440px) {
-  :root {
-    --wide: clamp(0px, (100 * var(--pw) - 1440px) / 409, 1px);
-    --type-small: calc(.90625rem + .5 * var(--wide));
-    --type-body: calc(1rem + var(--wide));
-    --type-lead: calc(1.1875rem + var(--wide));
-    --type-h3: calc(1.25rem + var(--wide));
-    --type-h2: calc(2.25rem + 4 * var(--wide));
-    --type-project: min(3.125rem + 6 * var(--wide), 7.37 * var(--ph));
-    --type-h1: min(3.375rem + 8 * var(--wide), 8.16 * var(--ph));
-    --type-name: min(7.75rem + 24 * var(--wide), 19.48 * var(--ph));
-  }
+/* A large screen: everything grows a little with it, the name as far as the window goes. */
+@media (min-width: 1921px) {
+  html { font-size: clamp(100%, calc(100% + (100 * var(--pw) - 1920px) * .0031), 125%); }
+  :root { --type-name: min(13.175 * var(--pw), 28.9 * var(--ph)); }
 }
 @media (max-width: 700px) { :root { --gutter: 20px; } }
 @media (any-pointer: coarse) { :root { --control: 44px; } }
@@ -98,7 +89,7 @@
 /* Carbon: Cloudflare-style warm dark base. The OS blue and Start green stay as the only accents. */
 html[data-theme='carbon'] { --snow: #151414; --ink: #FFFBF5; --secondary: #CFC6C1; --frost: #24272E; --line: color-mix(in srgb, #FFFBF5 24%, transparent); color-scheme: dark; }
 * { box-sizing: border-box; }
-html { font-size: 100%; scroll-behavior: auto; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { scroll-behavior: auto; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; padding: 0 var(--sr) 0 var(--sl); overflow-x: clip; background: var(--snow); color: var(--ink); font: var(--type-body)/1.5 var(--face); }
 /* Safari can enlarge the text alone. These already fill the width of the screen, so only what is read grows. */
 :is(.v2-name, .v2-nav, .v2-section-title, .cs-title, .wk-name, .wk-label h2, .mc-pic--grid .mc-cap, .wk-frame, .fin-title, .fin-taskbar, .tr) { -webkit-text-zoom: reset; }
@@ -239,25 +230,25 @@ html[data-theme='carbon'] .v2-start { background: var(--snow); color: var(--ink)
 /* Fire wheel: a ring of flame grows from the button's centre while its tongues spin, leaving the fill colour behind. */
 @property --burn { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 @property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-html :is(.v2-nav-boot, .fin-start) {
+html :is(.v2-nav-boot, .fin-start, .cs-boot) {
   --fire-end: #2A852A;
   color: #FFFBF5;
   transition: background-color .35s, border-color .3s, color .2s;
 }
-html :is(.v2-nav-boot, .fin-start) { --fire-end: var(--start); }
-html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
+html :is(.v2-nav-boot, .fin-start, .cs-boot) { --fire-end: var(--start); }
+html :is(.v2-nav-boot, .fin-start, .cs-boot):is(:hover, :focus-visible) {
   background-color: var(--fire-end);
   border-color: var(--fire-end);
   color: #FFFBF5;
   text-shadow: 0 1px 2px #000A;
 }
-html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
+html :is(.v2-nav-boot, .fin-start, .cs-boot):is(:hover, :focus-visible) {
   font-style: italic;
   font-weight: 700;
   box-shadow: inset 0 2px 2px #FFFFFF55, inset 0 -2px 3px #0003;
 }
 @supports (background: conic-gradient(from 0deg, #2A852A 0deg, transparent 0)) {
-  html.v2-sweep :is(.v2-nav-boot, .fin-start) {
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot) {
     --burn: 0%;
     --spin: 0deg;
     position: relative;
@@ -271,8 +262,8 @@ html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
     transition: --burn .35s ease-in, --spin .35s ease-in, border-color .3s, color .2s;
   }
   /* Sharp spinning tongues on the ring, then a wider counter-turning glow that licks outside the button. */
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::before,
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::after {
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::before,
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::after {
     content: '';
     position: absolute;
     pointer-events: none;
@@ -280,7 +271,7 @@ html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::before {
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::before {
     inset: -12px;
     filter: blur(1.5px);
     background: radial-gradient(circle farthest-corner at 50% 50%,
@@ -292,7 +283,7 @@ html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
     -webkit-mask-image: repeating-conic-gradient(from var(--spin) at 50% 50%, transparent 0deg 10deg, #000 60deg), radial-gradient(ellipse closest-side at 50% 50%, #000 70%, transparent 100%);
     mask-image: repeating-conic-gradient(from var(--spin) at 50% 50%, transparent 0deg 10deg, #000 60deg), radial-gradient(ellipse closest-side at 50% 50%, #000 70%, transparent 100%);
   }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::after {
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::after {
     inset: -20px;
     filter: blur(7px);
     opacity: .8;
@@ -304,20 +295,20 @@ html :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
     -webkit-mask-image: repeating-conic-gradient(from calc(var(--spin) * -.6) at 50% 50%, transparent 0deg 8deg, #000 45deg), radial-gradient(ellipse closest-side at 50% 50%, #000 62%, transparent 100%);
     mask-image: repeating-conic-gradient(from calc(var(--spin) * -.6) at 50% 50%, transparent 0deg 8deg, #000 45deg), radial-gradient(ellipse closest-side at 50% 50%, #000 62%, transparent 100%);
   }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) {
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot):is(:hover, :focus-visible) {
     --burn: 160%;
     --spin: 540deg;
     background-color: transparent;
     transition-duration: .9s, .9s, .3s, .2s;
     transition-timing-function: cubic-bezier(.4,0,.55,1), cubic-bezier(.15,.6,.3,1), ease, ease;
   }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) { background-color: var(--snow); }
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot):is(:hover, :focus-visible) { background-color: var(--snow); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.v2-sweep :is(.v2-nav-boot, .fin-start) { --spin: 0deg; background-image: none; transition: none !important; }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start):is(:hover, :focus-visible) { --spin: 0deg; background-color: var(--fire-end); }
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::before,
-  html.v2-sweep :is(.v2-nav-boot, .fin-start)::after { display: none; }
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot) { --spin: 0deg; background-image: none; transition: none !important; }
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot):is(:hover, :focus-visible) { --spin: 0deg; background-color: var(--fire-end); }
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::before,
+  html.v2-sweep :is(.v2-nav-boot, .fin-start, .cs-boot)::after { display: none; }
 }
 
 /* Neutral outlines share a fade; project motion describes the client's work. */

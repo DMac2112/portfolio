@@ -7,7 +7,7 @@ live: https://e-arsmedica.pl/
 screenshot: /os/content/media/arsmedica.webp
 ---
 
-Designed and built the clinic's website, with opening hours on every page and a form for
-ordering prescriptions.
+The website of a primary-care clinic in Kalisz, Poland. It is accessible, takes prescription
+orders online, and lets the clinic's team edit the content without a developer.
 
 [Visit the live site](https://e-arsmedica.pl/)

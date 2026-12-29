@@ -40,7 +40,7 @@ export default function MyComputerApp(_props: AppProps) {
         <span>
           <strong>CD Drive (D:) — Games</strong>
           <br />
-          Playable portfolio experiments
+          Games I built for this desktop
         </span>
       </button>
       <button type="button" className="mycomputer__drive" onDoubleClick={open('disktidy')} onClick={open('disktidy')}>

@@ -1,13 +1,13 @@
 {
   "meta": {
     "title": "Dominik Machowiak | Marketing Automation & Web Developer",
-    "description": "Marketing automation developer and front-end developer. See my projects, or boot DominikOS: my portfolio as a desktop."
+    "description": "Marketing automation developer and web developer: SQL segmentation, customer journeys and custom applications on Salesforce, and websites for whir.pl."
   },
   "hero": {
     "greeting": "Hello! My name is",
     "name": "Dominik Machowiak",
     "role": "Marketing Automation & Web Developer",
-    "tagline": "I build fast, polished web experiences — from custom front-ends to large-scale marketing automation.",
+    "tagline": "I build websites and web apps, and develop marketing automation on Salesforce.",
     "primaryCta": { "label": "View my work", "href": "#work" },
     "secondaryCta": { "label": "Contact me", "href": "#contact" }
   },
@@ -25,7 +25,7 @@
     "linkedinLabel": "Dominik Machowiak"
   },
   "footer": {
-    "osLink": "Boot DominikOS — my portfolio as an interactive desktop →",
+    "osLink": "Boot DominikOS, my portfolio as an interactive desktop",
     "copyright": "Dominik Machowiak · All rights reserved"
   }
 }

@@ -58,8 +58,7 @@ export function BootChooser({ onChoose }: { onChoose: (mode: BootMode) => void }
           </h1>
         </div>
         <p className="chooser__tag">
-          Dominik Machowiak's portfolio, reimagined as an early-2000s desktop. Pick how you'd
-          like to visit:
+          Dominik Machowiak's portfolio as an early-2000s desktop. Pick how you'd like to visit:
         </p>
 
         <div className="chooser__options">
@@ -67,21 +66,21 @@ export function BootChooser({ onChoose }: { onChoose: (mode: BootMode) => void }
             <span className="glyph" aria-hidden="true">🖥️</span>
             <span>
               <strong>Enter the Desktop</strong>
-              <small>Full experience — boot, log in, open apps in windows</small>
+              <small>Start it up, log in and open apps in windows</small>
             </span>
           </button>
           <button type="button" className="chooser__opt" onClick={() => choose('game')}>
             <span className="glyph" aria-hidden="true">🕹️</span>
             <span>
               <strong>Play a game</strong>
-              <small>Straight to the games folder — no login</small>
+              <small>Straight to the games folder, without logging in</small>
             </span>
           </button>
           <button type="button" className="chooser__opt" onClick={() => setCvOpen(true)} aria-haspopup="dialog">
             <span className="glyph" aria-hidden="true">📄</span>
             <span>
               <strong>Just the CV</strong>
-              <small>Read the PDF right here — nothing to boot</small>
+              <small>Read the PDF right here, without booting</small>
             </span>
           </button>
         </div>
@@ -109,7 +108,7 @@ export function BootChooser({ onChoose }: { onChoose: (mode: BootMode) => void }
           DominikOS is an original fan homage inspired by early-2000s desktop operating systems.
           It is not affiliated with, endorsed by, or connected to Microsoft Corporation.
           "Windows" and related marks are trademarks of their respective owners. ·{' '}
-          <a href="/">Accessible classic site</a>
+          <a href="/">Portfolio website</a>
         </p>
       </main>
 

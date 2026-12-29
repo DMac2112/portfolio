@@ -2,7 +2,7 @@
   {
     "slug": "rubicall",
     "title": "RubiCall website, a case study | Dominik Machowiak",
-    "description": "How I designed and built the website for RubiCall, a cleaning company in Belfast, and rebuilt it from scratch in 2026.",
+    "description": "How I designed and developed the website of RubiCall, a cleaning company in Belfast, and rebuilt it from scratch in 2026.",
     "h1": "RubiCall",
     "facts": [
       {
@@ -15,8 +15,8 @@
         "whir": true
       }
     ],
-    "stack": "Astro, CSS, JavaScript",
-    "lead": "Designed and built a cleaning company's site, then extended it when they moved into Airbnb management.",
+    "stack": "Astro, CSS and JavaScript",
+    "lead": "Designed and developed in 2022, and rebuilt from scratch in 2026 as a fast, illustrated site that leads visitors to request a call back.",
     "projectUrl": "https://www.rubicall.co.uk/",
     "language": "en-GB",
     "media": {
@@ -29,24 +29,20 @@
     },
     "sections": [
       {
-        "heading": "Getting called back",
-        "body": "The home page opens with a two-field form, a name and a phone number, for people who want to be called back. The other pages have a Call me back button in the header."
+        "heading": "One clear action",
+        "body": "Every page leads to a call-back request, and the form asks only for a name and a phone number."
       },
       {
-        "heading": "Drawn, not photographed",
-        "body": "There are no photos on the site. The home page opens with a drawing of Belfast: Cave Hill, the two yellow cranes and rows of terraced houses. The cleaning page has a house cut open, and a drawing for each room."
+        "heading": "Custom illustration",
+        "body": "Illustrations made for the site replace photos, from the Belfast skyline to a cutaway house that shows the service room by room."
       },
       {
-        "heading": "What, where and how",
-        "body": "One page lists what a regular clean can include and what a deep clean adds. A map shows Belfast and 25 places around it, and eleven common questions are answered on a page of their own."
+        "heading": "Performance and privacy",
+        "body": "A static Astro build that hosts its own map, font and reviews. The home page is under 130 KB, with no cookies, analytics or ads."
       },
       {
-        "heading": "What changed in 2026",
-        "body": "The first version had five pages, a five-field form, and a map, reviews and icons that loaded from other companies. The new one has a two-field form, and its map, font and reviews come from the site itself."
-      },
-      {
-        "heading": "Small and quick",
-        "body": "The whole home page is under 130 KB on every screen I measured. The site sets no cookies and loads no analytics or ads."
+        "heading": "A returning client",
+        "body": "I expanded the site when the company moved into Airbnb management."
       }
     ],
     "quote": {
@@ -57,7 +53,7 @@
   {
     "slug": "welcom-inn",
     "title": "Welcom-Inn website, a case study | Dominik Machowiak",
-    "description": "How I designed and built the website for Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
+    "description": "How I designed and developed the website of Welcom-Inn, a property management company in Belfast, with one route for owners and one for guests.",
     "h1": "Welcom-Inn",
     "facts": [
       {
@@ -70,8 +66,8 @@
         "whir": true
       }
     ],
-    "stack": "HTML, CSS, JavaScript",
-    "lead": "Designed and built the site a property management company uses to advertise its homes and services.",
+    "stack": "HTML, CSS and JavaScript",
+    "lead": "A website for two audiences: the owners who hand over their property, and the guests who stay in it.",
     "projectUrl": "https://welcom-inn.co.uk/",
     "language": "en-GB",
     "media": {
@@ -84,24 +80,16 @@
     },
     "sections": [
       {
-        "heading": "Two kinds of visitor",
-        "body": "Some people want their property managed. Others want somewhere to stay in Belfast. The home page gives each group its own button, and the menu repeats the same choice."
-      },
-      {
-        "heading": "For owners and guests",
-        "body": "Owners have a page on how it works, the services, the cleaning standard and the pricing. Guests see three places to stay, each with photos and links to the sites where it can be booked."
-      },
-      {
-        "heading": "One contact window",
-        "body": "Owners and guests write through the same window. A switch chooses between a stay and a property, and the fields change to fit: dates and the number of guests for a stay, a postcode for a property."
+        "heading": "Two audiences, two routes",
+        "body": "Owners compare services, standards and pricing. Guests look for a place to stay. The home page gives each group its own route, and one enquiry form adapts to both."
       },
       {
         "heading": "The 2026 refresh",
-        "body": "I came back in 2026 to refresh the site. It is still plain HTML, CSS and JavaScript, with no framework."
+        "body": "I came back in 2026 to refresh the site and kept it in plain HTML, CSS and JavaScript, with no framework dependencies to maintain."
       },
       {
-        "heading": "Details",
-        "body": "I made the FAQ answers and the contact window work from the keyboard. Photos load as AVIF or WebP. Google Analytics and Microsoft Clarity only start after a visitor accepts cookies."
+        "heading": "Accessibility and privacy",
+        "body": "The contact form and FAQ are keyboard accessible, and Google Analytics and Microsoft Clarity load only after consent."
       }
     ],
     "quote": {
@@ -112,7 +100,7 @@
   {
     "slug": "arsmedica",
     "title": "Arsmedica website, a case study | Dominik Machowiak",
-    "description": "How I designed and built the website for Arsmedica, a primary-care clinic in Kalisz, Poland, with opening hours on every page and prescriptions ordered online.",
+    "description": "How I designed and developed the website of Arsmedica, a primary-care clinic in Kalisz, Poland, with online prescription orders and content the clinic can edit itself.",
     "h1": "Arsmedica",
     "facts": [
       {
@@ -121,8 +109,8 @@
         "whir": true
       }
     ],
-    "stack": "React, TanStack Start, TinaCMS",
-    "lead": "Designed and built the clinic's website, with opening hours on every page and a form for ordering prescriptions.",
+    "stack": "React, TanStack Start and TinaCMS",
+    "lead": "An accessible website with online prescription orders and content the clinic can edit itself.",
     "projectUrl": "https://e-arsmedica.pl/",
     "language": "pl",
     "media": {
@@ -135,24 +123,20 @@
     },
     "sections": [
       {
-        "heading": "Easy to read",
-        "body": "Body text is 20 pixels, in Atkinson Hyperlegible, a typeface designed for people with low vision. Buttons and menu links are at least 44 pixels high, and every page has a link that skips straight to the text."
+        "heading": "Accessibility",
+        "body": "Body text is set at 20px in Atkinson Hyperlegible, a typeface designed for people with low vision. Touch targets are at least 44px, and skip links take keyboard users straight to the content."
       },
       {
-        "heading": "The phone number first",
-        "body": "The home page opens with the phone number for appointments and the opening hours. On a phone, one tap calls the clinic."
+        "heading": "Prescription orders",
+        "body": "Patients can order several medicines in one form and choose a collection date. The calendar leaves out weekends and public holidays."
       },
       {
-        "heading": "Prescriptions online",
-        "body": "Patients can order prescriptions in one form, with the name, form, strength, pack size and number of packs for each medicine. The calendar for the collection day only offers working days, not weekends or public holidays."
+        "heading": "Content management",
+        "body": "I integrated TinaCMS, so the clinic's team can edit page content without a developer."
       },
       {
-        "heading": "Text that can change",
-        "body": "The text of the pages can be edited in TinaCMS, without touching the code."
-      },
-      {
-        "heading": "How it is built",
-        "body": "I built it in React with TanStack Start. Every page is prepared in advance, so the text is there even without JavaScript. Addresses from the old site lead to the pages that replaced them."
+        "heading": "Architecture",
+        "body": "Built with React and TanStack Start. Every page is pre-rendered and can be read without JavaScript, and redirects keep links to the old site working."
       }
     ],
     "quote": null
@@ -160,7 +144,7 @@
   {
     "slug": "dominikos",
     "title": "DominikOS, a desktop in the browser | Dominik Machowiak",
-    "description": "DominikOS is my portfolio as a Windows-style desktop in the browser, with apps, card games, a messenger and Frostbyte, a 2D game I built.",
+    "description": "DominikOS is my portfolio as a Windows-style desktop in the browser, built in React and TypeScript, with its own apps and more than 20 games.",
     "h1": "DominikOS",
     "facts": [
       {
@@ -168,8 +152,8 @@
         "what": "Personal project"
       }
     ],
-    "stack": "TypeScript, React, Canvas",
-    "lead": "A Windows-style desktop in the browser, with its own apps, a messenger and Frostbyte, a 2D snow-town game.",
+    "stack": "TypeScript, React and Canvas",
+    "lead": "A Windows-style desktop that runs in the browser, with its own apps and more than 20 games.",
     "projectUrl": "https://dominikmachowiak.com/os/",
     "language": "en",
     "media": {
@@ -181,17 +165,14 @@
     },
     "sections": [
       {
-        "heading": "My portfolio, as files",
-        "body": "The start screen has three ways in: the full desktop, a game or just the CV. On the desktop, my CV, About me, experience and projects are icons and folders, and each one opens in its own window."
-      },
-      {
-        "heading": "Windows and icons",
-        "body": "Windows can be moved, resized, minimised and snapped to half the screen. Icons can be dragged to the Recycle Bin and put back."
+        "heading": "A working desktop",
+        "body": "Windows move, resize, maximise and snap. There is a taskbar, a Start menu and a Recycle Bin, and my CV, projects and experience are there as icons and folders."
       },
       {
         "heading": "Apps and games",
-        "body": "I built Paint, a notepad, a browser called DM Explorer and a messenger called Skajp, whose contacts are invented, apart from me. The games go from Minesweeper, Space Pinball and cards to a pool table, a ski jump, a fairground shooting gallery, a moped on rough ground and Frostbyte, a 2D snow-town game. There is a music player too. Pick one and it opens straight away.",
+        "body": "The apps include a paint program, a browser, a messenger and a music player. The games go from Minesweeper, cards and Space Pinball to a 3D block-building world in WebGL and Frostbyte, a 2D game built with KAPLAY.",
         "programs": [
+          "dominikraft",
           "cornerpocket",
           "bighill",
           "tinbirds",
@@ -207,18 +188,20 @@
           "goat",
           "pinball",
           "mines",
+          "freecell",
           "pasjans",
+          "kierki",
           "ampdeck",
           "disktidy"
         ]
       },
       {
         "heading": "On a phone",
-        "body": "I built a separate mobile layout, so DominikOS also runs on a phone."
+        "body": "A separate mobile layout brings the desktop to phones, with touch controls for the games."
       },
       {
-        "heading": "How it is built",
-        "body": "I built it in React and TypeScript, with XState running the boot sequence and Zustand keeping track of the open windows. Frostbyte is drawn on a canvas with KAPLAY, a JavaScript game library. The rules of the card games, Minesweeper and Space Pinball are kept apart from what you see, each with its own automated tests."
+        "heading": "Architecture",
+        "body": "React and TypeScript, with XState for the start-up sequence and Zustand for window state. Game rules are kept apart from rendering and have their own automated tests, more than 1,000 across the project."
       }
     ],
     "quote": null
