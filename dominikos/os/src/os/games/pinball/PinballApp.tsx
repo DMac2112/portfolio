@@ -9,7 +9,7 @@
 // flippers, slingshots, drop targets and all FX (trails, sparks, score popups) are drawn in
 // code in the same neon palette. Every asset is original work made for this project; sounds
 // are synthesized. If any sprite fails to load the code-drawn fallback takes over.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AppProps } from '../../types';
 import { useOSStore } from '../../store/osStore';
 import { usePageVisible } from '../../hooks/usePageVisible';
@@ -17,9 +17,10 @@ import { useGameLoop } from '../../hooks/useGameLoop';
 import { toggleGameFullscreen } from '../../hooks/useFullscreen';
 import { useSystem } from '../../context/SystemContext';
 import { backStack } from '../../mobile/backStack';
-import { tone } from '../../sound';
+import { createPinballSound } from './sound';
+import { createControls, keyAction } from './controls';
 import {
-  createPinball, newGame, step, setFlipper, chargePlunger, releasePlunger,
+  createPinball, newGame, step, TICK,
   RANKS, TABLE_W, TABLE_H, DOME,
   type GameEvent, type PinballState,
 } from './physics';
@@ -33,7 +34,10 @@ const MAGENTA_GLOW = 'rgba(224,47,174,';
 const AMBER = '#ffcf6b';
 
 function loadHi(): number {
-  try { return (JSON.parse(localStorage.getItem(HI_KEY) ?? '{}') as { hi?: number }).hi ?? 0; } catch { return 0; }
+  try {
+    const { hi } = JSON.parse(localStorage.getItem(HI_KEY) ?? '{}');
+    return Number.isSafeInteger(hi) && hi >= 0 ? hi : 0;
+  } catch { return 0; }
 }
 function saveHi(hi: number): void {
   try { localStorage.setItem(HI_KEY, JSON.stringify({ hi })); } catch { /* stateless is fine */ }
@@ -168,6 +172,9 @@ function drawDynamic(
   spinnerAngle: number,
 ): void {
   const t = s.time;
+  const alpha = Math.max(0, Math.min(1, s.remainder / TICK));
+  const mix = (from: number, to: number) => from + (to - from) * alpha;
+  const x = mix(s.previous.x, s.ball.x), y = mix(s.previous.y, s.ball.y);
 
   // orbit chevrons marching through the loop channel
   const midR = (DOME.r + DOME.innerR) / 2;
@@ -325,9 +332,10 @@ function drawDynamic(
 
   // flippers — neon capsules
   for (const f of s.flippers) {
-    const tx = f.px + f.len * Math.cos(f.angle);
-    const ty = f.py + f.len * Math.sin(f.angle);
-    const kinetic = Math.abs(f.omega) > 1;
+    const angle = mix(f === s.flippers[0] ? s.previous.left : s.previous.right, f.angle);
+    const tx = f.px + f.len * Math.cos(angle);
+    const ty = f.py + f.len * Math.sin(angle);
+    const kinetic = Math.abs(f.omega) > 1 || (f.pressed && f.angle !== f.active);
     neonPath(
       ctx,
       () => { ctx.moveTo(f.px, f.py); ctx.lineTo(tx, ty); },
@@ -344,7 +352,7 @@ function drawDynamic(
 
   // plunger — energy coil
   {
-    const py = s.ball.y + 12;
+    const py = y + 12;
     const compressed = s.phase === 'ready' || s.phase === 'charging';
     const top = compressed ? Math.min(626, py) : 626;
     ctx.strokeStyle = s.phase === 'charging' ? AMBER : 'rgba(154,167,196,.9)';
@@ -377,7 +385,7 @@ function drawDynamic(
     ctx.globalCompositeOperation = 'source-over';
 
     // ball — Dominik's chrome circuit sphere
-    const b = s.ball;
+    const b = { x, y, r: s.ball.r };
     const bs = b.r * 2 + 2;
     const ballImg = img['ball'];
     if (ballImg) ctx.drawImage(ballImg, b.x - bs / 2, b.y - bs / 2, bs, bs);
@@ -432,30 +440,29 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
   const spinnerAngle = useRef(0);
   const sprites = useRef<Partial<Record<SpriteName, HTMLImageElement>>>({});
 
+  const sound = useMemo(createPinballSound, []);
+  const controls = useMemo(() => createControls(game.current!), []);
+  const last = useRef<number>();
+  const lastPaint = useRef(0);
+  const [awake, setAwake] = useState(true);
   const visible = usePageVisible();
   const minimized = useOSStore((st) => st.windows[windowId]?.state === 'minimized');
   const { prefs, input } = useSystem();
-  const active = focused && visible && !minimized;
+  const active = awake && focused && visible && !minimized;
 
   const [panel, setPanel] = useState<Panel>(() => ({
     score: 0, hi: loadHi(), balls: 3, rank: 0, lit: 0, mult: 1, phase: 'ready', message: 'Pull the plunger to launch',
   }));
 
-  // sprite preload — the loop picks each image up the frame after it lands
   useEffect(() => {
-    for (const name of SPRITE_NAMES) {
-      const image = new Image();
-      image.src = `${ASSETS}/${name}.${name.endsWith('-bg') ? 'jpg' : 'png'}`;
-      image.onload = () => {
-        sprites.current[name] = image;
-        if (name === 'table-bg' || name === 'reactor') staticDirty.current = true;
-      };
-    }
-  }, []);
+    if (prefs.muted) sound.stop();
+    return sound.stop;
+  }, [sound, prefs.muted]);
 
   const sfx = useCallback(
     (e: GameEvent) => {
       if (prefs.muted) return;
+      const { tone } = sound;
       switch (e.type) {
         case 'bumper': tone(0, 320 + Math.random() * 120, 0.09, 0.07, 'square'); break;
         case 'sling': tone(0, 210, 0.08, 0.07, 'sawtooth'); break;
@@ -473,7 +480,7 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
         default: break;
       }
     },
-    [prefs.muted],
+    [prefs.muted, sound],
   );
 
   const syncPanel = useCallback((events: GameEvent[]) => {
@@ -481,7 +488,7 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
     if (events.length === 0) return;
     let message: string | null = null;
     for (const e of events) {
-      sfx(e);
+      try { sfx(e); } catch { sound.stop(); }
       const color = SPARK_COLORS[e.type];
       if (color && e.x !== undefined && e.y !== undefined) {
         const n = e.type === 'mission' || e.type === 'bank' ? 22 : e.type === 'warp' || e.type === 'warpout' ? 14 : 9;
@@ -509,129 +516,196 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
         phase: s.phase, message: message ?? p.message,
       };
     });
-  }, [sfx]);
+  }, [sfx, sound]);
 
-  // input — listeners attach only while this window is the active game (§8.4 booleans)
-  useEffect(() => {
-    if (!active) {
-      const s = game.current!;
-      setFlipper(s, 'L', false);
-      setFlipper(s, 'R', false);
-      return;
-    }
+  const paint = useCallback(() => {
+    const canvas = canvasRef.current;
     const s = game.current!;
-    // Pull DOM focus onto the canvas so keys reach the game, not a title-bar button
-    // (native buttons fire their click on Space *keyup* — that was launching fullscreen/minimize).
-    canvasRef.current?.focus({ preventScroll: true });
-    const events: GameEvent[] = [];
-    const down = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      switch (e.key) {
-        case 'ArrowLeft': case 'z': case 'Z': setFlipper(s, 'L', true); e.preventDefault(); break;
-        case 'ArrowRight': case '/': setFlipper(s, 'R', true); e.preventDefault(); break;
-        case ' ': case 'ArrowDown': chargePlunger(s); e.preventDefault(); break;
-        case 'Enter':
-          if (s.phase === 'over') { newGame(s); setPanel((p) => ({ ...p, score: 0, balls: 3, rank: 0, lit: 0, mult: 1, phase: 'ready', message: 'Pull the plunger to launch' })); }
-          break;
-        default: break;
-      }
-    };
-    const up = (e: KeyboardEvent) => {
-      switch (e.key) {
-        case 'ArrowLeft': case 'z': case 'Z': setFlipper(s, 'L', false); e.preventDefault(); break;
-        case 'ArrowRight': case '/': setFlipper(s, 'R', false); e.preventDefault(); break;
-        case ' ': case 'ArrowDown': releasePlunger(s, events); syncPanel(events.splice(0)); e.preventDefault(); break;
-        default: break;
-      }
-    };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, [active, syncPanel]);
+    if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr);
+    const scale = Math.min(width / TABLE_W, height / TABLE_H);
+    const ox = (width - TABLE_W * scale) / 2, oy = (height - TABLE_H * scale) / 2;
 
-  // touch / pointer: left half = left flipper, right half = right flipper, plunger when ready
-  const pointer = useMemo(() => {
-    const held = { L: false, R: false, plunge: false };
-    return {
-      down: (e: React.PointerEvent<HTMLCanvasElement>) => {
-        const s = game.current!;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        e.currentTarget.focus({ preventScroll: true }); // keep keys on the game, not a chrome button
-        if (s.phase === 'ready') { chargePlunger(s); held.plunge = true; return; }
-        const rect = e.currentTarget.getBoundingClientRect();
-        if (e.clientX - rect.left < rect.width / 2) { setFlipper(s, 'L', true); held.L = true; }
-        else { setFlipper(s, 'R', true); held.R = true; }
-      },
-      up: () => {
-        const s = game.current!;
-        const events: GameEvent[] = [];
-        if (held.plunge) { releasePlunger(s, events); syncPanel(events); held.plunge = false; }
-        if (held.L) { setFlipper(s, 'L', false); held.L = false; }
-        if (held.R) { setFlipper(s, 'R', false); held.R = false; }
-      },
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const off = staticRef.current ??= document.createElement('canvas');
+      if (staticDirty.current || off.width !== width || off.height !== height) {
+        off.width = width; off.height = height;
+        const background = off.getContext('2d')!;
+        background.fillStyle = '#04061a';
+        background.fillRect(0, 0, width, height);
+        background.setTransform(scale, 0, 0, scale, ox, oy);
+        drawStatic(background, s, sprites.current);
+        staticDirty.current = false;
+      }
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(off, 0, 0);
+      ctx.setTransform(scale, 0, 0, scale, ox, oy);
+      drawDynamic(ctx, s, sprites.current, fx.current, spinnerAngle.current);
+    } catch {
+      // Reset even an unbalanced save stack, then draw without image dependencies.
+      staticDirty.current = true;
+      try {
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.setTransform(scale, 0, 0, scale, ox, oy);
+        drawStatic(ctx, s, {});
+        drawDynamic(ctx, s, {}, fx.current, spinnerAngle.current);
+      } catch { /* Retry on the next frame after context loss. */ }
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current!;
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(canvas);
+    canvas.addEventListener('contextrestored', paint);
+    const images = SPRITE_NAMES.map(name => {
+      const image = new Image();
+      image.onload = () => {
+        if (!image.naturalWidth || !image.naturalHeight) return;
+        sprites.current[name] = image;
+        if (name === 'table-bg' || name === 'reactor') staticDirty.current = true;
+        paint();
+      };
+      image.src = `${ASSETS}/${name}.${name.endsWith('-bg') ? 'jpg' : 'png'}`;
+      return image;
+    });
+    return () => {
+      observer.disconnect();
+      canvas.removeEventListener('contextrestored', paint);
+      for (const image of images) image.onload = null;
     };
+  }, [paint]);
+
+  // The shared loop caps dt at 50ms. Read the monotonic clock here and
+  // advance to each input boundary before changing the held controls.
+  const advance = useCallback((now: number) => {
+    if (last.current === undefined || !Number.isFinite(now) || now <= last.current) return;
+    const dt = Math.min(0.2, (now - last.current) / 1000);
+    last.current = now;
+    const events: GameEvent[] = [];
+    step(game.current!, dt, events);
+    syncPanel(events);
   }, [syncPanel]);
 
-  // the loop: physics + fx + draw. No rAF at all while inactive (§8.4).
-  useGameLoop(
-    (dt) => {
-      const s = game.current!;
-      const events: GameEvent[] = [];
-      step(s, dt, events);
-      if (events.length) syncPanel(events);
+  const restart = useCallback(() => {
+    controls.reset();
+    newGame(game.current!);
+    setPanel(p => ({ ...p, score: 0, balls: 3, rank: 0, lit: 0, mult: 1, phase: 'ready', message: 'Pull the plunger to launch' }));
+  }, [controls]);
 
-      // fx integration
-      const f = fx.current;
-      spinnerAngle.current += s.spinner.spin * dt * 22;
-      const speed = Math.hypot(s.ball.vx, s.ball.vy);
-      if (s.phase === 'play' && speed > 60 && s.time >= s.warp.holdUntil) {
-        f.trail.push({ x: s.ball.x, y: s.ball.y, life: 1 });
-        if (f.trail.length > 14) f.trail.shift();
+  useLayoutEffect(() => {
+    const reset = () => {
+      controls.reset();
+      last.current = undefined;
+    };
+    const pause = () => { reset(); setAwake(false); };
+    const resume = () => setAwake(true);
+    const rotate = () => { controls.reset(); paint(); };
+    const visibility = () => {
+      if (document.hidden) reset();
+      else last.current = performance.now();
+    };
+    window.addEventListener('blur', pause);
+    window.addEventListener('focus', resume);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('orientationchange', rotate);
+    window.screen.orientation?.addEventListener('change', rotate);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('blur', pause);
+      window.removeEventListener('focus', resume);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('orientationchange', rotate);
+      window.screen.orientation?.removeEventListener('change', rotate);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [controls, paint]);
+
+  const press = useCallback((id: number | string, action: 'L' | 'R' | 'plunge', time: number) => {
+    if (!active) return;
+    advance(time);
+    if (!prefs.muted) sound.unlock();
+    controls.press(id, typeof id === 'number' && game.current!.phase === 'ready' ? 'plunge' : action);
+  }, [active, advance, controls, prefs.muted, sound]);
+
+  const release = useCallback((id: number | string, time: number, cancel = false) => {
+    if (!active) return;
+    advance(time);
+    const events: GameEvent[] = [];
+    controls.release(id, events, cancel);
+    syncPanel(events);
+  }, [active, advance, controls, syncPanel]);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    canvasRef.current?.focus({ preventScroll: true });
+    lastPaint.current = last.current = performance.now();
+    sound.beginFrame();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && game.current!.phase === 'over') {
+        if (e.type === 'keydown' && !e.repeat) restart();
+        return;
       }
-      for (const d of f.trail) d.life -= dt * 3;
-      f.trail = f.trail.filter((d) => d.life > 0);
-      for (const p of f.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt * 2.1; }
-      f.sparks = f.sparks.filter((p) => p.life > 0);
-      for (const p of f.pops) p.life -= dt * 0.9;
-      f.pops = f.pops.filter((p) => p.life > 0);
+      const action = keyAction(e.key);
+      const id = e.code || e.key.toLowerCase();
+      if (action) e.preventDefault();
+      if (e.type === 'keyup') release(id, e.timeStamp);
+      else if (action && !e.repeat) press(id, action, e.timeStamp);
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('keyup', key);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('keyup', key);
+      controls.reset();
+      sound.stop();
+      last.current = undefined;
+    };
+  }, [active, controls, press, release, restart, sound]);
 
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (!canvas || !ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = canvas.clientWidth, ch = canvas.clientHeight;
-      if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-        canvas.width = Math.round(cw * dpr);
-        canvas.height = Math.round(ch * dpr);
-        staticDirty.current = true;
-      }
-      const scale = Math.min(canvas.width / TABLE_W, canvas.height / TABLE_H);
-      const ox = (canvas.width - TABLE_W * scale) / 2;
-      const oy = (canvas.height - TABLE_H * scale) / 2;
+  const pointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!active) return;
+    const canvas = e.currentTarget;
+    try { canvas.setPointerCapture(e.pointerId); } catch { return; }
+    canvas.focus({ preventScroll: true });
+    const rect = canvas.getBoundingClientRect();
+    press(e.pointerId, e.clientX - rect.left < rect.width / 2 ? 'L' : 'R', e.timeStamp);
+  };
 
-      if (staticDirty.current || !staticRef.current) {
-        staticDirty.current = false;
-        const off = document.createElement('canvas');
-        off.width = canvas.width; off.height = canvas.height;
-        const octx = off.getContext('2d')!;
-        octx.fillStyle = '#04061a';
-        octx.fillRect(0, 0, off.width, off.height);
-        octx.setTransform(scale, 0, 0, scale, ox, oy);
-        drawStatic(octx, s, sprites.current);
-        staticRef.current = off;
-      }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(staticRef.current, 0, 0);
-      ctx.setTransform(scale, 0, 0, scale, ox, oy);
-      drawDynamic(ctx, s, sprites.current, f, spinnerAngle.current);
-    },
-    active,
-  );
+  useGameLoop(() => {
+    const s = game.current!;
+    const now = performance.now();
+    advance(now);
+    const dt = Math.min(0.2, (now - lastPaint.current) / 1000);
+    lastPaint.current = now;
+    sound.beginFrame();
+    // fx integration
+    const f = fx.current;
+    spinnerAngle.current = (spinnerAngle.current + s.spinner.spin * dt * 22) % (2 * Math.PI);
+    const speed = Math.hypot(s.ball.vx, s.ball.vy);
+    if (s.phase === 'play' && speed > 60 && s.time >= s.warp.holdUntil) {
+      f.trail.push({ x: s.ball.x, y: s.ball.y, life: 1 });
+      if (f.trail.length > 14) f.trail.shift();
+    }
+    for (const d of f.trail) d.life -= dt * 3;
+    f.trail = f.trail.filter((d) => d.life > 0);
+    for (const p of f.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt * 2.1; }
+    f.sparks = f.sparks.filter((p) => p.life > 0);
+    for (const p of f.pops) p.life -= dt * 0.9;
+    f.pops = f.pops.filter((p) => p.life > 0);
 
-  const s = game.current;
+    paint();
+  }, active);
+
   return (
     <div className="pinball">
       <div className="pinball__stage">
@@ -639,9 +713,11 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
           ref={canvasRef}
           className="pinball__canvas"
           tabIndex={0}
-          onPointerDown={pointer.down}
-          onPointerUp={pointer.up}
-          onPointerCancel={pointer.up}
+          style={{ touchAction: 'none' }}
+          onPointerDown={pointerDown}
+          onPointerUp={e => release(e.pointerId, e.timeStamp)}
+          onPointerCancel={e => release(e.pointerId, e.timeStamp, true)}
+          onLostPointerCapture={e => release(e.pointerId, e.timeStamp, true)}
           aria-label="Space Pinball table — arrow or Z / slash keys flip, hold Space to launch"
         />
         {!active && (
@@ -656,10 +732,7 @@ export default function PinballApp({ windowId, focused, close }: AppProps) {
             <span>Score {panel.score.toLocaleString('en')}</span>
             <button
               type="button"
-              onClick={() => {
-                newGame(s);
-                setPanel((p) => ({ ...p, score: 0, balls: 3, rank: 0, lit: 0, mult: 1, phase: 'ready', message: 'Pull the plunger to launch' }));
-              }}
+              onClick={restart}
             >
               ▶ New game (Enter)
             </button>
