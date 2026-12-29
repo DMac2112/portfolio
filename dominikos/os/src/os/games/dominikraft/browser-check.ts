@@ -1,0 +1,66 @@
+// From the OS dev console:
+// await (await import('/os/src/os/games/dominikraft/browser-check.ts')).checkGame()
+import { neutral, type View } from './game'
+import { Pool } from './pool'
+import { Renderer } from './render'
+import { load, write } from './saves'
+import { preview } from './session'
+
+export async function checkGame() {
+  const canvas=document.createElement('canvas')
+  canvas.style.cssText='position:fixed;left:-1000px;top:0;width:480px;height:300px'
+  document.body.appendChild(canvas)
+  const info={...preview,id:crypto.randomUUID(),name:'Browser check'}
+  let pool:Pool|undefined, renderer:Renderer|undefined, timer:number|undefined
+  let meshes=0
+  let saved:((ok:boolean)=>void)|undefined
+  try {
+    const draw=renderer=new Renderer(canvas)
+    const gl=canvas.getContext('webgl2')!
+    function frame(view:View) {
+      draw.draw({...view,yaw:0,pitch:-.25,time:1,fov:70,distance:2,held:view.slots[0],swing:0})
+      const error=gl.getError()
+      if (error!==gl.NO_ERROR) throw new Error('WebGL error '+error)
+    }
+    const view=await new Promise<View>((resolve,reject)=>{
+      timer=window.setTimeout(()=>reject(new Error('World took too long to open')),15000)
+      pool=new Pool(info,false,2,r=>{
+        try {
+          if (r.type==='mesh') { meshes++; draw.setChunk(r.cx,r.cz,r.mesh) }
+          if (r.type==='ready') { frame(r.view); pool!.send({type:'tick',controls:neutral()}) }
+          if (r.type==='view') resolve(r.view)
+          if (r.type==='finished') saved?.(true)
+          if (r.type==='failed') saved?.(false)
+          if (r.type==='error') reject(new Error('Worker failed'))
+        } catch (e) { reject(e) }
+      })
+    })
+    clearTimeout(timer)
+    frame(view)
+    if (meshes<9) throw new Error('Missing spawn terrain')
+    const lose=gl.getExtension('WEBGL_lose_context')
+    if (lose) {
+      await new Promise<void>((resolve,reject)=>{
+        timer=window.setTimeout(()=>reject(new Error('Context did not restore')),6000)
+        canvas.addEventListener('webglcontextlost',()=>setTimeout(()=>lose.restoreContext(),50),{once:true})
+        canvas.addEventListener('webglcontextrestored',()=>resolve(),{once:true})
+        lose.loseContext()
+      })
+      clearTimeout(timer)
+      frame(view)
+    }
+    await new Promise<void>((resolve,reject)=>{
+      timer=window.setTimeout(()=>reject(new Error('Save timed out')),10000)
+      saved=ok=>ok ? resolve() : reject(new Error('Save failed'))
+      pool!.send({type:'finish'})
+    })
+    if ((await load(info.id))?.state.time!==1) throw new Error('Missing saved tick')
+    return {meshes,contextRestore:lose?'passed':'unsupported',save:'passed'}
+  } finally {
+    clearTimeout(timer)
+    pool?.dispose(false)
+    renderer?.dispose()
+    canvas.remove()
+    await write(info.id)
+  }
+}

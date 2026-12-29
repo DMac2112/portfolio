@@ -1,0 +1,86 @@
+import { B, BLOCKS, FACING, SOLID } from './core/blocks'
+import { HEIGHT, type Vec3 } from './core/chunk'
+import type { Body } from './core/physics'
+import type { Hit } from './core/ray'
+import { boxes } from './core/shapes'
+import type { World } from './core/world'
+
+export function intersects(p: Body, at: Vec3, id: number, meta: number) {
+  const b = boxes(id, meta), r = p.width / 2
+  for (let i = 0; i < b.length; i += 6) {
+    if (p.x + r > at.x + b[i]/16 && p.x - r < at.x + b[i+3]/16 &&
+        p.y + p.height > at.y + b[i+1]/16 && p.y < at.y + b[i+4]/16 &&
+        p.z + r > at.z + b[i+2]/16 && p.z - r < at.z + b[i+5]/16) return true
+  }
+  return false
+}
+
+const step = [[0,-1],[1,0],[0,1],[-1,0]]
+const fullSlab = new Map([[B.oak_slab,B.oak_planks],[B.cobblestone_slab,B.cobblestone],[B.stone_slab,B.stone]])
+
+function otherHalf(w: World, x: number, y: number, z: number, id: number) {
+  const m = w.meta(x,y,z), sign = m & 4 ? -1 : 1
+  const [dx,dz] = step[m & 3]
+  if (id === B.oak_door) y += sign
+  else { x += dx*sign; z += dz*sign }
+  return w.get(x,y,z) === id && w.meta(x,y,z) === (m ^ 4) ? {x,y,z} : null
+}
+
+export function destroy(w: World, {x,y,z}: Vec3) {
+  const id = w.get(x,y,z)
+  if (id === B.oak_door || id === B.bed) {
+    const other = otherHalf(w,x,y,z,id)
+    if (other) w.set(other.x,other.y,other.z,0)
+  }
+  if (w.get(x,y+1,z) === B.oak_door && id !== B.oak_door) destroy(w,{x,y:y+1,z})
+  w.set(x,y,z,0)
+}
+
+export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, sneak: boolean) {
+  let {x,y,z} = hit
+  const target = w.get(x,y,z), current = w.meta(x,y,z)
+  if (!sneak && target === B.oak_door) {
+    const other = otherHalf(w,x,y,z,target)
+    if (!other || intersects(p,hit,target,current^8) || intersects(p,other,target,current^12)) return false
+    w.set(other.x,other.y,other.z,target,current^12)
+    return w.set(x,y,z,target,current^8)
+  }
+  if (!id) return false
+  const {face,normal:n} = hit
+  const shape = BLOCKS[id].shape
+  const up = face === 2 || (!n.y && hit.point.y-y > .5)
+  const merge = shape === 'slab' && target === id && face === (current & 4 ? 2 : 3)
+  if (!merge && target !== B.tall_grass && target !== B.fern) {
+    x += n.x; y += n.y; z += n.z
+  }
+  const facing = Math.round(yaw*2/Math.PI) & 3
+  const free = (a:number,b:number,c:number) => {
+    if (!w.loaded(a,c) || b<0 || b>=HEIGHT) return false
+    const old = w.get(a,b,c)
+    return !old || old === B.tall_grass || old === B.fern || BLOCKS[old].shape === 'liquid'
+  }
+  let meta = 0
+  let second: Vec3 | undefined
+  if (shape === 'slab' && w.get(x,y,z) === id && (merge || !!(w.meta(x,y,z)&4) !== up)) {
+    id = fullSlab.get(id)!
+  } else {
+    if (!free(x,y,z)) return false
+    if (shape === 'door' || shape === 'bed') {
+      const [dx,dz] = step[facing]
+      second = shape === 'door' ? {x,y:y+1,z} : {x:x+dx,y,z:z+dz}
+      if (!free(second.x,second.y,second.z) || !SOLID[w.get(x,y-1,z)] ||
+          (shape === 'bed' && !SOLID[w.get(second.x,y-1,second.z)])) return false
+      meta = shape === 'door' ? facing^2 : facing
+    } else if (shape === 'torch' || shape === 'ladder') {
+      if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
+      meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'slab' || shape === 'stairs') {
+      // The lower tread faces the builder. The raised half is farther away.
+      meta = (shape === 'stairs' ? facing : 0) | (up ? 4 : 0)
+    } else if (BLOCKS[id].key.endsWith('_log')) meta = n.y ? 0 : n.x ? 1 : 2
+    else if ([B.pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
+  }
+  if (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4))) return false
+  if (second) w.set(second.x,second.y,second.z,id,meta|4)
+  return w.set(x,y,z,id,meta)
+}

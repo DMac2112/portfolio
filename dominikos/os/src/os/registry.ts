@@ -44,6 +44,7 @@ export const componentById: Record<string, LazyApp> = {
   towerhop: lazy(() => import('./games/towerhop/TowerHopApp')),
   curves: lazy(() => import('./games/curves/CurvesApp')),
   snowsmash: lazy(() => import('./games/snowsmash/SnowSmashApp')),
+  dominikraft: lazy(() => import('./games/dominikraft/DominikraftApp')),
   tinbirds: lazy(() => import('./games/tinbirds/TinBirdsApp')),
   goat: lazy(() => import('./games/goat/GoatApp')),
   longshot: lazy(() => import('./games/longshot/LongShotApp')),

@@ -1,0 +1,174 @@
+import { B, BLOCKS } from './blocks'
+import { Chunk, index, key, VOLUME, type Reader } from './chunk'
+import { generateChunk } from './gen'
+import { relight, relightBorder, updateLight } from './light'
+import { random } from './noise'
+import { delay, DX, DY, DZ, scheduled, randomTick } from './simulation'
+
+const sideX=[-1,1,0,0], sideZ=[0,0,-1,1]
+class Batch {
+  data=new Uint16Array(32)
+  size=0
+  push(i:number) {
+    if (this.size===this.data.length) {
+      const next=new Uint16Array(this.size*2)
+      next.set(this.data)
+      this.data=next
+    }
+    this.data[this.size++]=i
+  }
+}
+
+export class World implements Reader {
+  readonly chunks=new Map<string,Chunk>()
+  time=0
+  private rng:()=>number
+  private pending=new WeakMap<Chunk,Uint8Array>()
+  private wheel=Array.from({length:32},()=>new Map<Chunk,Batch>())
+  constructor(readonly seed:number, private generate=generateChunk) {
+    this.rng=random(seed)
+  }
+
+  load(cx:number,cz:number) {
+    return this.chunks.get(key(cx,cz)) ?? this.attach(this.generate(this.seed,cx,cz))
+  }
+
+  attach(c:Chunk) {
+    const {cx,cz}=c
+    if (this.chunks.has(key(cx,cz))) throw new Error('Chunk already loaded')
+    this.chunks.set(key(cx,cz),c)
+    for (let d=0;d<4;d++) {
+      const n=c.neighbors[d]=this.chunks.get(key(cx+sideX[d],cz+sideZ[d]))
+      if (n) n.neighbors[d^1]=c
+    }
+    relight([c])
+    c.neighbors.forEach((n,d)=>{
+      if (n) relightBorder(n,d^1)
+    })
+    this.invalidate(cx,cz)
+    // Resume suspended updates, including liquid fronts on either side of a seam.
+    for (let i=0;i<VOLUME;i++) {
+      const id=c.ids[i]
+      if (!id) continue
+      if (id===B.water || id===B.lava) {
+        // A buried source cannot flow. Avoid scheduling whole oceans at startup.
+        if (!c.meta[i] && (i&15)>0 && (i&15)<15 && (i&240)>0 && (i&240)<240 &&
+            c.ids[i-1]===id && c.ids[i+1]===id && c.ids[i-16]===id &&
+            c.ids[i+16]===id && c.ids[i-256]===id) continue
+        this.schedule(c,i)
+      } else if (c.modified || id===B.sand || id===B.gravel) this.schedule(c,i)
+    }
+    c.neighbors.forEach((n,d)=>{
+      if (!n) return
+      for (let y=0;y<128;y++) for (let t=0;t<16;t++)
+        this.schedule(n,256*y+(d<2 ? t*16+(1-d)*15 : t+(3-d)*240))
+    })
+    return c
+  }
+  unload(cx:number,cz:number) {
+    const c=this.chunks.get(key(cx,cz))
+    if (!c) return
+    this.chunks.delete(key(cx,cz))
+    for (const bucket of this.wheel) bucket.delete(c)
+    this.pending.delete(c)
+    c.neighbors.forEach((n,d)=>{ if (n) n.neighbors[d^1]=undefined })
+    c.neighbors.forEach((n,d)=>{ if (n) relightBorder(n,d^1) })
+    c.neighbors.fill(undefined)
+    this.invalidate(cx,cz)
+    return c
+  }
+
+  private invalidate(cx:number,cz:number) {
+    for (let x=cx-1;x<=cx+1;x++) for (let z=cz-1;z<=cz+1;z++) {
+      const n=this.chunks.get(key(x,z))
+      if (n) n.dirty=true
+    }
+  }
+  drainChanged() {
+    const out:Chunk[]=[]
+    for (const c of this.chunks.values()) if (c.dirty) {
+      c.dirty=false
+      out.push(c)
+    }
+    return out
+  }
+
+  chunkAt(x:number,z:number) { return this.chunks.get(key(x>>4,z>>4)) }
+  loaded(x:number,z:number) { return !!this.chunkAt(x,z) }
+  get(x:number,y:number,z:number) {
+    return y<0 ? B.bedrock : y>=128 ? 0 : this.chunkAt(x,z)?.ids[index(x,y,z)] ?? 0
+  }
+  meta(x:number,y:number,z:number) { return this.chunkAt(x,z)?.meta[index(x,y,z)] ?? 0 }
+  height(x:number,z:number) { return this.chunkAt(x,z)?.height[index(x,0,z)] ?? 0 }
+  brightness(x:number,y:number,z:number) {
+    const c=this.chunkAt(x,z), i=index(x,y,z)
+    return y>=128 ? 15 : y<0 || !c ? 0 : Math.max(c.sky[i],c.light[i])
+  }
+
+  /** Integer coordinates. Simulation never generates terrain beyond the loaded area. */
+  set(x:number,y:number,z:number,id:number,m=0) {
+    const c=this.chunkAt(x,z), i=index(x,y,z)
+    if (!c || y<0 || y>=128 || !BLOCKS[id] || c.ids[i]===id && c.meta[i]===m) return false
+    // A replacement must wait for its own delay even if a faster block was pending.
+    if (id!==c.ids[i]) {
+      const flags=this.pending.get(c)
+      if (flags) flags[i]=0
+    }
+    c.ids[i]=id
+    c.meta[i]=m
+    c.dirty=c.modified=true
+    updateLight(c,i)
+    if (!(x&15) || (x&15)===15 || !(z&15) || (z&15)===15) this.invalidate(c.cx,c.cz)
+    this.schedule(c,i)
+    for (let d=0;d<6;d++) {
+      const a=x+DX[d], b=y+DY[d], t=z+DZ[d], n=this.chunkAt(a,t)
+      if (n && b>=0 && b<128) this.schedule(n,index(a,b,t))
+    }
+    return true
+  }
+
+  private schedule(c:Chunk,i:number) {
+    const wait=delay(c.ids[i])
+    if (!wait) return
+    let flags=this.pending.get(c)
+    if (!flags) this.pending.set(c,flags=new Uint8Array(VOLUME))
+    const slot=(this.time+wait)&31
+    if (flags[i] && ((flags[i]-1-this.time)&31)<=wait) return
+    flags[i]=slot+1
+    const bucket=this.wheel[slot]
+    let batch=bucket.get(c)
+    if (!batch) bucket.set(c,batch=new Batch())
+    batch.push(i)
+  }
+  tick(randomPerSection=3) {
+    const slot=++this.time&31, bucket=this.wheel[slot]
+    for (const [c,batch] of bucket) {
+      const flags=this.pending.get(c)!
+      for (let j=0;j<batch.size;j++) {
+        const i=batch.data[j]
+        if (flags[i]!==slot+1) continue
+        flags[i]=0
+        scheduled(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15))
+      }
+    }
+    bucket.clear()
+    for (const c of this.chunks.values()) for (let s=0;s<8;s++)
+      for (let n=0;n<randomPerSection;n++) {
+        const i=s*4096+Math.floor(this.rng()*4096)
+        if (c.ids[i]) randomTick(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15),this.rng)
+      }
+  }
+
+  explode(x:number,y:number,z:number,radius=4) {
+    let count=0
+    for (let a=Math.floor(x-radius);a<=x+radius;a++)
+      for (let b=Math.floor(y-radius);b<=y+radius;b++)
+        for (let t=Math.floor(z-radius);t<=z+radius;t++) {
+          const id=this.get(a,b,t), h=BLOCKS[id].hardness
+          if (!id || h<0 || h>=radius*2) continue
+          const d=Math.hypot(a+.5-x,b+.5-y,t+.5-z)
+          if (d+h*.22<radius*(.8+.2*this.rng()) && this.set(a,b,t,0)) count++
+        }
+    return count
+  }
+}

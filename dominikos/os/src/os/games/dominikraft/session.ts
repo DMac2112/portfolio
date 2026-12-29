@@ -1,0 +1,161 @@
+import { BLOCKS } from './core/blocks'
+import { play, stopAllSounds } from './art/sounds'
+import { STEP, type Info, type View } from './game'
+import { Input, type Action } from './input'
+import { Pool, type Result } from './pool'
+import { Renderer } from './render'
+
+export interface Options { distance:number; angle:number; invert:boolean; sound:boolean }
+export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'>
+export type Event = Action|'ready'|'finished'|'saved'|'failed'|'error'
+
+export class Session {
+  readonly input: Input
+  private renderer: Renderer
+  private pool: Pool
+  private view?: View
+  private previous?: View
+  private time = 0
+  private elapsed = 0
+  private transition = 0
+  private swing = 0
+  private autosave?: number
+  private pending = 0
+  private picking = false
+  private lastHud = ''
+  private lastDebug = 0
+  private frames = 0
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  debug = false
+  audible = false
+  constructor(canvas:HTMLCanvasElement,private info:Info,resume:boolean,private options:Options,
+              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void) {
+    this.renderer = new Renderer(canvas)
+    this.input = new Input(canvas,event)
+    this.input.invert = options.invert
+    this.pool = new Pool(info,resume,this.radius,r=>{
+      try { this.receive(r) } catch { event('error') }
+    })
+    if (info.id) {
+      this.autosave=window.setInterval(this.save,10000)
+      window.addEventListener('pagehide',this.save)
+    }
+  }
+
+  private get radius() { return this.info.id ? this.options.distance : Math.min(5,this.options.distance) }
+  private receive(r:Result) {
+    switch (r.type) {
+      case 'mesh': this.renderer.setChunk(r.cx,r.cz,r.mesh); break
+      case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
+      case 'effect': {
+        const {id,kind,at} = r.effect
+        if (at) this.renderer.burst(at,id)
+        if (kind!=='step') this.swing=.001
+        if (this.audible && this.options.sound) {
+          const material=BLOCKS[id].sound
+          play(kind,material==='cloth'?'wool':material==='gravel'?'earth':material,kind==='step'?.22:.5)
+        }
+        break
+      }
+      case 'ready':
+        this.input.yaw=r.yaw
+        this.input.pitch=r.pitch
+        this.input.slot=r.view.selected
+        this.previous=this.view=r.view
+        this.updateHud()
+        if (this.info.id) { this.event('ready'); this.save() }
+        break
+      case 'view':
+        this.pending--
+        this.previous=this.view
+        this.view=r.view
+        if (this.picking && !this.pending) {
+          this.input.slot=r.view.selected
+          this.picking=false
+        }
+        this.transition=0
+        this.updateHud()
+        break
+      case 'finished': this.finished=true; this.event('finished'); break
+      case 'failed': case 'saved': case 'error': this.event(r.type); break
+    }
+  }
+  private updateHud() {
+    if (!this.view || !this.info.id) return
+    const {slots,counts,flying}=this.view
+    const selected=this.input.slot
+    const key=[...slots,...counts,selected,+flying].join(',')
+    if (key===this.lastHud) return
+    this.lastHud=key
+    this.hud({slots,counts,selected,flying})
+  }
+  configure(options:Options,audible:boolean) {
+    this.audible=audible
+    this.input.invert=options.invert
+    if (!audible || !options.sound) stopAllSounds()
+    const old=this.radius
+    this.options=options
+    if (this.radius!==old) this.pool.send({type:'radius',distance:this.radius})
+  }
+  active(active:boolean) {
+    this.pool.send({type:'active',active})
+    if (!active) {
+      this.input.stop()
+      stopAllSounds()
+      if (this.info.id && this.view) this.save()
+    }
+  }
+  private finished = false
+  discard() { this.finished=true }
+  finish() { this.pool.send({type:'finish'}) }
+  save = () => this.pool.send({type:'save'})
+  dispose() {
+    window.clearInterval(this.autosave)
+    window.removeEventListener('pagehide',this.save)
+    this.input.dispose()
+    this.pool.dispose(!this.finished && !!this.info.id && !!this.view)
+    this.renderer.dispose()
+    stopAllSounds()
+  }
+
+  draw(dt:number) {
+    const v=this.view, old=this.previous, input=this.input
+    if (!v || !old) return
+    const title=!this.info.id
+    if ((title && !this.reduced) || input.playing) this.time+=dt
+    if (input.playing) {
+      this.elapsed+=dt
+      while (this.elapsed>=STEP) {
+        this.elapsed-=STEP
+        if (this.pending>=3 || this.picking) continue
+        const controls=input.sample()
+        this.picking=controls.pick
+        if ((controls.place || controls.mine) && !this.swing) this.swing=.001
+        this.pool.send({type:'tick',controls})
+        this.pending++
+      }
+    }
+    this.transition=Math.min(1,this.transition+dt/STEP)
+    const mix=(a:number,b:number)=>a+(b-a)*this.transition
+    const eye={x:mix(old.eye.x,v.eye.x),y:mix(old.eye.y,v.eye.y)+(title ? 10 : 0),z:mix(old.eye.z,v.eye.z)}
+    if (this.swing>0) this.swing+=dt*4.5
+    if (this.swing>=1) this.swing=0
+    this.renderer.draw({
+      eye,yaw:title ? .7+this.time*.032 : input.yaw,pitch:title ? -.31 : input.pitch,
+      fov:title ? 68 : this.options.angle*(v.sprint?1.1:1),distance:this.radius,
+      time:this.time,day:title ? .115 : v.day,underwater:!title && v.underwater,
+      hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,
+      held:title ? -1 : v.slots[input.slot],swing:this.swing,bob:mix(old.bob,v.bob),
+    })
+    if (this.debug) {
+      this.frames++
+      this.lastDebug+=dt
+      if (this.lastDebug>=.4) {
+        this.stats(Math.round(this.frames/this.lastDebug)+' fps   '+[eye.x,eye.y,eye.z].map(a=>a.toFixed(1)).join('  ')+
+          '   '+Math.floor(v.day*24+6)%24+' h   Seed '+this.info.seed)
+        this.frames=this.lastDebug=0
+      }
+    }
+  }
+}

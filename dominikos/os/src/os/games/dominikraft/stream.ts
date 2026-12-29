@@ -1,0 +1,111 @@
+import { Chunk, key } from './core/chunk'
+import { meshChunk } from './core/mesh'
+import { decodeChunks, encodeChunks } from './core/save'
+import type { World } from './core/world'
+import type { Generated, Result } from './pool'
+
+export function nearby(cx:number,cz:number,r:number) {
+  const tiles = []
+  for (let i=-r;i<=r;i++) for (let j=-r;j<=r;j++) {
+    const d = i*i+j*j
+    if (d<=r*r) tiles.push({cx:cx+i,cz:cz+j,d})
+  }
+  return tiles.sort((a,b)=>a.d-b.d)
+}
+
+export class Stream {
+  private x = NaN
+  private z = NaN
+  private radius = 0
+  private order: ReturnType<typeof nearby> = []
+  private wanted = new Set<string>()
+  private waiting = new Set<string>()
+  private incoming = new Map<string,Generated>()
+  private idle: MessagePort[]
+  private pump = new MessageChannel()
+  private pending = false
+  private active = true
+  private shown = new Set<string>()
+
+  constructor(private w:World,ports:MessagePort[],readonly edits:Map<string,Uint8Array>,
+              private send:(result:Result,buffers?:Transferable[])=>void,private ready:()=>void) {
+    this.idle = [...ports]
+    this.pump.port1.onmessage = () => { this.pending=false; this.work() }
+    for (const port of ports) port.onmessage = ({data}:MessageEvent<Generated>)=>{
+      const k = key(data.cx,data.cz)
+      this.waiting.delete(k)
+      if (this.wanted.has(k)) this.incoming.set(k,data)
+      this.idle.push(port)
+      this.schedule()
+    }
+  }
+
+  focus(x:number,z:number,r:number) {
+    const a = Math.floor(x/16), b = Math.floor(z/16)
+    if (this.x===a && this.z===b && this.radius===r) return
+    this.x=a; this.z=b; this.radius=r
+    this.order = nearby(a,b,r)
+    this.wanted = new Set(this.order.map(t=>key(t.cx,t.cz)))
+    for (const k of this.incoming.keys()) if (!this.wanted.has(k)) this.incoming.delete(k)
+    for (const [k,c] of this.w.chunks) if (!this.wanted.has(k)) {
+      if (c.modified) this.edits.set(k,encodeChunks([c]))
+      this.w.unload(c.cx,c.cz)
+      this.shown.delete(k)
+      this.send({type:'remove',cx:c.cx,cz:c.cz})
+    }
+    this.schedule()
+  }
+
+  save() {
+    for (const [k,c] of this.w.chunks) if (c.modified) this.edits.set(k,encodeChunks([c]))
+    return this.edits
+  }
+  enable(active:boolean) { this.active=active; if (active) this.schedule() }
+  schedule() {
+    if (this.pending || !this.active) return
+    this.pending=true
+    this.pump.port2.postMessage(null)
+  }
+
+  // Yield between meshes so input, saves and ticks can run while the ring fills.
+  private work() {
+    if (!this.active) return
+    let attached = false
+    for (const {cx,cz} of this.order) {
+      const k = key(cx,cz)
+      if (this.w.chunks.has(k) || this.waiting.has(k)) continue
+      const data = this.incoming.get(k), saved = this.edits.get(k)
+      if (data || saved) {
+        if (attached) continue
+        this.incoming.delete(k)
+        this.w.attach(saved ? decodeChunks(saved)[0] : Object.assign(new Chunk(cx,cz),data))
+        attached=true
+      } else if (this.idle.length && this.incoming.size<6) {
+        this.waiting.add(k)
+        this.idle.pop()!.postMessage([cx,cz])
+      }
+    }
+    for (const {cx,cz,d} of this.order) {
+      const k = key(cx,cz), c = this.w.chunks.get(k)
+      if (!c?.dirty) continue
+      // Coalesce seam changes until adjacent columns arrive.
+      if (d>2 && this.incomplete(cx,cz)) continue
+      const mesh = meshChunk(c,(a,b)=>this.w.chunks.get(key(a,b)))
+      c.dirty=false
+      this.send({type:'mesh',cx,cz,mesh},[mesh.solid.buffer,mesh.cutout.buffer,mesh.transparent.buffer])
+      this.shown.add(k)
+      if (d<=2 && this.order.slice(0,9).every(t=>this.shown.has(key(t.cx,t.cz)))) this.ready()
+      this.schedule()
+      return
+    }
+    if (attached) this.schedule()
+  }
+
+  private incomplete(cx:number,cz:number) {
+    for (let a=cx-1;a<=cx+1;a++) for (let b=cz-1;b<=cz+1;b++) {
+      const k = key(a,b)
+      if (this.wanted.has(k) && !this.w.chunks.has(k)) return true
+    }
+    return false
+  }
+}
