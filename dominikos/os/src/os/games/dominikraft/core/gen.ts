@@ -2,6 +2,7 @@ import { B, SOLID, WOODS } from './blocks'
 import { Chunk, index, SEA, type Vec3 } from './chunk'
 import { hash, noise, smooth } from './noise'
 import { carve, veins } from './geology'
+import { applyDungeons } from './dungeon'
 import { tree } from './trees'
 
 export const BIOMES = ['plains','forest','birch_forest','spruce_forest','desert',
@@ -40,7 +41,7 @@ export function terrain(seed: number,x: number,z: number) {
 const frequency = [13,95,84,86,0,9,3,0,0,0]
 const flowers = [B.dandelion,B.poppy,B.cornflower]
 const logs = WOODS.map(w => B[w+'_log'])
-export function generateChunk(seed: number,cx: number,cz: number): Chunk {
+export function generateChunk(seed: number,cx: number,cz: number,version = 1): Chunk {
   const c = new Chunk(cx,cz)
   const x0 = cx*16, z0 = cz*16
   const map = new Uint16Array(400)
@@ -62,6 +63,7 @@ export function generateChunk(seed: number,cx: number,cz: number): Chunk {
   }
   carve(c,seed)
   veins(c,seed)
+  if (version>=2) applyDungeons(c,seed)
   function put(x: number,y: number,z: number,id: number) {
     const i=x-x0, k=z-z0
     if ((i|k)>>>4 || y>=128) return

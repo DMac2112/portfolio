@@ -23,6 +23,8 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     save:()=>animals.save(),
     views:()=>animals.view(),
     clear:at=>animals.clear(at,24),
+    countNear:(kind,at,r)=>animals.countNear(kind,at,r),
+    spawn:(kind,at)=>animals.spawnAt(g.world,kind,at),
     tick(sneaking, raining = false) {
       const {world,player:body,state}=g
       if (fresh) {

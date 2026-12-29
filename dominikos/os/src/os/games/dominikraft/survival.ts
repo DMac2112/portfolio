@@ -3,6 +3,7 @@ import type { Vec3 } from './core/chunk'
 import { act, bag, type Action } from './core/inventory'
 import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
 import { fire, furnace, type Furnace } from './core/furnace'
+import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
 import { damage, defence, hazards, vitals } from './core/vitals'
 import { body } from './core/physics'
@@ -47,7 +48,12 @@ export class Life {
     const {data:d}=this.g,b=d.bag,k=address(at)
     b.station=k
     if (id===B.chest) {
-      b.chest=d.chests[k]??=slots(27)
+      const m=this.g.world.meta(at.x,at.y,at.z)
+      if (!(k in d.chests)) {
+        d.chests[k]=m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
+      }
+      if (m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
+      b.chest=d.chests[k]
       this.g.effect({kind:'chest',id})
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
     else b.grid=slots(9)
@@ -56,6 +62,10 @@ export class Life {
   spill(at:Vec3) {
     const {data:d}=this.g,k=address(at)
     if (d.bag.station===k) this.action({kind:'close'})
+    if (!(k in d.chests) && this.g.world.get(at.x,at.y,at.z)===B.chest &&
+        (this.g.world.meta(at.x,at.y,at.z)&DUNGEON_CHEST_FLAG)) {
+      d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
+    }
     for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
     delete d.chests[k]
     delete d.kilns[k]

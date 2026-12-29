@@ -37,6 +37,7 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'obsidian', name: 'Volcanic Glass', line: 'Mine a block of obsidian.', icon: 'obsidian' },
   { id: 'first_level', name: 'First Level', line: 'Reach experience level 1.', icon: 'lamp' },
   { id: 'level_10', name: 'Seasoned', line: 'Reach experience level 10.', icon: 'golden_apple' },
+  { id: 'dungeon_chest', name: 'Dungeon Raider', line: 'Open a chest inside a dungeon.', icon: 'mossy_cobblestone' },
 ] as const
 
 const VALID = new Set(MILESTONES.map((m) => m.id))
@@ -153,6 +154,7 @@ export class MilestoneTracker {
     if (level >= 1) this.unlock('first_level')
     if (level >= 10) this.unlock('level_10')
   }
+  onDungeonChest(): void { this.unlock('dungeon_chest') }
   onDeath(): void {
     this.sawNight = false
     this.ladderTop = NaN

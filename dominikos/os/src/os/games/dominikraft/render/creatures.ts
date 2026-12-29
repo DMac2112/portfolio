@@ -221,7 +221,7 @@ function makeCreatureWorldMatrix(
   originZ: number,
   out: Float32Array,
 ): void {
-  const baseScale = (view.baby ? 0.5 : 1) / 16
+  const baseScale = (view.mini ? 0.34 : view.baby ? 0.5 : 1) / 16
   let sx = baseScale
   let sy = baseScale
   let sz = baseScale
@@ -1102,7 +1102,7 @@ export class CreatureRenderer {
       }
 
       const above = view.above ?? 0
-      if (shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
+      if (!view.mini && shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
         const so = shadowCount * FLOATS_PER_SHADOW
         const alpha = 0.34 * (1 - above / SHADOW_DROP) * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
         this.shadowData[so] = relX

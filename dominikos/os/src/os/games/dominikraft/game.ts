@@ -8,6 +8,8 @@ import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
 import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
+import { generateChunk } from './core/gen'
+import { cageBreakXp, cageKind, dungeonsNear, tickCages, type CageKind } from './core/dungeon'
 import { boxes } from './core/shapes'
 import { destroy } from './building'
 import { I, ITEMS, stack, take, wear } from './core/items'
@@ -28,12 +30,14 @@ export interface Creatures {
   tick(sneaking:boolean,raining?:boolean):void
   views():CreatureView[]
   clear(at:Vec3):void
+  countNear?(kind:CageKind,at:Vec3,radius:number):number
+  spawn?(kind:CageKind,at:Vec3):boolean
   save():unknown
 }
 
 export const STEP = 1/20
 export interface Info {
-  id: string; name: string; seed: number; building: boolean; updated: number
+  id: string; name: string; seed: number; building: boolean; updated: number; version?: number
 }
 export interface Progress {
   survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState; milestones?:MilestoneState
@@ -74,6 +78,8 @@ export class Game {
   readonly weather:WeatherState
   readonly milestones?:MilestoneTracker
   private weatherRng:()=>number
+  private cageRng:()=>number
+  private cageTimers=new Map<string,number>()
   creatures?:Creatures
   private text=''
   private timer=0
@@ -91,7 +97,7 @@ export class Game {
   private sneak = false
 
   constructor(readonly info:Info, spawn:Vec3, saved?:Progress, readonly effect:(e:Effect)=>void=()=>{}) {
-    this.world = new World(info.seed)
+    this.world = new World(info.seed, generateChunk, info.version ?? 1)
     this.state = saved ?? {
       position:spawn,yaw:0,pitch:0,time:0,flying:false,selected:0,
       slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
@@ -100,6 +106,7 @@ export class Game {
     this.weather = initialWeather(info.seed, this.state.weather)
     this.state.weather = this.weather
     this.weatherRng = random(info.seed ^ (this.state.time + 0x2c91))
+    this.cageRng = random(info.seed ^ (this.state.time + 0x51a7))
     this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
     this.state.counts??=Array(9).fill(0)
@@ -181,6 +188,33 @@ export class Game {
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites()
       if (this.creatures) view.creatures=this.creatures.views()
+      if ((this.info.version ?? 1) >= 2) {
+        const nearCages = dungeonsNear(this.info.seed, x, z, 24)
+        for (let idx = 0; idx < nearCages.length; idx++) {
+          const d = nearCages[idx]
+          if (!this.world.loaded(d.cx, d.cz) || this.world.get(d.cx, d.cy, d.cz) !== B.cage) continue
+          const kind = cageKind(this.world.meta(d.cx, d.cy, d.cz))
+          const t = this.world.time
+          view.creatures = view.creatures ? [...view.creatures] : []
+          view.creatures.push({
+            id: -200 - idx, kind, coat: 'default', baby: false, tame: false, sitting: false, sheared: false,
+            x: d.cx + 0.5, y: d.cy + 0.16, z: d.cz + 0.5, yaw: (t * 0.14) % (Math.PI * 2),
+            headYaw: 0, headPitch: 0, walk: t * 0.08, speed: 0.35, hurt: 0, death: 0, fuse: 0, pose: 0,
+            sky: 15, block: 15, mini: true,
+          })
+          view.sprites = view.sprites ? [...view.sprites] : []
+          for (let f = 0; f < 2; f++) {
+            const a = t * 0.17 + f * Math.PI + idx
+            const lift = ((t * 0.04 + f * 0.5) % 1) * 0.72
+            view.sprites.push({
+              kind: 'flame', id: 0, age: t + f * 7, yaw: 0, pitch: 0,
+              x: d.cx + 0.5 + Math.cos(a) * 0.28,
+              y: d.cy + 0.22 + lift,
+              z: d.cz + 0.5 + Math.sin(a) * 0.28,
+            })
+          }
+        }
+      }
       if (this.weather.strength > 0.01) {
         const ox = Math.floor(x), oz = Math.floor(z)
         const kind = precipitationAt(this.info.seed, ox, oz, Math.floor(y))
@@ -278,6 +312,11 @@ export class Game {
     else this.use.cancel()
     if (this.entities.all.length) this.entities.tick()
     this.creatures?.tick(this.sneak, raining)
+    if (!this.info.building && (this.info.version ?? 1) >= 2 && this.creatures?.countNear && this.creatures?.spawn) {
+      const daylight = Math.max(0, Math.min(1, 0.45 + Math.sin(((.18 + w.time / 24000) % 1) * Math.PI * 2) * 2.7))
+      tickCages(w, this.info.seed, p, daylight, this.cageTimers,
+        { countNear: this.creatures.countNear, spawn: this.creatures.spawn }, this.cageRng)
+    }
     this.life.sync()
     w.tick(3, raining)
     s.time=w.time
@@ -295,7 +334,7 @@ export class Game {
     if (!this.info.building) {
       for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))
       if (!blast && harvest(id,held)) {
-        const pts=oreXp(id)
+        const pts=id===B.cage?cageBreakXp():oreXp(id)
         if (pts>0) this.spawnXp(pts,center(at))
       }
       if (w.get(x,y+1,z)===B.oak_door && id!==B.oak_door) this.drop(B.oak_door,1,center(at))

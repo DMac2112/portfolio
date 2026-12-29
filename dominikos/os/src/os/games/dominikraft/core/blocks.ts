@@ -128,6 +128,7 @@ for (let i=0;i<10;i++) tile('break_'+i)
 // Append new variants so existing worlds keep their block IDs.
 define('lit_pumpkin', 1, 'wood','axe', { emission: 15 }, 'pumpkin_side','pumpkin_top','pumpkin_top','pumpkin_face_lit')
 define('packed_snow', .2, 'snow','shovel', {}, 'snow')
+define('cage', 5, 'stone','pickaxe', { minLevel: 1, opaque: false, drop: null, absorption: 0 })
 
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)

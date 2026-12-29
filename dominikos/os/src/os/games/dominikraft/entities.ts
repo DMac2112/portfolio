@@ -9,7 +9,7 @@ import type { Game } from './game'
 export interface Entity {
   kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3; origin?:Vec3; xp?:number
 }
-export interface Sprite extends Vec3 { id:number; kind:Entity['kind']; yaw:number; pitch:number; age:number }
+export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'; yaw:number; pitch:number; age:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 export const center=({x,y,z}:Vec3)=>({x:x+.5,y:y+.5,z:z+.5})
 const scatter=()=>({x:Math.random()*.22-.11,y:.2,z:Math.random()*.22-.11})

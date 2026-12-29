@@ -362,6 +362,29 @@ export class Creatures {
     }
   }
 
+  countNear(kind: LiveCreature, at: Vec3, radius: number): number {
+    const r2 = radius * radius
+    let n = 0
+    for (const e of this.entities) {
+      if (e.dying || e.kind !== kind) continue
+      const dx = e.body.x - at.x
+      const dy = e.body.y - at.y
+      const dz = e.body.z - at.z
+      if (dx * dx + dy * dy + dz * dz <= r2) n++
+    }
+    return n
+  }
+
+  spawnAt(world: World, kind: LiveCreature, at: Vec3, coat?: string): boolean {
+    if (!isLiveCreature(kind)) return false
+    const e = this.createEntity(kind, at, { coat })
+    pushOutOfSolid(world, e.body)
+    const lit = readLight(world, e.body.x, e.body.y + 0.5, e.body.z)
+    e.sky = lit.sky
+    e.block = lit.block
+    return true
+  }
+
   private removeEntity(e: Entity): void {
     this.byId.delete(e.id)
     const idx = this.entities.indexOf(e)
