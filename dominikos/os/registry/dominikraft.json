@@ -4,7 +4,7 @@
   "kind": "react",
   "icon": "/os/icons/dominikraft.svg",
   "category": "games",
-  "desktop": { "show": false },
+  "desktop": { "show": true, "order": 10 },
   "startMenu": { "show": true, "group": "Games" },
   "window": {
     "width": 960, "height": 620, "minWidth": 360, "minHeight": 340,

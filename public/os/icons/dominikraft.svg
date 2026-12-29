@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Grass block">
+  <path fill="#442e30" stroke="#262131" stroke-width="4" stroke-linejoin="round" d="M32 3 60 17V47L32 61 4 47V17Z"/>
+  <path fill="#bd7645" d="M4 17 32 31V61L4 47Z"/>
+  <path fill="#815038" d="M32 31 60 17V47L32 61Z"/>
+  <g transform="matrix(1 .5 0 1 4 17)">
+    <path fill="#8f4d30" d="M0 10H28V17H16V13H6V16H0ZM5 20H10V25H5ZM19 24H24V28H19Z"/>
+    <path fill="#ebaa66" d="M12 16H17V20H12ZM1 26H5V30H1ZM22 18H27V21H22Z"/>
+    <path fill="#63a637" d="M0 0H28V13H20V9H13V12H8V8H0Z"/>
+    <path fill="#a6dc47" d="M0 0H28V4H16V6H11V3H4V5H0Z"/>
+  </g>
+  <g transform="matrix(1 -.5 0 1 32 31)">
+    <path fill="#59372e" d="M0 12H28V17H21V14H13V18H6V15H0ZM10 22H16V26H10ZM23 26H28V30H23Z"/>
+    <path fill="#af6940" d="M2 19H6V23H2ZM17 17H22V21H17Z"/>
+    <path fill="#357739" d="M0 0H28V7H23V12H18V9H13V15H8V10H4V13H0Z"/>
+    <path fill="#599e39" d="M0 0H28V4H19V6H13V4H8V7H4V4H0Z"/>
+  </g>
+  <path fill="#92ce3d" d="M32 3 60 17 32 31 4 17Z"/>
+  <g transform="matrix(1 .5 -1 .5 32 3)">
+    <path fill="#c6ec60" d="M0 0H18V4H11V7H4V19H0ZM8 12H15V16H8ZM15 21H21V25H15Z"/>
+    <path fill="#70b131" d="M18 7H25V11H18ZM5 20H10V24H5ZM22 16H28V22H24V20H22Z"/>
+  </g>
+</svg>
