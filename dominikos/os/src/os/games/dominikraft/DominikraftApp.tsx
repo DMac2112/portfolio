@@ -11,7 +11,7 @@ import { label } from './use'
 import { Inventory, Catalogue } from './ui/Bag'
 import type { Info } from './game'
 import { preview, Session, type Event, type Hud, type Options } from './session'
-import { Bar, Gauges, Glyph, Touch } from './ui/Blocks'
+import { Bar, Gauges, Glyph, Touch, XpBar } from './ui/Blocks'
 import { Create, Settings, Worlds } from './ui/Menus'
 import { MilestoneList, MilestoneToast } from './ui/Milestones'
 import { Title } from './ui/Title'
@@ -166,6 +166,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
       <div className="dk-hot">
         {hud.notice?<span>{hud.notice}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
         {hud.status && <Gauges value={hud.status}/>}
+        {hud.status && <XpBar level={hud.status.level} progress={hud.status.xpProgress}/>}
         <Bar hud={hud} select={select}/>
       </div>
       {touch && <>

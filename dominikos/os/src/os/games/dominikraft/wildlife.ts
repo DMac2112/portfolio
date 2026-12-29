@@ -6,6 +6,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
   const animals=new Population(g.info.seed,{
     hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
     drop:(key,count,at)=>g.drop(key,count,at),
+    xp:(amount,at)=>g.spawnXp(amount,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
     explode:(at,power)=>g.explode(at,power,true),
     sound:(kind,at,volume=1)=>{

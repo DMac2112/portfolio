@@ -34,6 +34,7 @@ export type SoundKind =
   | 'fuse'
   | 'explosion'
   | 'levelup'
+  | 'orb'
   | 'click'
   | 'rain'
   | 'thunder'
@@ -95,6 +96,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'fuse',
   'explosion',
   'levelup',
+  'orb',
   'click',
   'rain',
   'thunder',
@@ -145,6 +147,8 @@ const activeVoices = new Set<ActiveVoice>()
 const noiseBufferCache = new WeakMap<AudioContext, AudioBuffer>()
 const creatureVariantCycle = new Map<string, number>()
 let noiseOffsetSeq = 0
+let orbPitchSeq = 0
+const ORB_NOTES = [740, 830.6, 880, 987.8, 1108.7, 932.3, 784, 1046.5]
 
 export function setAudioContext(ctx: AudioContext | null): void {
   customCtx = ctx
@@ -911,6 +915,12 @@ function synthSound(s: VoiceSynth, kind: SoundKind, rawMaterial?: string): void 
         s.osc(at, 'sine', freq, freq, dur, 0.17)
         s.osc(at, 'triangle', freq * 2, freq * 2, dur * 0.7, 0.05)
       }
+      break
+    }
+    case 'orb': {
+      const f = ORB_NOTES[orbPitchSeq++ % ORB_NOTES.length] * (0.97 + ((orbPitchSeq * 37) % 13) * 0.005)
+      s.osc(0, 'sine', f, f * 1.04, 0.13, 0.14)
+      s.osc(0.012, 'triangle', f * 1.5, f * 1.52, 0.09, 0.045)
       break
     }
     case 'click':

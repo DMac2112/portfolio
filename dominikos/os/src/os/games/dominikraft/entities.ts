@@ -1,12 +1,13 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import { body, move, type Body } from './core/physics'
 import { stack, store, transfer, I, type Stack } from './core/items'
+import { ORB_MAGNET_RANGE, ORB_MAX_AGE, ORB_MERGE_RANGE, ORB_PICKUP_RANGE, orbSize, splitOrbs } from './core/experience'
 import type { Vec3 } from './core/chunk'
 import { raycast } from './core/ray'
 import type { Game } from './game'
 
 export interface Entity {
-  kind:'item'|'arrow'|'fuse'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3; origin?:Vec3
+  kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3; origin?:Vec3; xp?:number
 }
 export interface Sprite extends Vec3 { id:number; kind:Entity['kind']; yaw:number; pitch:number; age:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
@@ -17,6 +18,12 @@ export class Entities {
   drop(s:Stack,at:Vec3,velocity?:Vec3) {
     if (!s.id) return
     this.all.push({kind:'item',s:{...s},p:body(at,.24,.24),v:velocity??scatter(),age:0,delay:velocity?40:10,owner:0})
+  }
+  orb(total:number,at:Vec3) {
+    for (const value of splitOrbs(total)) {
+      const v={x:(Math.random()-.5)*.26,y:.18+Math.random()*.12,z:(Math.random()-.5)*.26}
+      this.all.push({kind:'orb',s:stack(),p:body(at,.24,.24),v,age:0,delay:6,owner:0,xp:value})
+    }
   }
   prime(at:Vec3,chain=false) {
     this.all.push({kind:'fuse',s:stack(B.tnt),p:body(at,.94,.94),v:scatter(),age:0,
@@ -95,7 +102,42 @@ export class Entities {
       if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
       e.age++
       if (e.kind==='arrow') this.arrow(e)
-      else {
+      else if (e.kind==='orb') {
+        const alive=!g.data.body.death && !g.info.building && e.age>=e.delay && (e.xp??0)>0
+        const d=alive?distance(p,near):Infinity
+        if (alive && d<ORB_PICKUP_RANGE) {
+          g.collectXp(e.xp!)
+          e.xp=0
+        } else {
+          if (alive && d<ORB_MAGNET_RANGE) {
+            const inv=1/Math.max(.001,d), pull=.07+(1-d/ORB_MAGNET_RANGE)*.16
+            v.x=v.x*.78+(near.x-p.x)*inv*pull
+            v.y=v.y*.78+(near.y-p.y)*inv*pull
+            v.z=v.z*.78+(near.z-p.z)*inv*pull
+          } else {
+            v.y=p.water?Math.min(.06,v.y+.02):v.y-.04
+          }
+          move(w,p,v)
+          if (p.grounded && d>=ORB_MAGNET_RANGE) {
+            v.y=0; v.x*=.88; v.z*=.88
+            if (Math.abs(v.x)<.004) v.x=0
+            if (Math.abs(v.z)<.004) v.z=0
+          }
+          if (e.age%10===0 && (e.xp??0)>0) {
+            const range=list.length>24?2.5:ORB_MERGE_RANGE
+            for (let j=0;j<i && (e.xp??0)>0;j++) {
+              const t=list[j]
+              if (t.kind==='orb' && (t.xp??0)>0 && distance(p,t.p)<range) {
+                t.xp=(t.xp??0)+(e.xp??0)
+                t.age=Math.min(t.age,e.age)
+                e.xp=0
+              }
+            }
+          }
+        }
+        if (!(e.xp??0) || p.y<-5 || e.age>=ORB_MAX_AGE) list.splice(i,1)
+        continue
+      } else {
         v.y=p.water?Math.min(.08,v.y+.02):v.y-.04
         move(w,p,v)
         if (p.grounded) { v.y=0; v.x*=.65; v.z*=.65 }
@@ -124,8 +166,9 @@ export class Entities {
   }
   sprites():Sprite[] {
     const out:Sprite[]=[]
-    for (const {kind,s,p,v,age} of this.all) if (distance(p,this.g.player)<48)
-      out.push({kind,id:s.id,x:p.x,y:p.y,z:p.z,age,yaw:Math.atan2(v.x,v.z),pitch:Math.atan2(v.y,Math.hypot(v.x,v.z))})
+    for (const {kind,s,p,v,age,xp} of this.all) if (distance(p,this.g.player)<48)
+      out.push({kind,id:kind==='orb'?orbSize(xp??1):s.id,x:p.x,y:p.y,z:p.z,age,
+        yaw:Math.atan2(v.x,v.z),pitch:Math.atan2(v.y,Math.hypot(v.x,v.z))})
     return out
   }
 }

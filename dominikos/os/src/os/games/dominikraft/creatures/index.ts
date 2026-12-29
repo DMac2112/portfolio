@@ -1,5 +1,6 @@
 import { B, SOLID } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
+import { breedXp, creatureXp } from '../core/experience'
 import { hash, random } from '../core/noise'
 import { airBelow, body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
@@ -81,6 +82,7 @@ interface Entity {
   sheared: boolean
   hurtTicks: number
   invulnTicks: number
+  playerHitTicks: number
   dying: boolean
   deathTicks: number
   fireTicks: number
@@ -311,6 +313,7 @@ export class Creatures {
       sheared: opts?.sheared ?? false,
       hurtTicks: 0,
       invulnTicks: 0,
+      playerHitTicks: 0,
       dying: false,
       deathTicks: 0,
       fireTicks: 0,
@@ -510,8 +513,9 @@ export class Creatures {
       e.aggroTicks = 400
     }
 
-    if (fromPlayer && !e.tame) {
-      this.lastPlayerTargetId = e.id
+    if (fromPlayer) {
+      e.playerHitTicks = 120
+      if (!e.tame) this.lastPlayerTargetId = e.id
     }
 
     this.hooks.sound(e.kind, { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }, 0.85)
@@ -848,6 +852,7 @@ export class Creatures {
     // Cooldowns & timers
     if (e.invulnTicks > 0) e.invulnTicks--
     if (e.hurtTicks > 0) e.hurtTicks--
+    if (e.playerHitTicks > 0) e.playerHitTicks--
     if (e.panicTicks > 0) e.panicTicks--
     if (e.loveTicks > 0) e.loveTicks--
     if (e.breedCd > 0) e.breedCd--
@@ -1675,6 +1680,7 @@ export class Creatures {
     pushOutOfSolid(world, child.body)
     child.sky = a.sky
     child.block = a.block
+    this.hooks.xp?.(breedXp(this.rng), { x: pos.x, y: pos.y + 0.4, z: pos.z })
     this.hooks.sound(a.kind, pos, 0.75)
   }
 
@@ -1735,6 +1741,10 @@ export class Creatures {
   private emitDrops(e: Entity): void {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
+    if (e.playerHitTicks > 0) {
+      const xp = creatureXp(e.spec.role, e.baby, this.rng)
+      if (xp > 0) this.hooks.xp?.(xp, pos)
+    }
     for (const rule of e.spec.drops) {
       if (rule.unshearedOnly && e.sheared) continue
       const count = rule.min + Math.floor(this.rng() * (rule.max - rule.min + 1))

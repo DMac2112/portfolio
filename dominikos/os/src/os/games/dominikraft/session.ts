@@ -184,7 +184,7 @@ export class Session {
     this.renderer.draw({
       eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,weather,
       creatures:v.creatures,previousCreatures:old.creatures,mix:this.transition,
-      sprites:v.sprites,charge:this.reduced?0:v.charge,
+      sprites:v.sprites,reduced:this.reduced,charge:this.reduced?0:v.charge,
       fov:title ? 68 : this.options.angle*(v.sprint?1.1:1),distance:this.radius,
       time:this.time,day:title ? .115 : v.day,underwater:!title && (mode?v.cameraUnderwater:v.underwater),
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,

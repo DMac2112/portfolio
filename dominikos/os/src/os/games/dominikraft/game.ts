@@ -11,7 +11,8 @@ import { World } from './core/world'
 import { boxes } from './core/shapes'
 import { destroy } from './building'
 import { I, ITEMS, stack, take, wear } from './core/items'
-import { loot, ticks } from './core/mining'
+import { addXp, initialExperience, oreXp } from './core/experience'
+import { harvest, loot, ticks } from './core/mining'
 import { center, Entities, type Sprite } from './entities'
 import { Life, status, survival, type Survival } from './survival'
 import { Use } from './use'
@@ -108,6 +109,7 @@ export class Game {
       ...base,...old,
       bag:{...bag(this.state.slots,this.state.counts),...old.bag},
       body:{...vitals(),...old.body},
+      xp:initialExperience(old.xp),
       spawn:old.spawn??base.spawn,
       entities:old.entities??base.entities,
       chests:old.chests??base.chests,
@@ -134,6 +136,16 @@ export class Game {
   hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
   drop(item:string|number,count:number,at:Vec3) {
     this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
+  }
+  spawnXp(amount:number,at:Vec3) {
+    if (!this.info.building && amount>0) this.entities.orb(amount,at)
+  }
+  collectXp(amount:number) {
+    if (this.info.building || amount<=0) return
+    const {leveledUp,level}=addXp(this.data.xp,amount)
+    this.effect({kind:'orb',id:0,volume:.35})
+    if (leveledUp) this.effect({kind:'levelup',id:0})
+    this.milestones?.onLevel(level)
   }
   shoot(from:Vec3,velocity:Vec3,by=0) { this.entities.shoot(from,velocity,by) }
   explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
@@ -282,6 +294,10 @@ export class Game {
     if (id===B.chest || id===B.furnace || id===B.crafting_table) this.life.spill(at)
     if (!this.info.building) {
       for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))
+      if (!blast && harvest(id,held)) {
+        const pts=oreXp(id)
+        if (pts>0) this.spawnXp(pts,center(at))
+      }
       if (w.get(x,y+1,z)===B.oak_door && id!==B.oak_door) this.drop(B.oak_door,1,center(at))
     }
     destroy(w,at)

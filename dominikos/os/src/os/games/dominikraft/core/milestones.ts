@@ -35,6 +35,8 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'long_shot', name: 'Bullseye', line: 'Hit a creature with an arrow from 20 blocks.', icon: 'bow' },
   { id: 'fizzler_dodge', name: 'Close Call', line: 'Let a fizzler blow up without hurting you.', icon: 'gunpowder' },
   { id: 'obsidian', name: 'Volcanic Glass', line: 'Mine a block of obsidian.', icon: 'obsidian' },
+  { id: 'first_level', name: 'First Level', line: 'Reach experience level 1.', icon: 'lamp' },
+  { id: 'level_10', name: 'Seasoned', line: 'Reach experience level 10.', icon: 'golden_apple' },
 ] as const
 
 const VALID = new Set(MILESTONES.map((m) => m.id))
@@ -146,6 +148,10 @@ export class MilestoneTracker {
   onBowHit(distance: number): void { if (distance >= 20) this.unlock('long_shot') }
   onFizzlerBlast(hurtPlayer: boolean, distance: number): void {
     if (!hurtPlayer && distance <= 12) this.unlock('fizzler_dodge')
+  }
+  onLevel(level: number): void {
+    if (level >= 1) this.unlock('first_level')
+    if (level >= 10) this.unlock('level_10')
   }
   onDeath(): void {
     this.sawNight = false

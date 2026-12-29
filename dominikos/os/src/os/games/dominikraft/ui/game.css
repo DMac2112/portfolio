@@ -71,7 +71,7 @@
 .dk-warning { background:#703123; padding:7px }
 .dk-hot {
   display:grid; justify-items:center; position:absolute; bottom:max(10px,env(safe-area-inset-bottom));
-  left:50%; transform:translateX(-50%); gap:6px; pointer-events:none;
+  left:50%; transform:translateX(-50%); gap:4px; pointer-events:none;
 }
 .dk-hot span { color:white; text-shadow:0 2px 1px #122237,1px 0 3px black; white-space:nowrap }
 .dk-bar,.dk-grid { display:grid; grid-template-columns:repeat(9,44px); justify-content:center; pointer-events:auto }
@@ -98,7 +98,7 @@
 }
 @container (max-width:460px) {
   .dk-bar { display:flex; width:220px; flex-wrap:wrap }
-  .dk .dk-stick,.dk-touch { bottom:132px }
+  .dk .dk-stick,.dk-touch { bottom:152px }
   .dk-panel { padding:12px }
   .dk-tools { top:5px; right:5px }
 }
@@ -112,7 +112,7 @@
 }
 .dk-picker .dk-pair,.dk-picker .dk-bar { flex:none }
 @container (max-width:460px) and (max-height:400px) {
-  .dk .dk-stick,.dk-touch { bottom:108px }
+  .dk .dk-stick,.dk-touch { bottom:126px }
 }
 @keyframes dk-slide {
   from { transform:translateX(115%); opacity:0 }

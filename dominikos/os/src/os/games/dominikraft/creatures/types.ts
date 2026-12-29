@@ -34,6 +34,7 @@ export interface PlayerInfo {
 export interface CreatureHooks {
   hurtPlayer(amount:number,from:Vec3,by:CreatureName):void
   drop(item:string,count:number,at:Vec3):void
+  xp?(amount:number,at:Vec3):void
   shoot(from:Vec3,velocity:Vec3,by:number):void
   explode(at:Vec3,power:number):void
   sound(kind:string,at:Vec3,volume?:number):void

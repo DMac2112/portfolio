@@ -132,3 +132,10 @@ export function Gauges({value:v}:{value:NonNullable<Hud['status']>}) {
       {row('food',v.food)}</div>
   </div>
 }
+export function XpBar({level,progress}:{level:number;progress:number}) {
+  const pct=Math.max(0,Math.min(100,progress*100))
+  return <div className="dk-xp" role="progressbar" aria-label="Experience" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <i style={{width:pct+'%'}}/>
+    {level>0 && <b>{level}</b>}
+  </div>
+}
