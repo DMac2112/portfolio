@@ -2,6 +2,8 @@ import { B, SOLID, WOODS } from './blocks'
 import { Chunk, index, SEA, type Vec3 } from './chunk'
 import { hash, noise, smooth } from './noise'
 import { carve, veins } from './geology'
+import { applyDungeons } from './dungeon'
+import { applyVillages, keptClear } from './village'
 import { tree } from './trees'
 
 export const BIOMES = ['plains','forest','birch_forest','spruce_forest','desert',
@@ -40,7 +42,7 @@ export function terrain(seed: number,x: number,z: number) {
 const frequency = [13,95,84,86,0,9,3,0,0,0]
 const flowers = [B.dandelion,B.poppy,B.cornflower]
 const logs = WOODS.map(w => B[w+'_log'])
-export function generateChunk(seed: number,cx: number,cz: number): Chunk {
+export function generateChunk(seed: number,cx: number,cz: number,version = 1): Chunk {
   const c = new Chunk(cx,cz)
   const x0 = cx*16, z0 = cz*16
   const map = new Uint16Array(400)
@@ -62,6 +64,7 @@ export function generateChunk(seed: number,cx: number,cz: number): Chunk {
   }
   carve(c,seed)
   veins(c,seed)
+  if (version>=2) applyDungeons(c,seed)
   function put(x: number,y: number,z: number,id: number) {
     const i=x-x0, k=z-z0
     if ((i|k)>>>4 || y>=128) return
@@ -71,16 +74,18 @@ export function generateChunk(seed: number,cx: number,cz: number): Chunk {
     ids[p]=id
     if (SOLID[id]) height[p&255]=Math.max(height[p&255],y+1)
   }
+  const clear = version>=2 ? keptClear(seed,c.cx,c.cz) : null
   for (let k=-2;k<18;k++) for (let i=-2;i<18;i++) {
     const p=(k+2)*20+i+2, s=map[p], b=s&15, y=(s>>4)+1
     const x=x0+i, z=z0+k, r=hash(seed,x,z,45)
     if (r%1000<frequency[b] && y<=87) {
-      tree(seed,x,y,z,b===3 ? 2 : b===2 ? 1 : 0,put)
+      if (!clear?.(x,z)) tree(seed,x,y,z,b===3 ? 2 : b===2 ? 1 : 0,put)
       continue
     }
     if ((i|k)>>>4 || y<=SEA) continue
     if (b===3 || y>91) put(x,y,z,B.snow)
     else if (b===4 && r%53===0) {
+      if (clear?.(x,z)) continue
       for (let j=0;j<1+r%3;j++) put(x,y+j,z,B.cactus)
     } else if (b===7 && y===SEA+1 && r%5===0 &&
         Math.min(map[p-1],map[p+1],map[p-20],map[p+20])<SEA*16) {
@@ -91,6 +96,7 @@ export function generateChunk(seed: number,cx: number,cz: number): Chunk {
       else if (r%5===0) put(x,y,z,b===1 ? B.fern : B.tall_grass)
     }
   }
+  if (version>=2) applyVillages(c,seed)
   return c
 }
 const BLOCK_LEAF = new Set(WOODS.map(w => B[w+'_leaves']))

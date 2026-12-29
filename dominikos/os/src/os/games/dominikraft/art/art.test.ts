@@ -228,8 +228,8 @@ describe('Dominikraft items and HUD', () => {
 })
 
 describe('Dominikraft creature models and skins', () => {
-  it('defines chunky box models for player and all 12 creatures with signature parts', () => {
-    expect(CREATURE_NAMES.length).toBe(13)
+  it('defines chunky box models for player and all creatures with signature parts', () => {
+    expect(CREATURE_NAMES.length).toBe(14)
     for (const c of CREATURE_NAMES) {
       const boxes = getModel(c)
       expect(boxes.length).toBeGreaterThanOrEqual(4)
@@ -267,7 +267,7 @@ describe('Dominikraft creature models and skins', () => {
     }
     expect(frontFaces.size).toBe(CREATURE_NAMES.length)
 
-    for (const c of ['sheep', 'cat', 'dog', 'goat', 'chicken'] as const) {
+    for (const c of ['sheep', 'cat', 'dog', 'goat', 'chicken', 'villager'] as const) {
       const variants = COAT_VARIANTS[c] ?? []
       expect(variants.length).toBeGreaterThanOrEqual(4)
       const bodyKeys = new Set<string>()

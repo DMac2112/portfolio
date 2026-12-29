@@ -60,6 +60,12 @@ self.onmessage = ({data}:MessageEvent<Job>)=>{
       if (data.action.kind==='respawn') stream.focus(game.player.x,game.player.z,radius)
       send({type:'refresh',view:game.view()})
       break
+    case 'swap':
+      if (!ready || closing) return
+      if (data.action==='close') game.closeSwap()
+      else if (data.index!==undefined) game.doSwap(data.index)
+      send({type:'refresh',view:game.view()})
+      break
     case 'tick':
       if (!active || !ready || closing) return
       send({type:'view',view:game.tick(data.controls)})

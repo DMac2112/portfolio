@@ -14,7 +14,7 @@ out vec3 relative;
 out vec2 uv;
 out vec3 light;
 flat out int tile, tint, overlay;
-const int SKY=0, SOLID=1, CUTOUT=2, LIQUID=3, TARGET=4, CHIP=5, HAND=6;
+const int SKY=0, SOLID=1, CUTOUT=2, LIQUID=3, TARGET=4, CHIP=5, HAND=6, ORB=8;
 `
 
 export const vertex = header + `
@@ -32,6 +32,15 @@ void main() {
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
     relative=camera*vec3(p/lens,-1.);
     gl_Position=vec4(p,1,1);
+    return;
+  }
+  if(pass==ORB){
+    uv=corners[order[gl_VertexID%6]];
+    relative=origin-eye+(camera[0]*(uv.x-.5)+camera[1]*(.5-uv.y))*size.x;
+    tile=faces[0];
+    light=vec3(size.y);
+    vec3 view=transpose(camera)*relative;
+    gl_Position=vec4(view.xy*lens,-view.z-.08,-view.z);
     return;
   }
   float sky=1., torch=0., shade=1.;

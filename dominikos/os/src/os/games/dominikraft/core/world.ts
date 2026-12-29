@@ -26,12 +26,12 @@ export class World implements Reader {
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()
   private wheel=Array.from({length:32},()=>new Map<Chunk,Batch>())
-  constructor(readonly seed:number, private generate=generateChunk) {
+  constructor(readonly seed:number, private generate=generateChunk, readonly version=1) {
     this.rng=random(seed)
   }
 
   load(cx:number,cz:number) {
-    return this.chunks.get(key(cx,cz)) ?? this.attach(this.generate(this.seed,cx,cz))
+    return this.chunks.get(key(cx,cz)) ?? this.attach(this.generate(this.seed,cx,cz,this.version))
   }
 
   attach(c:Chunk) {

@@ -18,7 +18,7 @@ export function Create({open,back}:WorldProps) {
     e.preventDefault()
     const data=new FormData(e.currentTarget)
     open({id:crypto.randomUUID(),name:String(data.get('name')).trim() || 'My world',
-      seed:seedNumber(String(data.get('seed'))),building,updated:Date.now()})
+      seed:seedNumber(String(data.get('seed'))),building,updated:Date.now(),version:2})
   }}>
     <h2>New world</h2>
     <label>World name<input name="name" placeholder="My world" maxLength={54} autoFocus/></label>

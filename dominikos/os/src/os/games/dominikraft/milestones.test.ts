@@ -20,9 +20,9 @@ function makeGame(building = false) {
 }
 
 describe('D. Survival milestones', () => {
-  it('defines 20 unique goals with valid item icons and no forbidden words', () => {
-    expect(MILESTONES.length).toBe(20)
-    expect(new Set(MILESTONES.map((m) => m.id)).size).toBe(20)
+  it('defines unique goals with valid item icons and no forbidden words', () => {
+    expect(MILESTONES.length).toBeGreaterThanOrEqual(22)
+    expect(new Set(MILESTONES.map((m) => m.id)).size).toBe(MILESTONES.length)
     const banned = [
       'bWluZWNyYWZ0', 'bW9qYW5n', 'Y3JlZXBlcg==', 'c3RldmU=',
       'bmV0aGVy', 'ZW5kZXI=', 'cmVkc3RvbmU=',

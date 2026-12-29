@@ -34,6 +34,7 @@ export type SoundKind =
   | 'fuse'
   | 'explosion'
   | 'levelup'
+  | 'orb'
   | 'click'
   | 'rain'
   | 'thunder'
@@ -49,6 +50,7 @@ export type SoundKind =
   | 'bone_archer'
   | 'cave_spider'
   | 'fizzler'
+  | 'villager'
 
 export const SOUND_MATERIALS: readonly SoundMaterial[] = [
   'stone',
@@ -75,6 +77,7 @@ export const CREATURE_VOICES: readonly string[] = [
   'bone_archer',
   'cave_spider',
   'fizzler',
+  'villager',
 ] as const
 
 export const SOUND_KINDS: readonly SoundKind[] = [
@@ -95,6 +98,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'fuse',
   'explosion',
   'levelup',
+  'orb',
   'click',
   'rain',
   'thunder',
@@ -110,6 +114,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'bone_archer',
   'cave_spider',
   'fizzler',
+  'villager',
 ] as const
 
 const MATERIAL_SET = new Set<string>(SOUND_MATERIALS)
@@ -145,6 +150,8 @@ const activeVoices = new Set<ActiveVoice>()
 const noiseBufferCache = new WeakMap<AudioContext, AudioBuffer>()
 const creatureVariantCycle = new Map<string, number>()
 let noiseOffsetSeq = 0
+let orbPitchSeq = 0
+const ORB_NOTES = [740, 830.6, 880, 987.8, 1108.7, 932.3, 784, 1046.5]
 
 export function setAudioContext(ctx: AudioContext | null): void {
   customCtx = ctx
@@ -818,6 +825,24 @@ function synthCreature(s: VoiceSynth, kind: SoundKind, variant: 0 | 1): void {
         s.noise(0.03, 0.38, 0.22, 'bandpass', 2400, 4200, 1.8, 0.015)
       }
       break
+    case 'villager':
+      if (variant === 0) {
+        s.osc(0, 'triangle', 290, 345, 0.14, 0.16, {
+          filterType: 'bandpass',
+          filterStart: 680,
+          filterEnd: 860,
+          q: 2.0,
+        })
+        s.osc(0.12, 'sine', 350, 392, 0.13, 0.12)
+      } else {
+        s.osc(0, 'triangle', 330, 275, 0.16, 0.15, {
+          filterType: 'bandpass',
+          filterStart: 720,
+          filterEnd: 580,
+          q: 2.0,
+        })
+      }
+      break
     default:
       break
   }
@@ -911,6 +936,12 @@ function synthSound(s: VoiceSynth, kind: SoundKind, rawMaterial?: string): void 
         s.osc(at, 'sine', freq, freq, dur, 0.17)
         s.osc(at, 'triangle', freq * 2, freq * 2, dur * 0.7, 0.05)
       }
+      break
+    }
+    case 'orb': {
+      const f = ORB_NOTES[orbPitchSeq++ % ORB_NOTES.length] * (0.97 + ((orbPitchSeq * 37) % 13) * 0.005)
+      s.osc(0, 'sine', f, f * 1.04, 0.13, 0.14)
+      s.osc(0.012, 'triangle', f * 1.5, f * 1.52, 0.09, 0.045)
       break
     }
     case 'click':

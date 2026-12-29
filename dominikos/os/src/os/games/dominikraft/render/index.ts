@@ -2,6 +2,7 @@ import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
 import { CreatureRenderer, interpolateView } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
+import { paintFlame, paintOrb } from '../art/effects'
 import type { Sprite } from '../entities'
 import { boxes } from '../core/shapes'
 import { B, BLOCKS, TILE, TILES, faceTile } from '../core/blocks'
@@ -19,6 +20,7 @@ export interface Frame {
   weather?:WeatherFrame
   charge?:number
   sprites?:Sprite[]
+  reduced?:boolean
   eye: Vec3
   yaw: number
   pitch: number
@@ -172,7 +174,7 @@ export class Renderer {
     const target = gl.TEXTURE_2D_ARRAY
     this.texture = gl.createTexture()!
     gl.bindTexture(target, this.texture)
-    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length+ITEM_NAMES.length)
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length+ITEM_NAMES.length+4)
     TILES.forEach((name, i) => {
       const pixels = new Uint8Array(paintTile(name))
       gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -180,6 +182,10 @@ export class Renderer {
     ITEM_NAMES.forEach((name,i)=>{
       gl.texSubImage3D(target,0,0,0,TILES.length+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintItem(name)))
     })
+    for (let s=0;s<3;s++) {
+      gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+s,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintOrb(s as 0|1|2)))
+    }
+    gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+3,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFlame()))
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -366,8 +372,10 @@ export class Renderer {
       return true
     })
     if (frame.sprites?.length) {
+      let hasBillboards=false
       gl.uniform1i(u.pass,7)
       for (const e of frame.sprites) {
+        if (e.kind==='orb' || e.kind==='flame') { hasBillboards=true; continue }
         this.material(e.id)
         const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
         const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
@@ -375,6 +383,36 @@ export class Renderer {
         gl.uniform3f(u.size,r,r,flat(e.id)?r/16:r)
         gl.uniform2f(u.angles,arrow?PI/2-e.yaw:fuse?0:time*2+e.x,arrow?e.pitch-PI/4:0)
         gl.drawArraysInstanced(gl.TRIANGLES,0,36,flat(e.id)?LAYERS:1)
+      }
+      if (hasBillboards) {
+        gl.enable(gl.BLEND)
+        gl.depthMask(false)
+        gl.disable(gl.CULL_FACE)
+        gl.uniform1i(u.pass,8)
+        gl.uniform1i(u.pigment,0)
+        const baseLayer=TILES.length+ITEM_NAMES.length
+        const sizes=[.22,.3,.4]
+        for (const e of frame.sprites) {
+          if (e.kind==='orb') {
+            const tier=e.id===2?2:e.id===1?1:0
+            const phase=time*5.2+e.x*3.1+e.z*2.7
+            const pulse=frame.reduced?1:1+.14*sin(phase)
+            const glow=frame.reduced?1.08:1.05+.15*sin(phase)
+            const bobY=frame.reduced?.14:.14+.04*sin(time*3.2+e.x)
+            gl.uniform1iv(u.faces,[baseLayer+tier,0,0,0,0,0])
+            gl.uniform3f(u.origin,e.x,e.y+bobY,e.z)
+            gl.uniform3f(u.size,sizes[tier]*pulse,glow,1)
+            gl.drawArrays(gl.TRIANGLES,0,6)
+          } else if (e.kind==='flame') {
+            const s=frame.reduced?.22:.2+.05*sin(time*9+e.age*2.3)
+            gl.uniform1iv(u.faces,[baseLayer+3,0,0,0,0,0])
+            gl.uniform3f(u.origin,e.x,e.y,e.z)
+            gl.uniform3f(u.size,s,1.2,1)
+            gl.drawArrays(gl.TRIANGLES,0,6)
+          }
+        }
+        gl.enable(gl.CULL_FACE)
+        gl.depthMask(true)
       }
     }
     if (frame.playerBody && held > 0) {

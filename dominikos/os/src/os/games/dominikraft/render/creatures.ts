@@ -66,6 +66,7 @@ const HEAD_PARTS = new Set([
   'ear_l',
   'mandarin',
   'mandarin_leaf',
+  'hat',
 ])
 
 // Oriented along local Z so when arm_r pitches -90 deg forward, the bow stands upright in the hand.
@@ -221,7 +222,7 @@ function makeCreatureWorldMatrix(
   originZ: number,
   out: Float32Array,
 ): void {
-  const baseScale = (view.baby ? 0.5 : 1) / 16
+  const baseScale = (view.mini ? 0.34 : view.baby ? 0.5 : 1) / 16
   let sx = baseScale
   let sy = baseScale
   let sz = baseScale
@@ -413,6 +414,9 @@ export function buildCreatureParts(
         } else if (name === 'arm_l') {
           rx = swing * 0.85
         }
+      } else if (kind === 'villager') {
+        if (name === 'arm_r') rx = -swing * 0.72
+        else if (name === 'arm_l') rx = swing * 0.72
       } else if (kind === 'shambler') {
         const sway = sin(time * 2.4 + view.id) * 0.08
         if (name === 'arm_r') {
@@ -890,6 +894,7 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
     bone_archer: 0.42,
     cave_spider: 0.72,
     fizzler: 0.48,
+    villager: 0.45,
   }
   return (base[kind] ?? 0.5) * (baby ? 0.55 : 1)
 }
@@ -1102,7 +1107,7 @@ export class CreatureRenderer {
       }
 
       const above = view.above ?? 0
-      if (shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
+      if (!view.mini && shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
         const so = shadowCount * FLOATS_PER_SHADOW
         const alpha = 0.34 * (1 - above / SHADOW_DROP) * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
         this.shadowData[so] = relX

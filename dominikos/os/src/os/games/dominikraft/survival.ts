@@ -3,6 +3,9 @@ import type { Vec3 } from './core/chunk'
 import { act, bag, type Action } from './core/inventory'
 import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
 import { fire, furnace, type Furnace } from './core/furnace'
+import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
+import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
+import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
 import { damage, defence, hazards, vitals } from './core/vitals'
 import { body } from './core/physics'
 import { center, type Entity } from './entities'
@@ -10,7 +13,7 @@ import type { Game, Progress } from './game'
 
 export const address=({x,y,z}:Vec3)=>[x,y,z].join(',')
 export function survival(s:Progress,spawn:Vec3) {
-  return {bag:bag(s.slots,s.counts),body:vitals(),spawn:{...spawn},entities:[] as Entity[],
+  return {bag:bag(s.slots,s.counts),body:vitals(),xp:initialExperience(),spawn:{...spawn},entities:[] as Entity[],
     chests:{} as Record<string,Stack[]>,kilns:{} as Record<string,Furnace>}
 }
 export type Survival=ReturnType<typeof survival>
@@ -18,6 +21,7 @@ export function status(d:Survival,underwater=false) {
   const b=d.body
   return {underwater,health:Math.ceil(b.health),food:b.food,air:Math.ceil(Math.max(0,b.breath)/30),
     armour:defence(d.bag.armour),hurt:b.safe,death:b.death,sleep:b.sleep,fire:b.fire>0,
+    level:d.xp.level,xpProgress:xpProgress(d.xp),
     wear:d.bag.pack.slice(0,9).map(s=>s.wear)}
 }
 
@@ -45,7 +49,13 @@ export class Life {
     const {data:d}=this.g,b=d.bag,k=address(at)
     b.station=k
     if (id===B.chest) {
-      b.chest=d.chests[k]??=slots(27)
+      const m=this.g.world.meta(at.x,at.y,at.z)
+      if (!(k in d.chests)) {
+        d.chests[k]=m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):
+          m&VILLAGE_CHEST_FLAG?villageChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
+      }
+      if (m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
+      b.chest=d.chests[k]
       this.g.effect({kind:'chest',id})
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
     else b.grid=slots(9)
@@ -54,6 +64,16 @@ export class Life {
   spill(at:Vec3) {
     const {data:d}=this.g,k=address(at)
     if (d.bag.station===k) this.action({kind:'close'})
+    if (!(k in d.chests) && this.g.world.get(at.x,at.y,at.z)===B.chest) {
+      const m=this.g.world.meta(at.x,at.y,at.z)
+      if (m&DUNGEON_CHEST_FLAG) d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
+      else if (m&VILLAGE_CHEST_FLAG) d.chests[k]=villageChestLoot(this.g.info.seed,at.x,at.y,at.z)
+    }
+    const out=d.kilns[k]?.slots[2]
+    if (out?.id && out.count>0) {
+      const pts=furnaceXp(out.id,out.count)
+      if (pts>0) this.g.spawnXp(pts,center(at))
+    }
     for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
     delete d.chests[k]
     delete d.kilns[k]
@@ -71,7 +91,18 @@ export class Life {
       g.creatures?.clear(p)
     } else if (a.kind==='open' && !d.body.death) this.open=true
     else if (this.open || a.kind==='close') {
+      const kilnOut=d.bag.kiln?{...d.bag.kiln.slots[2]}:null
+      const kilnRef=d.bag.kiln
       act(d.bag,a,s=>this.toss(s))
+      if (kilnOut && kilnOut.id && kilnRef && a.kind!=='close') {
+        const after=kilnRef.slots[2]
+        const rem=after.id===kilnOut.id?after.count:0
+        const taken=kilnOut.count-rem
+        if (taken>0) {
+          const pts=furnaceXp(kilnOut.id,taken)
+          if (pts>0) g.spawnXp(pts,{x:g.player.x,y:g.player.y+.5,z:g.player.z})
+        }
+      }
       if (a.kind==='close') this.open=false
     }
     this.sync()
@@ -102,8 +133,12 @@ export class Life {
     if (v.death) {
       for (const s of [...b.pack,...b.armour,...b.grid,b.cursor]) if (s.id)
         g.entities.drop(take(s,s.count),{x:p.x,y:p.y+.5,z:p.z})
+      const dropXp=deathDropXp(g.data.xp.level)
+      if (dropXp>0) g.spawnXp(dropXp,{x:p.x,y:p.y+.5,z:p.z})
+      g.data.xp=initialExperience()
       g.milestones?.onDeath()
       g.use.cancel()
+      g.closeSwap()
       this.action({kind:'close'})
     }
   }

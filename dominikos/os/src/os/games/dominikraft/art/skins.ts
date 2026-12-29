@@ -42,6 +42,7 @@ export const CREATURE_NAMES = [
   'bone_archer',
   'cave_spider',
   'fizzler',
+  'villager',
 ] as const
 
 export type CreatureName = (typeof CREATURE_NAMES)[number]
@@ -52,6 +53,7 @@ export const COAT_VARIANTS: Partial<Record<CreatureName, readonly string[]>> = {
   dog: ['wolf', 'golden', 'husky', 'spotted', 'brown'],
   goat: ['white', 'cream', 'grey', 'brown'],
   chicken: ['white', 'brown', 'speckled', 'black'],
+  villager: ['farmer', 'smith', 'librarian', 'shepherd'],
 }
 
 function box(
@@ -200,6 +202,15 @@ export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
     ...quadLegs('fizzler', 2, 2, -5, 3, 5, 3),
     box('fizzler', 'body', -5, 5, -5, 10, 13, 10, [0, 11, 0]),
     box('fizzler', 'fuse', -1, 18, -1, 2, 4, 2, [0, 18, 0]),
+  ],
+  villager: [
+    box('villager', 'leg_r', -4, 0, -2, 4, 10, 4, [-2, 10, 0]),
+    box('villager', 'leg_l', 0, 0, -2, 4, 10, 4, [2, 10, 0]),
+    box('villager', 'body', -4, 10, -2, 8, 11, 4, [0, 10, 0]),
+    box('villager', 'arm_r', -8, 10, -2, 4, 10, 4, [-6, 20, 0]),
+    box('villager', 'arm_l', 4, 10, -2, 4, 10, 4, [6, 20, 0]),
+    box('villager', 'head', -4, 21, -4, 8, 8, 8, [0, 21, 0]),
+    box('villager', 'hat', -5, 28, -5, 10, 3, 10, [0, 21, 0]),
   ],
 }
 
@@ -1317,6 +1328,112 @@ function paintFizzler(c: Canvas16, part: string, face: BoxFace, _variant: string
   shadeFace(c, face, seed, 6)
 }
 
+function paintVillager(c: Canvas16, part: string, face: BoxFace, variant: string, seed: number): void {
+  const outfits: Record<string, {
+    hat: RGB; trim: RGB; shirt: RGB; vest: RGB; belt: RGB; pants: RGB; boots: RGB; hair: RGB; skin: RGB
+  }> = {
+    farmer: {
+      hat: [216, 182, 84], trim: [158, 92, 42], shirt: [84, 132, 62], vest: [222, 204, 162],
+      belt: [112, 74, 42], pants: [84, 96, 72], boots: [92, 62, 38], hair: [116, 78, 42], skin: [228, 184, 146],
+    },
+    smith: {
+      hat: [54, 58, 66], trim: [216, 166, 62], shirt: [168, 72, 54], vest: [62, 68, 78],
+      belt: [44, 46, 52], pants: [56, 62, 74], boots: [40, 42, 48], hair: [58, 46, 40], skin: [214, 166, 132],
+    },
+    librarian: {
+      hat: [42, 92, 116], trim: [228, 194, 88], shirt: [236, 230, 212], vest: [46, 82, 136],
+      belt: [188, 148, 58], pants: [46, 56, 76], boots: [58, 46, 38], hair: [132, 128, 122], skin: [234, 194, 164],
+    },
+    shepherd: {
+      hat: [232, 224, 208], trim: [168, 56, 78], shirt: [232, 222, 202], vest: [116, 98, 164],
+      belt: [168, 56, 78], pants: [76, 86, 112], boots: [86, 64, 46], hair: [94, 66, 44], skin: [226, 186, 152],
+    },
+  }
+  const o = outfits[variant] ?? outfits.farmer
+
+  if (part === 'hat') {
+    c.fill(o.hat)
+    if (face === 'front') {
+      c.rect(0, 10, SIZE, 4, o.trim)
+      if (variant === 'smith') {
+        // Brass goggles on smith cap
+        c.rect(2, 6, 4, 4, [218, 174, 68])
+        c.rect(10, 6, 4, 4, [218, 174, 68])
+        c.rect(3, 7, 2, 2, [132, 196, 218])
+        c.rect(11, 7, 2, 2, [132, 196, 218])
+      } else if (variant === 'shepherd') {
+        c.hline(0, 4, SIZE, o.trim)
+        c.hline(0, 12, SIZE, o.trim)
+      }
+    } else if (face !== 'top' && face !== 'bottom') {
+      c.rect(0, 10, SIZE, 3, o.trim)
+    } else {
+      c.rect(3, 3, 10, 10, shiftRgb(o.hat, 12))
+    }
+    shadeFace(c, face, seed, 6)
+    return
+  }
+
+  if (part === 'head') {
+    if (face === 'front') {
+      c.fill(o.skin)
+      c.rect(0, 0, SIZE, 3, o.hair)
+      c.rect(0, 3, 2, 4, o.hair)
+      c.rect(14, 3, 2, 4, o.hair)
+      // Friendly eyes + brows + rosy cheeks + smile (distinct from big-nose tropes)
+      c.rect(3, 6, 3, 2, [248, 250, 255])
+      c.rect(10, 6, 3, 2, [248, 250, 255])
+      c.rect(4, 6, 2, 2, [38, 62, 88])
+      c.rect(10, 6, 2, 2, [38, 62, 88])
+      c.hline(3, 5, 3, shiftRgb(o.hair, -12))
+      c.hline(10, 5, 3, shiftRgb(o.hair, -12))
+      c.rect(2, 9, 2, 2, [224, 146, 134])
+      c.rect(12, 9, 2, 2, [224, 146, 134])
+      c.rect(6, 11, 4, 2, [166, 94, 82])
+      c.set(5, 10, [166, 94, 82])
+      c.set(10, 10, [166, 94, 82])
+    } else {
+      c.fill(o.hair)
+      if (face === 'left' || face === 'right') c.rect(4, 6, 8, 8, o.skin)
+    }
+    shadeFace(c, face, seed, 6)
+    return
+  }
+
+  if (part === 'body') {
+    c.fill(o.shirt)
+    if (face === 'front') {
+      c.rect(2, 1, 12, 13, o.vest)
+      c.rect(6, 0, 4, 3, o.shirt)
+      c.rect(0, 11, SIZE, 2, o.belt)
+      c.rect(7, 11, 2, 2, o.trim)
+      if (variant === 'librarian') {
+        c.set(7, 5, o.trim)
+        c.set(7, 8, o.trim)
+      }
+    } else if (face === 'back') {
+      c.rect(1, 1, 14, 12, o.vest)
+      c.rect(0, 11, SIZE, 2, o.belt)
+    }
+    shadeFace(c, face, seed, 6)
+    return
+  }
+
+  if (part === 'arm_r' || part === 'arm_l') {
+    c.fill(o.shirt)
+    c.rect(0, 11, SIZE, 5, o.skin)
+    c.hline(0, 10, SIZE, o.trim)
+    shadeFace(c, face, seed, 6)
+    return
+  }
+
+  // legs
+  c.fill(o.pants)
+  c.rect(0, 11, SIZE, 5, o.boots)
+  c.hline(0, 11, SIZE, shiftRgb(o.boots, 16))
+  shadeFace(c, face, seed, 6)
+}
+
 const PAINTERS: Record<
   CreatureName,
   (c: Canvas16, part: string, face: BoxFace, variant: string, seed: number) => void
@@ -1334,6 +1451,7 @@ const PAINTERS: Record<
   bone_archer: paintBoneArcher,
   cave_spider: paintCaveSpider,
   fizzler: paintFizzler,
+  villager: paintVillager,
 }
 
 export function paintSkin(

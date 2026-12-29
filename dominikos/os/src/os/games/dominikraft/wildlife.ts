@@ -1,4 +1,5 @@
 import { Creatures as Population } from './creatures'
+import { villagesNear } from './core/village'
 import type { Creatures, Game } from './game'
 import { ITEMS } from './core/items'
 
@@ -6,6 +7,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
   const animals=new Population(g.info.seed,{
     hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
     drop:(key,count,at)=>g.drop(key,count,at),
+    xp:(amount,at)=>g.spawnXp(amount,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
     explode:(at,power)=>g.explode(at,power,true),
     sound:(kind,at,volume=1)=>{
@@ -16,12 +18,16 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
   let fresh=!saved
   return {
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
-    hit:(id,amount,from)=>animals.hit(id,amount,from),
+    hit:(id,amount,from,fromPlayer=true)=>animals.hit(id,amount,from,0.45,fromPlayer),
     use:(id,key)=>animals.use(id,key),
     blast:(at,power)=>animals.blast(at,power),
     save:()=>animals.save(),
     views:()=>animals.view(),
     clear:at=>animals.clear(at,24),
+    countNear:(kind,at,r)=>animals.countNear(kind,at,r),
+    spawn:(kind,at)=>animals.spawnAt(g.world,kind,at),
+    swapView:(id,dayNum)=>animals.swapView(id,dayNum),
+    recordSwap:(id,idx,dayNum)=>animals.recordSwap(id,idx,dayNum),
     tick(sneaking, raining = false) {
       const {world,player:body,state}=g
       if (fresh) {
@@ -30,10 +36,16 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
         animals.herd(world,x,z)
         animals.herd(world,x,z-1)
       }
+      if ((g.info.version ?? 1) >= 2 && world.time % 20 === 0) {
+        for (const v of villagesNear(g.info.seed, body.x, body.z, 96)) {
+          animals.populateVillage(world, v)
+        }
+      }
       const held=state.slots[state.selected]
+      const dayNum=Math.floor((.18+world.time/24000))
       animals.tick(world,{body,eye:g.eye(),yaw:state.yaw,sneaking,
         held:held?ITEMS[held].key:'',safe:!!(g.data.body.sleep || g.data.body.death)},
-        (.18+world.time/24000)%1,raining)
+        (.18+world.time/24000)%1,raining,dayNum)
     },
   }
 }

@@ -5,6 +5,7 @@ import type { Controls, Effect, Info, View } from './game'
 export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
 export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number}
   | {type:'bag'; action:import('./core/inventory').Action}
+  | {type:'swap'; action:'trade'|'close'; index?:number}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
   | {type:'save'|'finish'|'close'|'camera'} | {type:'active'; active:boolean}
 export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}
@@ -34,7 +35,7 @@ export class Pool {
       generator.onerror = fail
       this.generators.push(generator)
       const {port1,port2} = new MessageChannel()
-      generator.postMessage({port:port1,seed:info.seed},[port1])
+      generator.postMessage({port:port1,seed:info.seed,version:info.version ?? 1},[port1])
       ports.push(port2)
     }
     this.simulation.postMessage({type:'start',info,resume,distance,ports} satisfies Job,ports)

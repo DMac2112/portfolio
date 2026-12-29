@@ -65,6 +65,7 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'break_7',
   'break_8',
   'break_9',
+  'cage',
 ])
 
 export const TRANSLUCENT_TILES: ReadonlyMap<string, number> = new Map([
@@ -1895,6 +1896,41 @@ const PAINTERS: Record<string, Painter> = {
   break_7: c => paintBreak(c, 7),
   break_8: c => paintBreak(c, 8),
   break_9: c => paintBreak(c, 9),
+  cage: c => {
+    // Dark forged wrought-iron cage with riveted corner frame, crisp open bars, and warm inner glints
+    const dark: RGB = [34, 42, 54]
+    const mid: RGB = [58, 70, 88]
+    const hi: RGB = [98, 114, 134]
+    const rivet: RGB = [152, 166, 182]
+    const ember: RGB = [208, 112, 42]
+    // Outer frame (2px rim)
+    for (let i = 0; i < SIZE; i++) {
+      for (const t of [0, 1, 14, 15]) {
+        const rim = t === 0 || t === 15 ? dark : mid
+        c.set(i, t, rim)
+        c.set(t, i, rim)
+      }
+    }
+    // Top-left specular edges on frame
+    for (let i = 1; i < 15; i++) {
+      c.set(i, 1, hi)
+      c.set(1, i, hi)
+    }
+    // Corner rivets with faint ember glint on inner corners
+    for (const [rx, ry] of [[1, 1], [14, 1], [1, 14], [14, 14]]) c.set(rx, ry, rivet)
+    for (const [ex, ey] of [[2, 2], [13, 2], [2, 13], [13, 13]]) c.set(ex, ey, ember)
+    // Vertical forged bars & central cross-band leaving open see-through slots
+    for (const bx of [5, 10]) {
+      for (let y = 2; y < 14; y++) {
+        c.set(bx, y, y % 3 === 0 ? hi : mid)
+        c.set(bx + 1, y, dark)
+      }
+    }
+    for (let x = 2; x < 14; x++) {
+      c.set(x, 7, hi)
+      c.set(x, 8, dark)
+    }
+  },
 }
 
 const CACHE = new Map<string, Uint8ClampedArray>()

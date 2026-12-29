@@ -35,6 +35,11 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'long_shot', name: 'Bullseye', line: 'Hit a creature with an arrow from 20 blocks.', icon: 'bow' },
   { id: 'fizzler_dodge', name: 'Close Call', line: 'Let a fizzler blow up without hurting you.', icon: 'gunpowder' },
   { id: 'obsidian', name: 'Volcanic Glass', line: 'Mine a block of obsidian.', icon: 'obsidian' },
+  { id: 'first_level', name: 'First Level', line: 'Reach experience level 1.', icon: 'lamp' },
+  { id: 'level_10', name: 'Seasoned', line: 'Reach experience level 10.', icon: 'golden_apple' },
+  { id: 'dungeon_chest', name: 'Dungeon Raider', line: 'Open a chest inside a dungeon.', icon: 'mossy_cobblestone' },
+  { id: 'meet_villager', name: 'Hello Neighbour', line: 'Meet a villager.', icon: 'oak_door' },
+  { id: 'first_swap', name: 'Fair Deal', line: 'Make your first swap with a villager.', icon: 'gold_ingot' },
 ] as const
 
 const VALID = new Set(MILESTONES.map((m) => m.id))
@@ -129,6 +134,9 @@ export class MilestoneTracker {
         for (let i = 0; i < creatures.length; i++) {
           const c = creatures[i]
           if (c.kind === 'dog' && c.tame) this.unlock('tame_dog')
+          if (c.kind === 'villager') {
+            if (Math.hypot(c.x - player.x, c.y - player.y, c.z - player.z) <= 6) this.unlock('meet_villager')
+          }
           if (c.kind === 'capybara') {
             const d = Math.hypot(c.x - player.x, c.y - player.y, c.z - player.z)
             if (d <= 6) capys++
@@ -147,6 +155,13 @@ export class MilestoneTracker {
   onFizzlerBlast(hurtPlayer: boolean, distance: number): void {
     if (!hurtPlayer && distance <= 12) this.unlock('fizzler_dodge')
   }
+  onLevel(level: number): void {
+    if (level >= 1) this.unlock('first_level')
+    if (level >= 10) this.unlock('level_10')
+  }
+  onDungeonChest(): void { this.unlock('dungeon_chest') }
+  onMeetVillager(): void { this.unlock('meet_villager') }
+  onSwap(): void { this.unlock('first_swap') }
   onDeath(): void {
     this.sawNight = false
     this.ladderTop = NaN

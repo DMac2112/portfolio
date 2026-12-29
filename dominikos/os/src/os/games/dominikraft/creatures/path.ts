@@ -8,6 +8,8 @@ export interface PathOptions {
   maxDrop: number
   allowWater: boolean
   climbs: boolean
+  /** Closed doors count as a way through, for creatures that open them. */
+  doors?: boolean
   maxNodes?: number
 }
 
@@ -84,6 +86,7 @@ export function isCellSafe(
   z: number,
   heightCells: number,
   allowWater: boolean,
+  doors = false,
 ): boolean {
   if (y < 1 || y + heightCells >= 127 || !w.loaded(x, z)) return false
   const floor = w.get(x, y - 1, z)
@@ -91,7 +94,7 @@ export function isCellSafe(
   if (!SOLID[floor] && !(allowWater && floor === B.water)) return false
   for (let dy = 0; dy < heightCells; dy++) {
     const id = w.get(x, y + dy, z)
-    if (SOLID[id] || isHazard(id)) return false
+    if ((SOLID[id] && !(doors && id === B.oak_door)) || isHazard(id)) return false
     if (id === B.water && !allowWater && isDeepWater(w, x, y + dy, z)) return false
   }
   // Avoid walking right next to cactus damage on same level
@@ -123,7 +126,7 @@ export function findStepY(
   const h = Math.max(1, Math.ceil(opts.height))
 
   // Check same level first
-  if (isCellSafe(w, nx, y, nz, h, opts.allowWater)) return y
+  if (isCellSafe(w, nx, y, nz, h, opts.allowWater, opts.doors)) return y
 
   // Step up (1..stepUp, or climb for spiders)
   const maxUp = opts.climbs ? 3 : opts.stepUp
@@ -139,16 +142,20 @@ export function findStepY(
       }
     }
     if (!headClear) break
-    if (isCellSafe(w, nx, ty, nz, h, opts.allowWater)) return ty
+    if (isCellSafe(w, nx, ty, nz, h, opts.allowWater, opts.doors)) return ty
   }
 
-  // Step down (1..maxDrop, never walk off a drop > maxDrop)
+  // Step down (1..maxDrop, never walk off a drop > maxDrop), if the whole body fits over the edge first
+  for (let dy = 0; dy < h; dy++) {
+    const id = w.get(nx, y + dy, nz)
+    if ((SOLID[id] && !(opts.doors && id === B.oak_door)) || isHazard(id)) return -1
+  }
   for (let down = 1; down <= opts.maxDrop; down++) {
     const ty = y - down
     // Target column must be clear from y down to ty
     const passId = w.get(nx, ty + h - 1, nz)
     if (SOLID[passId] || isHazard(passId)) break
-    if (isCellSafe(w, nx, ty, nz, h, opts.allowWater)) {
+    if (isCellSafe(w, nx, ty, nz, h, opts.allowWater, opts.doors)) {
       // Ensure we didn't pass through solid at original y
       if (SOLID[w.get(nx, y, nz)]) break
       return ty
