@@ -2315,3 +2315,18 @@ li > .weblink { padding: 4px 0; }
 @keyframes balloon-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .balloon { animation: none; } }
 :root[data-motion="reduce"] .balloon { animation: none; }
+
+/* Safari on a phone zooms into every field whose letters are smaller than 16 px and stays there. */
+@media (pointer: coarse) {
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file']), textarea, select { font-size: 16px !important; }
+}
+/* The message window on a phone: everything a thumb has to hit is 44 px tall. */
+@media (pointer: coarse) {
+  .contact__toolbar { flex-wrap: wrap; gap: 8px; padding: 8px; }
+  .contact__toolbar button { flex: 1 1 auto; min-height: 44px; font-size: 14px; }
+  .contact__intro { font-size: 15px; line-height: 1.4; }
+  .contact .field-row-stacked { margin-top: 10px; }
+  .contact .field-row-stacked label { font-size: 14px; }
+  .contact .field-row-stacked input { height: 44px; padding-inline: 10px; }
+  .contact .field-row-stacked textarea { min-height: 120px; padding: 10px; border: 1px solid #7f9db9; }
+}
