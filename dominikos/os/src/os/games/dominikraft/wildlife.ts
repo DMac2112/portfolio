@@ -7,7 +7,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
     drop:(key,count,at)=>g.drop(key,count,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
-    explode:(at,power)=>g.explode(at,power),
+    explode:(at,power)=>g.explode(at,power,true),
     sound:(kind,at,volume=1)=>{
       const p=g.player, d=Math.hypot(p.x-at.x,p.y-at.y,p.z-at.z)
       if (d<24) g.effect({kind,id:0,volume:volume*(1-d/24)})

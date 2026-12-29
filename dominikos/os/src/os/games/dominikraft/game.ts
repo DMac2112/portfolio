@@ -2,6 +2,7 @@ import { B, BLOCKS } from './core/blocks'
 import { index, type Vec3 } from './core/chunk'
 import { random } from './core/noise'
 import { initialWeather, precipitationAt, tickWeather, type WeatherState } from './core/weather'
+import { MilestoneTracker, type MilestoneState } from './core/milestones'
 import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
 import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
 import { body, canStand, move, physicsTick, type Body } from './core/physics'
@@ -19,7 +20,7 @@ import { bag, type Bag } from './core/inventory'
 import { vitals } from './core/vitals'
 
 export interface Creatures {
-  aim(eye:Vec3,dir:Vec3,reach:number):{id:number}|null|undefined
+  aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
   hit(id:number,amount:number,from:Vec3):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string}
   blast(at:Vec3,power:number):void
@@ -34,7 +35,7 @@ export interface Info {
   id: string; name: string; seed: number; building: boolean; updated: number
 }
 export interface Progress {
-  survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState
+  survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState; milestones?:MilestoneState
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -47,6 +48,7 @@ export interface Controls {
 export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
   camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
+  milestones?:string[]
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
@@ -69,6 +71,7 @@ export class Game {
   readonly data:Survival
   readonly entities:Entities
   readonly weather:WeatherState
+  readonly milestones?:MilestoneTracker
   private weatherRng:()=>number
   creatures?:Creatures
   private text=''
@@ -112,6 +115,7 @@ export class Game {
     } : base
     this.entities=new Entities(this,this.data.entities)
     if (!info.building) {
+      this.milestones = new MilestoneTracker(this.state.milestones, () => this.effect({ kind: 'levelup', id: 0 }))
       this.world.dislodged=(x,y,z,id,m)=>{
         for (const s of loot(id,m,0)) this.entities.drop(s,center({x,y,z}))
       }
@@ -132,9 +136,10 @@ export class Game {
     this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
   }
   shoot(from:Vec3,velocity:Vec3,by=0) { this.entities.shoot(from,velocity,by) }
-  explode(at:Vec3,power=4) { this.entities.explode(at,power) }
+  explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
   snapshot() {
     if (this.creatures) this.state.creatures=this.creatures.save()
+    if (this.milestones) this.state.milestones=this.milestones.save()
     return this.state
   }
   view(full=true):View {
@@ -155,7 +160,10 @@ export class Game {
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
       day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
     if (full) {
-      if (!this.info.building) view.status=status(this.data,underwater)
+      if (!this.info.building) {
+        view.status=status(this.data,underwater)
+        if (this.milestones) view.milestones=this.milestones.list()
+      }
       if (this.life.open) view.bag=this.data.bag
       if (this.timer) view.notice=this.text
       if (this.use.charge) view.charge=this.use.charge
@@ -261,7 +269,12 @@ export class Game {
     this.life.sync()
     w.tick(3, raining)
     s.time=w.time
-    return this.view()
+    const out = this.view()
+    if (this.milestones) {
+      this.milestones.checkTick(out.day, p, this.data.bag.pack, this.data.bag.armour, out.creatures)
+      out.milestones = this.milestones.list()
+    }
+    return out
   }
 
   breakBlock(at:Vec3,held:number,blast=false) {

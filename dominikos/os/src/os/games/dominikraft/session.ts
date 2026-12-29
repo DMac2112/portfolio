@@ -9,7 +9,7 @@ import { Renderer } from './render'
 
 export interface Options { distance:number; angle:number; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'|'camera'>
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'|'camera'|'milestones'>
 export type Event = Action|'bag'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
 
 export class Session {
@@ -91,12 +91,12 @@ export class Session {
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
-    const {slots,counts,flying,status,bag,notice,camera}=this.view
+    const {slots,counts,flying,status,bag,notice,camera,milestones}=this.view
     const selected=this.input.slot
-    const key=[...slots,...counts,selected,+flying,notice,camera].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
+    const key=[...slots,...counts,selected,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.hud({slots,counts,selected,flying,status,bag,notice,camera})
+    this.hud({slots,counts,selected,flying,status,bag,notice,camera,milestones})
   }
   command(action:BagAction) { this.pool.send({type:'bag',action}) }
   toggleView() { this.pool.send({type:'camera'}) }

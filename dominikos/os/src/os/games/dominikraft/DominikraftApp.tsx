@@ -6,16 +6,18 @@ import { useOSStore } from '../../store/osStore'
 import type { AppProps } from '../../types'
 import { cameraLabel } from './camera'
 import { ITEMS } from './core/items'
+import { MILESTONES } from './core/milestones'
 import { label } from './use'
 import { Inventory, Catalogue } from './ui/Bag'
 import type { Info } from './game'
 import { preview, Session, type Event, type Hud, type Options } from './session'
 import { Bar, Gauges, Glyph, Touch } from './ui/Blocks'
 import { Create, Settings, Worlds } from './ui/Menus'
+import { MilestoneList, MilestoneToast } from './ui/Milestones'
 import { Title } from './ui/Title'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'dead'|'saving'
+type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'dead'|'saving'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -137,7 +139,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
     if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-    else if (e.code==='Escape' && ['options','new','list'].includes(screen)) back()
+    else if (e.code==='Escape' && ['options','new','list','goals'].includes(screen)) back()
     else if (e.code==='Escape' && screen==='pause') play()
   }
   // A button that disappears takes the focus with it, and then the desktop would close the window on Escape.
@@ -153,6 +155,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
   return <div className="dk" ref={root} tabIndex={-1}
     onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={keys}>
     <canvas className="dk-view" tabIndex={-1} aria-label="Dominikraft world" ref={canvas}/>
+    {!info.building && info.id && <MilestoneToast key={info.id} done={hud?.milestones} touch={touch}/>}
     {playing && hud && session.current && <>
       {hud.status && <>
         <div className="dk-vignette" style={{opacity:Math.max(hud.status.hurt/10,hud.status.fire?.45:0)}}/>
@@ -190,6 +193,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         setOptions(o)
         try { localStorage.setItem('dominikraft.options',JSON.stringify(o)) } catch { /* session only */ }
       }}/>}
+      {screen==='goals' && <MilestoneList done={hud?.milestones ?? []} back={back}/>}
       {screen==='loading' && <p>Growing your world…</p>}
       {screen==='saving' && <p>Saving your world…</p>}
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
@@ -197,6 +201,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         <button className="dk-go" onClick={play}>{touch?'Tap to play':'Click to play'}</button>
         <p>{controls} {!touch && 'E opens your bag. F5 changes view.'}</p>
         <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
+        {!info.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
         <button onClick={()=>setScreen('options')}>Options</button>
         <button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}

@@ -102,6 +102,7 @@ export class Life {
     if (v.death) {
       for (const s of [...b.pack,...b.armour,...b.grid,b.cursor]) if (s.id)
         g.entities.drop(take(s,s.count),{x:p.x,y:p.y+.5,z:p.z})
+      g.milestones?.onDeath()
       g.use.cancel()
       this.action({kind:'close'})
     }
@@ -113,6 +114,7 @@ export class Life {
     if (v.sleep && --v.sleep===20) {
       // Keep the scheduling wheel in phase across the night.
       w.time+=Math.floor((24000-w.time%24000)/32)*32
+      g.milestones?.onSleep()
     }
     for (const [k,f] of Object.entries(kilns)) {
       if (!f.burn && !f.slots[0].id && !f.cook) continue

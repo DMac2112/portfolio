@@ -43,8 +43,13 @@ export class Use {
     if (this.delay) return true
     const result=!this.charge && target!==undefined?g.creatures?.use(target,a.id?a.key:''):undefined
     if (result?.used) {
-      if (result.gives) life.replace(s,I[result.gives])
-      else if (result.consume || s.id===I.shears) life.spend(s)
+      if (result.gives) {
+        life.replace(s,I[result.gives])
+        if (result.gives==='milk_bucket') g.milestones?.onMilk()
+      } else if (result.consume || s.id===I.shears) {
+        life.spend(s)
+        if (s.id===I.shears) g.milestones?.onShear()
+      }
       this.delay=6
       return true
     }
