@@ -26,7 +26,6 @@ Dominik Machowiak builds websites for whir.pl: RubiCall, Welcom-Inn and Arsmedic
 ## To try in the browser
 
 - [DominikOS](https://dominikmachowiak.com/os/): the desktop itself, with its own apps, card games and a messenger
-- [Dev District](https://dominikmachowiak.com/game1/): the portfolio as a playable 2D game
 - [Frostbyte](https://dominikmachowiak.com/frostbyte/): a 2D snow-town game, drawn on a canvas with KAPLAY
 
 ## Contact

@@ -15,7 +15,7 @@ Built from `../DOMINIKOS-PLAN.md`; phases P0–P6 are implemented (P7 = later).
 | `npm run gate` | legal gate only (scans repo + dist + ../game1 for MS-asset fingerprints) |
 | `npm run deploy:local` | copy `dist/` → `../../portfolio-2026/os/` and `../game1` → `.../game1/` (production topology for `dev-server.js` :4178) |
 
-Deep links: `/os/?boot=desktop` · `/os/?boot=game` (skips login, opens Dev District) ·
+Deep links: `/os/?boot=desktop` · `/os/?boot=game` (skips login, opens the Games folder) ·
 `/os/?boot=resume` (→ classic site) · `/os/?boot=chooser` (always show the start screen).
 
 ## Environment note (IMPORTANT)

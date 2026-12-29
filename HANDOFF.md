@@ -4,7 +4,7 @@
 
 ## The product (one thing, not three)
 Website → boot **DominikOS** (`/os/`) → play **Frostbyte** inside the OS (in-OS browser window,
-`/frostbyte/index.html?embedded=1`). Dev District (`game1`) also lives inside the OS.
+`/frostbyte/index.html?embedded=1`). The first game (`game1`) is only in the Recycle Bin.
 Never describe these as separate projects; never suggest putting the game on the homepage.
 
 ## Where things are
@@ -13,7 +13,7 @@ Never describe these as separate projects; never suggest putting the game on the
 | Website | `src/` |
 | DominikOS | `dominikos/os/` |
 | Frostbyte | `dominikos/frostbyte/` |
-| Dev District | `dominikos/game1/` |
+| First game (Recycle Bin only) | `dominikos/game1/` |
 | Generated copies — **never edit** | `public/os`, `public/frostbyte`, `public/game1` |
 
 Only this folder is real. `Websites\portfolio-2026` and `Websites\ARCHIVE\*` are dead leftovers.

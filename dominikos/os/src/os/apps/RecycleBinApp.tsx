@@ -49,7 +49,7 @@ export default function RecycleBinApp({ windowId }: AppProps) {
         <button type="button" disabled={!trash.length} onClick={() => restoreAll()}>Restore all items</button>
       </div>
       <div className="recyclebin__list">
-        <button type="button" className="folder-item" title="Original location: C:\Games" {...activation('game1')}>
+        <button type="button" className="folder-item" title="My first project. Original location: C:\Games" {...activation('game1')}>
           <RelicIcon size={40} />
           <span>Dev District</span>
         </button>

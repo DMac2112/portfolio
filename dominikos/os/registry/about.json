@@ -1,11 +1,11 @@
 {
   "id": "about",
   "title": "About Me",
-  "kind": "document",
+  "kind": "react",
   "icon": "/os/icons/about.svg",
   "category": "apps",
   "desktop": { "show": true, "order": 2 },
   "startMenu": { "show": false },
-  "window": { "width": 620, "height": 540, "minWidth": 360, "minHeight": 300, "singleton": true },
+  "window": { "width": 560, "height": 498, "minWidth": 360, "minHeight": 320, "singleton": true },
   "content": "/os/content/about-en.md"
 }

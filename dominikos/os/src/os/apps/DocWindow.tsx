@@ -1,6 +1,6 @@
 // Document window (§7): the ONE markdown renderer. Pipeline per plan §3/§7 — gray-matter
 // (frontmatter) + marked (md→HTML) + DOMPurify (sanitize). Frontmatter `layout` picks the
-// presentation: default doc · tabs (About §7.2) · project (§7.3) · skills (§7.5) ·
+// presentation: default doc · project (§7.3) · skills (§7.5) ·
 // testimonials (§7.6 — attributed paraphrase, deliberately no fake quotation marks).
 import '../bufferShim';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,7 +10,7 @@ import DOMPurify from 'dompurify';
 import type { AppProps } from '../types';
 
 interface DocMeta {
-  layout?: 'tabs' | 'project' | 'skills' | 'testimonials';
+  layout?: 'project' | 'skills' | 'testimonials';
   title?: string;
   role?: string;
   tech?: string[];
@@ -53,7 +53,6 @@ function parseDoc(raw: string): Omit<DocState, 'status'> {
 
 export default function DocWindow({ manifest }: AppProps) {
   const [doc, setDoc] = useState<DocState>({ status: 'loading', meta: {}, intro: '', sections: [] });
-  const [tab, setTab] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -70,24 +69,6 @@ export default function DocWindow({ manifest }: AppProps) {
   const layout = doc.meta.layout;
   const body = useMemo(() => {
     if (doc.status !== 'ready') return null;
-
-    if (layout === 'tabs') {
-      return (
-        <>
-          <div className="doc__intro" dangerouslySetInnerHTML={{ __html: doc.intro }} />
-          <section className="tabs doc__tabs">
-            <menu role="tablist" aria-label={manifest.title}>
-              {doc.sections.map((s, i) => (
-                <button key={s.title} role="tab" aria-selected={i === tab} aria-controls={`tabpanel-${i}`} onClick={() => setTab(i)}>
-                  {s.title}
-                </button>
-              ))}
-            </menu>
-            <article role="tabpanel" id={`tabpanel-${tab}`} dangerouslySetInnerHTML={{ __html: doc.sections[tab]?.html ?? '' }} />
-          </section>
-        </>
-      );
-    }
 
     if (layout === 'project') {
       const { title, role, tech, live, badge, screenshot } = doc.meta;
@@ -168,7 +149,7 @@ export default function DocWindow({ manifest }: AppProps) {
         ))}
       </>
     );
-  }, [doc, layout, tab, manifest.title]);
+  }, [doc, layout, manifest.title]);
 
   if (doc.status === 'loading') return <div className="app-loading">Opening {manifest.title}…</div>;
   if (doc.status === 'error')

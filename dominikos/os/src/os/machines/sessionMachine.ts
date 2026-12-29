@@ -1,6 +1,6 @@
 // Session lifecycle FSM (DOMINIKOS-PLAN §0.5). Windows are NOT in XState — only the rare
 // boot/login/desktop/shutdown lifecycle lives here. Input seeds deep links:
-//   ?boot=game → { entry: 'desktop', bootApp: 'game1' } (login skipped).
+//   ?boot=game → { entry: 'desktop', bootApp: 'games' } (login skipped).
 // LOGOFF is required by §7.10 (Start menu → Log Off returns to login); restart returns to
 // login, not full boot.
 import { setup } from 'xstate';

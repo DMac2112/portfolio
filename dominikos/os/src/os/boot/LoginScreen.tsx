@@ -31,10 +31,7 @@ export function LoginScreen({ onLogin, onShutDown }: Props) {
           }}
         >
           <img src="/os/ui/avatar.svg" alt="" />
-          <span>
-            <strong>Dominik Machowiak</strong>
-            <small>Front-end · Marketing Automation Dev</small>
-          </span>
+          <strong>Dominik Machowiak</strong>
         </button>
       </div>
       <div className="login__band login__band--bottom">

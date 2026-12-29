@@ -27,7 +27,6 @@ const NAMES: Record<string, string[]> = {
   pajak: ['spider', 'pajak'],
   kierki: ['hearts', 'kierki'],
   cards: ['cards'],
-  game1: ['devdistrict'],
   'proj-rubicall': ['rubicall'],
   'proj-welcom-inn': ['welcom-inn'],
   'proj-arsmedica': ['arsmedica'],

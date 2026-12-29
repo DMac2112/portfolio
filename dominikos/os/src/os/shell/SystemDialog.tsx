@@ -70,7 +70,7 @@ export function SystemDialog() {
             <svg className="sysdlg__error" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#d8231f" stroke="#8f100d" strokeWidth="2" /><path d="M11 11l10 10m0-10L11 21" stroke="white" strokeWidth="3" strokeLinecap="round" /></svg>
           )}
           <div>{dialog.kind === 'relic' ? (
-            <><strong>Dev District is an old, dusty relic.</strong><p>It was retired to the Recycle Bin a while back and hasn't been started since. Boot it up anyway?</p></>
+            <><strong>Dev District, my first project.</strong><p>Old, dusty and rubbish, so I put it where rubbish goes. Start it anyway?</p></>
           ) : (
             <><p>{dialog.message}</p><small>Only Dominik can do that on this computer.</small></>
           )}</div>

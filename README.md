@@ -16,7 +16,7 @@ with **zero framework JavaScript** in the browser.
   lines of vanilla script, inlined by Astro into the HTML
 - **SEO layer** — name+role H1/title, meta description, Open Graph/Twitter,
   Person/WebSite/ProfilePage JSON-LD, canonical, sitemap (incl. /os/ and
-  /game1/), robots.txt with AI-crawler allow
+  /frostbyte/), robots.txt with AI-crawler allow
 - **DominikOS integration** — `OsLaunch.astro` (the XP-window boot card in the
   hero), a mid-page showcase section, a crawlable footer link; /os/ warmed on
   intent (prefetch on hover + Speculation Rules `moderate`); cross-document

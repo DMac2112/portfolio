@@ -158,7 +158,7 @@ export const useOSStore = create<OSStore>((set, get) => ({
     if (appId === RELIC_ID && !opts?.confirmed) {
       rememberDialogFocus();
       set({ dialog: { kind: 'relic', appId, opts } });
-      announce('Dev District is an old, dusty relic. Boot it up anyway?');
+      announce('Dev District: my first project. Old, dusty and rubbish. Start it anyway?');
       return null;
     }
 

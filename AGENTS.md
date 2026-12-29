@@ -72,7 +72,7 @@ an agent ignoring it. Before writing any markup or CSS:
 | `src/` | the Astro portfolio site (source) |
 | `dominikos/os/` | **DominikOS source** — React + TS. Build: `npm run ci` / `npm run build` |
 | `dominikos/frostbyte/` | Frostbyte game source (buildless ES modules + KAPLAY). Tests: `npx vitest run` |
-| `dominikos/game1/` | Dev District game source |
+| `dominikos/game1/` | Dominik's first game: only in the Recycle Bin of DominikOS, named nowhere else |
 | `dominikos/Graphics/` | art masters (pinball kit, Frostbyte references) |
 | `dominikos/*.md` | the build plans for everything above |
 | `public/os`, `public/frostbyte`, `public/game1` | **generated — never hand-edit.** Overwritten from `dominikos/` on every deploy |

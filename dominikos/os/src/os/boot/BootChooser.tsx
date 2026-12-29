@@ -74,7 +74,7 @@ export function BootChooser({ onChoose }: { onChoose: (mode: BootMode) => void }
             <span className="glyph" aria-hidden="true">🕹️</span>
             <span>
               <strong>Play a game</strong>
-              <small>Jump straight into Dev District — no login</small>
+              <small>Straight to the games folder — no login</small>
             </span>
           </button>
           <button type="button" className="chooser__opt" onClick={() => setCvOpen(true)} aria-haspopup="dialog">

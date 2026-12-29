@@ -43,7 +43,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
         },
         { separator: true, label: '' },
         { label: 'Properties', onPick: () => useSaver.getState().openDialog() },
-        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about'), bold: true },
+        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about', { props: { tab: 'This desktop' } }), bold: true },
       ],
     });
   }, []);
@@ -58,7 +58,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
         { label: 'Open', bold: true, onPick: () => useOSStore.getState().open(app.id) },
         { label: 'Empty Recycle Bin', onPick: () => deny('Empty Recycle Bin', 'Cannot empty the Recycle Bin: You need administrator privileges to do this.') },
         { separator: true, label: '' },
-        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about') },
+        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about', { props: { tab: 'This desktop' } }) },
       ] : [
         { label: 'Open', bold: true, onPick: () => useOSStore.getState().open(app.id) },
         { separator: true, label: '' },
@@ -66,7 +66,7 @@ export function Desktop({ onLogOff, onShutDown }: Props) {
         { separator: true, label: '' },
         { label: 'Delete', onPick: () => sendToBin([app.id]) },
         { separator: true, label: '' },
-        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about') },
+        { label: 'About DominikOS', onPick: () => useOSStore.getState().open('about', { props: { tab: 'This desktop' } }) },
       ],
     });
   }, []);

@@ -1,0 +1,54 @@
+/* About Me: a properties window that is about a person. Sizes in em, so "Larger text" scales all of it. */
+.aboutme {
+  box-sizing: border-box; height: 100%; padding: 10px;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface-face); font-family: var(--font-ui); font-size: 14px; line-height: 1.45;
+}
+.aboutme__tabs { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+.aboutme__tabs menu[role="tablist"] { flex: none; }
+.aboutme__tabs [role="tabpanel"] {
+  flex: 1; min-height: 0; margin: 0; padding: 14px 18px; overflow: auto;
+  background: var(--field-bg); font-size: inherit;
+}
+.aboutme__tabs [role="tabpanel"]:focus-visible { outline: 1px dotted #333; outline-offset: -5px; }
+.aboutme h2 { margin: 0; font: 700 1em/1.4 var(--font-ui); }
+.aboutme p { margin: 0; }
+
+.aboutme__general { display: grid; grid-template-columns: 176px 1fr; gap: 26px; align-items: start; }
+.aboutme__pc { width: 100%; height: auto; }
+.aboutme dl { margin: 0; display: grid; gap: 12px; }
+.aboutme dt { color: #0a3c9d; }
+.aboutme dd { margin: 0 0 0 1em; }
+.aboutme dl > div:first-child dt + dd { font-weight: 700; font-size: 1.14em; }
+
+.aboutme__work { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.aboutme__work li { display: grid; grid-template-columns: 32px 1fr; gap: 14px; }
+.aboutme__work img { width: 32px; height: 32px; }
+
+.aboutme__toolkit { display: grid; gap: 10px; }
+.aboutme__tree { line-height: 1.3; }
+.aboutme__tree summary { cursor: default; font-weight: 700; padding: 2px 0; }
+.aboutme__tree details + details { margin-top: 8px; }
+.aboutme__tree ul { list-style: none; margin: 0 0 0 7px; padding: 0 0 0 14px; border-left: 1px dotted #8a8a8a; columns: 2; column-gap: 12px; }
+.aboutme__tree li { position: relative; padding: 1px 0 1px 8px; break-inside: avoid; }
+.aboutme__tree li::before { content: ''; position: absolute; left: -14px; top: .8em; width: 16px; border-top: 1px dotted #8a8a8a; }
+
+.aboutme__desktop { max-width: 46ch; display: grid; gap: 10px; justify-items: start; }
+.aboutme__desktop img { width: 56px; height: 56px; }
+.aboutme__desktop h2 { font-size: 1.3em; }
+.aboutme__legal { font-size: 12px; color: var(--ink-subtle); }
+
+.aboutme__actions { flex: none; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.aboutme__actions button { min-height: 28px; padding: 0 14px; font: inherit; font-size: .93em; }
+
+:root[data-text="large"] .aboutme { font-size: 16.5px; }
+:root[data-text="large"] .aboutme__legal { font-size: 13.5px; }
+
+/* phones: the window fills the screen */
+@media (max-width: 520px) {
+  .aboutme__general { grid-template-columns: 1fr; gap: 14px; }
+  .aboutme__pc { width: 128px; justify-self: center; }
+  .aboutme__tabs menu[role="tablist"] button { padding-inline: 8px; }
+  .aboutme__actions { justify-content: stretch; }
+  .aboutme__actions button { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 8px; }
+}

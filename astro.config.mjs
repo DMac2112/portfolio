@@ -12,7 +12,6 @@ const SOURCES = {
   '/marketing-automation/': 'src/pages/marketing-automation.astro src/v2/mc.css src/v2/case.css src/assets/content/skill-mc-email-specialist.png',
   '/work/': 'src/data/case-studies.json src/data/v2-work.json src/data/testimonials.json src/pages/work src/v2/case.css',
   '/os/': 'dominikos/os/index.html dominikos/os/src dominikos/os/public',
-  '/game1/': 'dominikos/game1',
   '/frostbyte/': 'dominikos/frostbyte',
 };
 const git = (args) => execSync(`git ${args}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -65,11 +64,10 @@ export default defineConfig({
   integrations: [
     stampPublicFiles,
     sitemap({
-      // /os/, /game1/ and /frostbyte/ are prebuilt apps vendored into public/ —
-      // not Astro pages, so list them explicitly.
+      // /os/ and /frostbyte/ are prebuilt apps vendored into public/, not Astro pages, so
+      // list them explicitly. /game1/ is only the old game in the Recycle Bin: noindex, not listed.
       customPages: [
         'https://dominikmachowiak.com/os/',
-        'https://dominikmachowiak.com/game1/',
         'https://dominikmachowiak.com/frostbyte/',
       ],
       serialize: (item) => ({ ...item, lastmod: lastmod(item.url) }),
