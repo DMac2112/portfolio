@@ -161,16 +161,18 @@ export class Session {
     const mode=title?0:v.camera
     const yaw=title ? .7+this.time*.032 : input.yaw
     const pitch=title ? -.31 : input.pitch+(this.reduced?0:Math.sin((v.status?.hurt??0)*Math.PI/10)*.065)
-    let cameraPos=eye, cameraYaw=yaw, cameraPitch=pitch
+    let cameraPos=eye, cameraYaw=yaw, cameraPitch=pitch, tight=false
     if (mode) {
       const dist=old.camera===v.camera?mix(old.cameraDist,v.cameraDist):v.cameraDist
       const sign=mode===1?-1:1
+      tight=dist<.9 // a wall right behind: no looking into the own head
       const cosP=Math.cos(pitch), fx=Math.sin(yaw)*cosP, fy=Math.sin(pitch), fz=-Math.cos(yaw)*cosP
       cameraPos={x:eye.x+fx*sign*dist,y:eye.y+fy*sign*dist,z:eye.z+fz*sign*dist}
       if (mode===2) { cameraYaw=yaw+Math.PI; cameraPitch=-pitch }
     }
-    const playerBody=!title && v.playerBody?{...v.playerBody,swing:this.swing}:undefined
-    const previousPlayerBody=!title && old.playerBody?{...old.playerBody,swing:this.swing}:undefined
+    const holding=v.slots[input.slot]>0
+    const playerBody=!title && !tight && v.playerBody?{...v.playerBody,swing:this.swing,holding}:undefined
+    const previousPlayerBody=!title && old.playerBody?{...old.playerBody,swing:this.swing,holding}:undefined
     const weather=!title && v.weather ? {...v.weather, flash: this.reduced ? 0 : v.weather.flash} : undefined
     if (weather && weather.kind==='rain' && weather.strength>.05 && (input.playing || v.bag) && this.audible && this.options.sound) {
       this.rainSound-=dt

@@ -1,7 +1,7 @@
 import { B, SOLID } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { hash, random } from '../core/noise'
-import { body, physicsTick, type Body } from '../core/physics'
+import { airBelow, body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes } from '../core/shapes'
 import { precipitationAt } from '../core/weather'
@@ -419,6 +419,8 @@ export class Creatures {
     }
   }
 
+  private ground?: World
+
   view(): CreatureView[] {
     return this.entities.filter((e) => e.loaded).map((e) => ({
       id: e.id,
@@ -442,6 +444,7 @@ export class Creatures {
       pose: clamp(e.pose, 0, 1),
       sky: e.sky,
       block: e.block,
+      above: this.ground ? airBelow(this.ground, e.body) : 0,
     }))
   }
 
@@ -665,6 +668,7 @@ export class Creatures {
 
   tick(world: World, player: PlayerInfo, day: number, raining = false): void {
     this.ticks++
+    this.ground = world
     const daylight = computeDaylight(day)
 
     // Track whether the player is standing still (for goat ramming)

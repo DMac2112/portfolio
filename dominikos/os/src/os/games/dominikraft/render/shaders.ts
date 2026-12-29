@@ -52,12 +52,23 @@ void main() {
     vec3 up=axis==1 ? -signum*axes[2] : axes[1];
     uv=corners[order[gl_VertexID%6]];
     vec3 p=(n*.5+cross(up,n)*(uv.x-.5)+up*(.5-uv.y))*size;
+    shade=.78+.22*n.y-.12*abs(n.x);
+    // A flat picture made solid: its front and back stand in twelve layers, its four narrow sides stay empty.
+    if(pass>=HAND && size.z<.05){
+      p=axis==2 ? vec3(p.xy,(float(gl_InstanceID)/11.-.5)*size.z) : vec3(0);
+      if(face==4) uv.x=1.-uv.x;
+      if(gl_InstanceID!=(face==5 ? 11 : 0)) shade*=.74;
+    }
+    // Out in the world the tilt comes first. A flat thing tilts in its own plane: an arrow along its flight, a tool with the arm.
+    if(pass>HAND){
+      if(size.z<.05) p.xy=rotate(angles.y)*p.xy;
+      else p.yz=rotate(angles.y)*p.yz;
+    }
     p.xz=rotate(angles.x)*p.xz;
-    p.yz=rotate(angles.y)*p.yz;
+    if(pass<=HAND) p.yz=rotate(angles.y)*p.yz;
     relative=origin+p;
     if(pass!=HAND) relative-=eye;
     tile=faces[face];
-    shade=.78+.22*n.y-.12*abs(n.x);
     tint=pigment;
     if(pigment==1 && face!=3) { tint=0; overlay=axis==1 ? 0 : 1; }
     if(pass==CHIP) uv=uv*.25+.375;

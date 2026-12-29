@@ -66,6 +66,9 @@ export function resolveCamera(
   }
 }
 
+/** How far the arm sits forward while it holds something, in radians. */
+export const HOLD_LIFT = 0.31
+
 /** World-space position of the player's right hand for drawing held items in third person. */
 export function playerHandPose(
   feet: Vec3,
@@ -78,7 +81,7 @@ export function playerHandPose(
   const phase = walk * 2.7
   const walkSwing = Math.sin(phase) * 0.68 * Math.max(0, Math.min(1, speed))
   const hitSwing = Math.sin(Math.max(0, Math.min(1, swing)) * Math.PI)
-  const armRx = -walkSwing * 0.85 - hitSwing * 1.45 - 0.25
+  const armRx = -walkSwing * 0.42 - hitSwing * 1.45 - HOLD_LIFT
   // Right shoulder pivot in model pixels: [-6, 22, 0], hand sits ~10 px down along arm (-Y) and slightly forward (+Z)
   const px = -6 / 16
   const py = (22 - (sneaking ? 2.2 : 0)) / 16

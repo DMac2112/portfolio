@@ -20,6 +20,8 @@ export interface CreatureView {
   swing?:number                  // 0 to 1, player arm swing in third person
   armour?:string[]               // equipped armour item keys for player model
   sneaking?:boolean              // player crouched stance
+  above?:number                  // blocks of air under the feet, so the shadow stays on the ground
+  holding?:boolean               // something in the hand: the arm sits a little forward
 }
 
 export interface PlayerInfo {

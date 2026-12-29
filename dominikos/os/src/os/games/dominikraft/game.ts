@@ -5,7 +5,7 @@ import { initialWeather, precipitationAt, tickWeather, type WeatherState } from 
 import { MilestoneTracker, type MilestoneState } from './core/milestones'
 import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
 import { ROOF_RADIUS, ROOF_SPAN, type WeatherFrame } from './render/weather'
-import { body, canStand, move, physicsTick, type Body } from './core/physics'
+import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
 import { boxes } from './core/shapes'
@@ -190,7 +190,7 @@ export class Game {
           x,y,z,yaw:this.bodyYaw,headYaw:Math.max(-1,Math.min(1,headYaw)),headPitch:pitch,
           walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
           death:this.data.body.death?1:0,fuse:0,pose:0,
-          sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,
+          sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,above:airBelow(this.world,this.player),
           armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
         }
       }

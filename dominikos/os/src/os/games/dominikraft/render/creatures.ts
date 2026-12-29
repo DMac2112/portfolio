@@ -9,6 +9,8 @@ import {
   type CreatureName,
   type ModelBox,
 } from '../art/skins'
+import { HOLD_LIFT } from '../camera'
+import { SHADOW_DROP } from '../core/physics'
 import type { Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
 import { ARMOUR_MATERIALS, ARMOUR_PIECES, paintArmourFace, parseArmour } from './armour'
@@ -121,6 +123,7 @@ export function interpolateView(
     pose: lerp(before.pose, now.pose, t),
     sky: lerp(before.sky, now.sky, t),
     block: lerp(before.block, now.block, t),
+    above: lerp(before.above ?? 0, now.above ?? 0, t),
   }
 }
 
@@ -405,7 +408,7 @@ export function buildCreatureParts(
         }
         const hitSwing = view.swing ? sin(clamp(view.swing, 0, 1) * PI) : 0
         if (name === 'arm_r') {
-          rx = -swing * 0.85 - hitSwing * 1.45
+          rx = (view.holding ? -swing * 0.42 - HOLD_LIFT : -swing * 0.85) - hitSwing * 1.45
           ry = -hitSwing * 0.32
         } else if (name === 'arm_l') {
           rx = swing * 0.85
@@ -1098,11 +1101,12 @@ export class CreatureRenderer {
         boxCount++
       }
 
-      if (shadowCount < MAX_SHADOW_INSTANCES) {
+      const above = view.above ?? 0
+      if (shadowCount < MAX_SHADOW_INSTANCES && above < SHADOW_DROP) {
         const so = shadowCount * FLOATS_PER_SHADOW
-        const alpha = 0.34 * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
+        const alpha = 0.34 * (1 - above / SHADOW_DROP) * (1 - view.death * 0.85) * (0.45 + 0.55 * clamp(Math.max(view.sky * daylight, view.block) / 15, 0, 1))
         this.shadowData[so] = relX
-        this.shadowData[so + 1] = relY + 0.02
+        this.shadowData[so + 1] = relY - above + 0.02
         this.shadowData[so + 2] = relZ
         this.shadowData[so + 3] = shadowRadiusFor(view.kind, view.baby)
         this.shadowData[so + 4] = alpha

@@ -88,6 +88,12 @@ function environment(w:Reader,b:Body) {
       }
 }
 
+/** The deepest drop at which something in the air still throws a shadow. */
+export const SHADOW_DROP = 6
+
+/** Blocks of air under the feet, counted up to SHADOW_DROP. */
+export const airBelow = (w:Reader,b:Body) => b.grounded || b.water ? 0 : -sweep(w,b,1,-SHADOW_DROP)
+
 /** Feet-centred position. Move by a displacement, returning actual travel and landed height. */
 export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
   const {x,y,z}=b, dy=sweep(w,b,1,delta.y)

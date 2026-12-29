@@ -1,4 +1,4 @@
-import { playerHandPose, type CameraMode } from '../camera'
+import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
 import { CreatureRenderer, interpolateView } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
@@ -51,6 +51,8 @@ interface Section {
   batches: (Batch | null)[]
 }
 interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number; size: number }
+const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
+const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
 const flat = (id: number) => id>=256 || ['torch','cross','ladder','door'].includes(BLOCKS[id]?.shape)
 const { sin, cos, PI } = Math
@@ -370,9 +372,9 @@ export class Renderer {
         const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
         const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
         gl.uniform3f(u.origin,e.x,e.y+(arrow?0:fuse?.47:.22+.055*sin(time*3+e.x)),e.z)
-        gl.uniform3f(u.size,r,r,flat(e.id)?.018:r)
-        gl.uniform2f(u.angles,arrow?e.yaw+PI/2:fuse?0:time*2+e.x,arrow?e.pitch:0)
-        gl.drawArrays(gl.TRIANGLES,0,36)
+        gl.uniform3f(u.size,r,r,flat(e.id)?r/16:r)
+        gl.uniform2f(u.angles,arrow?PI/2-e.yaw:fuse?0:time*2+e.x,arrow?e.pitch-PI/4:0)
+        gl.drawArraysInstanced(gl.TRIANGLES,0,36,flat(e.id)?LAYERS:1)
       }
     }
     if (frame.playerBody && held > 0) {
@@ -381,11 +383,14 @@ export class Renderer {
       gl.uniform1i(u.pass, 7)
       this.material(held)
       const isFlat = flat(held)
-      const r = isFlat ? .42 : .28
-      gl.uniform3f(u.origin, hand.pos.x, hand.pos.y, hand.pos.z)
-      gl.uniform3f(u.size, r, r, isFlat ? .025 : r)
-      gl.uniform2f(u.angles, hand.yaw + (isFlat ? PI / 2 : 0), hand.pitch)
-      gl.drawArrays(gl.TRIANGLES, 0, 36)
+      const r = isFlat ? .62 : .3
+      // A tool is held by the handle in its corner and turns with the arm; a block sits in front of the hand.
+      const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + (isFlat ? HELD_ASIDE : .5)
+      const out = isFlat ? cos(PI/4 + lift)*.35 : .17, up = isFlat ? sin(PI/4 + lift)*.35 : .04
+      gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
+      gl.uniform3f(u.size, r, r, isFlat ? .04 : r)
+      gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
     }
     if (held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)
@@ -397,9 +402,9 @@ export class Renderer {
     gl.uniform2f(u.lens, 1/aspect, 1)
     gl.uniform3f(u.origin, x, y, -1-.06*swing)
     gl.uniform2f(u.angles, flat(held) ? .62+.5*swing : -.54-.64*swing, flat(held) ? .12-.7*swing : held ? .36-.45*swing : -.91-.64*swing)
-    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.028*scale)
+    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.045*scale)
     else if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
     else gl.uniform3f(u.size, .27*scale, 1.05, .27*scale)
-    gl.drawArrays(gl.TRIANGLES, 0, 36)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, flat(held) ? LAYERS : 1)
   }
 }

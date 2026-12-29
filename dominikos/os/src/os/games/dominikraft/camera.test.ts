@@ -3,7 +3,8 @@ import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { I, stack } from './core/items'
 import { World } from './core/world'
-import { playerHandPose, resolveCamera } from './camera'
+import { airBelow, body, move, SHADOW_DROP } from './core/physics'
+import { HOLD_LIFT, playerHandPose, resolveCamera } from './camera'
 import { Game, neutral } from './game'
 import { Input } from './input'
 import { buildCreatureParts, buildSkinAtlas } from './render/creatures'
@@ -82,6 +83,33 @@ describe('B. Third-person camera view', () => {
     expect(g.view().camera).toBe(2)
     const copy = new Game(info, spawn, structuredClone(g.snapshot()))
     expect(copy.view().camera).toBe(2)
+  })
+
+  it('keeps the shadow of something in the air on the ground', () => {
+    const w = flatWorld()
+    const b = body({ x: 7.5, y: 6.5, z: 7.5 })
+    expect(airBelow(w, b)).toBeCloseTo(2.5, 3)
+    b.y = 40
+    expect(airBelow(w, b)).toBeCloseTo(SHADOW_DROP, 3)
+    b.y = 4
+    move(w, b, { x: 0, y: -0.1, z: 0 })
+    expect(b.grounded).toBe(true)
+    expect(airBelow(w, b)).toBe(0)
+  })
+
+  it('lifts the arm of a player who holds something, and keeps the thing in that hand', () => {
+    const g = new Game({ id: 'arm', seed: 3, name: 'Arm', building: false, updated: 0 }, { x: 7.5, y: 4, z: 7.5 })
+    g.cycleCamera()
+    const base = g.view().playerBody!
+    const arm = (holding: boolean) => JSON.stringify(buildCreatureParts({ ...base, holding }).filter(p => p.skinKey.includes('arm_r')))
+    expect(arm(true)).not.toBe('[]')
+    expect(arm(true)).not.toBe(arm(false))
+    // In front of the shoulder and below it, on the player's right (+x when looking north).
+    const hand = playerHandPose({ x: 0, y: 0, z: 0 }, 0, 0, 0, 0)
+    expect(hand.pitch).toBeCloseTo(-HOLD_LIFT, 5)
+    expect(hand.pos.x).toBeGreaterThan(0.3)
+    expect(hand.pos.z).toBeLessThan(-0.2)
+    expect(hand.pos.y).toBeLessThan(1)
   })
 
   it('maps F5 to the view action in Input', () => {

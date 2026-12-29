@@ -128,7 +128,7 @@
 .dk-toast canvas { width:32px; height:32px; flex:none; image-rendering:pixelated }
 .dk-toast strong { display:block; font-size:15px; color:var(--sun) }
 .dk-toast small { display:block; font-size:12px; color:var(--frost) }
-.dk-goals { width:min(100%,440px); max-height:calc(100% - 16px) }
+.dk-panel.dk-goals { width:min(100%,440px); max-height:calc(100% - 16px) }
 .dk-goal-list { display:grid; gap:6px; overflow:auto; max-height:54cqh; text-align:left; padding-right:4px; overscroll-behavior:contain }
 .dk-goal {
   display:flex; align-items:center; gap:10px; padding:6px 8px;
