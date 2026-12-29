@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { renderPortraitPixels } from '../render/portrait'
-import { ARM, BOX, CURSOR, GRID, RESULT, cell, type Action, type Bag } from '../core/inventory'
+import { ARM, BOX, CURSOR, GRID, RESULT, cell, planFill, type Action, type Bag } from '../core/inventory'
 import { I, ITEMS, type Stack } from '../core/items'
-import { plan, recipes } from '../core/recipes'
+import { recipes } from '../core/recipes'
 import type { Hud } from '../session'
 import { Bar, BlockIcon, Wear } from './Blocks'
 import './bag.css'
@@ -50,7 +50,7 @@ export function Catalogue({hud,select,equip,done}:{hud:Hud;select:(i:number)=>vo
 }
 function Book({b,send,close}:{b:Bag;send:Send;close:()=>void}) {
   const size=Math.sqrt(b.grid.length)
-  const list=recipes.map((r,i)=>({r,i,ready:!!plan(r,[...b.pack,...b.grid],size)}))
+  const list=recipes.map((r,i)=>({r,i,ready:!!planFill(b,r)}))
     .filter(({r})=>r.width<=size && r.height<=size).sort((a,b)=>+b.ready-+a.ready)
   return <aside className="dk-book">
     <button className="dk-go" onClick={close}>Back</button>

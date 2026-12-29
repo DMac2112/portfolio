@@ -80,7 +80,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (BLOCKS[id].key.endsWith('_log')) meta = n.y ? 0 : n.x ? 1 : 2
     else if ([B.pumpkin,B.lit_pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
   }
-  if (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4))) return false
+  if (SOLID[id] && (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4)))) return false
   if (second) w.set(second.x,second.y,second.z,id,meta|4)
   return w.set(x,y,z,id,meta)
 }

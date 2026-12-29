@@ -52,7 +52,7 @@ export interface Stack { id:number; count:number; wear:number }
 export const stack=(id=0,count=id?1:0,wear=0):Stack=>({id,count,wear})
 export const slots=(n:number)=>Array.from({length:n},()=>stack())
 export function take(s:Stack,n=1) {
-  const part=stack(s.id,Math.min(n,s.count),s.wear)
+  const part=stack(s.id,Math.max(0,Math.min(n,s.count)),s.wear)
   s.count-=part.count
   if (!s.count) Object.assign(s,stack())
   return part

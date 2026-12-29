@@ -44,17 +44,19 @@ function flow(w:Grid,x:number,y:number,z:number,id:number,m:number) {
     }
     if (best!==m) w.set(x,y,z,id,m=best)
   }
-  const under=w.get(x,y-1,z)
+  const under=w.get(x,y-1,z), underMeta=w.meta(x,y-1,z)
   if (!under || BLOCKS[under].shape==='cross' || under===B.torch) {
-    w.set(x,y-1,z,id,8)
+    if (w.set(x,y-1,z,id,8) && under && id===B.water) w.dislodged?.(x,y-1,z,under,underMeta)
     return
   }
   const next=(m&7)+1
   if (!SOLID[under] || next>max) return
   for (const d of horizontal) {
-    const a=x+DX[d], b=z+DZ[d], old=w.get(a,y,b)
+    const a=x+DX[d], b=z+DZ[d], old=w.get(a,y,b), oldMeta=w.meta(a,y,b)
     if (!old || old===B.torch || BLOCKS[old].shape==='cross' ||
-        old===id && (w.meta(a,y,b)&7)>next) w.set(a,y,b,id,next)
+        old===id && (oldMeta&7)>next) {
+      if (w.set(a,y,b,id,next) && old && old!==id && id===B.water) w.dislodged?.(a,y,b,old,oldMeta)
+    }
   }
 }
 
@@ -80,8 +82,10 @@ export function scheduled(w:Grid,x:number,y:number,z:number) {
   if (id===B.water || id===B.lava) flow(w,x,y,z,id,m)
   else if (id===B.sand || id===B.gravel) {
     if (y>0 && !SOLID[under]) {
-      w.set(x,y,z,BLOCKS[under].shape==='liquid' ? under : 0,w.meta(x,y-1,z))
-      w.set(x,y-1,z,id,m)
+      const underMeta=w.meta(x,y-1,z)
+      w.set(x,y,z,0,0)
+      if (w.set(x,y-1,z,id,m) && under && BLOCKS[under].shape!=='liquid')
+        w.dislodged?.(x,y-1,z,under,underMeta)
     }
   } else if (delay(id) && !supported(w,x,y,z,id,m,under)) {
     if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)

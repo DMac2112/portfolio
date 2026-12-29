@@ -2,6 +2,8 @@ import { B, SOLID } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { hash, random } from '../core/noise'
 import { body, physicsTick, type Body } from '../core/physics'
+import { raycast } from '../core/ray'
+import { boxes } from '../core/shapes'
 import type { World } from '../core/world'
 import { findPath, findStepY, isCellSafe, type PathOptions } from './path'
 import {
@@ -27,6 +29,8 @@ const DEATH_TICKS = 20 // 1 second tip-over
 const FUSE_TICKS = 30 // 1.5 seconds
 const BOW_TICKS = 40 // 2 seconds
 const MAX_PASSIVE_NEAR = 12
+const MAX_BREED_PASSIVE = 24
+const MAX_TOTAL_PASSIVE = 48
 const PI = Math.PI
 const TWO_PI = PI * 2
 
@@ -79,6 +83,8 @@ interface Entity {
   dying: boolean
   deathTicks: number
   fireTicks: number
+  breath: number
+  loaded: boolean
   burned: boolean
   fuseTicks: number
   fuseLit: boolean
@@ -158,18 +164,41 @@ function hasLineOfSight(world: World, a: Vec3, b: Vec3): boolean {
   const dy = b.y - a.y
   const dz = b.z - a.z
   const dist = Math.hypot(dx, dy, dz)
-  const steps = Math.ceil(dist * 2)
-  if (steps <= 1) return true
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps
-    const id = world.get(
-      Math.floor(a.x + dx * t),
-      Math.floor(a.y + dy * t),
-      Math.floor(a.z + dz * t),
-    )
-    if (SOLID[id]) return false
+  if (dist < 1e-4) return true
+  return raycast(world, a, { x: dx, y: dy, z: dz }, dist, false, true) === null
+}
+
+function pushOutOfSolid(world: World, b: Body): void {
+  const r = b.width * 0.5
+  const minX = Math.floor(b.x - r), maxX = Math.floor(b.x + r)
+  const minY = Math.floor(b.y), maxY = Math.floor(b.y + b.height - 1e-4)
+  const minZ = Math.floor(b.z - r), maxZ = Math.floor(b.z + r)
+  for (let x = minX; x <= maxX; x++) {
+    for (let z = minZ; z <= maxZ; z++) {
+      if (!world.loaded(x, z)) continue
+      for (let y = minY; y <= maxY; y++) {
+        const id = world.get(x, y, z)
+        if (!SOLID[id]) continue
+        const parts = boxes(id, world.meta(x, y, z))
+        for (let j = 0; j < parts.length; j += 6) {
+          const x0 = x + parts[j] / 16, y0 = y + parts[j + 1] / 16, z0 = z + parts[j + 2] / 16
+          const x1 = x + parts[j + 3] / 16, y1 = y + parts[j + 4] / 16, z1 = z + parts[j + 5] / 16
+          if (b.x + r <= x0 + 1e-4 || b.x - r >= x1 - 1e-4 ||
+              b.y + b.height <= y0 + 1e-4 || b.y >= y1 - 1e-4 ||
+              b.z + r <= z0 + 1e-4 || b.z - r >= z1 - 1e-4) continue
+          const pushL = (b.x + r) - x0
+          const pushR = x1 - (b.x - r)
+          const pushB = (b.z + r) - z0
+          const pushF = z1 - (b.z - r)
+          const best = Math.min(pushL, pushR, pushB, pushF)
+          if (best === pushL) b.x = x0 - r - 1e-3
+          else if (best === pushR) b.x = x1 + r + 1e-3
+          else if (best === pushB) b.z = z0 - r - 1e-3
+          else b.z = z1 + r + 1e-3
+        }
+      }
+    }
   }
-  return true
 }
 
 function rayBox(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3, reach: number): number | null {
@@ -284,6 +313,8 @@ export class Creatures {
       dying: false,
       deathTicks: 0,
       fireTicks: 0,
+      breath: 300,
+      loaded: true,
       burned: false,
       fuseTicks: 0,
       fuseLit: false,
@@ -388,7 +419,7 @@ export class Creatures {
   }
 
   view(): CreatureView[] {
-    return this.entities.map((e) => ({
+    return this.entities.filter((e) => e.loaded).map((e) => ({
       id: e.id,
       kind: e.kind,
       coat: e.coat,
@@ -464,7 +495,7 @@ export class Creatures {
     }
 
     if (e.spec.role === 'passive') {
-      e.panicTicks = PANIC_TICKS
+      if (!e.tame) e.panicTicks = PANIC_TICKS
       e.panicFrom = { x: from.x, y: from.y, z: from.z }
       e.grazeTicks = 0
       e.rootTicks = 0
@@ -551,7 +582,7 @@ export class Creatures {
         this.hooks.sound('eat', pos, 0.6)
         return { used: true, consume: true }
       }
-      if (e.breedCd <= 0 && e.loveTicks <= 0) {
+      if (e.breedCd <= 0 && e.loveTicks <= 0 && !this.atBreedLimit(e.body)) {
         e.loveTicks = 600
         this.hooks.sound('eat', pos, 0.6)
         return { used: true, consume: true }
@@ -669,13 +700,25 @@ export class Creatures {
     }
   }
 
+  private atBreedLimit(at: Vec3): boolean {
+    let near = 0
+    let total = 0
+    for (const e of this.entities) {
+      if (e.dying || e.spec.role !== 'passive') continue
+      total++
+      if (distXZ(e.body, at) <= 64) near++
+    }
+    return near >= MAX_BREED_PASSIVE || total >= MAX_TOTAL_PASSIVE
+  }
+
   private managePopulation(world: World, player: PlayerInfo, daylight: number): void {
     let passiveNear = 0
     let hostileNear = 0
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
       const d = distXZ(e.body, player.body)
-      if (e.spec.role === 'hostile' && !e.dying && d > 64) {
+      const isLoaded = world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))
+      if (e.spec.role === 'hostile' && !e.dying && (d > 64 || !isLoaded)) {
         this.removeEntity(e)
         continue
       }
@@ -773,6 +816,17 @@ export class Creatures {
     cats: Entity[],
     lovers: Entity[],
   ): void {
+    // Freeze creatures in unloaded chunks so they never fall into the void or get lost
+    if (!world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))) {
+      e.loaded = false
+      if (e.tame && !e.sitting && (e.kind === 'dog' || e.kind === 'cat') && distXZ(e.body, player.body) > 16) {
+        this.teleportNear(e, world, player.body)
+        e.loaded = world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))
+      }
+      return
+    }
+    e.loaded = true
+
     // Dying tip-over animation (1 second), then drops + puff removal
     if (e.dying) {
       e.deathTicks++
@@ -803,6 +857,7 @@ export class Creatures {
         e.baby = false
         e.body.width = e.spec.width
         e.body.height = e.spec.height
+        pushOutOfSolid(world, e.body)
       }
     }
 
@@ -873,9 +928,31 @@ export class Creatures {
       this.damageEntity(e, 1, { x: cx + 0.5, y: cy, z: cz + 0.5 }, 0.25, false)
     }
 
-    // Undead burn in direct sunlight
-    if (e.spec.burnsInSun && daylight > 0.65 && e.sky >= 12 && !e.body.water) {
+    // Undead burn only in direct sunlight (sky === 15 at head), never in shade
+    const headLight = readLight(world, e.body.x, e.body.y + e.body.height - 0.1, e.body.z)
+    if (e.spec.burnsInSun && daylight > 0.65 && headLight.sky === 15 && !e.body.water) {
       e.fireTicks = Math.max(e.fireTicks, 40)
+    }
+
+    // Living creatures drown if trapped with their head underwater
+    if (e.kind !== 'shambler' && e.kind !== 'bone_archer') {
+      const eyeY = e.body.y + e.spec.eyeHeight * (e.baby ? e.spec.babyScale : 1)
+      const hy = Math.floor(eyeY)
+      const headId = world.get(cx, hy, cz)
+      const headUnder = headId === B.water &&
+        (world.get(cx, hy + 1, cz) === B.water || eyeY - hy < boxes(B.water, world.meta(cx, hy, cz))[4] / 16)
+      if (headUnder) {
+        if (--e.breath <= -20) {
+          this.damageEntity(e, 2, e.body, 0, false)
+          e.breath = 0
+        }
+      } else {
+        e.breath = Math.min(300, e.breath + 4)
+      }
+    }
+
+    if (e.body.y < -10) {
+      this.damageEntity(e, 100, e.body, 0, false)
     }
 
     if (e.fireTicks > 0) {
@@ -960,9 +1037,16 @@ export class Creatures {
 
     // 2. Tame dog defending owner (fights what hurts its person or what its person hit)
     if (e.kind === 'dog' && e.tame) {
-      const threatId = this.lastPlayerAttackerId || this.lastPlayerTargetId
-      const target = threatId ? this.byId.get(threatId) : undefined
-      if (target && !target.dying && target.id !== e.id && !target.tame && distXZ(e.body, target.body) < 18) {
+      let target: Entity | undefined
+      for (const tid of [this.lastPlayerAttackerId, this.lastPlayerTargetId]) {
+        if (!tid) continue
+        const cand = this.byId.get(tid)
+        if (cand && !cand.dying && cand.id !== e.id && !cand.tame && distXZ(e.body, cand.body) < 18) {
+          target = cand
+          break
+        }
+      }
+      if (target) {
         const steer = this.steerTo(e, world, target.body, e.spec.runSpeed)
         if (Math.hypot(e.body.x - target.body.x, e.body.y - target.body.y, e.body.z - target.body.z) < 1.65 && e.attackCd <= 0) {
           this.damageEntity(target, e.spec.damage, e.body, 0.4, false)
@@ -986,7 +1070,7 @@ export class Creatures {
       }
       if (mate) {
         if (bestD < 1.8) {
-          this.spawnBaby(e, mate)
+          this.spawnBaby(world, e, mate)
           return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
         }
         const steer = this.steerTo(e, world, mate.body, e.spec.walkSpeed * 1.15)
@@ -1524,6 +1608,7 @@ export class Creatures {
 
     const prevX = e.body.x
     const prevZ = e.body.z
+    pushOutOfSolid(world, e.body)
     const travel = physicsTick(world, e.body, e.vel, jump, false)
 
     // Spider wall climbing if horizontally obstructed while wanting to move
@@ -1556,23 +1641,27 @@ export class Creatures {
     if (e.speed < 0.01) e.speed = 0
   }
 
-  private spawnBaby(a: Entity, b: Entity): void {
+  private spawnBaby(world: World, a: Entity, b: Entity): void {
     a.loveTicks = 0
     b.loveTicks = 0
+    if (this.atBreedLimit(a.body)) return
     a.breedCd = BABY_GROW_TICKS
     b.breedCd = BABY_GROW_TICKS
     const coat = this.rng() < 0.5 ? a.coat : b.coat
-    const pos = {
-      x: (a.body.x + b.body.x) * 0.5,
-      y: Math.max(a.body.y, b.body.y),
-      z: (a.body.z + b.body.z) * 0.5,
-    }
+    const mx = (a.body.x + b.body.x) * 0.5
+    const my = Math.max(a.body.y, b.body.y)
+    const mz = (a.body.z + b.body.z) * 0.5
+    const blocked = SOLID[world.get(Math.floor(mx), Math.floor(my), Math.floor(mz))]
+    const pos = blocked
+      ? { x: a.body.x, y: a.body.y, z: a.body.z }
+      : { x: mx, y: my, z: mz }
     const child = this.createEntity(a.kind, pos, {
       coat,
       baby: true,
       babyTicks: BABY_GROW_TICKS,
       tame: a.tame || b.tame,
     })
+    pushOutOfSolid(world, child.body)
     child.sky = a.sky
     child.block = a.block
     this.hooks.sound(a.kind, pos, 0.75)

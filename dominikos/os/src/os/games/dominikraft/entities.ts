@@ -53,8 +53,10 @@ export class Entities {
         store(e.s,g.data.bag.pack)
       return
     }
-    const speed=Math.hypot(v.x,v.y,v.z), d={x:v.x/speed,y:v.y/speed,z:v.z/speed}
-    const hit=raycast(g.world,p,d,speed),range=hit?.distance??speed
+    const speed=Math.hypot(v.x,v.y,v.z)
+    if (!speed) return
+    const d={x:v.x/speed,y:v.y/speed,z:v.z/speed}
+    const hit=raycast(g.world,p,d,speed,false,true),range=hit?.distance??speed
     const target=g.creatures?.aim(p,d,range)
     if (target && target.id!==owner) {
       g.creatures?.hit(target.id,Math.ceil(speed*2),p)

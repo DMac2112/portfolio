@@ -41,6 +41,7 @@ export class Life {
     }
   }
   station(id:number,at:Vec3) {
+    if (this.open) this.action({kind:'close'})
     const {data:d}=this.g,b=d.bag,k=address(at)
     b.station=k
     if (id===B.chest) {

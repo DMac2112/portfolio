@@ -1,6 +1,6 @@
 import { B, BLOCKS } from './core/blocks'
 import type { Vec3 } from './core/chunk'
-import { body, move, physicsTick, type Body } from './core/physics'
+import { body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
 import { boxes } from './core/shapes'
@@ -11,7 +11,8 @@ import { center, Entities, type Sprite } from './entities'
 import { Life, status, survival, type Survival } from './survival'
 import { Use } from './use'
 import type { CreatureView } from './creatures/types'
-import type { Bag } from './core/inventory'
+import { bag, type Bag } from './core/inventory'
+import { vitals } from './core/vitals'
 
 export interface Creatures {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number}|null|undefined
@@ -84,7 +85,17 @@ export class Game {
     this.world.time = this.state.time
     this.player = body(this.state.position)
     this.state.counts??=Array(9).fill(0)
-    this.data=this.state.survival??survival(this.state,spawn)
+    const base=survival(this.state,spawn)
+    const old=this.state.survival
+    this.data=old ? {
+      ...base,...old,
+      bag:{...bag(this.state.slots,this.state.counts),...old.bag},
+      body:{...vitals(),...old.body},
+      spawn:old.spawn??base.spawn,
+      entities:old.entities??base.entities,
+      chests:old.chests??base.chests,
+      kilns:old.kilns??base.kilns,
+    } : base
     this.entities=new Entities(this,this.data.entities)
     if (!info.building) {
       this.world.dislodged=(x,y,z,id,m)=>{
@@ -141,8 +152,15 @@ export class Game {
     s.pitch = c.pitch
     s.selected = c.selected
     if (this.info.building && c.toggleFlight) { s.flying = !s.flying; v.y = 0 }
-    this.sneak = c.sneak && !s.flying
-    this.sprint = c.sprint && !c.sneak && c.forward > 0 && vital.food>=6
+    const wantSneak = c.sneak && !s.flying
+    if (wantSneak) {
+      p.height = 1.5
+      this.sneak = true
+    } else if (p.height < 1.8) {
+      if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
+      else this.sneak = true
+    } else this.sneak = false
+    this.sprint = c.sprint && !this.sneak && c.forward > 0 && vital.food>=6
     const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)

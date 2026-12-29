@@ -1,5 +1,5 @@
 import { ITEMS, slots, stack, store, take, transfer, type Stack } from './items'
-import { match, plan, recipes } from './recipes'
+import { match, plan, recipes, type Recipe } from './recipes'
 import { smelt, type Furnace } from './furnace'
 
 export interface Bag {
@@ -38,8 +38,10 @@ function destinations(b:Bag,s:Stack,i:number) {
   if (i>=ARM) return b.pack
   if (b.chest) return b.chest
   if (b.kiln) {
-    if (smelt(s.id)) return [b.kiln.slots[0]]
-    if (ITEMS[s.id].fuel) return [b.kiln.slots[1]]
+    const dst:Stack[]=[]
+    if (smelt(s.id)) dst.push(b.kiln.slots[0])
+    if (ITEMS[s.id].fuel) dst.push(b.kiln.slots[1])
+    if (dst.length) return dst
   }
   const slot=ITEMS[s.id].slot
   if (slot>=0 && !b.armour[slot].id) return [b.armour[slot]]
@@ -52,8 +54,10 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
     const out={...initial.result}
     if (a.kind==='drop') drop(out)
     else {
-      const into=a.kind==='shift'?b.pack:[a.kind==='swap'?b.pack[a.hot!]:b.cursor]
-      const space=into.reduce((n,t)=>n+(!t.id || t.id===out.id?ITEMS[out.id].stack-t.count:0),0)
+      const target=a.kind==='swap'?b.pack[a.hot!]:b.cursor
+      if (a.kind!=='shift' && !target) break
+      const into=a.kind==='shift'?b.pack:[target]
+      const space=into.reduce((n,t)=>n+(!t.id || t.id===out.id && t.wear===out.wear?ITEMS[out.id].stack-t.count:0),0)
       if (space<out.count) break
       store(out,into)
     }
@@ -61,6 +65,18 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
   } while (a.kind==='shift' && initial===match(b.grid))
 }
 
+export function planFill(b:Bag,r:Recipe) {
+  if (!r || b.chest || b.kiln) return
+  const size=Math.sqrt(b.grid.length)
+  const result=plan(r,[...b.pack,...b.grid],size)
+  if (!result) return
+  const pack=result.rest.slice(0,36)
+  for (const t of result.rest.slice(36)) {
+    store(t,pack)
+    if (t.id) return
+  }
+  return {pack,grid:result.grid}
+}
 export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   const hand=b.cursor
   if (a.kind==='close') {
@@ -75,25 +91,18 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
     return
   }
   if (a.kind==='fill') {
-    const r=recipes[a.recipe]
-    if (!r || b.chest || b.kiln) return
-    const size=Math.sqrt(b.grid.length)
-    const result=plan(r,[...b.pack,...b.grid],size)
-    if (!result) return
-    const pack=result.rest.slice(0,36)
-    for (const t of result.rest.slice(36)) {
-      store(t,pack)
-      if (t.id) return
-    }
-    b.pack=pack
-    b.grid=result.grid
+    const planned=planFill(b,recipes[a.recipe])
+    if (!planned) return
+    b.pack=planned.pack
+    b.grid=planned.grid
     return
   }
   if (a.kind==='spread') {
     const valid=[...new Set(a.indices)].filter(i=>{
       const s=cell(b,i)
-      return s && s!==hand && accepts(b,i,hand.id) && (!s.id || s.id===hand.id && s.count<ITEMS[s.id].stack)
+      return s && s!==hand && accepts(b,i,hand.id) && (!s.id || s.id===hand.id && s.wear===hand.wear && s.count<ITEMS[s.id].stack)
     }).slice(0,hand.count)
+    if (!valid.length) return
     const n=a.right?1:Math.floor(hand.count/valid.length)
     for (const i of valid) transfer(hand,cell(b,i)!,n)
     return
