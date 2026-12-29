@@ -69,6 +69,11 @@ export class Life {
       if (m&DUNGEON_CHEST_FLAG) d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
       else if (m&VILLAGE_CHEST_FLAG) d.chests[k]=villageChestLoot(this.g.info.seed,at.x,at.y,at.z)
     }
+    const out=d.kilns[k]?.slots[2]
+    if (out?.id && out.count>0) {
+      const pts=furnaceXp(out.id,out.count)
+      if (pts>0) this.g.spawnXp(pts,center(at))
+    }
     for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
     delete d.chests[k]
     delete d.kilns[k]

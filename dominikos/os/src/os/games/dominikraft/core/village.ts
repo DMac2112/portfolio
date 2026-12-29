@@ -373,6 +373,7 @@ export function keptClear(seed: number, cx: number, cz: number): ((x: number, z:
     box(v.cx - v.armW, v.cz - 1, v.cx + v.armE, v.cz + 2)
     for (const h of v.houses) box(h.x0, h.z0, h.x0 + h.w - 1, h.z0 + h.d - 1)
     for (const f of v.fields) box(f.x0, f.z0, f.x0 + f.w - 1, f.z0 + f.d - 1)
+    for (const l of v.lamps) box(l.x, l.z, l.x, l.z)
   }
   return (x, z) => boxes.some((b) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3])
 }

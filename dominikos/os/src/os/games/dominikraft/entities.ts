@@ -69,7 +69,7 @@ export class Entities {
     const hit=raycast(g.world,p,d,speed,false,true),range=hit?.distance??speed
     const target=g.creatures?.aim(p,d,range)
     if (target && target.id!==owner) {
-      g.creatures?.hit(target.id,Math.ceil(speed*2),p)
+      g.creatures?.hit(target.id,Math.ceil(speed*2),p,!owner)
       if (!owner && e.origin) {
         const dt=target.distance??0
         g.milestones?.onBowHit(distance({x:p.x+d.x*dt,y:p.y+d.y*dt,z:p.z+d.z*dt},e.origin))

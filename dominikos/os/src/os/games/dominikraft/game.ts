@@ -25,7 +25,7 @@ import { vitals } from './core/vitals'
 
 export interface Creatures {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
-  hit(id:number,amount:number,from:Vec3):void
+  hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
   blast(at:Vec3,power:number):void
   tick(sneaking:boolean,raining?:boolean):void

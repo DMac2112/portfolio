@@ -232,7 +232,7 @@ function stampHouse(
   set(outX + sideX, floorY + 1, outZ + sideZ, B.torch, torchMeta)
   if (hs.kind === 'terrace') {
     const wool = [B.red_wool, B.yellow_wool, B.blue_wool][(x0 + z0) & 3] ?? B.red_wool
-    for (let u = -1; u <= 1; u++) set(outX + sideX * u, floorY + 2, outZ + sideZ * u, wool)
+    for (let u = -1; u <= 1; u++) set(outX + sideX * u, floorY + 3, outZ + sideZ * u, wool)
   }
 
   const ix0 = x0 + 1

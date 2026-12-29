@@ -56,6 +56,7 @@ export interface SavedCreature {
   eggTimer: number
   home?: Vec3
   door?: Vec3
+  doorway?: Vec3
   villageKey?: string
   villageCenter?: { x: number; z: number }
   swapDay?: number
@@ -354,6 +355,7 @@ export class Creatures {
       eggTimer?: number
       home?: Vec3
       door?: Vec3
+      doorway?: Vec3
       villageKey?: string
       villageCenter?: { x: number; z: number }
       swapDay?: number
@@ -429,6 +431,7 @@ export class Creatures {
       lookPitchTarget: 0,
       home: opts?.home ? { ...opts.home } : undefined,
       door: opts?.door ? { ...opts.door } : undefined,
+      doorway: opts?.doorway ? { ...opts.doorway } : undefined,
       villageKey: opts?.villageKey,
       villageCenter: opts?.villageCenter ? { ...opts.villageCenter } : undefined,
       swapDay: opts?.swapDay ?? 0,
@@ -507,6 +510,13 @@ export class Creatures {
         eggTimer: typeof item.eggTimer === 'number' ? Math.max(0, item.eggTimer) : undefined,
         home: item.home,
         door: item.door,
+        doorway:
+          item.doorway &&
+          Number.isFinite(item.doorway.x) &&
+          Number.isFinite(item.doorway.y) &&
+          Number.isFinite(item.doorway.z)
+            ? item.doorway
+            : undefined,
         villageKey: typeof item.villageKey === 'string' ? item.villageKey : undefined,
         villageCenter: item.villageCenter,
         swapDay: typeof item.swapDay === 'number' ? item.swapDay : undefined,
@@ -540,6 +550,7 @@ export class Creatures {
           eggTimer: e.eggTimer,
           ...(e.home ? { home: e.home } : {}),
           ...(e.door ? { door: e.door } : {}),
+          ...(e.doorway ? { doorway: e.doorway } : {}),
           ...(e.villageKey ? { villageKey: e.villageKey } : {}),
           ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
           ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
@@ -597,10 +608,10 @@ export class Creatures {
     return bestId >= 0 ? { id: bestId, distance: bestDist } : null
   }
 
-  hit(id: number, damage: number, from: Vec3, knock = 0.45): boolean {
+  hit(id: number, damage: number, from: Vec3, knock = 0.45, fromPlayer = true): boolean {
     const e = this.byId.get(id)
     if (!e || e.dying || e.invulnTicks > 0 || damage <= 0) return false
-    return this.damageEntity(e, damage, from, knock, true)
+    return this.damageEntity(e, damage, from, knock, fromPlayer)
   }
 
   private damageEntity(
@@ -853,12 +864,33 @@ export class Creatures {
     for (const e of this.entities) {
       if (!e.dying && e.kind === 'villager' && e.villageKey === v.key) existing++
     }
-    let spawnedAny = false
-    for (const slot of v.villagers) {
+    const limit = Math.min(MAX_VILLAGERS_PER_VILLAGE, v.villagers.length)
+    let allDone = true
+    for (let i = 0; i < limit; i++) {
+      const slotKey = `${v.key}#${i}`
+      if (this.populatedVillages.has(slotKey)) continue
+      const slot = v.villagers[i]
+      if (
+        this.entities.some(
+          (e) =>
+            !e.dying &&
+            e.kind === 'villager' &&
+            e.villageKey === v.key &&
+            e.home &&
+            Math.abs(e.home.x - slot.home.x) < 0.1 &&
+            Math.abs(e.home.z - slot.home.z) < 0.1,
+        )
+      ) {
+        this.populatedVillages.add(slotKey)
+        continue
+      }
       if (existing >= MAX_VILLAGERS_PER_VILLAGE) break
       const hx = Math.floor(slot.home.x)
       const hz = Math.floor(slot.home.z)
-      if (!world.loaded(hx, hz)) continue
+      if (!world.loaded(hx, hz)) {
+        allDone = false
+        continue
+      }
       const e = this.createEntity('villager', slot.home, {
         coat: slot.trade,
         home: slot.home,
@@ -871,17 +903,18 @@ export class Creatures {
       const lit = readLight(world, e.body.x, e.body.y + 0.5, e.body.z)
       e.sky = lit.sky
       e.block = lit.block
+      this.populatedVillages.add(slotKey)
       existing++
-      spawnedAny = true
     }
-    if (spawnedAny && existing >= Math.min(MAX_VILLAGERS_PER_VILLAGE, v.villagers.length)) {
+    if (allDone) {
       this.populatedVillages.add(v.key)
+      for (let i = 0; i < limit; i++) this.populatedVillages.delete(`${v.key}#${i}`)
     }
   }
 
   swapView(id: number, dayNum: number): SwapView | null {
     const e = this.byId.get(id)
-    if (!e || e.dying || e.kind !== 'villager') return null
+    if (!e || e.dying || !e.loaded || e.kind !== 'villager') return null
     if (dayNum > e.swapDay) {
       e.swapUses = [0, 0, 0]
       e.swapDay = dayNum
@@ -1408,7 +1441,7 @@ export class Creatures {
       let mate: Entity | null = null
       let bestD = 12
       for (const other of lovers) {
-        if (other.id === e.id || other.kind !== e.kind) continue
+        if (other.id === e.id || other.kind !== e.kind || other.loveTicks <= 0 || other.dying) continue
         const d = distXZ(e.body, other.body)
         if (d < bestD) {
           bestD = d
