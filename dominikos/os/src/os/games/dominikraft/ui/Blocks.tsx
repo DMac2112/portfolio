@@ -1,5 +1,7 @@
 import { memo, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
+import { paintHud, paintItem } from '../art/icons'
+import { ITEMS } from '../core/items'
 import { paintTile } from '../render/tiles'
 import type { Input } from '../input'
 import type { Hud } from '../session'
@@ -30,6 +32,15 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
     c.clearRect(0,0,48,48)
     c.imageSmoothingEnabled=false
     if (!id) return
+    if (id>=256) {
+      const icon=document.createElement('canvas')
+      icon.width=icon.height=16
+      const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
+      image.data.set(paintItem(ITEMS[id].key))
+      ctx.putImageData(image,0,0)
+      c.drawImage(icon,0,0,48,48)
+      return
+    }
     const shape=BLOCKS[id].shape
     if (['door','torch','cross','ladder'].includes(shape)) {
       c.drawImage(tile(id,4),2,2,44,44)
@@ -59,13 +70,14 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
 export function Bar({hud,select}:{hud:Hud;select:(i:number)=>void}) {
   return <div className="dk-bar">
     {hud.slots.map((id,i)=><button key={i} type="button" aria-pressed={i===hud.selected}
-      aria-label={`Slot ${i+1}, ${id?BLOCKS[id].name:'empty'}`} title={BLOCKS[id]?.name} onClick={()=>select(i)}>
-      <BlockIcon id={id}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
+      aria-label={`Slot ${i+1}, ${id?ITEMS[id].name:'empty'}`} title={ITEMS[id]?.name} onClick={()=>select(i)}>
+      {hud.status && <Glyph name={i===hud.selected?'selected_slot':'slot'}/>}
+      <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
     </button>)}
   </div>
 }
 
-export function Touch({input}:{input:Input}) {
+export function Touch({input,use}:{input:Input;use?:string}) {
   const stick=useRef<number>()
   const move=(e:PointerEvent<HTMLButtonElement>)=>{
     if (stick.current!==e.pointerId) return
@@ -86,10 +98,37 @@ export function Touch({input}:{input:Input}) {
       e.currentTarget.style.cssText=''
       input.stick(0,0)
     }}/>
-    <div className="dk-touch">{['Space','ShiftLeft'].map((code,i)=>
+    <div className="dk-touch">{(use?['Place','Space','ShiftLeft']:['Space','ShiftLeft']).map(code=>
       <button key={code} onPointerDown={e=>{
         e.currentTarget.setPointerCapture(e.pointerId)
         input.press(code)
-      }} onLostPointerCapture={()=>input.release(code)}>{i?'Sneak':'Jump'}</button>)}</div>
+      }} onLostPointerCapture={()=>input.release(code)}>{code==='Place'?use:code==='Space'?'Jump':'Sneak'}</button>)}</div>
   </>
+}
+
+export function Wear({id,wear}:{id:number;wear:number}) {
+  if (!wear || !ITEMS[id].uses) return null
+  const remaining=1-wear/ITEMS[id].uses
+  return <i className="dk-wear"><i style={{width:remaining*100+'%',background:'hsl('+remaining*110+' 88% 55%)'}}/></i>
+}
+
+export const Glyph=memo(function Glyph({name}:{name:string}) {
+  const ref=useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(()=>{
+    const c=ref.current!.getContext('2d')!,img=c.createImageData(16,16)
+    img.data.set(paintHud(name))
+    c.putImageData(img,0,0)
+  },[name])
+  return <canvas aria-hidden ref={ref} width={16} height={16}/>
+})
+export function Gauges({value:v}:{value:NonNullable<Hud['status']>}) {
+  function row(name:string,n:number) {
+    return <div aria-label={name+' '+n} key={name}>{Array.from({length:10},(_,i)=>
+      <Glyph key={i} name={name+'_'+(n>=i*2+2?'full':n>i*2?'half':'empty')}/>)}</div>
+  }
+  return <div className="dk-gauges">
+    <div>{v.armour>0 && row('armour',v.armour)}{row('heart',v.health)}</div>
+    <div>{(v.underwater || v.air<10) && <div>{Array.from({length:v.air},(_,i)=><Glyph name="bubble" key={i}/>)}</div>}
+      {row('food',v.food)}</div>
+  </div>
 }

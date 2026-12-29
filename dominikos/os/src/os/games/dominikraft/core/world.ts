@@ -21,6 +21,7 @@ class Batch {
 
 export class World implements Reader {
   readonly chunks=new Map<string,Chunk>()
+  dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   time=0
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()

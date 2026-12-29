@@ -1,0 +1,129 @@
+import { B } from './core/blocks'
+import { I, ITEMS, take, type Stack } from './core/items'
+import { raycast, type Hit } from './core/ray'
+import { randomTick } from './core/simulation'
+import { place } from './building'
+import { center } from './entities'
+import type { Game, Controls, View } from './game'
+
+export function label(id:number) {
+  if (ITEMS[id].food) return 'Eat'
+  if (id===I.milk_bucket) return 'Drink'
+  if (id===I.bow) return 'Shoot'
+  if (ITEMS[id].slot>=0) return 'Wear'
+  if (id===I.bucket || id===I.water_bucket || id===I.lava_bucket || id===I.bone_meal ||
+      id===I.flint_and_steel || id===I.seeds || ITEMS[id].tool==='hoe' || id===I.shears) return 'Use'
+}
+export class Use {
+  private last=-1
+  charge=0
+  private delay=0
+  constructor(private g:Game) {}
+  cancel() { this.last=-1; this.charge=0 }
+  run(c:Controls,v:View,s:Stack,target?:number) {
+    const g=this.g,b=g.data.bag,life=g.life,creative=g.info.building
+    const a=ITEMS[s.id],h=v.hit,id=v.target
+    const key=c.selected*1024+s.id
+    if (this.last!==key) this.cancel()
+    this.last=key
+    if (this.delay) this.delay--
+    if (!c.place) {
+      if (s.id===I.bow && this.charge>=3) {
+        const arrow=b.pack.find(t=>t.id===I.arrow)
+        if (creative || arrow) {
+          const t=Math.min(1,this.charge/20),speed=t*t+2*t,d=g.aim()
+          g.shoot(v.eye,{x:d.x*speed,y:d.y*speed,z:d.z*speed})
+          if (arrow && !creative) take(arrow)
+          life.spend(s)
+        }
+      }
+      this.charge=0
+      return false
+    }
+    if (this.delay) return true
+    const result=!this.charge && target!==undefined?g.creatures?.use(target,a.id?a.key:''):undefined
+    if (result?.used) {
+      if (result.gives) life.replace(s,I[result.gives])
+      else if (result.consume || s.id===I.shears) life.spend(s)
+      this.delay=6
+      return true
+    }
+    if (!c.sneak && h && !this.charge) {
+      if (id===B.oak_door) {
+        if (place(g.world,g.player,h,0,c.yaw,false)) g.effect({kind:'door',id})
+        this.delay=4
+        return true
+      }
+      if (!creative && [B.crafting_table,B.furnace,B.chest].includes(id)) {
+        life.station(id,h)
+        this.delay=4
+        return true
+      }
+      if (!creative && id===B.bed) {
+        g.data.spawn={...g.state.position}
+        if (v.day>=.5) g.data.body.sleep=40
+        else g.notice('You can sleep at night.')
+        this.delay=10
+        return true
+      }
+    }
+    if (!s.id) return true
+    if (s.id===I.bow) {
+      if (creative || b.pack.some(t=>t.id===I.arrow)) this.charge++
+      else g.notice('You need arrows.')
+      return true
+    }
+    if (a.food || s.id===I.milk_bucket) {
+      if (g.data.body.food<20 || s.id===I.golden_apple || s.id===I.milk_bucket || creative) {
+        if (++this.charge%5===0) {
+          const d=g.aim()
+          g.effect({kind:'eat',id:s.id,at:{x:v.eye.x+d.x*.52-.5,y:v.eye.y+d.y*.52-.72,z:v.eye.z+d.z*.52-.5}})
+        }
+        if (this.charge>=32) { life.eat(s); this.charge=0; this.delay=4 }
+      }
+      return true
+    }
+    if (a.slot>=0 && !creative) {
+      const old=b.armour[a.slot]
+      b.armour[a.slot]={...s}
+      Object.assign(s,old)
+      this.delay=6
+    } else if (s.id===I.bucket) {
+      const hit=raycast(g.world,v.eye,g.aim(),creative?5:4.5,true)
+      if (hit) {
+        const {x,y,z}=hit,t=g.world.get(x,y,z)
+        if ((t===B.water || t===B.lava) && !g.world.meta(x,y,z) && g.world.set(x,y,z,0)) {
+          life.replace(s,t===B.water?I.water_bucket:I.lava_bucket)
+          this.delay=5
+        }
+      }
+    } else if (h && this.block(h,id,s,c)) this.delay=4
+    return true
+  }
+  private block(h:Hit,id:number,s:Stack,c:Controls) {
+    const g=this.g,w=g.world,{x,y,z}=h,life=g.life,held=s.id
+    if (held===I.flint_and_steel && id===B.tnt) {
+      w.set(x,y,z,0)
+      g.entities.prime(center(h))
+    } else if (ITEMS[held].tool==='hoe' && [B.dirt,B.grass].includes(id) && !w.get(x,y+1,z)) {
+      let wet=0
+      for (let i=x-4;i<=x+4;i++) for (let j=z-4;j<=z+4;j++)
+        if (w.get(i,y,j)===B.water || w.get(i,y+1,j)===B.water) wet=7
+      w.set(x,y,z,B.farmland,wet)
+    } else if (held===I.seeds && id===B.farmland && !w.get(x,y+1,z)) {
+      w.set(x,y+1,z,B.wheat)
+    } else if (held===I.bone_meal && id===B.wheat && w.meta(x,y,z)<7) {
+      w.set(x,y,z,id,Math.min(7,w.meta(x,y,z)+2+Math.floor(Math.random()*4)))
+    } else if (held===I.bone_meal && ITEMS[id].key.endsWith('_sapling')) {
+      randomTick(w,x,y,z,()=>0)
+    } else if (held===I.water_bucket || held===I.lava_bucket) {
+      if (!place(w,g.player,h,held===I.water_bucket?B.water:B.lava,c.yaw,true)) return false
+      life.replace(s,I.bucket)
+      g.effect({kind:'splash',id})
+      return true
+    } else if (!place(w,g.player,h,held,c.yaw,c.sneak)) return false
+    g.effect({kind:'place',id:held})
+    life.spend(s)
+    return true
+  }
+}

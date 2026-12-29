@@ -1,16 +1,18 @@
 // From the OS dev console:
 // await (await import('/os/src/os/games/dominikraft/browser-check.ts')).checkGame()
+import { I } from './core/items'
 import { neutral, type View } from './game'
 import { Pool } from './pool'
 import { Renderer } from './render'
 import { load, write } from './saves'
 import { preview } from './session'
 
-export async function checkGame() {
+export const checkSurvival=()=>checkGame(false)
+export async function checkGame(building=true) {
   const canvas=document.createElement('canvas')
   canvas.style.cssText='position:fixed;left:-1000px;top:0;width:480px;height:300px'
   document.body.appendChild(canvas)
-  const info={...preview,id:crypto.randomUUID(),name:'Browser check'}
+  const info={...preview,building,id:crypto.randomUUID(),name:'Browser check'}
   let pool:Pool|undefined, renderer:Renderer|undefined, timer:number|undefined
   let meshes=0
   let saved:((ok:boolean)=>void)|undefined
@@ -28,7 +30,20 @@ export async function checkGame() {
         try {
           if (r.type==='mesh') { meshes++; draw.setChunk(r.cx,r.cz,r.mesh) }
           if (r.type==='ready') { frame(r.view); pool!.send({type:'tick',controls:neutral()}) }
-          if (r.type==='view') resolve(r.view)
+          if (r.type==='view') {
+            if (building) resolve(r.view)
+            else {
+              if (r.view.status?.health!==20 || r.view.counts.some(Boolean)) throw new Error('Bad starting kit')
+              frame({...r.view,slots:[I.iron_pickaxe],sprites:[{...r.view.eye,z:r.view.eye.z-2,kind:'item',id:I.apple,yaw:0,pitch:0,age:10}]})
+              pool!.send({type:'bag',action:{kind:'open'}})
+            }
+          }
+          if (r.type==='refresh') {
+            if (r.view.bag) {
+              if (r.view.bag.pack.length!==36 || r.view.bag.grid.length!==4) throw new Error('Bag shape')
+              pool!.send({type:'bag',action:{kind:'close'}})
+            } else resolve(r.view)
+          }
           if (r.type==='finished') saved?.(true)
           if (r.type==='failed') saved?.(false)
           if (r.type==='error') reject(new Error('Worker failed'))
@@ -54,7 +69,10 @@ export async function checkGame() {
       saved=ok=>ok ? resolve() : reject(new Error('Save failed'))
       pool!.send({type:'finish'})
     })
-    if ((await load(info.id))?.state.time!==1) throw new Error('Missing saved tick')
+    const state=(await load(info.id))?.state
+    if (!building && state?.survival?.bag.pack.length!==36) throw new Error('Missing saved bag')
+    if (!building && !state?.creatures) throw new Error('Missing saved creatures')
+    if (state?.time!==1) throw new Error('Missing saved tick')
     return {meshes,contextRestore:lose?'passed':'unsupported',save:'passed'}
   } finally {
     clearTimeout(timer)

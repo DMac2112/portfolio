@@ -1,0 +1,93 @@
+import { I, ITEMS, slots, stack, take, type Stack } from './items'
+import { WOODS } from './blocks'
+
+export interface Recipe {
+  result:Stack; width:number; height:number; cells:number[][]; loose:boolean
+}
+export const recipes:Recipe[]=[]
+const planks=WOODS.map(w=>I[w+'_planks'])
+const wool=ITEMS.filter(a=>a.key.endsWith('_wool')).map(a=>a.id)
+function add(key:string,count:number,pattern:string,keys:Record<string,string|number[]>={},loose=false) {
+  const rows=pattern.split('/')
+  const cells=rows.join('').split('').map(c=>{
+    if (c===' ') return [0]
+    const v=keys[c] ?? ({p:planks,s:'stick'} as Record<string,string|number[]>)[c]
+    return typeof v==='string'?[I[v]]:v
+  })
+  recipes.push({result:stack(I[key],count),width:rows[0].length,height:rows.length,cells,loose})
+}
+function mix(out:string,n:number,...inputs:string[]) {
+  const rows=inputs.map((_,i)=>String(i)).join('').match(/.{1,2}/g)!
+  add(out,n,rows.map(r=>r.padEnd(rows[0].length)).join('/'),Object.fromEntries(inputs.entries()),true)
+}
+for (const w of WOODS) mix(w+'_planks',4,w+'_log')
+add('stick',4,'p/p')
+add('crafting_table',1,'pp/pp')
+add('chest',1,'ppp/p p/ppp')
+add('furnace',1,'ccc/c c/ccc',{c:'cobblestone'})
+add('torch',4,'c/s',{c:[I.coal,I.charcoal]})
+add('ladder',3,'s s/sss/s s')
+add('oak_door',3,'pp/pp/pp')
+for (const k of ['oak','cobblestone','stone']) {
+  const m=k==='oak'?planks:k
+  add(k+'_slab',6,'mmm',{m})
+  add(k+'_stairs',4,'m  /mm /mmm',{m})
+}
+const tools={sword:'m/m/s',pickaxe:'mmm/ s / s ',axe:'mm/ms/ s',shovel:'m/s/s',hoe:'mm/ s/ s'}
+const armour={helmet:'mmm/m m',chestplate:'m m/mmm/mmm',leggings:'mmm/m m/m m',boots:'m m/m m'}
+for (const [mat,m] of Object.entries({wood:planks,stone:'cobblestone',iron:'iron_ingot',gold:'gold_ingot',diamond:'diamond',leather:'leather'})) {
+  if (mat!=='leather') for (const [k,p] of Object.entries(tools)) add(mat+'_'+k,1,p,{m})
+  if (mat!=='wood' && mat!=='stone') for (const [k,p] of Object.entries(armour)) add(mat+'_'+k,1,p,{m})
+}
+add('bucket',1,'i i/ i ',{i:'iron_ingot'})
+add('shears',1,' i/i ',{i:'iron_ingot'})
+mix('flint_and_steel',1,'iron_ingot','flint')
+add('bow',1,' st/s t/ st',{t:'string'})
+add('arrow',4,'f/s/t',{f:'flint',t:'feather'})
+add('bread',1,'www',{w:'wheat'})
+add('bowl',4,'p p/ p ')
+mix('mushroom_stew',1,'red_mushroom','brown_mushroom','bowl')
+add('golden_apple',1,'ggg/gag/ggg',{g:'gold_ingot',a:'apple'})
+mix('bone_meal',3,'bone')
+for (const [out,n,m] of [['stone_bricks',4,'stone'],['sandstone',1,'sand'],['packed_snow',1,'snow'],['white_wool',1,'string']] as const)
+  add(out,n,'mm/mm',{m})
+add('bed',1,'www/ppp',{w:wool})
+add('tnt',1,'gag/aga/gag',{a:'sand',g:'gunpowder'})
+add('bookshelf',1,'ppp/lll/ppp',{l:'leather'})
+add('lamp',1,' g /gtg/ g ',{g:'glass',t:'torch'})
+add('lit_pumpkin',1,'a/t',{a:'pumpkin',t:'torch'})
+for (const [color,flower] of Object.entries({red:'poppy',yellow:'dandelion',blue:'cornflower',green:'cactus',black:'coal'}))
+  mix(color+'_wool',1,'white_wool',flower)
+mix('orange_wool',1,'white_wool','poppy','dandelion')
+mix('purple_wool',1,'white_wool','poppy','cornflower')
+
+function fits(r:Recipe,grid:Stack[],size:number) {
+  if (r.width>size || r.height>size) return false
+  if (r.loose) {
+    const ids=grid.map(s=>s.id).filter(Boolean)
+    for (const choices of r.cells) if (choices[0]) {
+      const i=ids.findIndex(id=>choices.includes(id))
+      if (i<0) return false
+      ids.splice(i,1)
+    }
+    return !ids.length
+  }
+  for (let y=0;y<=size-r.height;y++) for (let x=0;x<=size-r.width;x++)
+    for (const mirror of [false,true]) if (grid.every(({id},i)=>{
+      const a=i%size-x,b=Math.floor(i/size)-y
+      if (a<0 || a>=r.width || b<0 || b>=r.height) return !id
+      return r.cells[b*r.width+(mirror?r.width-1-a:a)].includes(id)
+    })) return true
+  return false
+}
+export const match=(grid:Stack[])=>recipes.find(r=>fits(r,grid,Math.sqrt(grid.length)))
+export function plan(r:Recipe,bag:Stack[],size:number) {
+  if (r.width>size || r.height>size) return
+  const grid=slots(size*size), rest=bag.map(s=>({...s}))
+  for (const [i,choices] of r.cells.entries()) if (choices[0]) {
+    const s=rest.find(t=>choices.includes(t.id))
+    if (!s) return
+    grid[Math.floor(i/r.width)*size+i%r.width]=take(s)
+  }
+  return {grid,rest}
+}

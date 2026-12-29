@@ -9,7 +9,7 @@ export class Input {
   private forward = 0
   private right = 0
   private pulse = neutral()
-  private drag?: {id:number; x:number; y:number; moved:boolean; start:number; button:number}
+  private drag?: {id:number; x:number; y:number; moved:boolean; start:number; button:number; use:boolean}
   private controller = new AbortController()
   yaw = 0
   pitch = 0
@@ -48,7 +48,7 @@ export class Input {
       } else if (!this.drag) {
         canvas.setPointerCapture(e.pointerId)
         this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,start:performance.now(),
-          button:e.pointerType==='touch' ? 2 : e.button}
+          button:e.pointerType==='touch' ? 2 : e.button,use:e.pointerType!=='touch' && e.button===2}
       }
     },{signal})
     canvas.addEventListener('pointermove',e=>{
@@ -62,10 +62,11 @@ export class Input {
     },{signal})
     const lift = (e:PointerEvent)=>{
       if (this.drag?.id===e.pointerId) {
-        if (e.type==='pointerup' && !this.drag.moved && !this.down.has('Mine')) {
+        if (e.type==='pointerup' && !this.drag.moved && !this.down.has('Mine') && !this.down.has('Place')) {
           if (this.drag.button===0) this.pulse.mine=true
           else this.pulse.place=true
         }
+        if (this.drag.use) this.release('Place')
         this.drag=undefined
         this.release('Mine')
       } else if (e.pointerType!=='touch') this.release(e.button===0?'Mine':'Place')
@@ -128,7 +129,7 @@ export class Input {
     if (code==='KeyW') this.running=false
   }
   sample(now=performance.now()):Controls {
-    if (this.drag && !this.drag.moved && now-this.drag.start>=320) this.down.add('Mine')
+    if (this.drag && !this.drag.moved && now-this.drag.start>=320) this.down.add(this.drag.use?'Place':'Mine')
     const held = (...codes:string[])=>codes.some(k=>this.down.has(k))
     const result = {...this.pulse,
       forward:this.forward + +held('KeyW','ArrowUp') - +held('KeyS','ArrowDown'),

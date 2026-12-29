@@ -125,6 +125,10 @@ for (const k of ['water','lava']) {
 }
 
 for (let i=0;i<10;i++) tile('break_'+i)
+// Append new variants so existing worlds keep their block IDs.
+define('lit_pumpkin', 1, 'wood','axe', { emission: 15 }, 'pumpkin_side','pumpkin_top','pumpkin_top','pumpkin_face_lit')
+define('packed_snow', .2, 'snow','shovel', {}, 'snow')
+
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)
 export const ABSORB = Uint8Array.from(BLOCKS, b => b.absorption)

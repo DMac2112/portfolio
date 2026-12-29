@@ -1,0 +1,38 @@
+import { Creatures as Population } from './creatures'
+import type { Creatures, Game } from './game'
+import { ITEMS } from './core/items'
+
+export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):Creatures {
+  const animals=new Population(g.info.seed,{
+    hurtPlayer:(n,from,by)=>g.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
+    drop:(key,count,at)=>g.drop(key,count,at),
+    shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
+    explode:(at,power)=>g.explode(at,power),
+    sound:(kind,at,volume=1)=>{
+      const p=g.player, d=Math.hypot(p.x-at.x,p.y-at.y,p.z-at.z)
+      if (d<24) g.effect({kind,id:0,volume:volume*(1-d/24)})
+    },
+  },Math.min(18,radius*2),saved)
+  let fresh=!saved
+  return {
+    aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
+    hit:(id,amount,from)=>animals.hit(id,amount,from),
+    use:(id,key)=>animals.use(id,key),
+    blast:(at,power)=>animals.blast(at,power),
+    save:()=>animals.save(),
+    views:()=>animals.view(),
+    tick(sneaking) {
+      const {world,player:body,state}=g
+      if (fresh) {
+        fresh=false
+        const x=Math.floor(body.x/16),z=Math.floor(body.z/16)
+        animals.herd(world,x,z)
+        animals.herd(world,x,z-1)
+      }
+      const held=state.slots[state.selected]
+      animals.tick(world,{body,eye:g.eye(),yaw:state.yaw,sneaking,
+        held:held?ITEMS[held].key:'',safe:!!(g.data.body.sleep || g.data.body.death)},
+        (.18+world.time/24000)%1)
+    },
+  }
+}

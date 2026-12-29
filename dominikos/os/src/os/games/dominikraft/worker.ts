@@ -1,3 +1,4 @@
+import { wildlife } from './wildlife'
 import { findSpawn } from './core/gen'
 import { Game } from './game'
 import type { Job, Result } from './pool'
@@ -15,6 +16,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
   if (closing) return
   game = new Game(job.info,saved?.state.position ?? findSpawn(job.info.seed),saved?.state,
     effect=>send({type:'effect',effect}))
+  if (job.info.id && !job.info.building) game.creatures=wildlife(game,radius)
   stream = new Stream(game.world,job.ports,saved?.chunks ?? new Map(),send,()=>{
     if (ready) return
     ready=true
@@ -30,7 +32,7 @@ async function save(request:'save'|'finish'|'close') {
   try {
     if (ready && game.info.id) {
       const info = {...game.info,updated:Date.now()}
-      await write(info.id,{info,state:game.state,chunks:stream.save()})
+      await write(info.id,{info,state:game.snapshot(),chunks:stream.save()})
       send({type:request==='finish' ? 'finished' : 'saved'})
     }
   } catch { send({type:'failed'}) }
@@ -44,7 +46,14 @@ self.onmessage = ({data}:MessageEvent<Job>)=>{
     case 'active': active=data.active; stream?.enable(active); break
     case 'radius':
       radius=data.distance
+      if (game?.creatures) game.creatures=wildlife(game,radius,game.creatures.save())
       if (stream) stream.focus(game.player.x,game.player.z,radius)
+      break
+    case 'bag':
+      if (!ready || closing) return
+      game.life.action(data.action)
+      if (data.action.kind==='respawn') stream.focus(game.player.x,game.player.z,radius)
+      send({type:'refresh',view:game.view()})
       break
     case 'tick':
       if (!active || !ready || closing) return

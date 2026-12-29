@@ -67,6 +67,13 @@ it('places feet on dry grass with clear headroom',()=>{
     expect(y).toBeGreaterThan(SEA)
     expect(c.ids[i-256]).toBe(B.grass)
     expect(c.ids[i]+c.ids[i+256]).toBe(0)
+    for (let a=-6;a<=6;a++) for (let b=-6;b<=6;b++) {
+      const col=index(Math.floor(x)+a,0,Math.floor(z)+b)
+      expect(c.height[col]).toBeGreaterThan(SEA+1)
+      expect(BLOCKS[c.ids[col+(c.height[col]-1)*256]].key).not.toMatch(/_leaves|_log/)
+    }
+    for (let d=1;d<=20;d++)
+      expect(terrain(seed,Math.floor(x),Math.floor(z)-d).height).toBeLessThan(y+4)
   }
 })
 

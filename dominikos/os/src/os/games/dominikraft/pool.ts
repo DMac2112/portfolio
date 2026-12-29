@@ -4,11 +4,13 @@ import type { Controls, Effect, Info, View } from './game'
 
 export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
 export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number}
+  | {type:'bag'; action:import('./core/inventory').Action}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
   | {type:'save'|'finish'|'close'} | {type:'active'; active:boolean}
 export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}
   | {type:'remove'; cx:number; cz:number}
   | {type:'ready'; view:View; yaw:number; pitch:number}
+  | {type:'refresh';view:View}
   | {type:'view'; view:View} | {type:'effect'; effect:Effect}
   | {type:'saved'|'finished'|'failed'|'closed'|'error'}
 

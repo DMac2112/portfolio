@@ -107,6 +107,10 @@ it('survival shows cracks, collects a block, then spends it on the next face',()
   g.tick(neutral())
   expect(g.tick(controls).cracks).toBeCloseTo(1/15)
   for (let i=1;i<15;i++) g.tick(controls)
+  expect(g.entities.all[0].s.id).toBe(B.dirt)
+  g.player.z=5.6
+  for (let i=0;i<35;i++) g.tick(neutral())
+  g.player.z=7.5
   expect(g.state.slots[0]).toBe(B.dirt)
   expect(g.state.counts[0]).toBe(1)
   g.tick(neutral())
