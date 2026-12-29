@@ -7,6 +7,49 @@ import { Renderer } from './render'
 import { load, write } from './saves'
 import { preview } from './session'
 
+// Run checkHandoff() in a browser with Web Locks. Each pool owns a real worker.
+export async function checkHandoff() {
+  if (!navigator.locks) return 'Web Locks unavailable'
+  const info={...preview,id:crypto.randomUUID(),name:'Handoff check'}
+  const pools:Pool[]=[]
+  const events:string[]=[]
+  const wait=async(event:string)=>{
+    for (let i=0;i<400;i++) {
+      if (events.includes(event)) return
+      if (events.some(e=>e.endsWith(':error') || e.endsWith(':failed'))) break
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    throw new Error('Waiting for '+event+' after '+events.join(', '))
+  }
+  function open(name:string,resume:boolean,takeover=false) {
+    const pool=new Pool(info,resume,2,r=>{
+      if (r.type!=='mesh' && r.type!=='remove') events.push(name+':'+r.type)
+    },takeover)
+    pools.push(pool)
+    return pool
+  }
+  try {
+    const first=open('first',false)
+    await wait('first:ready')
+    first.send({type:'save'})
+    await wait('first:saved')
+    open('second',true)
+    await wait('second:busy')
+    first.send({type:'tick',controls:neutral()})
+    await wait('first:view')
+    const next=open('next',true,true)
+    await wait('first:moved')
+    await wait('next:ready')
+    next.send({type:'finish'})
+    await wait('next:finished')
+    if ((await load(info.id))?.state.time!==1) throw new Error('Missing final tick')
+    return 'passed'
+  } finally {
+    for (const pool of pools) pool.dispose(false)
+    await write(info.id)
+  }
+}
+
 export const checkSurvival=()=>checkGame(false)
 export async function checkGame(building=true) {
   const canvas=document.createElement('canvas')

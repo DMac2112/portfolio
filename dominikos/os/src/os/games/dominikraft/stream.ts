@@ -3,6 +3,7 @@ import { meshChunk } from './core/mesh'
 import { decodeChunks, encodeChunks } from './core/save'
 import type { World } from './core/world'
 import type { Generated, Result } from './pool'
+import type { Areas } from './saves'
 
 export function nearby(cx:number,cz:number,r:number) {
   const tiles = []
@@ -20,7 +21,8 @@ export class Stream {
   private order: ReturnType<typeof nearby> = []
   private wanted = new Set<string>()
   private waiting = new Set<string>()
-  private incoming = new Map<string,Generated>()
+  private incoming = new Map<string,Generated | Chunk>()
+  private failed = false
   private idle: MessagePort[]
   private pump = new MessageChannel()
   private pending = false
@@ -28,7 +30,8 @@ export class Stream {
   private shown = new Set<string>()
 
   constructor(private w:World,ports:MessagePort[],readonly edits:Map<string,Uint8Array>,
-              private send:(result:Result,buffers?:Transferable[])=>void,private ready:()=>void) {
+              private send:(result:Result,buffers?:Transferable[])=>void,private ready:()=>void,
+              private areas?:Areas) {
     this.idle = [...ports]
     this.pump.port1.onmessage = () => { this.pending=false; this.work() }
     for (const port of ports) port.onmessage = ({data}:MessageEvent<Generated>)=>{
@@ -48,7 +51,7 @@ export class Stream {
     this.wanted = new Set(this.order.map(t=>key(t.cx,t.cz)))
     for (const k of this.incoming.keys()) if (!this.wanted.has(k)) this.incoming.delete(k)
     for (const [k,c] of this.w.chunks) if (!this.wanted.has(k)) {
-      if (c.modified) this.edits.set(k,encodeChunks([c]))
+      this.capture(k,c)
       this.w.unload(c.cx,c.cz)
       this.shown.delete(k)
       this.send({type:'remove',cx:c.cx,cz:c.cz})
@@ -56,9 +59,39 @@ export class Stream {
     this.schedule()
   }
 
+  private capture(k:string,c:Chunk) {
+    if (!c.modified) return
+    this.edits.set(k,encodeChunks([c]))
+    c.modified=false
+  }
   save() {
-    for (const [k,c] of this.w.chunks) if (c.modified) this.edits.set(k,encodeChunks([c]))
-    return this.edits
+    for (const [k,c] of this.w.chunks) this.capture(k,c)
+    return new Map(this.edits)
+  }
+  committed(batch:Map<string,Uint8Array>) {
+    for (const [k,bytes] of batch) {
+      this.areas?.keys.add(k)
+      // Eviction may already have captured a newer edit during the transaction.
+      if (this.edits.get(k)===bytes) this.edits.delete(k)
+    }
+  }
+  private async restore(k:string,areas:Areas) {
+    this.waiting.add(k)
+    for (let attempt=0;attempt<3;attempt++) {
+      try {
+        const bytes=await areas.read(k)
+        const chunks=bytes && decodeChunks(bytes)
+        if (chunks?.length===1 && key(chunks[0].cx,chunks[0].cz)===k) {
+          if (this.wanted.has(k)) this.incoming.set(k,chunks[0])
+          this.waiting.delete(k)
+          this.schedule()
+          return
+        }
+      } catch { /* Retry without ever requesting this tile from a generator. */ }
+      if (attempt<2) await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)))
+    }
+    if (!this.failed) this.send({type:'error'})
+    this.failed=true
   }
   enable(active:boolean) { this.active=active; if (active) this.schedule() }
   schedule() {
@@ -69,7 +102,7 @@ export class Stream {
 
   // Yield between meshes so input, saves and ticks can run while the ring fills.
   private work() {
-    if (!this.active) return
+    if (!this.active || this.failed) return
     let attached = false
     for (const {cx,cz} of this.order) {
       const k = key(cx,cz)
@@ -78,8 +111,12 @@ export class Stream {
       if (data || saved) {
         if (attached) continue
         this.incoming.delete(k)
-        this.w.attach(saved ? decodeChunks(saved)[0] : Object.assign(new Chunk(cx,cz),data))
+        const chunk=saved ? decodeChunks(saved)[0] : data instanceof Chunk ? data : Object.assign(new Chunk(cx,cz),data)
+        // attach uses modified to resume block updates in restored terrain.
+        this.w.attach(chunk).modified=false
         attached=true
+      } else if (this.areas?.keys.has(k)) {
+        if (this.waiting.size+this.incoming.size<8) void this.restore(k,this.areas)
       } else if (this.idle.length && this.incoming.size<6) {
         this.waiting.add(k)
         this.idle.pop()!.postMessage([cx,cz])

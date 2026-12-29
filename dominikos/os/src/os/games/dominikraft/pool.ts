@@ -3,7 +3,7 @@ import type { Mesh } from './core/mesh'
 import type { Controls, Effect, Info, View } from './game'
 
 export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
-export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number}
+export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number; takeover:boolean}
   | {type:'bag'; action:import('./core/inventory').Action}
   | {type:'swap'; action:'trade'|'close'; index?:number}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
@@ -13,7 +13,7 @@ export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}
   | {type:'ready'; view:View; yaw:number; pitch:number}
   | {type:'refresh';view:View}
   | {type:'view'; view:View} | {type:'effect'; effect:Effect}
-  | {type:'saved'|'finished'|'failed'|'closed'|'error'}
+  | {type:'saved'|'finished'|'failed'|'closed'|'error'|'busy'|'moved'}
 
 // The simulation owns its neighbours and asks generators directly over ports.
 // Only finished mesh buffers cross the UI thread.
@@ -21,12 +21,12 @@ export class Pool {
   private simulation = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   private generators: Worker[] = []
   private closed = false
-  constructor(info:Info,resume:boolean,distance:number,receive:(r:Result)=>void) {
+  constructor(info:Info,resume:boolean,distance:number,receive:(r:Result)=>void,takeover=false) {
     const ports:MessagePort[] = []
     const fail = () => { if (!this.closed) receive({type:'error'}) }
     this.simulation.onerror = fail
     this.simulation.onmessage = ({data}:MessageEvent<Result>) => {
-      if (data.type==='closed') this.simulation.terminate()
+      if (data.type==='closed' || this.closed && (data.type==='finished' || data.type==='moved')) this.simulation.terminate()
       if (!this.closed) receive(data)
     }
     const count = Math.min(3,Math.max(1,Math.floor((navigator.hardwareConcurrency || 4)/2)-1))
@@ -38,7 +38,7 @@ export class Pool {
       generator.postMessage({port:port1,seed:info.seed,version:info.version ?? 1},[port1])
       ports.push(port2)
     }
-    this.simulation.postMessage({type:'start',info,resume,distance,ports} satisfies Job,ports)
+    this.simulation.postMessage({type:'start',info,resume,distance,ports,takeover} satisfies Job,ports)
   }
   send(job:Job) { if (!this.closed) this.simulation.postMessage(job) }
   dispose(save:boolean) {

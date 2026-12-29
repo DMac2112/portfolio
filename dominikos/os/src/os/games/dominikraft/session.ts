@@ -10,7 +10,7 @@ import { Renderer } from './render'
 export interface Options { distance:number; angle:number; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
 export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'>
-export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
+export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'|'busy'|'moved'
 
 export class Session {
   readonly input: Input
@@ -34,16 +34,17 @@ export class Session {
   debug = false
   audible = false
   constructor(canvas:HTMLCanvasElement,private info:Info,resume:boolean,private options:Options,
-              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void) {
+              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void,takeover=false) {
     this.renderer = new Renderer(canvas)
     this.input = new Input(canvas,event)
     this.input.invert = options.invert
     this.pool = new Pool(info,resume,this.radius,r=>{
       try { this.receive(r) } catch { event('error') }
-    })
+    },takeover)
     if (info.id) {
       this.autosave=window.setInterval(this.save,10000)
       window.addEventListener('pagehide',this.save)
+      document.addEventListener('visibilitychange',this.visibility)
     }
   }
 
@@ -86,7 +87,7 @@ export class Session {
         this.transition=0
         this.updateHud()
         break
-      case 'finished': this.finished=true; this.event('finished'); break
+      case 'finished': case 'busy': case 'moved': this.finished=true; this.event(r.type); break
       case 'failed': case 'saved': case 'error': this.event(r.type); break
     }
   }
@@ -127,10 +128,12 @@ export class Session {
   private finished = false
   discard() { this.finished=true }
   finish() { this.pool.send({type:'finish'}) }
+  private visibility = () => { if (document.hidden) this.save() }
   save = () => this.pool.send({type:'save'})
   dispose() {
     window.clearInterval(this.autosave)
     window.removeEventListener('pagehide',this.save)
+    document.removeEventListener('visibilitychange',this.visibility)
     this.music.stop(.1)
     this.input.dispose()
     this.pool.dispose(!this.finished && !!this.info.id && !!this.view)

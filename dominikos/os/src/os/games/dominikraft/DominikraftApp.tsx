@@ -18,7 +18,7 @@ import { Swap } from './ui/Swap'
 import { Title } from './ui/Title'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'
+type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -42,7 +42,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
   const root=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   const session=useRef<Session>()
-  const [world,setWorld]=useState({info:preview,resume:false})
+  const [world,setWorld]=useState({info:preview,resume:false,takeover:false})
   const [screen,setScreen]=useState<Screen>('title')
   const [hud,setHud]=useState<Hud>()
   const [stats,setStats]=useState('')
@@ -58,11 +58,11 @@ function WindowGame({focused,windowId,close}:AppProps) {
     setHud(undefined)
     setStats('')
     setFailed(false)
-    setWorld({info:preview,resume:false})
+    setWorld({info:preview,resume:false,takeover:false})
     setScreen('title')
   }
-  const open=(info:Info,resume=false)=>{
-    setWorld({info,resume})
+  const open=(info:Info,resume=false,takeover=false)=>{
+    setWorld({info,resume,takeover})
     setScreen('loading')
   }
   const pause=(next:Screen='pause')=>{
@@ -97,6 +97,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         break
       case 'view': session.current?.toggleView(); break
       case 'ready': setScreen('start'); break
+      case 'busy': case 'moved': setFailed(false); pause(e); break
       case 'failed': setFailed(true); if (screen==='saving') setScreen(hud?.status?.death?'dead':'pause'); break
       case 'finished': title(); break
       case 'saved': setFailed(false); break
@@ -104,13 +105,15 @@ function WindowGame({focused,windowId,close}:AppProps) {
     }
   }
 
+  const blocked=screen==='busy' || screen==='moved'
   useEffect(()=>{
+    if (blocked) return
     const el=canvas.current!
     if (!el.getContext('webgl2',{alpha:false,antialias:false})) { setError('gl'); return }
-    const game=new Session(el,world.info,world.resume,options,e=>onEvent.current(e),setHud,setStats)
+    const game=new Session(el,world.info,world.resume,options,e=>onEvent.current(e),setHud,setStats,world.takeover)
     session.current=game
     return ()=>{ session.current=undefined; game.dispose() }
-  },[world])
+  },[world,blocked])
   useEffect(()=>{ session.current?.configure(options,!prefs.muted) },[world,options,prefs.muted])
   useEffect(()=>{
     session.current?.active(active)
@@ -144,6 +147,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
     else if (e.code==='Escape' && ['options','new','list','goals'].includes(screen)) back()
     else if (e.code==='Escape' && screen==='pause') play()
+    else if (e.code==='Escape' && blocked) title()
   }
   // A button that disappears takes the focus with it, and then the desktop would close the window on Escape.
   const lost=useRef(keys)
@@ -200,6 +204,11 @@ function WindowGame({focused,windowId,close}:AppProps) {
       {screen==='goals' && <MilestoneList done={hud?.milestones ?? []} back={back}/>}
       {screen==='loading' && <p>Growing your world…</p>}
       {screen==='saving' && <p>Saving your world…</p>}
+      {blocked && <div className="dk-panel">
+        <h2>{screen==='busy'?'This world is open in another tab.':'This world went on in another tab.'}</h2>
+        {screen==='busy' && <button className="dk-go" onClick={()=>open(info,true,true)}>Play here instead</button>}
+        <button onClick={title}>Back</button>
+      </div>}
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
         <h2>{screen==='start'?info.name:'Paused'}</h2>
         <button className="dk-go" onClick={play}>{touch?'Tap to play':'Click to play'}</button>

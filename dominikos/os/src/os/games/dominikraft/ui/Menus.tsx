@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Info } from '../game'
 import type { Options } from '../session'
-import { list, write } from '../saves'
+import { list, StorageNotice, write } from '../saves'
 
 export function seedNumber(seed:string) {
   if (!seed.trim()) return crypto.getRandomValues(new Int32Array(1))[0]
@@ -17,6 +17,7 @@ export function Create({open,back}:WorldProps) {
   return <form className="dk-panel" onSubmit={e=>{
     e.preventDefault()
     const data=new FormData(e.currentTarget)
+    try { void navigator.storage?.persist?.().catch(()=>{}) } catch { /* Optional browser permission. */ }
     open({id:crypto.randomUUID(),name:String(data.get('name')).trim() || 'My world',
       seed:seedNumber(String(data.get('seed'))),building,updated:Date.now(),version:2})
   }}>
@@ -33,19 +34,21 @@ export function Create({open,back}:WorldProps) {
 export function Worlds({open,back}:WorldProps) {
   const [entries,setEntries]=useState<Info[]>()
   const [remove,setRemove]=useState<Info>()
-  const [failure,setFailure]=useState(false)
-  useEffect(()=>{ void list().then(rows=>setEntries(rows.sort((a,b)=>b.updated-a.updated)),()=>setFailure(true)) },[])
+  const [failure,setFailure]=useState('')
+  const failed=(e:unknown)=>setFailure(e instanceof StorageNotice?e.message:'Couldn’t open storage. Allow site data and try again.')
+  useEffect(()=>{ void list().then(rows=>setEntries(rows.sort((a,b)=>b.updated-a.updated)),failed) },[])
   return <div className="dk-panel">
     {remove ? <>
       <h2>Delete {remove.name}?</h2>
       <p>This will erase the world and everything you built.</p>
-      <div className="dk-pair"><button onClick={()=>setRemove(undefined)}>Keep it</button>
+      <div className="dk-pair"><button onClick={()=>{setFailure(''); setRemove(undefined)}}>Keep it</button>
         <button onClick={async()=>{
           try {
             await write(remove.id)
+            setFailure('')
             setEntries(entries?.filter(e=>e.id!==remove.id))
             setRemove(undefined)
-          } catch { setFailure(true) }
+          } catch (e) { failed(e) }
         }}>Delete</button></div>
     </> : <>
       <h2>Saved worlds</h2>
@@ -58,7 +61,7 @@ export function Worlds({open,back}:WorldProps) {
       </div>)}
       <button onClick={back}>Back</button>
     </>}
-    {failure && <p role="alert">Couldn’t open storage. Allow site data and try again.</p>}
+    {failure && <p role="alert">{failure}</p>}
   </div>
 }
 

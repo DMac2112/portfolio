@@ -1,49 +1,121 @@
 import type { Info, Progress } from './game'
+import { lockWorld } from './world-lock'
 
 export interface Save {
   info: Info
   state: Progress
   chunks: Map<string,Uint8Array>
 }
+export interface Areas {
+  keys:Set<string>
+  read:(key:string)=>Promise<Uint8Array | undefined>
+}
+export class StorageNotice extends Error {}
 
-// Keep the small title-screen index separate from compressed terrain. Commit both atomically.
 let connection: Promise<IDBDatabase> | undefined
 function database() {
-  return connection ??= new Promise<IDBDatabase>((resolve,reject)=>{
-    const req = indexedDB.open('dominikraft',1)
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('worlds')
-      req.result.createObjectStore('saves')
+  if (connection) return connection
+  const opening = new Promise<IDBDatabase>((resolve,reject)=>{
+    const req = indexedDB.open('dominikraft',2)
+    req.onupgradeneeded = e => {
+      if (!e.oldVersion) {
+        req.result.createObjectStore('worlds')
+        req.result.createObjectStore('saves')
+      }
+      req.result.createObjectStore('chunks')
     }
-    req.onerror = () => reject(req.error)
-    req.onsuccess = () => resolve(req.result)
+    const reset = () => { if (connection===opening) connection=undefined }
+    req.onblocked = () => { reset(); reject(new StorageNotice('Close older Dominikraft tabs and try again.')) }
+    req.onerror = () => { reset(); reject(req.error) }
+    req.onsuccess = () => {
+      const db=req.result
+      if (connection!==opening) { db.close(); return }
+      db.onversionchange = () => { reset(); db.close() }
+      db.onclose = reset
+      resolve(db)
+    }
+  })
+  connection=opening
+  return opening
+}
+
+async function transaction<T>(stores:string[],mode:IDBTransactionMode,run:(tx:IDBTransaction)=>()=>T) {
+  const db=await database()
+  return new Promise<T>((resolve,reject)=>{
+    const tx=db.transaction(stores,mode)
+    tx.onabort=()=>reject(tx.error ?? new Error('Save aborted'))
+    try {
+      const result=run(tx)
+      tx.oncomplete=()=>resolve(result())
+    } catch (error) {
+      // A synchronous put failure must roll back earlier requests too.
+      tx.onabort=()=>reject(error)
+      tx.abort()
+    }
   })
 }
 
-async function read<T>(store:string,id?:string) {
-  const db = await database()
-  return new Promise<T>((resolve,reject)=>{
-    const object = db.transaction(store).objectStore(store)
-    const req = id ? object.get(id) : object.getAll()
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+export const list = () => transaction(['worlds'],'readonly',tx=>{
+  const req=tx.objectStore('worlds').getAll()
+  return ()=>req.result as Info[]
+})
+
+const range = (id:string) => IDBKeyRange.bound([id],[id,[]])
+function readArea(id:string,k:string) {
+  return transaction(['chunks'],'readonly',tx=>{
+    const req=tx.objectStore('chunks').get([id,k])
+    return ()=>req.result as Uint8Array | undefined
   })
 }
-export const list = () => read<Info[]>('worlds')
-export const load = (id:string) => read<Save|undefined>('saves',id)
-export async function write(id:string,save?:Save) {
-  const db = await database()
-  return new Promise<void>((resolve,reject)=>{
-    const tx = db.transaction(['worlds','saves'],'readwrite')
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
-    const worlds = tx.objectStore('worlds'), saves = tx.objectStore('saves')
-    if (save) {
-      worlds.put(save.info,id)
-      saves.put(save,id)
-    } else {
-      worlds.delete(id)
-      saves.delete(id)
+
+function put(tx:IDBTransaction,id:string,{info,state,chunks}:Save) {
+  const areas=tx.objectStore('chunks')
+  for (const [k,bytes] of chunks) areas.put(bytes,[id,k])
+  tx.objectStore('saves').put({info,state},id)
+  tx.objectStore('worlds').put(info,id)
+}
+
+export function areasFor(id:string):Areas {
+  return {keys:new Set(),read:k=>readArea(id,k)}
+}
+
+const stores=['worlds','saves','chunks']
+export function load(id:string) {
+  return transaction(stores,'readwrite',tx=>{
+    const req=tx.objectStore('saves').get(id)
+    const areas=areasFor(id)
+    req.onsuccess=()=>{
+      const save:Save | undefined=req.result
+      if (!save) return
+      // Only this world's first open pays for splitting a legacy record.
+      if (save.chunks) {
+        put(tx,id,save)
+        areas.keys=new Set(save.chunks.keys())
+      } else {
+        const keys=tx.objectStore('chunks').getAllKeys(range(id))
+        keys.onsuccess=()=>{
+          for (const [,k] of keys.result as [string,string][]) areas.keys.add(k)
+        }
+      }
     }
+    return ()=>req.result ? {info:req.result.info as Info,state:req.result.state as Progress,areas} : undefined
   })
+}
+
+export async function write(id:string,save?:Save) {
+  if (save) return transaction(stores,'readwrite',tx=>{
+    put(tx,id,save)
+    return ()=>{}
+  })
+  // Deleting an open world would strand its unloaded terrain in another tab.
+  const lock=await lockWorld(id)
+  if (!lock) throw new StorageNotice('This world is open in another tab.')
+  try {
+    await transaction(stores,'readwrite',tx=>{
+      tx.objectStore('chunks').delete(range(id))
+      tx.objectStore('saves').delete(id)
+      tx.objectStore('worlds').delete(id)
+      return ()=>{}
+    })
+  } finally { lock.release() }
 }
