@@ -141,6 +141,23 @@
 .dk-goal small { display:block; font-size:12px; color:var(--frost) }
 .dk-goal span { font-size:12px; color:#b8c8d8; white-space:nowrap }
 .dk-goal-done span { color:var(--leaf) }
+.dk-panel.dk-swap { width:min(100%,420px) }
+.dk-swap-list { display:grid; gap:8px }
+.dk-swap-row {
+  display:flex; align-items:center; gap:10px; padding:7px 9px; text-align:left;
+  background:#19263a; border:2px solid #3c5068;
+}
+.dk-swap-out { opacity:.65 }
+.dk-swap-pair { display:flex; align-items:center; gap:6px; flex:none }
+.dk-swap-item { position:relative; width:36px; height:36px; display:block; background:#31465c; border:2px solid var(--ink); padding:2px }
+.dk-swap-item canvas { width:100%; height:100%; display:block; image-rendering:pixelated }
+.dk-swap-item b { position:absolute; right:1px; bottom:-1px; font-size:12px }
+.dk-swap-arrow { color:var(--sun); font-size:16px }
+.dk-swap-meta { flex:1; min-width:0 }
+.dk-swap-meta strong { display:block; font-size:14px; color:var(--sun) }
+.dk-swap-meta small { display:block; font-size:12px; color:#cfe0f0 }
+.dk-swap-row button { flex:none; min-height:38px; padding:4px 10px }
+.dk-swap-row button:disabled { opacity:.55; cursor:default; box-shadow:none; background:#45576a }
 @container (max-width:460px) {
   .dk-toast-touch { top:56px; right:5px }
 }

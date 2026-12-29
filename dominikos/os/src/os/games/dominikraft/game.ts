@@ -14,6 +14,7 @@ import { boxes } from './core/shapes'
 import { destroy } from './building'
 import { I, ITEMS, stack, take, wear } from './core/items'
 import { addXp, initialExperience, oreXp } from './core/experience'
+import { TRADE_OFFERS, countInPack, performSwap, type SwapView } from './core/swaps'
 import { harvest, loot, ticks } from './core/mining'
 import { center, Entities, type Sprite } from './entities'
 import { Life, status, survival, type Survival } from './survival'
@@ -25,13 +26,15 @@ import { vitals } from './core/vitals'
 export interface Creatures {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
   hit(id:number,amount:number,from:Vec3):void
-  use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string}
+  use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
   blast(at:Vec3,power:number):void
   tick(sneaking:boolean,raining?:boolean):void
   views():CreatureView[]
   clear(at:Vec3):void
   countNear?(kind:CageKind,at:Vec3,radius:number):number
   spawn?(kind:CageKind,at:Vec3):boolean
+  swapView?(id:number,dayNum:number):SwapView|null
+  recordSwap?(id:number,offerIndex:number,dayNum:number):SwapView|null
   save():unknown
 }
 
@@ -51,7 +54,7 @@ export interface Controls {
   selected: number; equip?: number
 }
 export interface View {
-  charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
+  charge?:number; status?:ReturnType<typeof status>; bag?:Bag; swap?:SwapView; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
   camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
   milestones?:string[]
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
@@ -80,6 +83,7 @@ export class Game {
   private weatherRng:()=>number
   private cageRng:()=>number
   private cageTimers=new Map<string,number>()
+  private swapTarget:number|null=null
   creatures?:Creatures
   private text=''
   private timer=0
@@ -134,6 +138,29 @@ export class Game {
   }
 
   notice(text:string) { this.text=text; this.timer=40 }
+  dayNumber() { return Math.floor(0.18 + this.world.time / 24000) }
+  openSwap(entityId:number) {
+    if (this.info.building || this.data.body.death) return
+    if (this.life.open) this.life.action({kind:'close'})
+    this.swapTarget=entityId
+    this.milestones?.onMeetVillager()
+  }
+  closeSwap() { this.swapTarget=null }
+  doSwap(index:number):boolean {
+    if (this.swapTarget===null || !this.creatures?.swapView || !this.creatures?.recordSwap) return false
+    const dayNum=this.dayNumber()
+    const sv=this.creatures.swapView(this.swapTarget,dayNum)
+    if (!sv) { this.swapTarget=null; return false }
+    const offer=TRADE_OFFERS[sv.trade][index]
+    if (!offer) return false
+    const ok=performSwap(this.data.bag.pack,offer,sv.uses[index]??0,s=>this.life.toss(s))
+    if (!ok) return false
+    this.creatures.recordSwap(this.swapTarget,index,dayNum)
+    this.life.sync()
+    this.effect({kind:'pickup',id:0})
+    this.milestones?.onSwap()
+    return true
+  }
   cycleCamera() {
     this.state.camera = cycleCameraMode(this.state.camera ?? 0)
     this.notice('View: ' + cameraLabel(this.state.camera))
@@ -184,6 +211,13 @@ export class Game {
         if (this.milestones) view.milestones=this.milestones.list()
       }
       if (this.life.open) view.bag=this.data.bag
+      if (this.swapTarget!==null && this.creatures?.swapView) {
+        const sv=this.creatures.swapView(this.swapTarget,this.dayNumber())
+        if (sv) {
+          sv.have=TRADE_OFFERS[sv.trade].map(o=>countInPack(this.data.bag.pack,I[o.give]))
+          view.swap=sv
+        } else this.swapTarget=null
+      }
       if (this.timer) view.notice=this.text
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites()
@@ -249,7 +283,7 @@ export class Game {
     const vital=this.data.body
     if (vital.death || !w.loaded(Math.floor(p.x),Math.floor(p.z))) return this.view()
     this.life.checkSpawn()
-    if (this.life.open || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
+    if (this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
     if (this.timer) this.timer--
     s.yaw = c.yaw
     s.pitch = c.pitch
@@ -308,7 +342,7 @@ export class Game {
     if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
     if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
     if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
-    if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view)
+    if (!this.life.open && this.swapTarget===null && !vital.sleep && !vital.death) this.interact(c,view)
     else this.use.cancel()
     if (this.entities.all.length) this.entities.tick()
     this.creatures?.tick(this.sneak, raining)

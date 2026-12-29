@@ -3,6 +3,7 @@ import { Chunk, index, SEA, type Vec3 } from './chunk'
 import { hash, noise, smooth } from './noise'
 import { carve, veins } from './geology'
 import { applyDungeons } from './dungeon'
+import { applyVillages } from './village'
 import { tree } from './trees'
 
 export const BIOMES = ['plains','forest','birch_forest','spruce_forest','desert',
@@ -93,6 +94,7 @@ export function generateChunk(seed: number,cx: number,cz: number,version = 1): C
       else if (r%5===0) put(x,y,z,b===1 ? B.fern : B.tall_grass)
     }
   }
+  if (version>=2) applyVillages(c,seed)
   return c
 }
 const BLOCK_LEAF = new Set(WOODS.map(w => B[w+'_leaves']))

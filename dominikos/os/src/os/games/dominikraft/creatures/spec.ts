@@ -62,7 +62,7 @@ export const DARK_KINDS: readonly LiveCreature[] = [
   'fizzler',
 ] as const
 
-export const LIVE_KINDS: readonly LiveCreature[] = [...DAY_KINDS, ...DARK_KINDS] as const
+export const LIVE_KINDS: readonly LiveCreature[] = [...DAY_KINDS, ...DARK_KINDS, 'villager'] as const
 
 export const CREATURE_SPECS: Record<LiveCreature, CreatureSpec> = {
   cow: {
@@ -427,6 +427,35 @@ export const CREATURE_SPECS: Record<LiveCreature, CreatureSpec> = {
     spawnWeight: 18,
     coats: ['default'],
     drops: [{ item: 'gunpowder', min: 1, max: 2 }],
+  },
+  villager: {
+    kind: 'villager',
+    role: 'passive',
+    hp: 20,
+    damage: 0,
+    width: 0.6,
+    height: 1.8,
+    babyScale: 0.5,
+    eyeHeight: 1.6,
+    walkSpeed: 2.1,
+    runSpeed: 4.1,
+    stepHeight: 1,
+    climbs: false,
+    slowFall: false,
+    swimsByChoice: false,
+    burnsInSun: false,
+    peacefulInDay: true,
+    fleeCats: false,
+    foods: [],
+    tameItems: [],
+    milkable: false,
+    shearable: false,
+    laysEggs: false,
+    herdMin: 0,
+    herdMax: 0,
+    spawnWeight: 0,
+    coats: COAT_VARIANTS.villager ?? ['farmer', 'smith', 'librarian', 'shepherd'],
+    drops: [],
   },
 }
 

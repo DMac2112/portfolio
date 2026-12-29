@@ -14,10 +14,11 @@ import { preview, Session, type Event, type Hud, type Options } from './session'
 import { Bar, Gauges, Glyph, Touch, XpBar } from './ui/Blocks'
 import { Create, Settings, Worlds } from './ui/Menus'
 import { MilestoneList, MilestoneToast } from './ui/Milestones'
+import { Swap } from './ui/Swap'
 import { Title } from './ui/Title'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'dead'|'saving'
+type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -71,6 +72,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
   const play=()=>{
     if (!active || !session.current) return
     if (screen==='bag') session.current.command({kind:'close'})
+    if (screen==='swap') session.current.swapCommand('close')
     if (screen==='dead') {
       session.current.command({kind:'respawn'})
       session.current.input.pitch=0
@@ -88,6 +90,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         break
       case 'dead': pause('dead'); break
       case 'bag': pause('bag'); break
+      case 'swap': pause('swap'); break
       case 'debug':
         if (session.current) session.current.debug=!session.current.debug
         setStats('')
@@ -137,7 +140,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
     if (e.code==='F5') { e.preventDefault(); if (!e.repeat && active && info.id) session.current?.toggleView(); return }
     if (e.repeat || !active) return
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
-    if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
+    if ((screen==='blocks' || screen==='bag' || screen==='swap') && (e.code==='KeyE' || e.code==='Escape')) play()
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
     else if (e.code==='Escape' && ['options','new','list','goals'].includes(screen)) back()
     else if (e.code==='Escape' && screen==='pause') play()
@@ -210,6 +213,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
       {screen==='blocks' && hud && <Catalogue hud={hud} select={select} done={play}
         equip={id=>{session.current?.input.equip(id);play()}}/>}
       {screen==='bag' && hud?.bag && <Inventory b={hud.bag} send={a=>session.current?.command(a)} done={play} touch={touch}/>}
+      {screen==='swap' && hud?.swap && <Swap swap={hud.swap} onSwap={i=>session.current?.swapCommand('trade',i)} done={play}/>}
       {screen==='dead' && <div className="dk-panel">
         <h2>You died</h2><p>{hud?.status?.death}</p>
         <button className="dk-go" onClick={play}>Respawn</button>

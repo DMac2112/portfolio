@@ -9,8 +9,8 @@ import { Renderer } from './render'
 
 export interface Options { distance:number; angle:number; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'|'camera'|'milestones'>
-export type Event = Action|'bag'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'>
+export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
 
 export class Session {
   readonly input: Input
@@ -74,8 +74,9 @@ export class Session {
       case 'view':
         if (r.type==='view') this.pending--
         if (r.view.status?.death && !this.view?.status?.death) this.event('dead')
+        else if (r.view.swap && !this.view?.swap) this.event('swap')
         else if (r.view.bag && !this.view?.bag) this.event('bag')
-        else if (!r.view.bag && this.view?.bag && !this.input.playing) this.event('pause')
+        else if ((!r.view.bag && this.view?.bag || !r.view.swap && this.view?.swap) && !this.input.playing) this.event('pause')
         this.previous=this.view
         this.view=r.view
         if (this.picking && !this.pending) {
@@ -91,14 +92,15 @@ export class Session {
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
-    const {slots,counts,flying,status,bag,notice,camera,milestones}=this.view
+    const {slots,counts,flying,status,bag,swap,notice,camera,milestones}=this.view
     const selected=this.input.slot
-    const key=[...slots,...counts,selected,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
+    const key=[...slots,...counts,selected,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')+(swap?JSON.stringify(swap):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.hud({slots,counts,selected,flying,status,bag,notice,camera,milestones})
+    this.hud({slots,counts,selected,flying,status,bag,swap,notice,camera,milestones})
   }
   command(action:BagAction) { this.pool.send({type:'bag',action}) }
+  swapCommand(action:'trade'|'close',index?:number) { this.pool.send({type:'swap',action,index}) }
   toggleView() { this.pool.send({type:'camera'}) }
   musicFor(playing:boolean) {
     if (playing && this.info.id && this.options.music && this.audible) {
@@ -140,8 +142,8 @@ export class Session {
     const v=this.view, old=this.previous, input=this.input
     if (!v || !old) return
     const title=!this.info.id
-    if ((title && !this.reduced) || input.playing || v.bag) this.time+=dt
-    if (input.playing || v.bag) {
+    if ((title && !this.reduced) || input.playing || v.bag || v.swap) this.time+=dt
+    if (input.playing || v.bag || v.swap) {
       this.elapsed+=dt
       while (this.elapsed>=STEP) {
         this.elapsed-=STEP

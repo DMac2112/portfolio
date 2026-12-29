@@ -4,6 +4,7 @@ import { act, bag, type Action } from './core/inventory'
 import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
 import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
+import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
 import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
 import { damage, defence, hazards, vitals } from './core/vitals'
 import { body } from './core/physics'
@@ -50,7 +51,8 @@ export class Life {
     if (id===B.chest) {
       const m=this.g.world.meta(at.x,at.y,at.z)
       if (!(k in d.chests)) {
-        d.chests[k]=m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
+        d.chests[k]=m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):
+          m&VILLAGE_CHEST_FLAG?villageChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
       }
       if (m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
       b.chest=d.chests[k]
@@ -62,9 +64,10 @@ export class Life {
   spill(at:Vec3) {
     const {data:d}=this.g,k=address(at)
     if (d.bag.station===k) this.action({kind:'close'})
-    if (!(k in d.chests) && this.g.world.get(at.x,at.y,at.z)===B.chest &&
-        (this.g.world.meta(at.x,at.y,at.z)&DUNGEON_CHEST_FLAG)) {
-      d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
+    if (!(k in d.chests) && this.g.world.get(at.x,at.y,at.z)===B.chest) {
+      const m=this.g.world.meta(at.x,at.y,at.z)
+      if (m&DUNGEON_CHEST_FLAG) d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
+      else if (m&VILLAGE_CHEST_FLAG) d.chests[k]=villageChestLoot(this.g.info.seed,at.x,at.y,at.z)
     }
     for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
     delete d.chests[k]
@@ -130,6 +133,7 @@ export class Life {
       g.data.xp=initialExperience()
       g.milestones?.onDeath()
       g.use.cancel()
+      g.closeSwap()
       this.action({kind:'close'})
     }
   }

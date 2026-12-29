@@ -1,6 +1,8 @@
 import { B, SOLID } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { breedXp, creatureXp } from '../core/experience'
+import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
+import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
 import { hash, random } from '../core/noise'
 import { airBelow, body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
@@ -52,12 +54,19 @@ export interface SavedCreature {
   hp: number
   breedCd: number
   eggTimer: number
+  home?: Vec3
+  door?: Vec3
+  villageKey?: string
+  villageCenter?: { x: number; z: number }
+  swapDay?: number
+  swapUses?: number[]
 }
 
 export interface SavedCreatures {
   v: 1
   nextId: number
   creatures: SavedCreature[]
+  populatedVillages?: string[]
 }
 
 interface Entity {
@@ -119,6 +128,12 @@ interface Entity {
   voiceTimer: number
   lookYawTarget: number
   lookPitchTarget: number
+  home?: Vec3
+  door?: Vec3
+  villageKey?: string
+  villageCenter?: { x: number; z: number }
+  swapDay: number
+  swapUses: [number, number, number]
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -244,10 +259,27 @@ function pathOptsFor(e: Entity): PathOptions {
   }
 }
 
+function setDoorOpen(world: World, door: Vec3, open: boolean): boolean {
+  const x = Math.floor(door.x)
+  const y = Math.floor(door.y)
+  const z = Math.floor(door.z)
+  if (!world.loaded(x, z) || world.get(x, y, z) !== B.oak_door) return false
+  const lo = world.meta(x, y, z)
+  if (((lo & 8) !== 0) === open) return false
+  world.set(x, y, z, B.oak_door, open ? lo | 8 : lo & ~8)
+  if (world.get(x, y + 1, z) === B.oak_door) {
+    const hi = world.meta(x, y + 1, z)
+    world.set(x, y + 1, z, B.oak_door, open ? hi | 8 : hi & ~8)
+  }
+  return true
+}
+
 export class Creatures {
   private readonly rng: () => number
   private readonly entities: Entity[] = []
   private readonly byId = new Map<number, Entity>()
+  private readonly populatedVillages = new Set<string>()
+  private currentDayNum = 0
   private nextId = 1
   private ticks = 0
   private lastPlayerPos: Vec3 | null = null
@@ -280,6 +312,12 @@ export class Creatures {
       hp?: number
       breedCd?: number
       eggTimer?: number
+      home?: Vec3
+      door?: Vec3
+      villageKey?: string
+      villageCenter?: { x: number; z: number }
+      swapDay?: number
+      swapUses?: number[]
     },
   ): Entity {
     const spec = CREATURE_SPECS[kind]
@@ -349,6 +387,15 @@ export class Creatures {
       voiceTimer: 120 + Math.floor(this.rng() * 360),
       lookYawTarget: 0,
       lookPitchTarget: 0,
+      home: opts?.home ? { ...opts.home } : undefined,
+      door: opts?.door ? { ...opts.door } : undefined,
+      villageKey: opts?.villageKey,
+      villageCenter: opts?.villageCenter ? { ...opts.villageCenter } : undefined,
+      swapDay: opts?.swapDay ?? 0,
+      swapUses:
+        opts?.swapUses && opts.swapUses.length === 3
+          ? [opts.swapUses[0], opts.swapUses[1], opts.swapUses[2]]
+          : [0, 0, 0],
     }
     this.entities.push(e)
     this.byId.set(e.id, e)
@@ -400,6 +447,9 @@ export class Creatures {
     if (typeof data.nextId === 'number' && Number.isFinite(data.nextId) && data.nextId > 0) {
       this.nextId = Math.floor(data.nextId)
     }
+    if (Array.isArray(data.populatedVillages)) {
+      for (const k of data.populatedVillages) if (typeof k === 'string') this.populatedVillages.add(k)
+    }
     for (const item of data.creatures) {
       if (!item || typeof item !== 'object' || !isLiveCreature(item.kind)) continue
       if (!Number.isFinite(item.x) || !Number.isFinite(item.y) || !Number.isFinite(item.z)) continue
@@ -415,6 +465,12 @@ export class Creatures {
         hp: typeof item.hp === 'number' ? item.hp : undefined,
         breedCd: typeof item.breedCd === 'number' ? Math.max(0, item.breedCd) : undefined,
         eggTimer: typeof item.eggTimer === 'number' ? Math.max(0, item.eggTimer) : undefined,
+        home: item.home,
+        door: item.door,
+        villageKey: typeof item.villageKey === 'string' ? item.villageKey : undefined,
+        villageCenter: item.villageCenter,
+        swapDay: typeof item.swapDay === 'number' ? item.swapDay : undefined,
+        swapUses: Array.isArray(item.swapUses) ? item.swapUses : undefined,
       })
     }
   }
@@ -423,6 +479,7 @@ export class Creatures {
     return {
       v: 1,
       nextId: this.nextId,
+      populatedVillages: [...this.populatedVillages],
       creatures: this.entities
         .filter((e) => !e.dying)
         .map((e) => ({
@@ -441,6 +498,11 @@ export class Creatures {
           hp: e.hp,
           breedCd: e.breedCd,
           eggTimer: e.eggTimer,
+          ...(e.home ? { home: e.home } : {}),
+          ...(e.door ? { door: e.door } : {}),
+          ...(e.villageKey ? { villageKey: e.villageKey } : {}),
+          ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
+          ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
         })),
     }
   }
@@ -569,10 +631,19 @@ export class Creatures {
     }
   }
 
-  use(id: number, item: string): { used: boolean; consume?: boolean; gives?: string } {
+  use(id: number, item: string): { used: boolean; consume?: boolean; gives?: string; villager?: SwapView } {
     const e = this.byId.get(id)
     if (!e || e.dying) return { used: false }
     const pos = { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }
+
+    if (e.kind === 'villager') {
+      const sv = this.swapView(e.id, this.currentDayNum)
+      if (sv) {
+        this.hooks.sound('villager', pos, 0.7)
+        return { used: true, villager: sv }
+      }
+      return { used: false }
+    }
 
     // Shear adult unsheared sheep
     if (item === 'shears' && e.spec.shearable && !e.baby && !e.sheared) {
@@ -639,7 +710,7 @@ export class Creatures {
     const center = { x: cx * 16 + 8, y: 64, z: cz * 16 + 8 }
     let localPassive = 0
     for (const e of this.entities) {
-      if (e.spec.role === 'passive' && distXZ(e.body, center) <= 96) localPassive++
+      if (e.spec.role === 'passive' && e.kind !== 'villager' && distXZ(e.body, center) <= 96) localPassive++
     }
     if (localPassive >= MAX_PASSIVE_NEAR) return
 
@@ -693,9 +764,10 @@ export class Creatures {
     }
   }
 
-  tick(world: World, player: PlayerInfo, day: number, raining = false): void {
+  tick(world: World, player: PlayerInfo, day: number, raining = false, dayNum = 0): void {
     this.ticks++
     this.ground = world
+    this.currentDayNum = dayNum
     const daylight = computeDaylight(day)
 
     // Track whether the player is standing still (for goat ramming)
@@ -714,29 +786,86 @@ export class Creatures {
       this.managePopulation(world, player, daylight)
     }
 
-    // Collect reference lists once per tick for cheap capybara/cat/breeding queries
+    // Collect reference lists once per tick for cheap capybara/cat/breeding/villager queries
     const capybaras: Entity[] = []
     const cats: Entity[] = []
     const lovers: Entity[] = []
+    const shamblers: Entity[] = []
     for (const e of this.entities) {
       if (e.dying) continue
       if (e.kind === 'capybara') capybaras.push(e)
       else if (e.kind === 'cat') cats.push(e)
+      else if (e.kind === 'shambler') shamblers.push(e)
       if (e.loveTicks > 0 && !e.baby) lovers.push(e)
     }
 
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      this.tickEntity(e, world, player, daylight, raining, capybaras, cats, lovers)
+      this.tickEntity(e, world, player, daylight, day, raining, capybaras, cats, lovers, shamblers)
     }
+  }
+
+  populateVillage(world: World, v: VillagePlan): void {
+    if (this.populatedVillages.has(v.key)) return
+    let existing = 0
+    for (const e of this.entities) {
+      if (!e.dying && e.kind === 'villager' && e.villageKey === v.key) existing++
+    }
+    let spawnedAny = false
+    for (const slot of v.villagers) {
+      if (existing >= MAX_VILLAGERS_PER_VILLAGE) break
+      const hx = Math.floor(slot.home.x)
+      const hz = Math.floor(slot.home.z)
+      if (!world.loaded(hx, hz)) continue
+      const e = this.createEntity('villager', slot.home, {
+        coat: slot.trade,
+        home: slot.home,
+        door: slot.door,
+        villageKey: v.key,
+        villageCenter: { x: v.cx + 0.5, z: v.cz + 0.5 },
+        swapDay: this.currentDayNum,
+      })
+      pushOutOfSolid(world, e.body)
+      const lit = readLight(world, e.body.x, e.body.y + 0.5, e.body.z)
+      e.sky = lit.sky
+      e.block = lit.block
+      existing++
+      spawnedAny = true
+    }
+    if (spawnedAny && existing >= Math.min(MAX_VILLAGERS_PER_VILLAGE, v.villagers.length)) {
+      this.populatedVillages.add(v.key)
+    }
+  }
+
+  swapView(id: number, dayNum: number): SwapView | null {
+    const e = this.byId.get(id)
+    if (!e || e.dying || e.kind !== 'villager') return null
+    if (dayNum > e.swapDay) {
+      e.swapUses = [0, 0, 0]
+      e.swapDay = dayNum
+    }
+    const trade: VillagerTrade = isVillagerTrade(e.coat) ? e.coat : 'farmer'
+    return { entityId: e.id, trade, uses: [...e.swapUses] }
+  }
+
+  recordSwap(id: number, offerIndex: number, dayNum: number): SwapView | null {
+    const e = this.byId.get(id)
+    if (!e || e.dying || e.kind !== 'villager' || offerIndex < 0 || offerIndex > 2) return null
+    if (dayNum > e.swapDay) {
+      e.swapUses = [0, 0, 0]
+      e.swapDay = dayNum
+    }
+    e.swapUses[offerIndex]++
+    const trade: VillagerTrade = isVillagerTrade(e.coat) ? e.coat : 'farmer'
+    return { entityId: e.id, trade, uses: [...e.swapUses] }
   }
 
   private atBreedLimit(at: Vec3): boolean {
     let near = 0
     let total = 0
     for (const e of this.entities) {
-      if (e.dying || e.spec.role !== 'passive') continue
+      if (e.dying || e.spec.role !== 'passive' || e.kind === 'villager') continue
       total++
       if (distXZ(e.body, at) <= 64) near++
     }
@@ -755,8 +884,8 @@ export class Creatures {
         continue
       }
       if (d <= 64) {
-        if (e.spec.role === 'passive') passiveNear++
-        else hostileNear++
+        if (e.spec.role === 'passive' && e.kind !== 'villager') passiveNear++
+        else if (e.spec.role === 'hostile') hostileNear++
       }
     }
 
@@ -844,10 +973,12 @@ export class Creatures {
     world: World,
     player: PlayerInfo,
     daylight: number,
+    day: number,
     raining: boolean,
     capybaras: Entity[],
     cats: Entity[],
     lovers: Entity[],
+    shamblers: Entity[],
   ): void {
     // Freeze creatures in unloaded chunks so they never fall into the void or get lost
     if (!world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))) {
@@ -927,7 +1058,10 @@ export class Creatures {
     }
 
     // Choose AI steering & pose
-    const steer = this.think(e, world, player, effLight, capybaras, cats, lovers)
+    const steer =
+      e.kind === 'villager'
+        ? this.thinkVillager(e, world, player, day, shamblers)
+        : this.think(e, world, player, effLight, capybaras, cats, lovers)
     if (e.dying || !this.byId.has(e.id)) return // e.g., fizzler exploded
 
     // Apply movement through core/physics.ts
@@ -1003,6 +1137,84 @@ export class Creatures {
         this.damageEntity(e, 1, e.body, 0, false)
       }
     }
+  }
+
+  private thinkVillager(
+    e: Entity,
+    world: World,
+    player: PlayerInfo,
+    day: number,
+    shamblers: Entity[],
+  ): { moveX: number; moveZ: number; speed: number; jump: boolean; highJump: boolean } {
+    e.pose = 0
+    const dPlayer = distXZ(e.body, player.body)
+    if (dPlayer < 8 && !e.dying) {
+      const targetYaw = yawTo(player.eye.x - e.body.x, player.eye.z - e.body.z)
+      e.lookYawTarget = wrapAngle(targetYaw - e.yaw)
+      const dy = player.eye.y - (e.body.y + e.spec.eyeHeight)
+      e.lookPitchTarget = Math.atan2(dy, Math.max(0.5, dPlayer))
+    } else {
+      e.lookYawTarget *= 0.85
+      e.lookPitchTarget *= 0.85
+    }
+
+    // 1. Run from nearby shamblers
+    let threat: Entity | null = null
+    let bestD = 10
+    for (let i = 0; i < shamblers.length; i++) {
+      const s = shamblers[i]
+      const d = distXZ(e.body, s.body)
+      if (d < bestD) {
+        bestD = d
+        threat = s
+      }
+    }
+    if (threat) {
+      const dx = e.body.x - threat.body.x
+      const dz = e.body.z - threat.body.z
+      const n = Math.hypot(dx, dz) || 1
+      return { moveX: dx / n, moveZ: dz / n, speed: e.spec.runSpeed, jump: false, highJump: false }
+    }
+
+    // 2. Dusk & night: go inside home and close the door behind them
+    const duskOrNight = day >= 0.48 && day < 0.96
+    if (duskOrNight && e.home) {
+      const dHome = distXZ(e.body, e.home)
+      if (dHome <= 1.25) {
+        if (e.door) setDoorOpen(world, e.door, false)
+        e.goal = null
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      if (e.door && distXZ(e.body, e.door) < 2.4) setDoorOpen(world, e.door, true)
+      const target = e.door && distXZ(e.body, e.door) > 1.2 && dHome > 2.2 ? e.door : e.home
+      const dx = target.x - e.body.x
+      const dz = target.z - e.body.z
+      const n = Math.hypot(dx, dz) || 1
+      return { moveX: dx / n, moveZ: dz / n, speed: e.spec.walkSpeed * 1.2, jump: false, highJump: false }
+    }
+
+    // 3. Daytime: step outside and stroll between houses, fields, and the well
+    if (e.door && distXZ(e.body, e.door) < 2.2) setDoorOpen(world, e.door, true)
+    e.wanderTimer--
+    if (e.wanderTimer <= 0 || !e.goal || distXZ(e.body, e.goal) < 1.3) {
+      e.wanderTimer = 70 + Math.floor(this.rng() * 110)
+      if (this.rng() < 0.3) {
+        e.goal = null
+      } else {
+        const cx = e.villageCenter?.x ?? e.home?.x ?? e.body.x
+        const cz = e.villageCenter?.z ?? e.home?.z ?? e.body.z
+        const ang = this.rng() * TWO_PI
+        const rad = 3 + this.rng() * 18
+        e.goal = { x: cx + Math.cos(ang) * rad, y: e.body.y, z: cz + Math.sin(ang) * rad }
+      }
+    }
+    if (e.goal) {
+      const dx = e.goal.x - e.body.x
+      const dz = e.goal.z - e.body.z
+      const n = Math.hypot(dx, dz) || 1
+      return { moveX: dx / n, moveZ: dz / n, speed: e.spec.walkSpeed, jump: false, highJump: false }
+    }
+    return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
   }
 
   private think(
@@ -1764,7 +1976,7 @@ export class Creatures {
   private emitDrops(e: Entity): void {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
-    if (e.playerHitTicks > 0) {
+    if (e.playerHitTicks > 0 && e.kind !== 'villager') {
       const xp = creatureXp(e.spec.role, e.baby, this.rng)
       if (xp > 0) this.hooks.xp?.(xp, pos)
     }

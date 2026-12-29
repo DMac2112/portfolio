@@ -50,6 +50,7 @@ export type SoundKind =
   | 'bone_archer'
   | 'cave_spider'
   | 'fizzler'
+  | 'villager'
 
 export const SOUND_MATERIALS: readonly SoundMaterial[] = [
   'stone',
@@ -76,6 +77,7 @@ export const CREATURE_VOICES: readonly string[] = [
   'bone_archer',
   'cave_spider',
   'fizzler',
+  'villager',
 ] as const
 
 export const SOUND_KINDS: readonly SoundKind[] = [
@@ -112,6 +114,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'bone_archer',
   'cave_spider',
   'fizzler',
+  'villager',
 ] as const
 
 const MATERIAL_SET = new Set<string>(SOUND_MATERIALS)
@@ -820,6 +823,24 @@ function synthCreature(s: VoiceSynth, kind: SoundKind, variant: 0 | 1): void {
         s.osc(0, 'triangle', 260, 180, 0.09, 0.18)
         s.osc(0.075, 'triangle', 240, 165, 0.085, 0.16)
         s.noise(0.03, 0.38, 0.22, 'bandpass', 2400, 4200, 1.8, 0.015)
+      }
+      break
+    case 'villager':
+      if (variant === 0) {
+        s.osc(0, 'triangle', 290, 345, 0.14, 0.16, {
+          filterType: 'bandpass',
+          filterStart: 680,
+          filterEnd: 860,
+          q: 2.0,
+        })
+        s.osc(0.12, 'sine', 350, 392, 0.13, 0.12)
+      } else {
+        s.osc(0, 'triangle', 330, 275, 0.16, 0.15, {
+          filterType: 'bandpass',
+          filterStart: 720,
+          filterEnd: 580,
+          q: 2.0,
+        })
       }
       break
     default:

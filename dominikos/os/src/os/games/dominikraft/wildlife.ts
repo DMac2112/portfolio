@@ -1,4 +1,5 @@
 import { Creatures as Population } from './creatures'
+import { villagesNear } from './core/village'
 import type { Creatures, Game } from './game'
 import { ITEMS } from './core/items'
 
@@ -25,6 +26,8 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     clear:at=>animals.clear(at,24),
     countNear:(kind,at,r)=>animals.countNear(kind,at,r),
     spawn:(kind,at)=>animals.spawnAt(g.world,kind,at),
+    swapView:(id,dayNum)=>animals.swapView(id,dayNum),
+    recordSwap:(id,idx,dayNum)=>animals.recordSwap(id,idx,dayNum),
     tick(sneaking, raining = false) {
       const {world,player:body,state}=g
       if (fresh) {
@@ -33,10 +36,16 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
         animals.herd(world,x,z)
         animals.herd(world,x,z-1)
       }
+      if ((g.info.version ?? 1) >= 2 && world.time % 20 === 0) {
+        for (const v of villagesNear(g.info.seed, body.x, body.z, 96)) {
+          animals.populateVillage(world, v)
+        }
+      }
       const held=state.slots[state.selected]
+      const dayNum=Math.floor((.18+world.time/24000))
       animals.tick(world,{body,eye:g.eye(),yaw:state.yaw,sneaking,
         held:held?ITEMS[held].key:'',safe:!!(g.data.body.sleep || g.data.body.death)},
-        (.18+world.time/24000)%1,raining)
+        (.18+world.time/24000)%1,raining,dayNum)
     },
   }
 }

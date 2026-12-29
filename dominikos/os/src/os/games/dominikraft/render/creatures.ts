@@ -66,6 +66,7 @@ const HEAD_PARTS = new Set([
   'ear_l',
   'mandarin',
   'mandarin_leaf',
+  'hat',
 ])
 
 // Oriented along local Z so when arm_r pitches -90 deg forward, the bow stands upright in the hand.
@@ -413,6 +414,9 @@ export function buildCreatureParts(
         } else if (name === 'arm_l') {
           rx = swing * 0.85
         }
+      } else if (kind === 'villager') {
+        if (name === 'arm_r') rx = -swing * 0.72
+        else if (name === 'arm_l') rx = swing * 0.72
       } else if (kind === 'shambler') {
         const sway = sin(time * 2.4 + view.id) * 0.08
         if (name === 'arm_r') {
@@ -890,6 +894,7 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
     bone_archer: 0.42,
     cave_spider: 0.72,
     fizzler: 0.48,
+    villager: 0.45,
   }
   return (base[kind] ?? 0.5) * (baby ? 0.55 : 1)
 }

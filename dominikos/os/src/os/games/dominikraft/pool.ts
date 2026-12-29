@@ -5,6 +5,7 @@ import type { Controls, Effect, Info, View } from './game'
 export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
 export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number}
   | {type:'bag'; action:import('./core/inventory').Action}
+  | {type:'swap'; action:'trade'|'close'; index?:number}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
   | {type:'save'|'finish'|'close'|'camera'} | {type:'active'; active:boolean}
 export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}

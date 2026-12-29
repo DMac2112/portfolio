@@ -43,7 +43,9 @@ export class Use {
     if (this.delay) return true
     const result=!this.charge && target!==undefined?g.creatures?.use(target,a.id?a.key:''):undefined
     if (result?.used) {
-      if (result.gives) {
+      if (result.villager) {
+        g.openSwap(result.villager.entityId)
+      } else if (result.gives) {
         life.replace(s,I[result.gives])
         if (result.gives==='milk_bucket') g.milestones?.onMilk()
       } else if (result.consume || s.id===I.shears) {
