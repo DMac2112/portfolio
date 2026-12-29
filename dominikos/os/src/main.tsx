@@ -83,6 +83,32 @@ class LoadFailure extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
+// The portfolio opens inside DM Explorer, and its button leads here again. A second desktop inside the
+// first would share its saves, so it only says what is going on.
+function insideItself(): boolean {
+  try {
+    return window.parent !== window && window.parent.location.pathname.startsWith('/os');
+  } catch {
+    return false;
+  }
+}
+
+function AlreadyRunning() {
+  return (
+    <div className="chooser" role="alert">
+      <main>
+        <h1>DominikOS is already running</h1>
+        <p className="chooser__tag">You are inside it right now.</p>
+        <div className="chooser__options">
+          <button type="button" className="chooser__opt chooser__opt--primary" onClick={() => window.history.back()}>
+            Go back
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function Root() {
   const [launch, setLaunch] = useState<Launch | null>(initialLaunch);
 
@@ -105,7 +131,7 @@ function Root() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LoadFailure>
-      <Root />
+      {insideItself() ? <AlreadyRunning /> : <Root />}
     </LoadFailure>
   </StrictMode>,
 );

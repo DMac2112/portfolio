@@ -39,14 +39,15 @@ export function ExternalFrame({ src, title, windowId, focused, reloadToken = 0, 
     };
   }, [src, reloadToken]);
 
-  const own = trusted && new URL(src).origin !== window.location.origin;
+  // A sandbox without its own origin cannot load fonts, module scripts or saved settings.
+  const own = trusted ? ' allow-same-origin allow-popups-to-escape-sandbox' : '';
 
   return (
     <div className="iframe-stage">
       <iframe
         ref={frameRef}
         title={title}
-        sandbox={`allow-scripts allow-popups allow-forms${own ? ' allow-same-origin allow-popups-to-escape-sandbox' : ''}`}
+        sandbox={`allow-scripts allow-popups allow-forms${own}`}
         allow="fullscreen; autoplay; gamepad"
         allowFullScreen
         tabIndex={0}
