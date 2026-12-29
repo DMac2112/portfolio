@@ -1,6 +1,6 @@
 import { neutral, type Controls } from './game'
 
-export type Action = 'pause'|'inventory'|'debug'
+export type Action = 'pause'|'inventory'|'debug'|'view'
 export class Input {
   private down = new Set<string>()
   private lastW = -Infinity
@@ -119,6 +119,7 @@ export class Input {
       case 'KeyE': this.action('inventory'); break
       case 'KeyQ': this.pulse.drop=true; break
       case 'F3': this.action('debug'); break
+      case 'F5': this.action('view'); break
       case 'Mine': this.pulse.mine=true; break
       case 'Place': this.pulse.place=true; break
       default: if (/^Digit[1-9]$/.test(code)) this.slot=Number(code[5])-1

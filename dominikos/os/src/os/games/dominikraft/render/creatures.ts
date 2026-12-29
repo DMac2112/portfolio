@@ -11,6 +11,7 @@ import {
 } from '../art/skins'
 import type { Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
+import { ARMOUR_MATERIALS, ARMOUR_PIECES, paintArmourFace, parseArmour } from './armour'
 
 export interface CreatureCamera {
   eye: Vec3
@@ -395,8 +396,18 @@ export function buildCreatureParts(
 
       // Biped arms
       if (kind === 'player') {
-        if (name === 'arm_r') rx = -swing * 0.85
-        else if (name === 'arm_l') rx = swing * 0.85
+        if (view.sneaking) {
+          if (name === 'body') { rx = 0.35; oy -= 1.8 }
+          else if (isHead) oy -= 2.4
+          else if (name === 'arm_r' || name === 'arm_l') oy -= 1.8
+        }
+        const hitSwing = view.swing ? sin(clamp(view.swing, 0, 1) * PI) : 0
+        if (name === 'arm_r') {
+          rx = -swing * 0.85 - hitSwing * 1.45
+          ry = -hitSwing * 0.32
+        } else if (name === 'arm_l') {
+          rx = swing * 0.85
+        }
       } else if (kind === 'shambler') {
         const sway = sin(time * 2.4 + view.id) * 0.08
         if (name === 'arm_r') {
@@ -485,6 +496,34 @@ export function buildCreatureParts(
       sky: view.sky,
       block: view.block,
     })
+
+    if (kind === 'player' && view.armour?.length) {
+      const eq = parseArmour(view.armour)
+      const addLayer = (piece: string, matName: string, isx: number, isy: number, isz: number) => {
+        const lm = new Float32Array(mat)
+        for (let k = 0; k < 3; k++) {
+          lm[k] *= isx
+          lm[4 + k] *= isy
+          lm[8 + k] *= isz
+        }
+        out.push({
+          part: name,
+          box,
+          matrix: lm,
+          skinKey: `armour:${matName}:${piece}`,
+          hurt: view.hurt,
+          flashWhite,
+          sky: view.sky,
+          block: view.block,
+        })
+      }
+      if (name === 'head' && eq.helmet) addLayer('helmet', eq.helmet, 1.12, 1.12, 1.12)
+      if (name === 'body' && eq.chestplate) addLayer('chestplate', eq.chestplate, 1.14, 1.06, 1.24)
+      if ((name === 'arm_l' || name === 'arm_r') && eq.chestplate) addLayer('pauldron', eq.chestplate, 1.16, 1.04, 1.18)
+      if (name === 'body' && eq.leggings) addLayer('belt', eq.leggings, 1.1, 1.04, 1.18)
+      if ((name === 'leg_l' || name === 'leg_r') && eq.leggings) addLayer('leggings', eq.leggings, 1.12, 1.04, 1.14)
+      if ((name === 'leg_l' || name === 'leg_r') && eq.boots) addLayer('boots', eq.boots, 1.18, 1.05, 1.2)
+    }
   }
 
   return out
@@ -608,6 +647,14 @@ export function buildSkinAtlas(): SkinAtlasData {
     'bone_archer:bow',
     BOX_FACES.map((f) => addTile(paintBowBox(f))) as [number, number, number, number, number, number],
   )
+  for (const mat of ARMOUR_MATERIALS) {
+    for (const piece of ARMOUR_PIECES) {
+      lookup.set(
+        `armour:${mat}:${piece}`,
+        BOX_FACES.map((f) => addTile(paintArmourFace(mat, piece, f))) as [number, number, number, number, number, number],
+      )
+    }
+  }
 
   cachedAtlas = { width: ATLAS_W, height: ATLAS_H, pixels, tileCount: nextSlot, lookup }
   return cachedAtlas
@@ -742,6 +789,7 @@ void main() {
   vec2 clamped = clamp(vUv, vec2(0.002), vec2(0.998));
   vec2 atlasUv = (vec2(float(col), float(row)) + clamped) / vec2(64.0, 32.0);
   vec4 texel = texture(skinAtlas, atlasUv);
+  if (texel.a < 0.5) discard;
   vec3 lit = texel.rgb * vLight;
   lit = mix(lit, vec3(0.95, 0.18, 0.15), vFx.x * 0.55);
   lit = mix(lit, vec3(1.0, 1.0, 1.0), vFx.y * 0.85);

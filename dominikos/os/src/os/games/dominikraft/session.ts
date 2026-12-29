@@ -9,7 +9,7 @@ import { Renderer } from './render'
 
 export interface Options { distance:number; angle:number; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'>
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'notice'|'camera'>
 export type Event = Action|'bag'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'
 
 export class Session {
@@ -90,14 +90,15 @@ export class Session {
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
-    const {slots,counts,flying,status,bag,notice}=this.view
+    const {slots,counts,flying,status,bag,notice,camera}=this.view
     const selected=this.input.slot
-    const key=[...slots,...counts,selected,+flying,notice].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
+    const key=[...slots,...counts,selected,+flying,notice,camera].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.hud({slots,counts,selected,flying,status,bag,notice})
+    this.hud({slots,counts,selected,flying,status,bag,notice,camera})
   }
   command(action:BagAction) { this.pool.send({type:'bag',action}) }
+  toggleView() { this.pool.send({type:'camera'}) }
   musicFor(playing:boolean) {
     if (playing && this.info.id && this.options.music && this.audible) {
       if (!this.music.isPlaying()) this.music.start(.15)
@@ -156,12 +157,25 @@ export class Session {
     const eye={x:mix(old.eye.x,v.eye.x),y:mix(old.eye.y,v.eye.y)+(title ? 10 : 0),z:mix(old.eye.z,v.eye.z)}
     if (this.swing>0) this.swing+=dt*4.5
     if (this.swing>=1) this.swing=0
+    const mode=title?0:v.camera
+    const yaw=title ? .7+this.time*.032 : input.yaw
+    const pitch=title ? -.31 : input.pitch+(this.reduced?0:Math.sin((v.status?.hurt??0)*Math.PI/10)*.065)
+    let cameraPos=eye, cameraYaw=yaw, cameraPitch=pitch
+    if (mode) {
+      const dist=old.camera===v.camera?mix(old.cameraDist,v.cameraDist):v.cameraDist
+      const sign=mode===1?-1:1
+      const cosP=Math.cos(pitch), fx=Math.sin(yaw)*cosP, fy=Math.sin(pitch), fz=-Math.cos(yaw)*cosP
+      cameraPos={x:eye.x+fx*sign*dist,y:eye.y+fy*sign*dist,z:eye.z+fz*sign*dist}
+      if (mode===2) { cameraYaw=yaw+Math.PI; cameraPitch=-pitch }
+    }
+    const playerBody=!title && v.playerBody?{...v.playerBody,swing:this.swing}:undefined
+    const previousPlayerBody=!title && old.playerBody?{...old.playerBody,swing:this.swing}:undefined
     this.renderer.draw({
-      eye,yaw:title ? .7+this.time*.032 : input.yaw,pitch:title ? -.31 : input.pitch+(this.reduced?0:Math.sin((v.status?.hurt??0)*Math.PI/10)*.065),
+      eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,
       creatures:v.creatures,previousCreatures:old.creatures,mix:this.transition,
       sprites:v.sprites,charge:this.reduced?0:v.charge,
       fov:title ? 68 : this.options.angle*(v.sprint?1.1:1),distance:this.radius,
-      time:this.time,day:title ? .115 : v.day,underwater:!title && v.underwater,
+      time:this.time,day:title ? .115 : v.day,underwater:!title && (mode?v.cameraUnderwater:v.underwater),
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,
       held:title ? -1 : v.slots[input.slot],swing:this.swing,bob:mix(old.bob,v.bob),
     })

@@ -1,5 +1,6 @@
 import { B, BLOCKS } from './core/blocks'
-import type { Vec3 } from './core/chunk'
+import { index, type Vec3 } from './core/chunk'
+import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
 import { body, canStand, move, physicsTick, type Body } from './core/physics'
 import { raycast, type Hit } from './core/ray'
 import { World } from './core/world'
@@ -30,7 +31,7 @@ export interface Info {
   id: string; name: string; seed: number; building: boolean; updated: number
 }
 export interface Progress {
-  survival?:Survival; creatures?:unknown
+  survival?:Survival; creatures?:unknown; camera?:CameraMode
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -42,6 +43,7 @@ export interface Controls {
 }
 export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
+  camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
@@ -73,6 +75,9 @@ export class Game {
   private delay = 0
   private bob = 0
   private stride = 0
+  private walkDist = 0
+  private walkSpeed = 0
+  private bodyYaw = 0
   private sprint = false
   private sneak = false
 
@@ -83,6 +88,7 @@ export class Game {
       slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
     }
     this.world.time = this.state.time
+    this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
     this.state.counts??=Array(9).fill(0)
     const base=survival(this.state,spawn)
@@ -107,6 +113,10 @@ export class Game {
   }
 
   notice(text:string) { this.text=text; this.timer=40 }
+  cycleCamera() {
+    this.state.camera = cycleCameraMode(this.state.camera ?? 0)
+    this.notice('View: ' + cameraLabel(this.state.camera))
+  }
   aim() { return direction(this.state.yaw,this.state.pitch) }
   eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
   hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
@@ -122,14 +132,20 @@ export class Game {
   view(full=true):View {
     const {x,y,z} = this.player
     const {yaw,pitch,slots,counts,selected,flying} = this.state
+    const camera:CameraMode = this.state.camera ?? 0
     const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
     const hit = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
-    const a=Math.floor(x), b=Math.floor(eye.y), c=Math.floor(z)
-    const underwater=this.world.get(a,b,c)===B.water &&
-      (this.world.get(a,b+1,c)===B.water || eye.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
+    const isSubmerged=(pt:Vec3)=>{
+      const a=Math.floor(pt.x), b=Math.floor(pt.y), c=Math.floor(pt.z)
+      return this.world.get(a,b,c)===B.water &&
+        (this.world.get(a,b+1,c)===B.water || pt.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
+    }
+    const underwater=isSubmerged(eye)
+    const cam=resolveCamera(this.world,eye,yaw,pitch,camera)
+    const cameraUnderwater=camera?isSubmerged(cam.pos):underwater
     const view:View={eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
-      day:(.18+this.world.time/24000)%1, underwater}
+      day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
     if (full) {
       if (!this.info.building) view.status=status(this.data,underwater)
       if (this.life.open) view.bag=this.data.bag
@@ -137,6 +153,21 @@ export class Game {
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites()
       if (this.creatures) view.creatures=this.creatures.views()
+      if (camera) {
+        const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
+        const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
+        let headYaw=yaw-this.bodyYaw
+        while (headYaw>Math.PI) headYaw-=Math.PI*2
+        while (headYaw<-Math.PI) headYaw+=Math.PI*2
+        view.playerBody={
+          id:-1,kind:'player',coat:'default',baby:false,tame:false,sitting:false,sheared:false,
+          x,y,z,yaw:this.bodyYaw,headYaw:Math.max(-1,Math.min(1,headYaw)),headPitch:pitch,
+          walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
+          death:this.data.body.death?1:0,fuse:0,pose:0,
+          sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,
+          armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
+        }
+      }
     }
     return view
   }
@@ -178,6 +209,15 @@ export class Game {
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
     if (s.flying) p.fall = 0
     const walked = Math.hypot(travel.x,travel.z)
+    this.walkDist += walked
+    const normSpd = Math.min(1, walked / (4.32 * STEP))
+    this.walkSpeed = this.walkSpeed * .65 + normSpd * .35
+    if (this.walkSpeed < .01) this.walkSpeed = 0
+    let dyaw = s.yaw - this.bodyYaw
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2
+    if (walked > .001) this.bodyYaw += dyaw * .45
+    else if (Math.abs(dyaw) > .85) this.bodyYaw += dyaw - Math.sign(dyaw) * .85
     if (p.grounded && !s.flying && walked > .001) {
       this.bob += walked*3.6
       this.stride += walked

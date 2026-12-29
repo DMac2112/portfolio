@@ -4,6 +4,7 @@ import { useGameLoop } from '../../hooks/useGameLoop'
 import { useProgramVisible } from '../../hooks/useProgramVisible'
 import { useOSStore } from '../../store/osStore'
 import type { AppProps } from '../../types'
+import { cameraLabel } from './camera'
 import { ITEMS } from './core/items'
 import { label } from './use'
 import { Inventory, Catalogue } from './ui/Bag'
@@ -89,6 +90,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         if (session.current) session.current.debug=!session.current.debug
         setStats('')
         break
+      case 'view': session.current?.toggleView(); break
       case 'ready': setScreen('start'); break
       case 'failed': setFailed(true); if (screen==='saving') setScreen(hud?.status?.death?'dead':'pause'); break
       case 'finished': title(); break
@@ -128,8 +130,9 @@ function WindowGame({focused,windowId,close}:AppProps) {
     }
   }
   const playing=screen==='playing'
-  const keys=(e:Pick<KeyboardEvent,'code'|'repeat'|'target'|'stopPropagation'>)=>{
+  const keys=(e:Pick<KeyboardEvent,'code'|'repeat'|'target'|'stopPropagation'|'preventDefault'>)=>{
     e.stopPropagation()
+    if (e.code==='F5') { e.preventDefault(); if (!e.repeat && active && info.id) session.current?.toggleView(); return }
     if (e.repeat || !active) return
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
     if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
@@ -165,6 +168,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
       {touch && <>
         <Touch input={session.current.input} use={label(hud.slots[hud.selected])}/>
         <div className="dk-tools">
+          <button onClick={()=>session.current?.toggleView()}>View</button>
           <button onClick={()=>onEvent.current('inventory')}>Bag</button>
           <button onClick={()=>pause()}>Pause</button>
         </div>
@@ -191,7 +195,8 @@ function WindowGame({focused,windowId,close}:AppProps) {
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
         <h2>{screen==='start'?info.name:'Paused'}</h2>
         <button className="dk-go" onClick={play}>{touch?'Tap to play':'Click to play'}</button>
-        <p>{controls} {!touch && 'E opens your bag.'}</p>
+        <p>{controls} {!touch && 'E opens your bag. F5 changes view.'}</p>
+        <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
         <button onClick={()=>setScreen('options')}>Options</button>
         <button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}

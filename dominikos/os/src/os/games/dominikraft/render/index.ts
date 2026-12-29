@@ -1,4 +1,5 @@
-import { CreatureRenderer } from './creatures'
+import { playerHandPose, type CameraMode } from '../camera'
+import { CreatureRenderer, interpolateView } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
 import type { Sprite } from '../entities'
@@ -12,6 +13,8 @@ import { paintTile } from './tiles'
 
 export interface Frame {
   creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
+  playerBody?:CreatureView; previousPlayerBody?:CreatureView
+  camera?:CameraMode; cameraPos?:Vec3; cameraYaw?:number; cameraPitch?:number
   charge?:number
   sprites?:Sprite[]
   eye: Vec3
@@ -244,7 +247,10 @@ export class Renderer {
   draw(frame: Frame) {
     if (this.lost) return
     const { gl, u } = this
-    const { eye, yaw, pitch, hit, held, day, time, underwater, bob } = frame
+    const { hit, held, day, time, underwater, bob } = frame
+    const eye = frame.cameraPos ?? frame.eye
+    const yaw = frame.cameraYaw ?? frame.yaw
+    const pitch = frame.cameraPitch ?? frame.pitch
     const aspect = this.resize(), lens = 1/Math.tan(frame.fov*PI/360)
     const a = day*2*PI, height = sin(a)
     const reach = underwater ? 13 : Math.max(12, frame.distance*16-4)
@@ -281,10 +287,14 @@ export class Renderer {
     const cell = [eye.x, eye.y, eye.z].map(Math.floor).join(',')
     for (let layer = 0; layer < 3; layer++) {
       if (layer === 2) {
-        if (frame.creatures?.length) {
+        const list = frame.playerBody ? [...(frame.creatures ?? []), frame.playerBody] : frame.creatures
+        if (list?.length) {
+          const prevList = frame.previousPlayerBody
+            ? [...(frame.previousCreatures ?? []), frame.previousPlayerBody]
+            : frame.previousCreatures
           gl.bindVertexArray(null)
           this.animals??=new CreatureRenderer(gl)
-          this.animals.draw(frame.creatures,frame.previousCreatures,frame.mix??1,
+          this.animals.draw(list,prevList,frame.mix??1,
             {eye,yaw,pitch,fov:frame.fov,aspect},frame)
           gl.useProgram(this.shader)
           gl.enable(gl.CULL_FACE)
@@ -346,7 +356,19 @@ export class Renderer {
         gl.drawArrays(gl.TRIANGLES,0,36)
       }
     }
-    if (held < 0) return
+    if (frame.playerBody && held > 0) {
+      const pb = interpolateView(frame.playerBody, frame.previousPlayerBody, frame.mix ?? 1)
+      const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
+      gl.uniform1i(u.pass, 7)
+      this.material(held)
+      const isFlat = flat(held)
+      const r = isFlat ? .42 : .28
+      gl.uniform3f(u.origin, hand.pos.x, hand.pos.y, hand.pos.z)
+      gl.uniform3f(u.size, r, r, isFlat ? .025 : r)
+      gl.uniform2f(u.angles, hand.yaw + (isFlat ? PI / 2 : 0), hand.pitch)
+      gl.drawArrays(gl.TRIANGLES, 0, 36)
+    }
+    if (held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.uniform1i(u.pass, 6)
     this.material(held || -1)

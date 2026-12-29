@@ -49,6 +49,11 @@ self.onmessage = ({data}:MessageEvent<Job>)=>{
       if (game?.creatures) game.creatures=wildlife(game,radius,game.creatures.save())
       if (stream) stream.focus(game.player.x,game.player.z,radius)
       break
+    case 'camera':
+      if (!ready || closing) return
+      game.cycleCamera()
+      send({type:'refresh',view:game.view()})
+      break
     case 'bag':
       if (!ready || closing) return
       game.life.action(data.action)

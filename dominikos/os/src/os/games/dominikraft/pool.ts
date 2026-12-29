@@ -6,7 +6,7 @@ export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
 export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number}
   | {type:'bag'; action:import('./core/inventory').Action}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
-  | {type:'save'|'finish'|'close'} | {type:'active'; active:boolean}
+  | {type:'save'|'finish'|'close'|'camera'} | {type:'active'; active:boolean}
 export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}
   | {type:'remove'; cx:number; cz:number}
   | {type:'ready'; view:View; yaw:number; pitch:number}
