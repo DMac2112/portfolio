@@ -10,4 +10,4 @@ screenshot: /os/content/media/arsmedica.webp
 Designed and built the clinic's website, with opening hours on every page and a form for
 ordering prescriptions.
 
-[Visit the live site ↗](https://e-arsmedica.pl/)
+[Visit the live site](https://e-arsmedica.pl/)

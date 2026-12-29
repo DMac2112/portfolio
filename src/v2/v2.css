@@ -137,7 +137,8 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .fin-head { grid-template-columns: 58% minmax(0, 1fr); align-items: start; }
 }
 @media not all and (min-width: 600px) {
-  .fin-scene { width: calc(100% - var(--el) - var(--er)); aspect-ratio: 4 / 3; }
+  /* As tall as the tour window needs to show its film at a readable size. */
+  .fin-scene { width: calc(100% - var(--el) - var(--er)); aspect-ratio: 10 / 11; }
   .fin-desktop { padding: 8px; }
   .fin-icons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .fin-icons li { width: auto; }
@@ -146,8 +147,8 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .fin-min, .fin-max { display: none; }
   .fin-titlebar { min-height: 44px; }
   .fin-status { min-height: 36px; }
-  .fin-pause { min-height: 44px; }
-  .fin-win { --chrome: 94px; width: calc(100% - 8px); }
+  .fin-pause { min-height: 32px; }
+  .fin-win { --chrome: 86px; width: calc(100% - 8px); }
   .fin-controls .fin-close, .fin-tip-close { width: 44px; height: 44px; }
   .fin-controls .fin-close::before, .fin-controls .fin-close::after, .fin-tip-close::before, .fin-tip-close::after { left: 9px; right: 9px; top: 20px; }
   .fin-tip-go { padding-right: 44px; }
@@ -157,14 +158,18 @@ html[data-theme='carbon'] .tr-start, html[data-theme='carbon'] .tr-sticker, html
   .fin-controls .fin-close::before, .fin-controls .fin-close::after, .fin-tip-close::before, .fin-tip-close::after { top: 20px; }
   .fin-task { margin-block: 0; }
   .fin-taskbar { height: 45px; }
-  .fin-win { --chrome: 94px; }
-  .fin-pause { min-height: 44px; }
+  .fin-win { --chrome: 86px; }
+  .fin-status { min-height: 36px; }
+  .fin-pause { min-height: 32px; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .fin-scene { width: min(100% - var(--el) - var(--er), 118.4svh); }
+  .fin-scene { width: min(100% - var(--el) - var(--er), 135svh); }
+  .fin-desktop { padding: 8px; }
+  /* Three thumb-sized buttons leave the title room for its words only. */
+  .fin-title img { display: none; }
   .fin-icons { flex-direction: row; gap: 4px; }
   .fin-icons li { width: calc(25% - 4px); }
-  .fin-win { width: calc(100% - 8px); }
+  .fin-win { width: min(100cqw - 48px, calc((100cqh - 16px - var(--chrome)) * 1.6)); }
 }
 @media (max-width: 599px), (max-height: 500px) {
   /* Letterbox the 16:10 tour inside the short desktop so its controls stay reachable. */

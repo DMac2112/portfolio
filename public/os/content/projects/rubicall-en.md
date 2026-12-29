@@ -11,4 +11,4 @@ A modern, responsive site for **RubiCall**, a cleaning company. I built the orig
 site and was brought back to expand it for their Airbnb business. Rebuilt from
 scratch in December 2026.
 
-[Visit the live site ↗](https://www.rubicall.co.uk/)
+[Visit the live site](https://www.rubicall.co.uk/)
