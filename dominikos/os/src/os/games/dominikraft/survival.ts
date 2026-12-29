@@ -67,6 +67,7 @@ export class Life {
       g.state.position=p
       g.velocity={x:0,y:0,z:0}
       this.impulse={x:0,z:0}
+      g.creatures?.clear(p)
     } else if (a.kind==='open' && !d.body.death) this.open=true
     else if (this.open || a.kind==='close') {
       act(d.bag,a,s=>this.toss(s))

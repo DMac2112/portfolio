@@ -320,6 +320,13 @@ export class Creatures {
     return e
   }
 
+  /** Nobody waits where the player comes back. */
+  clear(at: Vec3, radius: number): void {
+    for (const e of [...this.entities]) {
+      if (e.spec.role === 'hostile' && Math.hypot(e.body.x - at.x, e.body.y - at.y, e.body.z - at.z) < radius) this.removeEntity(e)
+    }
+  }
+
   private removeEntity(e: Entity): void {
     this.byId.delete(e.id)
     const idx = this.entities.indexOf(e)
@@ -702,7 +709,7 @@ export class Creatures {
     }
 
     // Dark / night hostile spawning: light <= 7, 20..48 blocks away, never in sight closer than 20
-    if (this.limit > 0 && hostileNear < this.limit) {
+    if (this.limit > 0 && hostileNear < this.limit && this.ticks % 20 === 0) {
       const playerFwdX = Math.sin(player.yaw)
       const playerFwdZ = -Math.cos(player.yaw)
       for (let attempt = 0; attempt < 6 && hostileNear < this.limit; attempt++) {

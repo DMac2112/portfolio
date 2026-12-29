@@ -698,7 +698,7 @@ void main() {
   float shade = 0.78 + 0.22 * wn.y - 0.12 * abs(wn.x);
   float sky = iFacesB.z;
   float torch = iFacesB.w;
-  vec3 sun = mix(vec3(0.26, 0.32, 0.50), vec3(1.0, 0.99, 0.96), daylight);
+  vec3 sun = mix(vec3(0.34, 0.41, 0.60), vec3(1.0, 0.99, 0.96), daylight);
   sun += dusk * vec3(0.20, 0.025, -0.09);
   vLight = shade * max(vec3(0.065, 0.065, 0.09) + sun * sky * sky * 0.95, vec3(1.23, 0.86, 0.49) * torch * torch);
 

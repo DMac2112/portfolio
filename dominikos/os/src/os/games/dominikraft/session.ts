@@ -53,7 +53,7 @@ export class Session {
       case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
       case 'effect': {
         const {id,kind,at} = r.effect
-        if (at) this.renderer.burst(at,id)
+        if (at) this.renderer.burst(at,id,kind==='eat')
         if (['eat','break','place','dig','door','bow','hit'].includes(kind)) this.swing=.001
         if (this.audible && this.options.sound) {
           const material=BLOCKS[id]?.sound

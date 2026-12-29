@@ -68,7 +68,10 @@ function WindowGame({focused,windowId,close}:AppProps) {
   const play=()=>{
     if (!active || !session.current) return
     if (screen==='bag') session.current.command({kind:'close'})
-    if (screen==='dead') session.current.command({kind:'respawn'})
+    if (screen==='dead') {
+      session.current.command({kind:'respawn'})
+      session.current.input.pitch=0
+    }
     session.current.input.play(touch)
     setScreen('playing')
   }
@@ -125,17 +128,27 @@ function WindowGame({focused,windowId,close}:AppProps) {
     }
   }
   const playing=screen==='playing'
+  const keys=(e:Pick<KeyboardEvent,'code'|'repeat'|'target'|'stopPropagation'>)=>{
+    e.stopPropagation()
+    if (e.repeat || !active) return
+    if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
+    if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
+    else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
+    else if (e.code==='Escape' && ['options','new','list'].includes(screen)) back()
+    else if (e.code==='Escape' && screen==='pause') play()
+  }
+  // A button that disappears takes the focus with it, and then the desktop would close the window on Escape.
+  const lost=useRef(keys)
+  lost.current=keys
+  useEffect(()=>{
+    if (!active || playing) return
+    const key=(e:KeyboardEvent)=>{ if (e.target===document.body) lost.current(e) }
+    document.addEventListener('keydown',key,true)
+    return ()=>document.removeEventListener('keydown',key,true)
+  },[active,playing])
   const controls=touch?'Drag to look. Tap to place. Hold to break.':'WASD to move. Left click breaks. Right click places. Esc pauses.'
   return <div className="dk" ref={root} tabIndex={-1}
-    onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={e=>{
-      e.stopPropagation()
-      if (e.repeat || !active) return
-      if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
-      if ((screen==='blocks' || screen==='bag') && (e.code==='KeyE' || e.code==='Escape')) play()
-      else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-      else if (e.code==='Escape' && ['options','new','list'].includes(screen)) back()
-      else if (e.code==='Escape' && screen==='pause') play()
-    }}>
+    onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={keys}>
     <canvas className="dk-view" tabIndex={-1} aria-label="Dominikraft world" ref={canvas}/>
     {playing && hud && session.current && <>
       {hud.status && <>

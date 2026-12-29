@@ -12,7 +12,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
       const p=g.player, d=Math.hypot(p.x-at.x,p.y-at.y,p.z-at.z)
       if (d<24) g.effect({kind,id:0,volume:volume*(1-d/24)})
     },
-  },Math.min(18,radius*2),saved)
+  },Math.min(10,radius+2),saved)
   let fresh=!saved
   return {
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
@@ -21,6 +21,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
     blast:(at,power)=>animals.blast(at,power),
     save:()=>animals.save(),
     views:()=>animals.view(),
+    clear:at=>animals.clear(at,24),
     tick(sneaking) {
       const {world,player:body,state}=g
       if (fresh) {

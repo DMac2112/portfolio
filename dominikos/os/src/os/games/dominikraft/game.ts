@@ -20,6 +20,7 @@ export interface Creatures {
   blast(at:Vec3,power:number):void
   tick(sneaking:boolean):void
   views():CreatureView[]
+  clear(at:Vec3):void
   save():unknown
 }
 
