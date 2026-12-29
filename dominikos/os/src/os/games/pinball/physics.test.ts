@@ -146,3 +146,138 @@ describe('warp gate', () => {
     expect(Math.hypot(s.ball.vx, s.ball.vy)).toBeGreaterThan(400);
   });
 });
+
+describe('fixed clock', () => {
+  it('replays the same input timeline at every display rate, including 200ms stalls', () => {
+    function run(frames: number[]) {
+      const s = createPinball(), events: GameEvent[] = [], path: number[] = [];
+      let time = 0, index = 0;
+      function until(end: number) {
+        while (time < end) {
+          const next = Math.min(end, time + frames[index++ % frames.length]);
+          step(s, next - time, events, () => {
+            path.push(s.ball.x, s.ball.y, s.flippers[0].angle, s.flippers[1].angle, s.score);
+          });
+          time = next;
+        }
+      }
+      chargePlunger(s);
+      until(1.25);
+      releasePlunger(s, events);
+      until(3.017);
+      setFlipper(s, 'L', true);
+      until(3.134);
+      setFlipper(s, 'R', true);
+      until(3.201);
+      setFlipper(s, 'L', false);
+      setFlipper(s, 'R', false);
+      until(6);
+      expect(path).toHaveLength(6 * 300 * 5);
+      expect(events.some(e => e.type === 'warpout')).toBe(true);
+      return { path, events };
+    }
+    const baseline = run([1 / 60]);
+    for (const fps of [30, 120, 144, 240]) expect(run([1 / fps])).toEqual(baseline);
+    expect(run([0.2, 0.003, 0.021, 0.079, 0.137, 0])).toEqual(baseline);
+  });
+
+  it('keeps the ten measured 60 Hz one-frame shot vectors within 5%', () => {
+    const shots = [
+      ['L', 24, 638, 40, 120, 37.42, -638.68], ['L', 33, 635, -50, 260, -53.37, -906.49],
+      ['L', 42, 634, 100, 200, 95.39, -1125.71], ['L', 51, 637, 10, 350, 3.72, -1139.99],
+      ['L', 60, 640, -120, 170, -91.71, -1136.34], ['R', 26, 635, 60, 220, 62.62, -715.29],
+      ['R', 35, 638, -80, 140, -76.28, -926.36], ['R', 44, 640, 20, 280, 23.38, -1139.76],
+      ['R', 53, 634, -100, 180, -77.22, -1137.40], ['R', 61, 636, 40, 320, 32.06, -1139.55],
+    ] as const;
+    for (const [side, offset, y, vx, vy, oldX, oldY] of shots) {
+      const s = createPinball();
+      s.phase = 'play';
+      Object.assign(s.ball, { x: side === 'L' ? 126 + offset : 294 - offset, y, vx, vy });
+      setFlipper(s, side, true);
+      step(s, 1 / 60, []);
+      expect(Math.hypot(s.ball.vx - oldX, s.ball.vy - oldY)).toBeLessThan(0.05 * Math.hypot(oldX, oldY));
+    }
+  });
+
+  it('repairs invalid values even on a frame shorter than one tick', () => {
+    const s = createPinball();
+    s.phase = 'play';
+    s.ball.vx = s.previous.x = s.time = s.search.free = s.spinner.spin = NaN;
+    s.flippers[0].angle = s.remainder = s.warp.holdUntil = s.power = Infinity;
+    step(s, NaN, []);
+    expect(JSON.stringify(s)).not.toContain('null');
+    expect(s.phase).toBe('ready');
+    s.phase = 'play'; s.ball.vy = 9000;
+    step(s, 0, []);
+    expect(s.ball.vy).toBeLessThanOrEqual(1150);
+  });
+});
+
+describe('contact and recovery', () => {
+  it('keeps the ball above a flipper sweeping up through it during a stall', () => {
+    const s = createPinball();
+    s.phase = 'play';
+    Object.assign(s.ball, { x: 180, y: 645, vy: 280 });
+    setFlipper(s, 'L', true);
+    step(s, 0.2, [], () => {
+      const f = s.flippers[0], b = s.ball;
+      expect((b.y - f.py) * Math.cos(f.angle) - (b.x - f.px) * Math.sin(f.angle)).toBeLessThan(-16.49);
+    });
+    expect(s.ball.vy).toBeLessThan(0);
+  });
+
+  it('holds a cradle indefinitely and rolls clear on release on either side', () => {
+    for (const side of ['L', 'R'] as const) {
+      const s = createPinball(), ev: GameEvent[] = [];
+      setFlipper(s, side, true);
+      step(s, 0.1, ev);
+      s.phase = 'play';
+      Object.assign(s.ball, { x: side === 'L' ? 160 : 260, y: 598 });
+      for (let i = 0; i < 120; i++) step(s, 0.2, ev);
+      expect(s.phase).toBe('play');
+      setFlipper(s, side, false);
+      for (let i = 0; i < 10; i++) step(s, 0.2, ev);
+      expect(s.balls).toBe(2);
+      expect(ev.some(e => e.type === 'relaunch')).toBe(false);
+    }
+  });
+
+  it('recovers local chatter and wide loops even while an unrelated flipper is held', () => {
+    for (const amplitude of [8, 60]) {
+      const s = createPinball(), ev: GameEvent[] = [];
+      s.phase = 'play';
+      setFlipper(s, 'R', true);
+      for (let i = 0; i < 6500 && s.phase === 'play'; i++) {
+        const a = i / 40;
+        Object.assign(s.ball, { x: 210 + amplitude * Math.sin(a), y: 490 + amplitude * Math.cos(a),
+          vx: 7.5 * amplitude * Math.cos(a), vy: -7.5 * amplitude * Math.sin(a) });
+        step(s, 1 / 300, ev);
+      }
+      expect(s.time).toBeLessThan(amplitude === 8 ? 2.1 : 20.1);
+      expect(s.balls).toBe(3);
+      expect(ev.filter(e => e.type === 'relaunch')).toHaveLength(1);
+    }
+  });
+
+  it('waits to restore the bank until the ball clears its face', () => {
+    const s = createPinball();
+    s.phase = 'play';
+    s.dropTargets.forEach(t => { t.up = false; });
+    s.bankRestoreAt = 0.001;
+    Object.assign(s.ball, { x: 344, y: 308, vx: -160 });
+    step(s, 0.02, []);
+    expect(s.dropTargets.every(t => !t.up)).toBe(true);
+    step(s, 0.1, []);
+    expect(s.dropTargets.every(t => t.up)).toBe(true);
+  });
+
+  it('ejects exactly once even if the gate deadline has already passed', () => {
+    const s = createPinball(), ev: GameEvent[] = [];
+    s.phase = 'play';
+    s.warp.holdUntil = 0.001;
+    s.warp.cooldownUntil = 4;
+    step(s, 0.2, ev);
+    expect(ev.filter(e => e.type === 'warpout')).toHaveLength(1);
+    expect(s.warp.holdUntil).toBe(0);
+  });
+});
