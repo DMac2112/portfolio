@@ -17,49 +17,64 @@
 #dominikos { scroll-margin-top: var(--nav-offset); }
 
 /* Whose work this is. */
-.wk-label { display: grid; gap: 8px; padding: 56px var(--er) 28px var(--el); }
+.wk-label { display: grid; gap: 8px; padding: 32px var(--er) 24px var(--el); }
 .wk-label :is(h2, p) { margin: 0; }
-.wk-label h2 { font-size: clamp(1.875rem, calc(8 * var(--pw)), 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
-.wk-label h2 a { text-underline-offset: .12em; text-decoration-thickness: .05em; }
-.wk-label p { color: var(--secondary); text-wrap: balance; }
+.wk-label h2 { font-size: var(--type-h2); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
+.wk-label h2 a { display: inline-block; line-height: max(1.05em, var(--control)); text-underline-offset: .12em; text-decoration-thickness: .05em; }
+.wk-label p { max-width: 64ch; color: var(--secondary); text-wrap: balance; }
 
-.wk-sheet { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: var(--screen-h); background: var(--snow); }
-
-/* The front edge of a sheet: the client's colour from the screen edge, the name on it, the client's real page under it. */
-.wk-stage { display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 20px; padding: 18px var(--er) 0 var(--el); background: var(--accent); }
-.wk-sheet .wk-name { margin: 0; }
+.wk-sheet {
+  --head-gap: 12px;
+  --space: 12px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: var(--screen-h);
+  background: var(--snow);
+  line-height: 1.4;
+}
+.wk-site { grid-template-rows: 1fr auto; }
+.wk-sheet .wk-name { margin: 0; overflow-wrap: anywhere; }
+.wk-stage {
+  display: grid;
+  grid-template-rows: auto minmax(176px, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: var(--head-gap);
+  padding: var(--space) var(--er) var(--space) var(--el);
+  background: var(--accent);
+}
 .wk-stage .wk-name { justify-self: start; color: #FFFFFF; }
-/* The page takes the height the text leaves, so that a sheet fits the screen. */
-.wk-stage .wk-frame { align-self: end; height: 100%; min-height: min(37svh, 300px); max-height: min(400px, calc(100 * var(--pw))); }
+/* On a phone the copy takes its natural height first. The browser fills the rest. */
+/* It stays 160px shorter than the client's page, so that every project lies still long enough to be read. */
+.wk-stage .wk-frame { align-self: center; height: 100%; min-height: 0; max-height: min(62svh, calc((100 * var(--pw) - 2 * var(--edge)) * 1.667 - 128px)); }
 .wk-stage .wk-shot { position: absolute; inset: 0 0 auto; }
 
-.wk-text { display: grid; align-content: start; gap: 20px; padding: 24px var(--er) 64px var(--el); }
-.wk-text p { margin: 0; }
-.wk-about, .wk-more { display: grid; gap: 10px; justify-items: start; align-content: start; }
-.wk-more { gap: 24px; }
-.wk-about p { max-width: 48ch; }
-.wk-text .wk-stack { color: var(--secondary); font-size: .9375rem; }
-:is(.wk-stack, .wk-quote p, .wk-lead) { text-wrap: balance; }
-.wk-quote { max-width: 44ch; margin: 0; }
-.wk-quote cite { display: block; margin-top: 2px; color: var(--secondary); font-size: .9375rem; font-style: normal; line-height: 1.5; }
+.wk-text, .wk-about, .wk-more { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: var(--space); }
+/* The room under the buttons is what the next sheet covers first. */
+.wk-text { padding: var(--space) var(--er) 24px var(--el); }
+.wk-about { gap: calc(var(--space) / 2); }
+.wk-text p { margin: 0; max-width: 64ch; }
+.wk-stack, .wk-quote cite { color: var(--secondary); font-size: var(--type-small); }
+.wk-quote { margin: 0; font-size: var(--type-lead); line-height: 1.3; }
+.wk-quote cite { display: block; margin-top: 2px; font-style: normal; }
 .wk-acts { display: flex; flex-wrap: wrap; gap: 12px; }
-@media (max-width: 459px) { .wk-acts { gap: 10px; } .wk-acts > a { padding-inline: clamp(12px, calc(4 * var(--pw)), 1.3em); } }
+@media (max-width: 1100px) {
+  .wk-acts { gap: 8px; }
+  .wk-acts > a { padding-inline: 12px; }
+}
 
-/* Marketing Automation is the one light sheet on the page, the same blue as its own page. */
-.wk-ma { background: var(--sheet); color: var(--sheet-ink); }
-.wk-ma { grid-template-rows: auto auto 1fr; }
-/* Two words may take two lines when a reader has the text enlarged. */
-.wk-ma .wk-name { padding: 18px var(--er) 0 var(--el); white-space: normal; }
-.wk-ma .wk-text { gap: 18px; padding-block: 24px 36px; }
-.wk-text .wk-lead { max-width: 32ch; font-size: clamp(1.375rem, 1rem + calc(1.1 * var(--pw)), 2rem); font-weight: 500; line-height: 1.25; letter-spacing: -.012em; }
-.wk-ma p { max-width: 46ch; }
-.wk-cta { min-height: 60px; margin-top: 6px; padding: 14px 28px; font-size: 1.25rem; }
+.wk-ma { align-content: center; gap: var(--head-gap); background: var(--sheet); color: var(--sheet-ink); padding: 12px var(--er) 12px var(--el); }
+.wk-ma .wk-text { padding: 0; }
+.wk-text .wk-lead { font-size: var(--type-lead); font-weight: 500; line-height: 1.25; letter-spacing: -.012em; }
 .wk-ma :focus-visible { outline-color: var(--sheet-ink); }
-
-.wk-journey { padding: 0 var(--er) 56px var(--el); }
-.j { display: block; width: 100%; max-width: 420px; height: auto; margin-inline: auto; overflow: visible; fill: none; stroke: var(--sheet-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.j--wide { display: none; }
-.j text { fill: var(--sheet-ink); stroke: none; font: 550 20px var(--face); }
+/* Keep the existing SVG paths and contact animation in their original coordinate systems. */
+.wk-journey { min-width: 0; align-self: center; }
+.j { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; fill: none; stroke: var(--sheet-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Small enough for one screen where that leaves the labels readable, taller than the screen on a short phone. */
+.j--tall { max-width: clamp(245px, 32svh, 342px); }
+.j--wide { display: none; max-width: calc(55svh * 880 / 540); }
+.j text { fill: var(--sheet-ink); stroke: none; font: 550 24px var(--face); }
 .j .j-code { font-size: 32px; font-weight: 650; }
 .j-on { fill: #FFFFFF; stroke: none; }
 .j-dots circle, .j-face { fill: var(--sheet-ink); stroke: none; }
@@ -87,57 +102,48 @@
 
 @media (min-width: 600px) {
   .wk { --rest-max: 20svh; }
-  .wk-stage .wk-frame { min-height: min(50svh, calc(56 * var(--pw))); max-height: none; }
-  .wk-site .wk-text { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 32px; }
-  .j { max-width: none; }
+  .wk-sheet { --space: 20px; --head-gap: 20px; }
+  .wk-site .wk-text { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .j--wide { display: block; }
   .j--tall { display: none; }
 }
 
-@media (min-width: 1000px) {
-  /* One column line runs down the page: Work, Experience and About all split at --stage-w. */
-  main {
-    --name-size: clamp(min(2rem, calc(6.2 * var(--pw))), min(calc(5 * var(--pw)), calc(9 * var(--ph))), 7rem);
-    --sheet-name: clamp(min(2.5rem, calc(7 * var(--pw))), min(calc(6 * var(--pw)), calc(10.5 * var(--ph))), 8.5rem);
-    /* Name with the space above and below it: where the client's page, and the text beside it, begin. */
-    --head-h: calc(var(--sheet-name) * .9 + clamp(34px, 4.6svh, 56px));
-    --stage-h: calc(100svh - var(--nav-offset) - var(--head-h));
-    --stage-w: min(calc(var(--stage-h) * 1.6), calc((100 * var(--pw) - 80px) * .58));
-    --gap-w: clamp(24px, calc(2.4 * var(--pw)), 56px);
-  }
-  .v2-section-title { font-size: var(--name-size); }
-
-  .wk-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; padding-block: clamp(24px, 4.4svh, 56px) clamp(20px, 3.4svh, 40px); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); }
-  .wk-label h2 { font-size: clamp(2.25rem, min(calc(3.2 * var(--pw)), calc(6 * var(--ph))), 4rem); }
-
-  .wk-sheet { grid-template: minmax(0, 1fr) / calc(var(--el) + var(--stage-w)) minmax(0, 1fr); font-size: clamp(1rem, min(calc(2 * var(--ph)), 1.3 * var(--pw)), 1.5rem); line-height: 1.45; }
-  .wk-sheet .wk-name { display: grid; align-items: center; height: var(--head-h); font-size: var(--sheet-name); }
-  .wk-sheet .wk-kind { font-size: 1.2em; }
-  .wk-ma { grid-template-rows: auto minmax(0, 1fr); }
-  .wk-ma .wk-name { grid-column: 1 / -1; height: auto; min-height: var(--head-h); padding: 0 var(--er) 0 var(--el); }
-
-  .wk-stage { grid-template-rows: auto minmax(0, 1fr); justify-items: stretch; gap: 0; padding: 0 24px 0 var(--el); }
-  .wk-stage .wk-frame { min-height: 0; }
+/* The colour reaches the window edge. The browser and the two text columns stay on the page grid. */
+@media (min-width: 1000px) and (min-aspect-ratio: 5/6), (min-width: 700px) and (max-height: 500px) {
   .wk { --rest-max: min(34svh, 340px); }
-  .wk-site .wk-text, .wk-ma .wk-text { grid-template-columns: minmax(0, 1fr); align-content: start; gap: clamp(20px, 3.6svh, 40px); padding: var(--head-h) var(--er) 32px var(--gap-w); }
-  .wk-text .wk-stack, .wk-quote cite { font-size: .9em; }
-  .wk-quote { max-width: 32ch; font-size: 1.3em; line-height: 1.32; }
-  .wk-quote cite { margin-top: 8px; font-size: .7em; }
-
-  .wk-ma .wk-text { grid-area: 2 / 2; align-content: center; justify-items: start; padding-block: 0 calc(var(--head-h) * .6); }
-  .wk-journey { grid-area: 2 / 1; display: grid; align-items: center; padding: 0 24px calc(var(--head-h) * .6) var(--el); }
+  .wk-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; }
+  .wk-sheet {
+    --stage-w: calc((100 * var(--pw) - 2 * var(--edge)) * .58);
+    --stage-h: min(62svh, var(--stage-w) * 1900 / 1280 + 32px);
+    --apron: 40px;
+    --head-h: calc(.9 * var(--type-project) + var(--head-gap));
+    --space: clamp(16px, 2.4svh, 24px);
+  }
+  .wk-site { grid-template: auto / calc(var(--el) + var(--stage-w) + var(--apron)) minmax(0, 1fr); }
+  .wk-stage { grid-template-rows: auto var(--stage-h); padding: 0 var(--apron) 0 var(--el); }
+  .wk-site .wk-text {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space);
+    align-content: center;
+    padding: var(--head-h) var(--er) 0 var(--apron);
+  }
+  .wk-ma { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: calc(2 * var(--apron)); }
+  .wk-ma .wk-name { grid-column: 1 / -1; }
+  .wk-ma .wk-text { grid-area: 2 / 2; align-self: center; }
+  .wk-journey { grid-area: 2 / 1; }
 }
-
-/* Upright screens: the page picture takes the full width, its text sits underneath in two columns. */
-@media (min-width: 1000px) and (max-aspect-ratio: 5/6) {
-  main { --name-size: clamp(3rem, min(calc(7 * var(--pw)), calc(5 * var(--ph))), 8.5rem); --sheet-name: var(--name-size); }
-  .wk { --rest-max: 20svh; }
-  .wk-sheet { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
-  .wk-stage { padding-right: var(--er); }
-  .wk-site .wk-text { grid-template-columns: var(--stage-w) minmax(0, 1fr); column-gap: 24px; padding: 32px var(--er) 56px var(--el); font-size: clamp(1.125rem, calc(1.5 * var(--ph)), 1.625rem); }
-  .wk-ma { grid-template-rows: auto auto minmax(0, 1fr); }
-  .wk-ma .wk-text { grid-area: 2 / 1; padding: 32px var(--er) 0 var(--el); }
-  .wk-journey { grid-area: 3 / 1; padding-right: var(--er); }
+@media (min-width: 700px) and (max-height: 500px) {
+  .wk-sheet {
+    --stage-w: calc((100 * var(--pw) - 2 * var(--edge)) * .4);
+    --space: 8px;
+    --head-gap: 10px;
+    --apron: 16px;
+    line-height: 1.25;
+  }
+  /* The drawing goes under the words here: beside them its labels would be too small to read. */
+  .wk-ma { grid-template-columns: minmax(0, 1fr); row-gap: 20px; padding-block: 24px; }
+  .wk-ma .wk-text, .wk-journey { grid-area: auto; }
+  .j--wide { max-width: 560px; margin-inline: 0; }
 }
 
 /* The roll. A sheet that is taller than the screen is read to its end first and only then lies still, so nothing on it is
@@ -150,9 +156,7 @@
 }
 /* With its bars, a phone shows less than a whole project. Its name stays under the menu while the rest is read. */
 @media (max-width: 599px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
-  .v2-roll .wk-stage { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; padding-top: 0; }
-  .v2-roll .wk-stage .wk-name { position: sticky; z-index: 1; top: calc(var(--nav-offset) - 1px); align-self: stretch; padding-block: 18px 20px; background: var(--accent); }
-  .v2-roll .wk-stage .wk-frame { flex: 1 0 auto; align-self: center; height: auto; margin-top: auto; }
+  .v2-roll .wk-stage .wk-name { position: sticky; z-index: 1; top: var(--nav-offset); align-self: start; justify-self: stretch; background: var(--accent); }
 }
 
 /* The contact goes through the journey, the client's page moves in its frame and the covered sheet fades, all as far as the
@@ -190,7 +194,7 @@
     .v2-roll .wk-site .wk-name { animation-name: wk-fade; }
   }
   /* Text beside the picture stands where the next text comes in, so it goes sooner. */
-  @media (min-width: 1000px) and (min-aspect-ratio: 5/6) and (prefers-reduced-motion: no-preference) {
+  @media (min-width: 1000px) and (min-aspect-ratio: 5/6) and (prefers-reduced-motion: no-preference), (min-width: 700px) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
     .v2-roll .wk-site .wk-text { animation-range: entry 0% entry 18%; }
     .v2-roll .wk-site .wk-name { animation-range: entry 0% entry 26%; }
   }
