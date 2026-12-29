@@ -1,0 +1,150 @@
+import { TILE } from '../core/blocks'
+
+// Keep the same camera and light for the landscape, selection and fragments.
+const header = `#version 300 es
+precision highp float;
+precision highp int;
+uniform int pass;
+uniform mat3 camera;
+uniform vec2 lens;
+uniform vec3 origin, eye;
+uniform float time, daylight, dusk, reach;
+uniform bool submerged;
+out vec3 relative;
+out vec2 uv;
+out vec3 light;
+flat out int tile, tint, overlay;
+const int SKY=0, SOLID=1, CUTOUT=2, LIQUID=3, TARGET=4, CHIP=5, HAND=6;
+`
+
+export const vertex = header + `
+layout(location=0) in uvec2 words;
+uniform int faces[6], pigment;
+uniform vec3 size;
+uniform vec2 angles;
+const vec2 corners[4]=vec2[](vec2(0,1),vec2(1),vec2(1,0),vec2(0));
+const int order[6]=int[](0,1,2,0,2,3);
+const vec3 axes[3]=vec3[](vec3(1,0,0),vec3(0,1,0),vec3(0,0,1));
+mat2 rotate(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+void main() {
+  tile=0; tint=0; overlay=0; uv=vec2(0); light=vec3(1);
+  if(pass==SKY){
+    vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
+    relative=camera*vec3(p/lens,-1.);
+    gl_Position=vec4(p,1,1);
+    return;
+  }
+  float sky=1., torch=0., shade=1.;
+  if(pass<=LIQUID){
+    uint a=words.x,b=words.y;
+    relative=origin-eye+vec3(a&511u,(a>>18)&4095u,(a>>9)&511u)/16.;
+    uv=corners[a>>30];
+    tile=int(b&255u);
+    tint=int((b>>25)&3u);
+    overlay=int(b>>31);
+    sky=float((b>>13)&63u)/60.;
+    torch=float((b>>19)&63u)/60.;
+    shade=float((b>>27)&15u)*.1*(1.-.145*float((b>>11)&3u));
+  } else {
+    int face=gl_VertexID/6, axis=face/2;
+    float signum=float(face%2)*2.-1.;
+    vec3 n=axes[axis]*signum;
+    vec3 up=axis==1 ? -signum*axes[2] : axes[1];
+    uv=corners[order[gl_VertexID%6]];
+    vec3 p=(n*.5+cross(up,n)*(uv.x-.5)+up*(.5-uv.y))*size;
+    p.xz=rotate(angles.x)*p.xz;
+    p.yz=rotate(angles.y)*p.yz;
+    relative=origin+p;
+    if(pass!=HAND) relative-=eye;
+    tile=faces[face];
+    shade=.78+.22*n.y-.12*abs(n.x);
+    tint=pigment;
+    if(pigment==1 && face!=3) { tint=0; overlay=axis==1 ? 0 : 1; }
+    if(pass==CHIP) uv=uv*.25+.375;
+  }
+  vec3 sun=mix(vec3(.26,.32,.50),vec3(1.,.99,.96),daylight);
+  sun+=dusk*vec3(.20,.025,-.09);
+  light=shade*max(vec3(.065,.065,.09)+sun*sky*sky*.95,vec3(1.23,.86,.49)*torch*torch);
+  vec3 view=pass==HAND ? relative : transpose(camera)*relative;
+  gl_Position=vec4(view.xy*lens,-view.z-.08,-view.z);
+}
+`
+
+export const fragment = header.replace(/\bout\b/g,'in') + `
+uniform highp sampler2DArray tiles;
+uniform vec3 sunDir;
+uniform int fracture;
+out vec4 color;
+
+float hash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+vec3 skyColor(vec3 ray){
+  if(submerged) return vec3(.035,.21,.41)*(.55+.45*daylight);
+  vec3 horizon=mix(vec3(.095,.13,.245),vec3(.76,.88,.98),daylight);
+  float glow=dusk*(.36+.64*abs(dot(ray,sunDir)));
+  horizon=mix(horizon,vec3(1.,.565,.344),glow);
+  vec3 zenith=mix(vec3(.022,.035,.115),vec3(.18,.48,.86),daylight);
+  float h=smoothstep(-.075,.79,ray.y);
+  return mix(horizon,zenith,mix(h,floor(h*16.)/16.,dusk*.56));
+}
+vec3 sky(vec3 ray){
+  vec3 c=skyColor(ray);
+  if(submerged) return c;
+  float alignment=dot(ray,sunDir);
+  vec2 tangent=vec2(dot(ray.xy,vec2(-sunDir.y,sunDir.x)),ray.z);
+  float box=max(abs(tangent.x),abs(tangent.y));
+  vec2 stars=ray.xz/(1.+max(0.,ray.y))*170.;
+  float seed=hash(floor(stars));
+  if(seed>.982 && all(lessThan(abs(fract(stars)-.5),vec2(.115))))
+    c+=(1.-daylight)*smoothstep(.01,.25,ray.y)*vec3(.9,.94,1.)*(.75+.2*sin(time+seed*700.));
+  if(alignment>0.){
+    c+=vec3(.38,.23,.09)*exp(-9.*box)*smoothstep(-.12,.03,sunDir.y);
+    if(box<.072) c=vec3(1.,.98,.78);
+  } else if(box<.055){
+    c=vec3(.81,.88,1.)-.13*step(.74,hash(floor(tangent*92.)));
+  }
+  if(ray.y>.025){
+    vec2 cell=floor((eye.xz+ray.xz/ ray.y*63.+vec2(time*1.35,0.))/vec2(11.,8.));
+    float cl=hash(floor(cell/vec2(4.,3.)))*.62+hash(cell)*.38;
+    if(cl>.66){
+      vec3 cloud=mix(vec3(.15,.17,.29),vec3(.99,.99,1.),daylight);
+      cloud+=dusk*vec3(.32,.08,-.06);
+      c=mix(c,cloud,(cl>.75?.94:.75)*smoothstep(.025,.19,ray.y));
+    }
+  }
+  return c;
+}
+void main() {
+  if(pass==SKY){color=vec4(sky(normalize(relative)),1);return;}
+  if(pass==TARGET){
+    vec2 edge=min(uv,1.-uv)/max(fwidth(uv),vec2(.0001));
+    if(min(edge.x,edge.y)<1.45){color=vec4(.04,.036,.055,.82);return;}
+    if(fracture<0) discard;
+    color=texture(tiles,vec3(uv,float(fracture)));
+    color.a*=.78;
+    return;
+  }
+  int layer=tile;
+  if(layer==${TILE.water_still_0} || layer==${TILE.water_flow_0} || layer==${TILE.lava_still_0})
+    layer+=int(mod(time*5.,4.));
+  vec4 texel=texture(tiles,vec3(uv,float(layer)));
+  vec3 grass=vec3(.55,.87,.31);
+  if(tint==1) texel.rgb*=grass;
+  if(tint==2) texel.rgb*=vec3(.36,.73,.265);
+  if(tint==3) texel.rgb*=vec3(.24,.57,.97);
+  if(overlay!=0){
+    vec4 tuft=texture(tiles,vec3(uv,${TILE.grass_side_overlay}.));
+    texel.rgb=mix(texel.rgb,tuft.rgb*grass,tuft.a);
+  }
+  if(tile<0){
+    texel=uv.y<.34 ? vec4(.89,.64,.44,1) : uv.y<.43 ? vec4(.98,.75,.22,1) : vec4(.17,.33,.62,1);
+  }
+  if(texel.a<(pass==CUTOUT?.42:.04)) discard;
+  if(pass==CUTOUT) texel.a=1.;
+  float fog=pass==HAND ? 0. : smoothstep(reach*(submerged?.06:.53),reach,length(relative));
+  color=vec4(mix(texel.rgb*light,skyColor(normalize(relative)),fog),texel.a);
+}
+`

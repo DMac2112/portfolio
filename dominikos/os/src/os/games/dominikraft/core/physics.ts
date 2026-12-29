@@ -1,0 +1,111 @@
+import { B, SOLID } from './blocks'
+import type { Reader, Vec3 } from './chunk'
+import { boxes } from './shapes'
+
+export interface Body extends Vec3 {
+  width:number
+  height:number
+  grounded:boolean
+  water:boolean
+  ladder:boolean
+  fall:number
+}
+export function body(p:Vec3,width=.6,height=1.8): Body {
+  return {...p,width,height,grounded:false,water:false,ladder:false,fall:0}
+}
+
+const epsilon=1e-8
+const bounds=new Float64Array(6), cell=new Int32Array(3)
+// Sweep all cells along one axis. Test only the two orthogonal intervals for overlap.
+function sweep(w:Reader,b:Body,a:number,d:number) {
+  if (!d) return 0
+  const r=b.width/2
+  bounds[0]=b.x-r; bounds[1]=b.y; bounds[2]=b.z-r
+  bounds[3]=b.x+r; bounds[4]=b.y+b.height; bounds[5]=b.z+r
+  const start=bounds[d>0 ? a+3 : a]
+  const u=(a+1)%3, v=(a+2)%3
+  const min=Math.floor(Math.min(start,start+d)-epsilon)
+  const max=Math.floor(Math.max(start,start+d)+epsilon)
+  for (cell[a]=min;cell[a]<=max;cell[a]++)
+    for (cell[u]=Math.floor(bounds[u]);cell[u]<bounds[u+3]-epsilon;cell[u]++)
+      for (cell[v]=Math.floor(bounds[v]);cell[v]<bounds[v+3]-epsilon;cell[v]++) {
+        const id=w.get(cell[0],cell[1],cell[2])
+        if (!SOLID[id]) continue
+        const parts=boxes(id,w.meta(cell[0],cell[1],cell[2]))
+        for (let j=0;j<parts.length;j+=6) {
+          if (cell[u]+parts[j+u]/16>=bounds[u+3]-epsilon ||
+              cell[u]+parts[j+u+3]/16<=bounds[u]+epsilon ||
+              cell[v]+parts[j+v]/16>=bounds[v+3]-epsilon ||
+              cell[v]+parts[j+v+3]/16<=bounds[v]+epsilon) continue
+          const gap=cell[a]+parts[j+a+(d>0 ? 0 : 3)]/16-start
+          if (d>0 && gap>=-epsilon) d=Math.min(d,Math.max(0,gap))
+          if (d<0 && gap<=epsilon) d=Math.max(d,Math.min(0,gap))
+          if (!d) return 0
+        }
+      }
+  return d
+}
+
+function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean) {
+  const prop=a===0 ? 'x' : 'z', start=b[prop], y=b.y
+  let d=sweep(w,b,a,delta)
+  if (canStep && d!==delta) {
+    b.y+=sweep(w,b,1,.6)
+    const high=sweep(w,b,a,delta)
+    if (Math.abs(high)>Math.abs(d)) d=high
+    else b.y=y
+  }
+  b[prop]+=d
+  if (sneak && canStep && sweep(w,b,1,-.61)===-.61) {
+    // Bisect the last supported position, preserving motion along the ledge.
+    let lo=0, hi=1
+    for (let i=0;i<16;i++) {
+      const t=(lo+hi)/2
+      b[prop]=start+d*t
+      if (sweep(w,b,1,-.61)===-.61) hi=t
+      else lo=t
+    }
+    b[prop]=start+d*lo
+  }
+  if (b.y>y) b.y+=sweep(w,b,1,y-b.y)
+}
+
+function environment(w:Reader,b:Body) {
+  b.water=b.ladder=false
+  const r=b.width/2
+  for (let x=Math.floor(b.x-r);x<b.x+r;x++)
+    for (let z=Math.floor(b.z-r);z<b.z+r;z++)
+      for (let y=Math.floor(b.y);y<b.y+b.height;y++) {
+        const id=w.get(x,y,z)
+        if (id===B.water && y+boxes(id,w.meta(x,y,z))[4]/16>b.y) b.water=true
+        if (id===B.ladder) b.ladder=true
+      }
+}
+
+/** Feet-centred position. Move by a displacement, returning actual travel and landed height. */
+export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
+  const {x,y,z}=b, dy=sweep(w,b,1,delta.y)
+  b.y+=dy
+  const supported=delta.y<=0 && sweep(w,b,1,-.0001)>-.0001
+  horizontal(w,b,0,delta.x,supported,sneak)
+  horizontal(w,b,2,delta.z,supported,sneak)
+  b.grounded=sweep(w,b,1,-.0001)>-.0001
+  environment(w,b)
+  b.fall+=Math.max(0,y-b.y)
+  if (b.water || b.ladder) b.fall=0
+  const landed=b.grounded ? b.fall : 0
+  if (b.grounded) b.fall=0
+  return {x:b.x-x,y:b.y-y,z:b.z-z,landed}
+}
+
+/** 20 Hz. Horizontal velocity comes from input, all velocities in blocks/tick. */
+export function physicsTick(w:Reader,b:Body,v:Vec3,jump=false,sneak=false) {
+  environment(w,b)
+  if (b.ladder) v.y=jump ? .2 : Math.max(v.y,sneak ? 0 : -.15)
+  else if (b.water) v.y=Math.min(.18,v.y+(jump ? .04 : 0))
+  else if (jump && b.grounded) v.y=.42
+  const travel=move(w,b,v,sneak)
+  if (Math.abs(travel.y-v.y)>epsilon) v.y=0
+  v.y=b.water ? v.y*.8-.02 : (v.y-.08)*.98
+  return travel
+}

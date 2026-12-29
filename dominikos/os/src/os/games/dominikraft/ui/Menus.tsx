@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react'
+import type { Info } from '../game'
+import type { Options } from '../session'
+import { list, write } from '../saves'
+
+export function seedNumber(seed:string) {
+  if (!seed.trim()) return crypto.getRandomValues(new Int32Array(1))[0]
+  if (/^-?\d+$/.test(seed.trim())) return Number(seed)|0
+  let value=0
+  for (const char of seed.trim()) value=Math.imul(value,31)+char.codePointAt(0)!|0
+  return value
+}
+type WorldProps = {open:(world:Info)=>void; back:()=>void}
+
+export function Create({open,back}:WorldProps) {
+  const [building,setBuilding]=useState(true)
+  return <form className="dk-panel" onSubmit={e=>{
+    e.preventDefault()
+    const data=new FormData(e.currentTarget)
+    open({id:crypto.randomUUID(),name:String(data.get('name')).trim() || 'My world',
+      seed:seedNumber(String(data.get('seed'))),building,updated:Date.now()})
+  }}>
+    <h2>New world</h2>
+    <label>World name<input name="name" placeholder="My world" maxLength={54} autoFocus/></label>
+    <label>Seed<input name="seed" placeholder="Random" maxLength={64}/></label>
+    <div className="dk-pair">{['Building','Survival'].map((name,i)=>
+      <button key={name} type="button" aria-pressed={building===!i} onClick={()=>setBuilding(!i)}>{name}</button>)}</div>
+    <p>{building?'Unlimited blocks. Jump twice to fly.':'Dig by hand and build with what you gather.'}</p>
+    <div className="dk-pair"><button type="button" onClick={back}>Back</button><button className="dk-go">Create</button></div>
+  </form>
+}
+
+export function Worlds({open,back}:WorldProps) {
+  const [entries,setEntries]=useState<Info[]>()
+  const [remove,setRemove]=useState<Info>()
+  const [failure,setFailure]=useState(false)
+  useEffect(()=>{ void list().then(rows=>setEntries(rows.sort((a,b)=>b.updated-a.updated)),()=>setFailure(true)) },[])
+  return <div className="dk-panel">
+    {remove ? <>
+      <h2>Delete {remove.name}?</h2>
+      <p>This will erase the world and everything you built.</p>
+      <div className="dk-pair"><button onClick={()=>setRemove(undefined)}>Keep it</button>
+        <button onClick={async()=>{
+          try {
+            await write(remove.id)
+            setEntries(entries?.filter(e=>e.id!==remove.id))
+            setRemove(undefined)
+          } catch { setFailure(true) }
+        }}>Delete</button></div>
+    </> : <>
+      <h2>Saved worlds</h2>
+      {!failure && !entries?.length && <p>{entries?'No saved worlds yet.':'Looking for worlds…'}</p>}
+      {entries?.map(w=><div key={w.id} className="dk-world">
+        <button onClick={()=>open(w)}>{w.name}
+          <small>{w.building?'Building':'Survival'} · {new Date(w.updated).toLocaleDateString()}</small>
+        </button>
+        <button onClick={()=>setRemove(w)} aria-label={'Delete '+w.name}>Delete</button>
+      </div>)}
+      <button onClick={back}>Back</button>
+    </>}
+    {failure && <p role="alert">Couldn’t open storage. Allow site data and try again.</p>}
+  </div>
+}
+
+export function Settings({options:o,change,back,muted}:{options:Options;muted:boolean;change:(o:Options)=>void;back:()=>void}) {
+  return <div className="dk-panel">
+    <h2>Options</h2>
+    <label>View distance · {o.distance} chunks
+      <input type="range" min="2" max="10" value={o.distance} onChange={e=>change({...o,distance:+e.target.value})}/></label>
+    <label>View angle · {o.angle}°
+      <input type="range" min="50" max="100" value={o.angle} onChange={e=>change({...o,angle:+e.target.value})}/></label>
+    <button aria-pressed={o.sound} onClick={()=>change({...o,sound:!o.sound})}>Sound {o.sound?'on':'off'}</button>
+    {muted && o.sound && <p>DominikOS is muted.</p>}
+    <button aria-pressed={o.invert} onClick={()=>change({...o,invert:!o.invert})}>Invert look {o.invert?'on':'off'}</button>
+    <button className="dk-go" onClick={back}>Done</button>
+  </div>
+}

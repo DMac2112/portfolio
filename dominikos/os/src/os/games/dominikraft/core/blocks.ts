@@ -1,0 +1,155 @@
+export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
+  'ladder' | 'farmland' | 'bed' | 'layer'
+export type Tint = 'none' | 'grass' | 'leaves' | 'water'
+export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
+export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
+export interface Block {
+  id: number
+  key: string
+  name: string
+  /** -X,+X,-Y,+Y,-Z,+Z. Meta facing 0,1,2,3 = north,east,south,west. */
+  tiles: Uint8Array
+  shape: Shape
+  solid: boolean
+  opaque: boolean
+  emission: number
+  absorption: number
+  hardness: number
+  tool: Tool
+  minLevel: number // hand 0, wood/gold 1, stone 2, iron 3, diamond 4
+  drop: string | null
+  sound: Sound
+  tint: Tint
+}
+
+export const TILES: string[] = []
+export const TILE: Record<string, number> = Object.create(null)
+export const BLOCKS: Block[] = []
+export const B: Record<string, number> = Object.create(null)
+function tile(key: string) {
+  return TILE[key] ??= TILES.push(key) - 1
+}
+type Options = Partial<Omit<Block, 'id' | 'name' | 'key' | 'tiles'>>
+function define(key: string, hardness: number, sound: Sound, tool: Tool, opts: Options = {},
+                side = key, top = side, bottom = top, front = side) {
+  const shape = opts.shape ?? 'cube'
+  const opaque = opts.opaque ?? shape === 'cube'
+  const id = B[key] = BLOCKS.length
+  const name = key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
+  const tiles = Uint8Array.of(tile(side), tile(side), tile(bottom), tile(top), tile(front), tile(side))
+  BLOCKS.push({ id, key, name, hardness, sound, tool, tiles, shape, opaque, solid: true,
+    absorption: opaque ? 15 : 0, emission: 0, minLevel: 0, drop: key, tint: 'none', ...opts })
+}
+function rock(key: string, hardness = 2, minLevel = 1, drop: string | null = key) {
+  define(key, hardness, 'stone', 'pickaxe', { minLevel, drop })
+}
+function plant(key: string, drop: string | null = key, tint: Tint = 'none', side = key) {
+  define(key, 0, 'grass', 'hand', { shape: 'cross', solid: false, drop, tint }, side)
+}
+
+define('air', 0, 'grass', 'hand', { solid: false, opaque: false, drop: null }, 'stone')
+rock('stone', 1.5, 1, 'cobblestone')
+rock('cobblestone')
+rock('mossy_cobblestone')
+define('dirt', .5, 'gravel', 'shovel')
+define('grass', .6, 'grass', 'shovel', { drop: 'dirt', tint: 'grass' }, 'grass_side','grass_top','dirt')
+tile('grass_side_overlay')
+tile('snowy_grass_side')
+define('sand', .5, 'sand', 'shovel')
+define('sandstone', .8, 'stone', 'pickaxe', { minLevel: 1 }, 'sandstone_side','sandstone_top','sandstone_bottom')
+define('gravel', .6, 'gravel', 'shovel')
+define('clay', .6, 'gravel', 'shovel')
+rock('bedrock', -1, 0, null)
+rock('obsidian', 50, 4)
+rock('coal_ore', 3, 1, 'coal')
+rock('iron_ore', 3, 2)
+rock('gold_ore', 3, 3)
+rock('diamond_ore', 3, 3, 'diamond')
+export const WOODS = ['oak','birch','spruce'] as const
+for (const wood of WOODS) {
+  const log = wood + '_log'
+  define(log, 2, 'wood','axe', {}, log + '_side', log + '_top')
+  define(wood + '_leaves', .2, 'grass','shears', {
+    opaque: false, absorption: 1, tint: 'leaves', drop: wood + '_sapling',
+  })
+  define(wood + '_planks', 2, 'wood','axe')
+  plant(wood + '_sapling')
+}
+define('glass', .3, 'glass','hand', { opaque: false, drop: null })
+for (const dye of ['white','red','orange','yellow','green','blue','purple','black'])
+  define(dye + '_wool', .8, 'cloth','shears')
+rock('bricks')
+rock('stone_bricks', 1.5)
+define('bookshelf', 1.5, 'wood','axe', {}, 'bookshelf','oak_planks')
+for (const k of ['crafting_table','furnace','chest']) {
+  const kiln = k === 'furnace'
+  define(k, kiln ? 3.5 : 2.5, kiln ? 'stone' : 'wood', kiln ? 'pickaxe' : 'axe',
+    { minLevel: +kiln }, k+'_side', k+'_top', kiln ? 'furnace_top' : 'oak_planks', k+'_front')
+}
+tile('furnace_front_lit')
+define('torch', 0, 'wood','hand', { shape: 'torch', solid: false, emission: 14 })
+define('ladder', .4, 'wood','axe', { shape: 'ladder', solid: false })
+define('oak_door', 3, 'wood','axe', { shape: 'door' }, 'oak_door_lower')
+tile('oak_door_upper')
+for (const k of ['oak','cobblestone','stone']) {
+  const oak = k === 'oak'
+  for (const shape of ['slab','stairs'] as const)
+    define(k+'_'+shape, 2, oak ? 'wood' : 'stone', oak ? 'axe' : 'pickaxe',
+      { shape, minLevel: +!oak }, oak ? 'oak_planks' : k)
+}
+plant('tall_grass','seeds','grass')
+plant('fern','seeds','grass')
+for (const k of ['dandelion','poppy','cornflower','red_mushroom','brown_mushroom']) plant(k)
+define('cactus', .4, 'grass','hand', {}, 'cactus_side','cactus_top')
+plant('sugar_cane')
+define('pumpkin', 1, 'wood','axe', {}, 'pumpkin_side','pumpkin_top','pumpkin_top','pumpkin_face')
+tile('pumpkin_face_lit')
+define('melon', 1, 'wood','axe', {}, 'melon_side','melon_top')
+define('farmland', .6, 'gravel','shovel', { shape: 'farmland', drop: 'dirt' }, 'dirt','farmland_dry','dirt')
+tile('farmland_wet')
+plant('wheat','wheat','none','wheat_0')
+for (let i=1;i<8;i++) tile('wheat_'+i)
+define('snow', .1, 'snow','shovel', { shape: 'layer', absorption: 1 })
+define('ice', .5, 'glass','pickaxe', { opaque: false, absorption: 2, drop: null })
+define('tnt', 0, 'grass','hand', {}, 'tnt_side','tnt_top','tnt_bottom')
+define('lamp', .3, 'glass','hand', { emission: 15 })
+define('bed', .2, 'cloth','axe', { shape: 'bed' }, 'bed_foot_side','bed_foot_top')
+tile('bed_head_top')
+tile('bed_head_side')
+for (const k of ['water','lava']) {
+  define(k, 100, 'liquid','hand', { shape: 'liquid', solid: false, drop: null,
+    absorption: k === 'water' ? 2 : 15, emission: k === 'lava' ? 15 : 0,
+    tint: k === 'water' ? 'water' : 'none' }, k+'_still_0')
+  for (let i=1;i<4;i++) tile(k+'_still_'+i)
+  if (k === 'water') for (let i=0;i<4;i++) tile('water_flow_'+i)
+}
+
+for (let i=0;i<10;i++) tile('break_'+i)
+export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
+export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)
+export const ABSORB = Uint8Array.from(BLOCKS, b => b.absorption)
+export const EMIT = Uint8Array.from(BLOCKS, b => b.emission)
+export const FACING = [4,1,5,0]
+export function emission(id: number, meta: number) {
+  return meta & 4 && (id === B.furnace || id === B.pumpkin) ? 13 : EMIT[id]
+}
+
+// Bit 2: lit / bed head / upper door / upside-down stairs or slab. Door bit 3: open.
+export function faceTile(id: number, meta: number, f: number, snowy = false) {
+  const t = BLOCKS[id].tiles
+  if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
+  if (id === B.wheat) return TILE.wheat_0 + (meta & 7)
+  if (id === B.oak_door && meta & 4) return TILE.oak_door_upper
+  if (id === B.bed && meta & 4) return f === 3 ? TILE.bed_head_top : TILE.bed_head_side
+  if (id === B.farmland && f === 3 && meta) return TILE.farmland_wet
+  if (id === B.water && (meta || f !== 3)) return TILE.water_flow_0
+  if (id === B.oak_log || id === B.birch_log || id === B.spruce_log)
+    return (f >> 1) === (meta === 1 ? 0 : meta === 2 ? 2 : 1) ? t[3] : t[0]
+  if (t[4] !== t[0] && (f >> 1) !== 1) {
+    if (f !== FACING[meta & 3]) return t[0]
+    if (meta & 4 && id === B.furnace) return TILE.furnace_front_lit
+    if (meta & 4 && id === B.pumpkin) return TILE.pumpkin_face_lit
+    return t[4]
+  }
+  return t[f]
+}

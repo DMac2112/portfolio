@@ -1,0 +1,327 @@
+import { boxes } from '../core/shapes'
+import { B, BLOCKS, TILE, TILES, faceTile } from '../core/blocks'
+import { key, type Vec3 } from '../core/chunk'
+import type { Mesh } from '../core/mesh'
+import type { Hit } from '../core/ray'
+import { vertex, fragment } from './shaders'
+import { paintTile } from './tiles'
+
+export interface Frame {
+  eye: Vec3
+  yaw: number
+  pitch: number
+  fov: number
+  distance: number
+  time: number
+  day: number
+  underwater: boolean
+  hit: Hit | null
+  target: number
+  meta: number
+  cracks: number
+  held: number
+  swing: number
+  bob: number
+}
+
+type GL = WebGL2RenderingContext
+interface Batch {
+  vao: WebGLVertexArrayObject
+  buffer: WebGLBuffer
+  count: number
+  sort?: { indices: WebGLBuffer; order: Uint32Array; depth: Float32Array; data: Uint32Array; cell: string }
+}
+interface Section {
+  x: number
+  z: number
+  mesh: Mesh
+  distance: number
+  batches: (Batch | null)[]
+}
+interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number }
+const { sin, cos, PI } = Math
+
+function program(gl: GL) {
+  const result = gl.createProgram()!
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shader = gl.createShader(type)!
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(result, shader)
+    gl.deleteShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const error = gl.getShaderInfoLog(shader)
+      gl.deleteProgram(result)
+      throw new Error(error ?? 'Shader compilation failed')
+    }
+  }
+  gl.linkProgram(result)
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
+    const error = gl.getProgramInfoLog(result)
+    gl.deleteProgram(result)
+    throw new Error(error ?? 'Shader link failed')
+  }
+  return result
+}
+
+function upload(gl: GL, mesh: Mesh) {
+  return [mesh.solid, mesh.cutout, mesh.transparent].map((words, layer): Batch | null => {
+    if (!words.length) return null
+    const vao = gl.createVertexArray()!, buffer = gl.createBuffer()!
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, words, gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 8, 0)
+    const batch: Batch = { vao, buffer, count: words.length / 2 }
+    if (layer === 2) {
+      const indices = gl.createBuffer()!
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
+      const n = words.length / 12
+      batch.sort = { indices, order: Uint32Array.from({ length: n }, (_, i) => i),
+        depth: new Float32Array(n), data: new Uint32Array(n * 6), cell: '' }
+    }
+    gl.bindVertexArray(null)
+    return batch
+  })
+}
+
+// Both triangulations put opposite corners in slots 0 and 4.
+// Average the diagonal endpoints, then only reorder indices.
+function sortFaces(gl: GL, section: Section, batch: Batch, eye: Vec3, cell: string) {
+  const sort = batch.sort!
+  if (sort.cell === cell) return
+  const { order, depth, data } = sort
+  const words = section.mesh.transparent
+  for (let i = 0; i < order.length; i++) {
+    const a = words[i * 12], b = words[i * 12 + 8]
+    const x = ((a & 511) + (b & 511)) / 32 + section.x - eye.x
+    const y = ((a >> 18 & 4095) + (b >> 18 & 4095)) / 32 - eye.y
+    const z = ((a >> 9 & 511) + (b >> 9 & 511)) / 32 + section.z - eye.z
+    depth[i] = x*x + y*y + z*z
+  }
+  order.sort((a,b) => depth[b] - depth[a])
+  for (let i = 0; i < order.length; i++) {
+    for (let j = 0; j < 6; j++) data[i*6+j] = order[i]*6+j
+  }
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
+  sort.cell = cell
+}
+
+export class Renderer {
+  private gl: GL
+  private shader!: WebGLProgram
+  private texture!: WebGLTexture
+  private u: Record<string, WebGLUniformLocation | null> = {}
+  private sections = new Map<string, Section>()
+  private chips: Chip[] = []
+  private time = 0
+  private lost = false
+  private quality = 1
+  private last = 0
+  private slow = 0
+  private fast = 0
+
+  constructor(private canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false })
+    if (!gl) throw new Error('This game needs a browser with WebGL 2 turned on.')
+    this.gl = gl
+    this.init()
+    canvas.addEventListener('webglcontextlost', this.onLoss)
+    canvas.addEventListener('webglcontextrestored', this.onRestore)
+  }
+
+  private onLoss = (event: Event) => {
+    event.preventDefault()
+    this.lost = true
+  }
+  private onRestore = () => {
+    this.init()
+    for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
+    this.lost = false
+  }
+
+  private init() {
+    const gl = this.gl
+    this.shader = program(gl)
+    gl.useProgram(this.shader)
+    for (let i = 0; i < gl.getProgramParameter(this.shader, gl.ACTIVE_UNIFORMS); i++) {
+      const name = gl.getActiveUniform(this.shader, i)!.name
+      this.u[name.replace('[0]', '')] = gl.getUniformLocation(this.shader, name)
+    }
+    const target = gl.TEXTURE_2D_ARRAY
+    this.texture = gl.createTexture()!
+    gl.bindTexture(target, this.texture)
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length)
+    TILES.forEach((name, i) => {
+      const pixels = new Uint8Array(paintTile(name))
+      gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    })
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.generateMipmap(target)
+    gl.uniform1i(this.u.tiles, 0)
+    gl.vertexAttribI4ui(0, 0, 0, 0, 0)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+  }
+
+  setChunk(cx: number, cz: number, mesh: Mesh) {
+    this.removeChunk(cx, cz)
+    this.sections.set(key(cx, cz), { x: cx*16, z: cz*16, mesh, distance: 0,
+      batches: this.lost ? [] : upload(this.gl, mesh) })
+  }
+  removeChunk(cx: number, cz: number) {
+    const id = key(cx, cz)
+    for (const batch of this.sections.get(id)?.batches ?? []) {
+      if (!batch) continue
+      this.gl.deleteBuffer(batch.buffer)
+      if (batch.sort) this.gl.deleteBuffer(batch.sort.indices)
+      this.gl.deleteVertexArray(batch.vao)
+    }
+    this.sections.delete(id)
+  }
+  dispose() {
+    this.canvas.removeEventListener('webglcontextlost', this.onLoss)
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
+    for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
+    this.gl.deleteTexture(this.texture)
+    this.gl.useProgram(null)
+    this.gl.deleteProgram(this.shader)
+    this.chips.length = 0
+  }
+
+  burst(pos: Vec3, id: number) {
+    const jitter = () => Math.random() - .5
+    for (let i = 0; i < 13; i++) {
+      this.chips.push({ x: pos.x+.5+jitter(), y: pos.y+.5+jitter(), z: pos.z+.5+jitter(),
+        vx: jitter()*4, vy: 1+Math.random()*3, vz: jitter()*4, birth: this.time, id })
+    }
+    if (this.chips.length > 78) this.chips.splice(0, this.chips.length-78)
+  }
+
+  private resize() {
+    const now = performance.now(), ms = now - this.last
+    this.last = now
+    if (ms > 0 && ms < 150) {
+      this.slow = ms > 25 ? this.slow+1 : Math.max(0, this.slow-1)
+      this.fast = ms < 19 ? this.fast+1 : 0
+      if (this.slow >= 24) { this.quality = Math.max(.5, this.quality-.125); this.slow = 0 }
+      if (this.fast >= 240) { this.quality = Math.min(1, this.quality+.125); this.fast = 0 }
+    }
+    const canvas = this.canvas, scale = Math.min(2, window.devicePixelRatio || 1)*this.quality
+    const w = Math.max(1, Math.round(canvas.clientWidth*scale))
+    const h = Math.max(1, Math.round(canvas.clientHeight*scale))
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
+    this.gl.viewport(0, 0, w, h)
+    return w/h
+  }
+
+  private material(id: number) {
+    const { gl, u } = this
+    const block = BLOCKS[id]
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => block ? faceTile(id,0,face) : -1))
+    gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' ? 2 : block?.tint==='water' ? 3 : 0)
+  }
+
+  draw(frame: Frame) {
+    if (this.lost) return
+    const { gl, u } = this
+    const { eye, yaw, pitch, hit, held, day, time, underwater, bob } = frame
+    const aspect = this.resize(), lens = 1/Math.tan(frame.fov*PI/360)
+    const a = day*2*PI, height = sin(a)
+    const reach = underwater ? 13 : Math.max(12, frame.distance*16-4)
+    this.time = time
+    gl.uniformMatrix3fv(u.camera, false, [
+      cos(yaw), 0, sin(yaw),
+      -sin(yaw)*sin(pitch), cos(pitch), cos(yaw)*sin(pitch),
+      -sin(yaw)*cos(pitch), -sin(pitch), cos(yaw)*cos(pitch),
+    ])
+    gl.uniform2f(u.lens, lens/aspect, lens)
+    gl.uniform3f(u.eye, eye.x, eye.y, eye.z)
+    gl.uniform3f(u.sunDir, cos(a), height, 0)
+    gl.uniform1f(u.daylight, Math.min(1, Math.max(0, .45+height*2.7)))
+    gl.uniform1f(u.dusk, Math.max(0, 1-Math.abs(height)*3.1))
+    gl.uniform1f(u.reach, reach)
+    gl.uniform1f(u.time, time)
+    gl.uniform1i(u.submerged, +underwater)
+    gl.disable(gl.BLEND)
+    gl.disable(gl.DEPTH_TEST)
+    gl.disable(gl.CULL_FACE)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    gl.uniform1i(u.pass, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    gl.enable(gl.DEPTH_TEST)
+    gl.enable(gl.CULL_FACE)
+    const visible: Section[] = []
+    for (const section of this.sections.values()) {
+      const x = section.x+8-eye.x, z = section.z+8-eye.z
+      section.distance = x*x+z*z
+      if (section.distance < (reach+12)**2) visible.push(section)
+    }
+    visible.sort((a,b) => a.distance-b.distance)
+    const cell = [eye.x, eye.y, eye.z].map(Math.floor).join(',')
+    for (let layer = 0; layer < 3; layer++) {
+      if (layer === 2) {
+        visible.reverse()
+        gl.enable(gl.BLEND)
+        gl.depthMask(false)
+        if (underwater) gl.disable(gl.CULL_FACE)
+      }
+      gl.uniform1i(u.pass, layer+1)
+      for (const section of visible) {
+        const batch = section.batches[layer]
+        if (!batch) continue
+        gl.bindVertexArray(batch.vao)
+        gl.uniform3f(u.origin, section.x, 0, section.z)
+        if (batch.sort) {
+          sortFaces(gl, section, batch, eye, cell)
+          gl.drawElements(gl.TRIANGLES, batch.count, gl.UNSIGNED_INT, 0)
+        } else gl.drawArrays(gl.TRIANGLES, 0, batch.count)
+      }
+    }
+    gl.bindVertexArray(null)
+    gl.enable(gl.CULL_FACE)
+    if (hit) {
+      gl.uniform1i(u.pass, 4)
+      gl.uniform1i(u.fracture, frame.cracks > 0 ? TILE.break_0+Math.min(9, Math.floor(frame.cracks*10)) : -1)
+      gl.uniform2f(u.angles, 0, 0)
+      const bounds = boxes(frame.target,frame.meta)
+      for (let i=0;i<bounds.length;i+=6) {
+        gl.uniform3f(u.origin, hit.x+(bounds[i]+bounds[i+3])/32,
+          hit.y+(bounds[i+1]+bounds[i+4])/32, hit.z+(bounds[i+2]+bounds[i+5])/32)
+        gl.uniform3f(u.size, (bounds[i+3]-bounds[i])/16+.004,
+          (bounds[i+4]-bounds[i+1])/16+.004, (bounds[i+5]-bounds[i+2])/16+.004)
+        gl.drawArrays(gl.TRIANGLES, 0, 36)
+      }
+    }
+    gl.depthMask(true)
+    gl.uniform1i(u.pass, 5)
+    this.chips = this.chips.filter(chip => {
+      const t = time-chip.birth
+      if (t >= .59 || t < 0) return false
+      this.material(chip.id)
+      gl.uniform3f(u.origin, chip.x+chip.vx*t, chip.y+chip.vy*t-10*t*t, chip.z+chip.vz*t)
+      const r = .1*(1-t*t*2.85)
+      gl.uniform3f(u.size, r, r, r)
+      gl.uniform2f(u.angles, chip.vy+t*7, t*9)
+      gl.drawArrays(gl.TRIANGLES, 0, 36)
+      return true
+    })
+    if (held < 0) return
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    gl.uniform1i(u.pass, 6)
+    this.material(held || -1)
+    const swing = sin(frame.swing*PI), scale = Math.min(1, aspect)
+    const x = (.60-.28*swing+.024*sin(bob))*aspect, y = -.71+.26*swing+.045*Math.abs(sin(bob))
+    gl.uniform2f(u.lens, 1/aspect, 1)
+    gl.uniform3f(u.origin, x, y, -1-.06*swing)
+    gl.uniform2f(u.angles, -.54-.64*swing, held ? .36-.45*swing : -.91-.64*swing)
+    if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
+    else gl.uniform3f(u.size, .27*scale, 1.05, .27*scale)
+    gl.drawArrays(gl.TRIANGLES, 0, 36)
+  }
+}
