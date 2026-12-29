@@ -1,0 +1,1641 @@
+import { B, SOLID } from '../core/blocks'
+import { index, type Vec3 } from '../core/chunk'
+import { hash, random } from '../core/noise'
+import { body, physicsTick, type Body } from '../core/physics'
+import type { World } from '../core/world'
+import { findPath, findStepY, isCellSafe, type PathOptions } from './path'
+import {
+  CREATURE_SPECS,
+  isLiveCreature,
+  pickCoat,
+  pickDarkKind,
+  pickDayKind,
+  type CreatureSpec,
+  type LiveCreature,
+} from './spec'
+import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
+
+export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
+export { CREATURE_SPECS, DAY_KINDS, DARK_KINDS, LIVE_KINDS } from './spec'
+export type { CreatureSpec, LiveCreature } from './spec'
+
+const DT = 1 / 20
+const BABY_GROW_TICKS = 6000 // 5 minutes at 20 Hz
+const PANIC_TICKS = 100 // 5 seconds
+const INVULN_TICKS = 10 // 0.5 seconds
+const DEATH_TICKS = 20 // 1 second tip-over
+const FUSE_TICKS = 30 // 1.5 seconds
+const BOW_TICKS = 40 // 2 seconds
+const MAX_PASSIVE_NEAR = 12
+const PI = Math.PI
+const TWO_PI = PI * 2
+
+export interface SavedCreature {
+  id: number
+  kind: LiveCreature
+  coat: string
+  baby: boolean
+  babyTicks: number
+  tame: boolean
+  sitting: boolean
+  sheared: boolean
+  x: number
+  y: number
+  z: number
+  yaw: number
+  hp: number
+  breedCd: number
+  eggTimer: number
+}
+
+export interface SavedCreatures {
+  v: 1
+  nextId: number
+  creatures: SavedCreature[]
+}
+
+interface Entity {
+  id: number
+  kind: LiveCreature
+  spec: CreatureSpec
+  coat: string
+  body: Body
+  vel: Vec3
+  yaw: number
+  headYaw: number
+  headPitch: number
+  walk: number
+  speed: number
+  hp: number
+  maxHp: number
+  baby: boolean
+  babyTicks: number
+  tame: boolean
+  sitting: boolean
+  userSitting: boolean
+  sheared: boolean
+  hurtTicks: number
+  invulnTicks: number
+  dying: boolean
+  deathTicks: number
+  fireTicks: number
+  burned: boolean
+  fuseTicks: number
+  fuseLit: boolean
+  pose: number
+  sky: number
+  block: number
+  // AI state
+  panicTicks: number
+  panicFrom: Vec3
+  loveTicks: number
+  breedCd: number
+  eggTimer: number
+  wanderTimer: number
+  goal: Vec3 | null
+  path: Vec3[]
+  pathIdx: number
+  attackCd: number
+  bowTicks: number
+  aggroTicks: number
+  grazeTicks: number
+  rootTicks: number
+  bathTicks: number
+  bathCd: number
+  ramState: 'idle' | 'windup' | 'charge'
+  ramTicks: number
+  ramCd: number
+  ramDir: Vec3
+  sitFurnitureTicks: number
+  voiceTimer: number
+  lookYawTarget: number
+  lookPitchTarget: number
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v
+}
+
+function wrapAngle(a: number): number {
+  while (a > PI) a -= TWO_PI
+  while (a < -PI) a += TWO_PI
+  return a
+}
+
+function turnToward(current: number, target: number, maxStep: number): number {
+  const diff = wrapAngle(target - current)
+  if (Math.abs(diff) <= maxStep) return wrapAngle(target)
+  return wrapAngle(current + Math.sign(diff) * maxStep)
+}
+
+function yawTo(dx: number, dz: number): number {
+  // World forward is (sin(yaw), 0, -cos(yaw)), matching game.ts direction()
+  return Math.atan2(dx, -dz)
+}
+
+function distXZ(a: Vec3, b: Vec3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z)
+}
+
+function computeDaylight(day: number): number {
+  return clamp(0.45 + Math.sin(day * TWO_PI) * 2.7, 0, 1)
+}
+
+function readLight(world: World, x: number, y: number, z: number): { sky: number; block: number } {
+  const ix = Math.floor(x)
+  const iy = Math.floor(y)
+  const iz = Math.floor(z)
+  if (iy >= 128) return { sky: 15, block: 0 }
+  if (iy < 0) return { sky: 0, block: 0 }
+  const c = world.chunkAt(ix, iz)
+  if (!c) return { sky: 15, block: 0 }
+  const i = index(ix, iy, iz)
+  return { sky: c.sky[i], block: c.light[i] }
+}
+
+function hasLineOfSight(world: World, a: Vec3, b: Vec3): boolean {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const dz = b.z - a.z
+  const dist = Math.hypot(dx, dy, dz)
+  const steps = Math.ceil(dist * 2)
+  if (steps <= 1) return true
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps
+    const id = world.get(
+      Math.floor(a.x + dx * t),
+      Math.floor(a.y + dy * t),
+      Math.floor(a.z + dz * t),
+    )
+    if (SOLID[id]) return false
+  }
+  return true
+}
+
+function rayBox(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3, reach: number): number | null {
+  let near = -Infinity
+  let far = Infinity
+  const ox = [origin.x, origin.y, origin.z]
+  const dx = [dir.x, dir.y, dir.z]
+  const lo = [min.x, min.y, min.z]
+  const hi = [max.x, max.y, max.z]
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(dx[a]) < 1e-8) {
+      if (ox[a] < lo[a] || ox[a] > hi[a]) return null
+      continue
+    }
+    const inv = 1 / dx[a]
+    let t0 = (lo[a] - ox[a]) * inv
+    let t1 = (hi[a] - ox[a]) * inv
+    if (t0 > t1) {
+      const tmp = t0
+      t0 = t1
+      t1 = tmp
+    }
+    if (t0 > near) near = t0
+    if (t1 < far) far = t1
+    if (near > far) return null
+  }
+  if (far < 0) return null
+  const hit = near >= 0 ? near : far
+  return hit <= reach ? hit : null
+}
+
+function pathOptsFor(e: Entity): PathOptions {
+  return {
+    height: e.body.height,
+    stepUp: e.spec.stepHeight,
+    maxDrop: 3,
+    allowWater: e.spec.swimsByChoice,
+    climbs: e.spec.climbs,
+    maxNodes: 200,
+  }
+}
+
+export class Creatures {
+  private readonly rng: () => number
+  private readonly entities: Entity[] = []
+  private readonly byId = new Map<number, Entity>()
+  private nextId = 1
+  private ticks = 0
+  private lastPlayerPos: Vec3 | null = null
+  private playerStillTicks = 0
+  private lastPlayerAttackerId = 0
+  private lastPlayerTargetId = 0
+
+  constructor(
+    private readonly seed: number,
+    private readonly hooks: CreatureHooks,
+    private readonly limit: number,
+    saved?: unknown,
+  ) {
+    this.rng = random(seed ^ 0x4b1d9e3)
+    if (saved) this.restore(saved)
+  }
+
+  private createEntity(
+    kind: LiveCreature,
+    pos: Vec3,
+    opts?: {
+      id?: number
+      coat?: string
+      baby?: boolean
+      babyTicks?: number
+      tame?: boolean
+      sitting?: boolean
+      sheared?: boolean
+      yaw?: number
+      hp?: number
+      breedCd?: number
+      eggTimer?: number
+    },
+  ): Entity {
+    const spec = CREATURE_SPECS[kind]
+    const id = opts?.id ?? this.nextId++
+    if (id >= this.nextId) this.nextId = id + 1
+    const baby = opts?.baby ?? false
+    const scale = baby ? spec.babyScale : 1
+    const tame = opts?.tame ?? false
+    const maxHp = tame && spec.tameHp ? spec.tameHp : spec.hp
+    const b = body({ x: pos.x, y: pos.y, z: pos.z }, spec.width * scale, spec.height * scale)
+    const coat = opts?.coat && spec.coats.includes(opts.coat) ? opts.coat : pickCoat(kind, this.rng)
+    const e: Entity = {
+      id,
+      kind,
+      spec,
+      coat,
+      body: b,
+      vel: { x: 0, y: 0, z: 0 },
+      yaw: opts?.yaw ?? (this.rng() * TWO_PI - PI),
+      headYaw: 0,
+      headPitch: 0,
+      walk: 0,
+      speed: 0,
+      hp: opts?.hp !== undefined ? clamp(opts.hp, 1, maxHp) : maxHp,
+      maxHp,
+      baby,
+      babyTicks: baby ? (opts?.babyTicks ?? BABY_GROW_TICKS) : 0,
+      tame,
+      sitting: opts?.sitting ?? false,
+      userSitting: tame && (opts?.sitting ?? false),
+      sheared: opts?.sheared ?? false,
+      hurtTicks: 0,
+      invulnTicks: 0,
+      dying: false,
+      deathTicks: 0,
+      fireTicks: 0,
+      burned: false,
+      fuseTicks: 0,
+      fuseLit: false,
+      pose: 0,
+      sky: 15,
+      block: 0,
+      panicTicks: 0,
+      panicFrom: { x: pos.x, y: pos.y, z: pos.z },
+      loveTicks: 0,
+      breedCd: opts?.breedCd ?? 0,
+      eggTimer: opts?.eggTimer ?? (6000 + Math.floor(this.rng() * 6000)),
+      wanderTimer: 20 + Math.floor(this.rng() * 80),
+      goal: null,
+      path: [],
+      pathIdx: 0,
+      attackCd: 0,
+      bowTicks: 0,
+      aggroTicks: 0,
+      grazeTicks: 0,
+      rootTicks: 0,
+      bathTicks: 0,
+      bathCd: 0,
+      ramState: 'idle',
+      ramTicks: 0,
+      ramCd: 100 + Math.floor(this.rng() * 140),
+      ramDir: { x: 0, y: 0, z: -1 },
+      sitFurnitureTicks: 0,
+      voiceTimer: 120 + Math.floor(this.rng() * 360),
+      lookYawTarget: 0,
+      lookPitchTarget: 0,
+    }
+    this.entities.push(e)
+    this.byId.set(e.id, e)
+    return e
+  }
+
+  private removeEntity(e: Entity): void {
+    this.byId.delete(e.id)
+    const idx = this.entities.indexOf(e)
+    if (idx >= 0) this.entities.splice(idx, 1)
+    if (this.lastPlayerAttackerId === e.id) this.lastPlayerAttackerId = 0
+    if (this.lastPlayerTargetId === e.id) this.lastPlayerTargetId = 0
+  }
+
+  private restore(raw: unknown): void {
+    if (!raw || typeof raw !== 'object') return
+    const data = raw as Partial<SavedCreatures>
+    if (!Array.isArray(data.creatures)) return
+    if (typeof data.nextId === 'number' && Number.isFinite(data.nextId) && data.nextId > 0) {
+      this.nextId = Math.floor(data.nextId)
+    }
+    for (const item of data.creatures) {
+      if (!item || typeof item !== 'object' || !isLiveCreature(item.kind)) continue
+      if (!Number.isFinite(item.x) || !Number.isFinite(item.y) || !Number.isFinite(item.z)) continue
+      this.createEntity(item.kind, { x: item.x, y: item.y, z: item.z }, {
+        id: typeof item.id === 'number' ? item.id : undefined,
+        coat: typeof item.coat === 'string' ? item.coat : undefined,
+        baby: Boolean(item.baby),
+        babyTicks: typeof item.babyTicks === 'number' ? Math.max(0, item.babyTicks) : undefined,
+        tame: Boolean(item.tame),
+        sitting: Boolean(item.sitting),
+        sheared: Boolean(item.sheared),
+        yaw: typeof item.yaw === 'number' ? item.yaw : undefined,
+        hp: typeof item.hp === 'number' ? item.hp : undefined,
+        breedCd: typeof item.breedCd === 'number' ? Math.max(0, item.breedCd) : undefined,
+        eggTimer: typeof item.eggTimer === 'number' ? Math.max(0, item.eggTimer) : undefined,
+      })
+    }
+  }
+
+  save(): SavedCreatures {
+    return {
+      v: 1,
+      nextId: this.nextId,
+      creatures: this.entities
+        .filter((e) => !e.dying)
+        .map((e) => ({
+          id: e.id,
+          kind: e.kind,
+          coat: e.coat,
+          baby: e.baby,
+          babyTicks: e.babyTicks,
+          tame: e.tame,
+          sitting: e.sitting,
+          sheared: e.sheared,
+          x: e.body.x,
+          y: e.body.y,
+          z: e.body.z,
+          yaw: e.yaw,
+          hp: e.hp,
+          breedCd: e.breedCd,
+          eggTimer: e.eggTimer,
+        })),
+    }
+  }
+
+  view(): CreatureView[] {
+    return this.entities.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      coat: e.coat,
+      baby: e.baby,
+      tame: e.tame,
+      sitting: e.sitting,
+      sheared: e.sheared,
+      x: e.body.x,
+      y: e.body.y,
+      z: e.body.z,
+      yaw: e.yaw,
+      headYaw: e.headYaw,
+      headPitch: e.headPitch,
+      walk: e.walk,
+      speed: e.speed,
+      hurt: e.hurtTicks / INVULN_TICKS,
+      death: e.dying ? clamp(e.deathTicks / DEATH_TICKS, 0, 1) : 0,
+      fuse: clamp(e.fuseTicks / FUSE_TICKS, 0, 1),
+      pose: clamp(e.pose, 0, 1),
+      sky: e.sky,
+      block: e.block,
+    }))
+  }
+
+  aim(origin: Vec3, dir: Vec3, reach: number): { id: number; distance: number } | null {
+    const len = Math.hypot(dir.x, dir.y, dir.z)
+    if (!len || !Number.isFinite(len + reach) || reach <= 0) return null
+    const nd = { x: dir.x / len, y: dir.y / len, z: dir.z / len }
+    let bestId = -1
+    let bestDist = Infinity
+    for (const e of this.entities) {
+      if (e.dying) continue
+      const pad = 0.08
+      const r = e.body.width * 0.5 + pad
+      const min = { x: e.body.x - r, y: e.body.y, z: e.body.z - r }
+      const max = { x: e.body.x + r, y: e.body.y + e.body.height + pad, z: e.body.z + r }
+      const d = rayBox(origin, nd, min, max, reach)
+      if (d !== null && d < bestDist) {
+        bestDist = d
+        bestId = e.id
+      }
+    }
+    return bestId >= 0 ? { id: bestId, distance: bestDist } : null
+  }
+
+  hit(id: number, damage: number, from: Vec3, knock = 0.45): boolean {
+    const e = this.byId.get(id)
+    if (!e || e.dying || e.invulnTicks > 0 || damage <= 0) return false
+    return this.damageEntity(e, damage, from, knock, true)
+  }
+
+  private damageEntity(
+    e: Entity,
+    damage: number,
+    from: Vec3,
+    knock: number,
+    fromPlayer: boolean,
+  ): boolean {
+    if (e.dying || e.invulnTicks > 0) return false
+    e.hp -= damage
+    e.invulnTicks = INVULN_TICKS
+    e.hurtTicks = INVULN_TICKS
+    if (e.fireTicks > 0) e.burned = true
+
+    // Knockback away from source
+    const dx = e.body.x - from.x
+    const dz = e.body.z - from.z
+    const d = Math.hypot(dx, dz) || 1
+    if (knock > 0) {
+      e.vel.x += (dx / d) * knock
+      e.vel.z += (dz / d) * knock
+      e.vel.y = Math.max(e.vel.y, 0.25)
+    }
+
+    if (e.spec.role === 'passive') {
+      e.panicTicks = PANIC_TICKS
+      e.panicFrom = { x: from.x, y: from.y, z: from.z }
+      e.grazeTicks = 0
+      e.rootTicks = 0
+      e.bathTicks = 0
+      e.ramState = 'idle'
+      if (!e.userSitting) e.sitting = false
+    } else if (e.kind === 'cave_spider') {
+      e.aggroTicks = 400
+    }
+
+    if (fromPlayer && !e.tame) {
+      this.lastPlayerTargetId = e.id
+    }
+
+    this.hooks.sound(e.kind, { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }, 0.85)
+
+    if (e.hp <= 0) {
+      e.hp = 0
+      e.dying = true
+      e.deathTicks = 0
+      e.fuseLit = false
+      e.fuseTicks = 0
+    }
+    return true
+  }
+
+  blast(at: Vec3, power: number): void {
+    const radius = Math.max(1, power * 2)
+    for (const e of [...this.entities]) {
+      if (e.dying) continue
+      const dx = e.body.x - at.x
+      const dy = e.body.y + e.body.height * 0.5 - at.y
+      const dz = e.body.z - at.z
+      const dist = Math.hypot(dx, dy, dz)
+      if (dist >= radius) continue
+      const factor = 1 - dist / radius
+      const dmg = Math.max(1, Math.round(factor * power * 5))
+      const knock = factor * 0.85
+      this.damageEntity(e, dmg, at, knock, false)
+    }
+  }
+
+  use(id: number, item: string): { used: boolean; consume?: boolean; gives?: string } {
+    const e = this.byId.get(id)
+    if (!e || e.dying) return { used: false }
+    const pos = { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }
+
+    // Shear adult unsheared sheep
+    if (item === 'shears' && e.spec.shearable && !e.baby && !e.sheared) {
+      e.sheared = true
+      const count = 1 + Math.floor(this.rng() * 3) // 1 to 3 wool
+      this.hooks.drop(`${e.coat}_wool`, count, pos)
+      this.hooks.sound('sheep', pos, 0.8)
+      return { used: true }
+    }
+
+    // Milk adult cow or goat
+    if (item === 'bucket' && e.spec.milkable && !e.baby) {
+      this.hooks.sound(e.kind, pos, 0.7)
+      return { used: true, consume: true, gives: 'milk_bucket' }
+    }
+
+    // Taming wild dog or cat
+    if (!e.tame && e.spec.tameItems.length > 0 && e.spec.tameItems.includes(item)) {
+      e.tame = true
+      if (e.spec.tameHp) {
+        e.maxHp = e.spec.tameHp
+        e.hp = e.maxHp
+      }
+      e.panicTicks = 0
+      this.hooks.sound(e.kind, pos, 0.85)
+      return { used: true, consume: true }
+    }
+
+    // Feeding favorite food (heal tame pet, speed baby growth, or enter love mode for breeding)
+    if (e.spec.foods.includes(item)) {
+      if (e.baby) {
+        e.babyTicks = Math.max(0, e.babyTicks - 600)
+        this.hooks.sound('eat', pos, 0.6)
+        return { used: true, consume: true }
+      }
+      if (e.tame && e.hp < e.maxHp) {
+        e.hp = Math.min(e.maxHp, e.hp + 4)
+        this.hooks.sound('eat', pos, 0.6)
+        return { used: true, consume: true }
+      }
+      if (e.breedCd <= 0 && e.loveTicks <= 0) {
+        e.loveTicks = 600
+        this.hooks.sound('eat', pos, 0.6)
+        return { used: true, consume: true }
+      }
+      return { used: false }
+    }
+
+    // Sit or stand for tame dog and cat
+    if (e.tame && (e.kind === 'dog' || e.kind === 'cat')) {
+      e.sitting = !e.sitting
+      e.userSitting = e.sitting
+      e.sitFurnitureTicks = 0
+      e.goal = null
+      e.path = []
+      this.hooks.sound(e.kind, pos, 0.6)
+      return { used: true }
+    }
+
+    return { used: false }
+  }
+
+  herd(world: World, cx: number, cz: number): void {
+    const center = { x: cx * 16 + 8, y: 64, z: cz * 16 + 8 }
+    let localPassive = 0
+    for (const e of this.entities) {
+      if (e.spec.role === 'passive' && distXZ(e.body, center) <= 96) localPassive++
+    }
+    if (localPassive >= MAX_PASSIVE_NEAR) return
+
+    const chunkHash = hash(this.seed, cx, cz, 0x51a7)
+    // Always try when localPassive is 0 so the first grass chunk near spawn gets life;
+    // otherwise ~30% of grass chunks get a herd.
+    if (localPassive > 0 && chunkHash % 100 >= 30) return
+
+    const rng = random(chunkHash ^ 0x9e3779b9)
+    // Try up to 6 anchor points inside the chunk
+    let anchor: Vec3 | null = null
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const wx = cx * 16 + 2 + Math.floor(rng() * 12)
+      const wz = cz * 16 + 2 + Math.floor(rng() * 12)
+      const wy = world.height(wx, wz)
+      if (wy < 2 || wy >= 125) continue
+      if (world.get(wx, wy - 1, wz) !== B.grass) continue
+      const light = readLight(world, wx, wy, wz)
+      if (Math.max(light.sky, light.block) < 9) continue
+      if (SOLID[world.get(wx, wy, wz)] || SOLID[world.get(wx, wy + 1, wz)]) continue
+      anchor = { x: wx + 0.5, y: wy, z: wz + 0.5 }
+      break
+    }
+    if (!anchor) return
+
+    const kind = pickDayKind(rng)
+    const spec = CREATURE_SPECS[kind]
+    const desired = spec.herdMin + Math.floor(rng() * (spec.herdMax - spec.herdMin + 1))
+    const count = Math.min(desired, MAX_PASSIVE_NEAR - localPassive)
+    const sharedCoat = kind === 'sheep' && rng() < 0.7 ? pickCoat(kind, rng) : undefined
+
+    for (let i = 0; i < count; i++) {
+      for (let t = 0; t < 6; t++) {
+        const ox = i === 0 && t === 0 ? 0 : Math.floor((rng() - 0.5) * 6)
+        const oz = i === 0 && t === 0 ? 0 : Math.floor((rng() - 0.5) * 6)
+        const wx = Math.floor(anchor.x) + ox
+        const wz = Math.floor(anchor.z) + oz
+        if (!world.loaded(wx, wz)) continue
+        const wy = world.height(wx, wz)
+        if (wy < 2 || wy >= 125) continue
+        const floor = world.get(wx, wy - 1, wz)
+        if (floor !== B.grass && floor !== B.dirt) continue
+        if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), spec.swimsByChoice)) continue
+        const coat = sharedCoat ?? pickCoat(kind, rng)
+        const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 }, { coat })
+        const light = readLight(world, spawned.body.x, spawned.body.y, spawned.body.z)
+        spawned.sky = light.sky
+        spawned.block = light.block
+        break
+      }
+    }
+  }
+
+  tick(world: World, player: PlayerInfo, day: number): void {
+    this.ticks++
+    const daylight = computeDaylight(day)
+
+    // Track whether the player is standing still (for goat ramming)
+    if (this.lastPlayerPos) {
+      const moved = Math.hypot(
+        player.body.x - this.lastPlayerPos.x,
+        player.body.z - this.lastPlayerPos.z,
+      )
+      if (moved < 0.06 && !player.safe) this.playerStillTicks++
+      else this.playerStillTicks = 0
+    }
+    this.lastPlayerPos = { x: player.body.x, y: player.body.y, z: player.body.z }
+
+    // Periodic spawn & despawn management
+    if (this.ticks % 20 === 0) {
+      this.managePopulation(world, player, daylight)
+    }
+
+    // Collect reference lists once per tick for cheap capybara/cat/breeding queries
+    const capybaras: Entity[] = []
+    const cats: Entity[] = []
+    const lovers: Entity[] = []
+    for (const e of this.entities) {
+      if (e.dying) continue
+      if (e.kind === 'capybara') capybaras.push(e)
+      else if (e.kind === 'cat') cats.push(e)
+      if (e.loveTicks > 0 && !e.baby) lovers.push(e)
+    }
+
+    // Update each entity
+    for (let i = this.entities.length - 1; i >= 0; i--) {
+      const e = this.entities[i]
+      this.tickEntity(e, world, player, daylight, capybaras, cats, lovers)
+    }
+  }
+
+  private managePopulation(world: World, player: PlayerInfo, daylight: number): void {
+    let passiveNear = 0
+    let hostileNear = 0
+    for (let i = this.entities.length - 1; i >= 0; i--) {
+      const e = this.entities[i]
+      const d = distXZ(e.body, player.body)
+      if (e.spec.role === 'hostile' && !e.dying && d > 64) {
+        this.removeEntity(e)
+        continue
+      }
+      if (d <= 64) {
+        if (e.spec.role === 'passive') passiveNear++
+        else hostileNear++
+      }
+    }
+
+    // Slow daytime passive refill on grass around the player
+    if (this.ticks % 100 === 0 && daylight > 0.5 && passiveNear < MAX_PASSIVE_NEAR) {
+      for (let attempt = 0; attempt < 4 && passiveNear < MAX_PASSIVE_NEAR; attempt++) {
+        const angle = this.rng() * TWO_PI
+        const dist = 22 + this.rng() * 24
+        const wx = Math.floor(player.body.x + Math.cos(angle) * dist)
+        const wz = Math.floor(player.body.z + Math.sin(angle) * dist)
+        if (!world.loaded(wx, wz)) continue
+        const wy = world.height(wx, wz)
+        if (wy < 2 || wy >= 125 || world.get(wx, wy - 1, wz) !== B.grass) continue
+        const light = readLight(world, wx, wy, wz)
+        if (Math.max(light.sky * daylight, light.block) < 9) continue
+        const kind = pickDayKind(this.rng)
+        const spec = CREATURE_SPECS[kind]
+        if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), spec.swimsByChoice)) continue
+        const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 })
+        spawned.sky = light.sky
+        spawned.block = light.block
+        passiveNear++
+        break
+      }
+    }
+
+    // Dark / night hostile spawning: light <= 7, 20..48 blocks away, never in sight closer than 20
+    if (this.limit > 0 && hostileNear < this.limit) {
+      const playerFwdX = Math.sin(player.yaw)
+      const playerFwdZ = -Math.cos(player.yaw)
+      for (let attempt = 0; attempt < 6 && hostileNear < this.limit; attempt++) {
+        const angle = this.rng() * TWO_PI
+        const dist = 20 + this.rng() * 28
+        const wx = Math.floor(player.body.x + Math.cos(angle) * dist)
+        const wz = Math.floor(player.body.z + Math.sin(angle) * dist)
+        if (!world.loaded(wx, wz)) continue
+
+        // Prefer surface at night, or cave air column during the day
+        const surfY = world.height(wx, wz)
+        let wy = surfY
+        if (daylight > 0.45 && surfY > 8) {
+          // Probe a dark pocket underground
+          const probe = 6 + Math.floor(this.rng() * Math.max(1, surfY - 8))
+          wy = -1
+          for (let y = probe; y >= Math.max(2, probe - 10); y--) {
+            if (SOLID[world.get(wx, y - 1, wz)] && !SOLID[world.get(wx, y, wz)] && !SOLID[world.get(wx, y + 1, wz)]) {
+              wy = y
+              break
+            }
+          }
+          if (wy < 2) continue
+        }
+
+        if (wy < 2 || wy >= 125) continue
+        const actualDist = Math.hypot(wx + 0.5 - player.body.x, wy - player.body.y, wz + 0.5 - player.body.z)
+        if (actualDist < 20 || actualDist > 48) continue
+
+        // Avoid popping in right in front of the player at the inner boundary (20..26 blocks)
+        if (actualDist < 26) {
+          const toX = (wx + 0.5 - player.body.x) / actualDist
+          const toZ = (wz + 0.5 - player.body.z) / actualDist
+          if (toX * playerFwdX + toZ * playerFwdZ > 0.72 &&
+              hasLineOfSight(world, player.eye, { x: wx + 0.5, y: wy + 1, z: wz + 0.5 })) {
+            continue
+          }
+        }
+
+        const light = readLight(world, wx, wy, wz)
+        const effLight = Math.max(light.sky * daylight, light.block)
+        if (effLight > 7) continue
+
+        const kind = pickDarkKind(this.rng)
+        const spec = CREATURE_SPECS[kind]
+        if (!isCellSafe(world, wx, wy, wz, Math.ceil(spec.height), false)) continue
+        const spawned = this.createEntity(kind, { x: wx + 0.5, y: wy, z: wz + 0.5 })
+        spawned.sky = light.sky
+        spawned.block = light.block
+        hostileNear++
+      }
+    }
+  }
+
+  private tickEntity(
+    e: Entity,
+    world: World,
+    player: PlayerInfo,
+    daylight: number,
+    capybaras: Entity[],
+    cats: Entity[],
+    lovers: Entity[],
+  ): void {
+    // Dying tip-over animation (1 second), then drops + puff removal
+    if (e.dying) {
+      e.deathTicks++
+      e.hurtTicks = Math.max(0, e.hurtTicks - 1)
+      e.speed *= 0.8
+      if (e.deathTicks >= DEATH_TICKS) {
+        this.emitDrops(e)
+        this.removeEntity(e)
+      }
+      return
+    }
+
+    // Cooldowns & timers
+    if (e.invulnTicks > 0) e.invulnTicks--
+    if (e.hurtTicks > 0) e.hurtTicks--
+    if (e.panicTicks > 0) e.panicTicks--
+    if (e.loveTicks > 0) e.loveTicks--
+    if (e.breedCd > 0) e.breedCd--
+    if (e.attackCd > 0) e.attackCd--
+    if (e.aggroTicks > 0) e.aggroTicks--
+    if (e.bathCd > 0) e.bathCd--
+    if (e.ramCd > 0) e.ramCd--
+
+    // Baby growth (5 minutes = 6000 ticks)
+    if (e.baby) {
+      e.babyTicks--
+      if (e.babyTicks <= 0) {
+        e.baby = false
+        e.body.width = e.spec.width
+        e.body.height = e.spec.height
+      }
+    }
+
+    // Sample light at creature feet/torso
+    const light = readLight(world, e.body.x, e.body.y + 0.4, e.body.z)
+    e.sky = light.sky
+    e.block = light.block
+    const effLight = Math.max(light.sky * daylight, light.block)
+
+    // Environmental hazards: lava, cactus, sunburn, fire
+    this.tickEnvironment(e, world, daylight)
+    if (e.dying) return
+
+    // Chicken egg laying
+    if (e.spec.laysEggs && !e.baby) {
+      e.eggTimer--
+      if (e.eggTimer <= 0) {
+        this.hooks.drop('egg', 1, { x: e.body.x, y: e.body.y + 0.3, z: e.body.z })
+        this.hooks.sound('chicken', { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }, 0.7)
+        e.eggTimer = 6000 + Math.floor(this.rng() * 6000)
+      }
+    }
+
+    // Occasional ambient voice (fizzler comes silently!)
+    if (e.kind !== 'fizzler') {
+      e.voiceTimer--
+      if (e.voiceTimer <= 0) {
+        if (distXZ(e.body, player.body) < 18) {
+          this.hooks.sound(e.kind, { x: e.body.x, y: e.body.y + e.body.height * 0.6, z: e.body.z }, 0.45)
+        }
+        e.voiceTimer = 220 + Math.floor(this.rng() * 420)
+      }
+    }
+
+    // Choose AI steering & pose
+    const steer = this.think(e, world, player, effLight, capybaras, cats, lovers)
+    if (e.dying || !this.byId.has(e.id)) return // e.g., fizzler exploded
+
+    // Apply movement through core/physics.ts
+    this.moveEntity(e, world, steer.moveX, steer.moveZ, steer.speed, steer.jump, steer.highJump)
+
+    // Smooth head tracking
+    e.headYaw = turnToward(e.headYaw, clamp(e.lookYawTarget, -1.1, 1.1), 0.16)
+    e.headPitch = e.headPitch + (clamp(e.lookPitchTarget, -0.8, 0.7) - e.headPitch) * 0.2
+  }
+
+  private tickEnvironment(e: Entity, world: World, daylight: number): void {
+    const cx = Math.floor(e.body.x)
+    const cy = Math.floor(e.body.y)
+    const cz = Math.floor(e.body.z)
+    const feetId = world.get(cx, cy, cz)
+    const belowId = world.get(cx, cy - 1, cz)
+
+    if (feetId === B.lava || belowId === B.lava) {
+      e.fireTicks = Math.max(e.fireTicks, 160)
+      e.burned = true
+      this.damageEntity(e, 4, { x: cx + 0.5, y: cy, z: cz + 0.5 }, 0.15, false)
+    }
+
+    if (
+      feetId === B.cactus ||
+      belowId === B.cactus ||
+      world.get(Math.floor(e.body.x + e.body.width * 0.55), cy, cz) === B.cactus ||
+      world.get(Math.floor(e.body.x - e.body.width * 0.55), cy, cz) === B.cactus ||
+      world.get(cx, cy, Math.floor(e.body.z + e.body.width * 0.55)) === B.cactus ||
+      world.get(cx, cy, Math.floor(e.body.z - e.body.width * 0.55)) === B.cactus
+    ) {
+      this.damageEntity(e, 1, { x: cx + 0.5, y: cy, z: cz + 0.5 }, 0.25, false)
+    }
+
+    // Undead burn in direct sunlight
+    if (e.spec.burnsInSun && daylight > 0.65 && e.sky >= 12 && !e.body.water) {
+      e.fireTicks = Math.max(e.fireTicks, 40)
+    }
+
+    if (e.fireTicks > 0) {
+      e.fireTicks--
+      e.burned = true
+      if (e.body.water) {
+        e.fireTicks = 0
+      } else if ((this.ticks + e.id) % 20 === 0) {
+        this.damageEntity(e, 1, e.body, 0, false)
+      }
+    }
+  }
+
+  private think(
+    e: Entity,
+    world: World,
+    player: PlayerInfo,
+    effLight: number,
+    capybaras: Entity[],
+    cats: Entity[],
+    lovers: Entity[],
+  ): { moveX: number; moveZ: number; speed: number; jump: boolean; highJump: boolean } {
+    let moveX = 0
+    let moveZ = 0
+    let speed = 0
+    let jump = false
+    let highJump = false
+
+    // Default pose decays toward 0 unless an active behaviour drives it
+    e.pose = Math.max(0, e.pose - 0.08)
+
+    // Default look: look at nearby player when close
+    const dPlayer = distXZ(e.body, player.body)
+    if (dPlayer < 8 && !e.dying) {
+      const targetYaw = yawTo(player.eye.x - e.body.x, player.eye.z - e.body.z)
+      e.lookYawTarget = wrapAngle(targetYaw - e.yaw)
+      const dy = player.eye.y - (e.body.y + e.spec.eyeHeight * (e.baby ? e.spec.babyScale : 1))
+      e.lookPitchTarget = Math.atan2(dy, Math.max(0.5, dPlayer))
+    } else {
+      e.lookYawTarget *= 0.85
+      e.lookPitchTarget *= 0.85
+    }
+
+    // Sitting tame pet (or cat napping on chest/bed)
+    if (e.sitting) {
+      if (e.kind === 'cat' && !e.userSitting) {
+        e.sitFurnitureTicks--
+        const under = world.get(Math.floor(e.body.x), Math.floor(e.body.y - 0.1), Math.floor(e.body.z))
+        const at = world.get(Math.floor(e.body.x), Math.floor(e.body.y), Math.floor(e.body.z))
+        if (e.sitFurnitureTicks <= 0 || (under !== B.chest && under !== B.bed && at !== B.bed)) {
+          e.sitting = false
+        }
+      }
+      if (e.sitting) {
+        e.pose = Math.min(1, e.pose + 0.15)
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+    }
+
+    // Hostile behaviours
+    if (e.spec.role === 'hostile') {
+      return this.thinkHostile(e, world, player, effLight, cats)
+    }
+
+    // --- Passive / Companion behaviours ---
+
+    // 1. Panic when hit (5 seconds)
+    if (e.panicTicks > 0) {
+      const dx = e.body.x - e.panicFrom.x
+      const dz = e.body.z - e.panicFrom.z
+      const len = Math.hypot(dx, dz) || 1
+      const wobble = Math.sin(this.ticks * 0.25 + e.id) * 0.45
+      const baseAngle = Math.atan2(dz / len, dx / len) + wobble
+      return {
+        moveX: Math.cos(baseAngle),
+        moveZ: Math.sin(baseAngle),
+        speed: e.spec.runSpeed,
+        jump: false,
+        highJump: e.kind === 'goat' && this.rng() < 0.05,
+      }
+    }
+
+    // 2. Tame dog defending owner (fights what hurts its person or what its person hit)
+    if (e.kind === 'dog' && e.tame) {
+      const threatId = this.lastPlayerAttackerId || this.lastPlayerTargetId
+      const target = threatId ? this.byId.get(threatId) : undefined
+      if (target && !target.dying && target.id !== e.id && !target.tame && distXZ(e.body, target.body) < 18) {
+        const steer = this.steerTo(e, world, target.body, e.spec.runSpeed)
+        if (Math.hypot(e.body.x - target.body.x, e.body.y - target.body.y, e.body.z - target.body.z) < 1.65 && e.attackCd <= 0) {
+          this.damageEntity(target, e.spec.damage, e.body, 0.4, false)
+          e.attackCd = 20
+        }
+        return { ...steer, highJump: false }
+      }
+    }
+
+    // 3. Breeding: seek a mate in love mode
+    if (e.loveTicks > 0 && !e.baby) {
+      let mate: Entity | null = null
+      let bestD = 12
+      for (const other of lovers) {
+        if (other.id === e.id || other.kind !== e.kind) continue
+        const d = distXZ(e.body, other.body)
+        if (d < bestD) {
+          bestD = d
+          mate = other
+        }
+      }
+      if (mate) {
+        if (bestD < 1.8) {
+          this.spawnBaby(e, mate)
+          return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+        }
+        const steer = this.steerTo(e, world, mate.body, e.spec.walkSpeed * 1.15)
+        return { ...steer, highJump: false }
+      }
+    }
+
+    // 4. Follow favourite food held by player
+    if (player.held && e.spec.foods.includes(player.held) && dPlayer < 10) {
+      if (dPlayer > 2.2) {
+        const followSpeed = e.kind === 'cat' ? e.spec.walkSpeed * 0.7 : e.spec.walkSpeed * 1.15
+        const steer = this.steerTo(e, world, player.body, followSpeed)
+        return { ...steer, highJump: false }
+      }
+      e.yaw = turnToward(e.yaw, yawTo(player.body.x - e.body.x, player.body.z - e.body.z), 0.14)
+      return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+    }
+
+    // 5. Tame dog / cat following player & teleporting when far away
+    if (e.tame && (e.kind === 'dog' || e.kind === 'cat')) {
+      if (dPlayer > 16) {
+        this.teleportNear(e, world, player.body)
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      if (dPlayer > 4) {
+        const followSpeed = dPlayer > 8 ? e.spec.runSpeed : e.spec.walkSpeed
+        const steer = this.steerTo(e, world, player.body, followSpeed)
+        return { ...steer, highJump: false }
+      }
+    }
+
+    // 6. Species-specific character behaviours
+    if (e.kind === 'sheep') {
+      if (e.grazeTicks > 0) {
+        e.grazeTicks--
+        e.pose = Math.sin((1 - e.grazeTicks / 40) * PI)
+        e.lookPitchTarget = -0.75
+        if (e.grazeTicks === 8) {
+          const gx = Math.floor(e.body.x)
+          const gy = Math.floor(e.body.y - 0.1)
+          const gz = Math.floor(e.body.z)
+          if (world.get(gx, gy, gz) === B.grass) {
+            world.set(gx, gy, gz, B.dirt)
+            e.sheared = false
+          }
+        }
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      const grazeChance = e.sheared ? 0.015 : 0.004
+      if (
+        e.body.grounded &&
+        world.get(Math.floor(e.body.x), Math.floor(e.body.y - 0.1), Math.floor(e.body.z)) === B.grass &&
+        this.rng() < grazeChance
+      ) {
+        e.grazeTicks = 40
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+    }
+
+    if (e.kind === 'pig') {
+      if (e.rootTicks > 0) {
+        e.rootTicks--
+        e.pose = 0.55 + 0.45 * Math.sin(e.rootTicks * 0.65)
+        e.lookPitchTarget = -0.55
+        if (e.rootTicks === 20) {
+          this.hooks.sound('pig', { x: e.body.x, y: e.body.y + 0.5, z: e.body.z }, 0.5)
+        }
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      const floor = world.get(Math.floor(e.body.x), Math.floor(e.body.y - 0.1), Math.floor(e.body.z))
+      if (e.body.grounded && (floor === B.grass || floor === B.dirt) && this.rng() < 0.005) {
+        e.rootTicks = 36
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+    }
+
+    if (e.kind === 'goat' && !e.baby) {
+      if (e.ramState === 'windup') {
+        e.ramTicks--
+        e.pose = clamp(1 - e.ramTicks / 20, 0.3, 1)
+        e.lookPitchTarget = -0.45
+        e.yaw = turnToward(e.yaw, yawTo(player.body.x - e.body.x, player.body.z - e.body.z), 0.25)
+        if (player.safe || dPlayer > 14) {
+          e.ramState = 'idle'
+        } else if (e.ramTicks <= 0) {
+          const dx = player.body.x - e.body.x
+          const dz = player.body.z - e.body.z
+          const len = Math.hypot(dx, dz) || 1
+          e.ramDir = { x: dx / len, y: 0, z: dz / len }
+          e.ramState = 'charge'
+          e.ramTicks = 36
+          this.hooks.sound('goat', { x: e.body.x, y: e.body.y + 0.8, z: e.body.z }, 0.9)
+        }
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      if (e.ramState === 'charge') {
+        e.ramTicks--
+        e.pose = 1
+        e.lookPitchTarget = -0.5
+        if (!player.safe && Math.hypot(e.body.x - player.body.x, e.body.y - player.body.y, e.body.z - player.body.z) < 1.55) {
+          // Half a heart (1 damage), funny big push!
+          this.hooks.hurtPlayer(1, { x: e.body.x, y: e.body.y + 0.5, z: e.body.z }, 'goat')
+          this.hooks.sound('hit', { x: player.body.x, y: player.body.y + 1, z: player.body.z }, 0.9)
+          e.ramState = 'idle'
+          e.ramCd = 400
+          return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+        }
+        if (e.ramTicks <= 0 || player.safe) {
+          e.ramState = 'idle'
+          e.ramCd = 300
+        }
+        return { moveX: e.ramDir.x, moveZ: e.ramDir.z, speed: e.spec.runSpeed, jump: false, highJump: true }
+      }
+      // Trigger ram when player stands still in front of the goat too long
+      if (!player.safe && e.ramCd <= 0 && this.playerStillTicks >= 60 && dPlayer >= 2.5 && dPlayer <= 10) {
+        const toPlayerYaw = yawTo(player.body.x - e.body.x, player.body.z - e.body.z)
+        if (Math.abs(wrapAngle(toPlayerYaw - e.yaw)) < 1.2) {
+          e.ramState = 'windup'
+          e.ramTicks = 20
+          return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+        }
+      }
+      // Occasional playful goat hop
+      if (e.body.grounded && this.rng() < 0.008) {
+        highJump = true
+      }
+    }
+
+    if (e.kind === 'capybara') {
+      if (e.body.water) {
+        e.pose = Math.min(1, e.pose + 0.18)
+        e.lookPitchTarget = 0.15
+        if (e.bathTicks <= 0) e.bathTicks = 180 + Math.floor(this.rng() * 180)
+        e.bathTicks--
+        if (e.bathTicks > 0) {
+          return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+        }
+        e.bathCd = 300
+      } else if (e.bathCd <= 0 && (this.ticks + e.id) % 30 === 0 && !e.goal) {
+        const waterSpot = this.findNearbyBlock(world, e.body, 8, (id) => id === B.water)
+        if (waterSpot) e.goal = waterSpot
+      }
+    }
+
+    if (e.kind === 'cat') {
+      if ((this.ticks + e.id) % 40 === 0 && !e.goal) {
+        const cozy = this.findNearbyBlock(world, e.body, 7, (id) => id === B.chest || id === B.bed)
+        if (cozy) e.goal = { x: cozy.x, y: cozy.y + 1, z: cozy.z }
+      }
+      if (e.goal) {
+        const bx = Math.floor(e.goal.x)
+        const by = Math.floor(e.goal.y - 1)
+        const bz = Math.floor(e.goal.z)
+        const targetBlock = world.get(bx, by, bz)
+        if ((targetBlock === B.chest || targetBlock === B.bed) && distXZ(e.body, e.goal) < 1.0) {
+          e.body.x = bx + 0.5
+          e.body.z = bz + 0.5
+          e.body.y = by + (targetBlock === B.bed ? 0.56 : 1.0)
+          e.sitting = true
+          e.sitFurnitureTicks = 240 + Math.floor(this.rng() * 200)
+          e.goal = null
+          e.path = []
+          return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+        }
+      }
+      // Cat sneaks softly when approaching player nearby
+      if (dPlayer > 2.5 && dPlayer < 6.5 && !e.goal && this.rng() < 0.02) {
+        e.goal = { x: player.body.x, y: player.body.y, z: player.body.z }
+      }
+    }
+
+    // 7. Animals gather gently around calm capybaras
+    if (e.kind !== 'capybara' && !e.goal && capybaras.length > 0 && e.wanderTimer <= 10) {
+      let bestCapy: Entity | null = null
+      let bestDist = 12
+      for (const capy of capybaras) {
+        const d = distXZ(e.body, capy.body)
+        if (d > 2.8 && d < bestDist) {
+          bestDist = d
+          bestCapy = capy
+        }
+      }
+      if (bestCapy && this.rng() < 0.45) {
+        const a = this.rng() * TWO_PI
+        e.goal = {
+          x: bestCapy.body.x + Math.cos(a) * 2.5,
+          y: bestCapy.body.y,
+          z: bestCapy.body.z + Math.sin(a) * 2.5,
+        }
+        e.wanderTimer = 90
+      }
+    }
+
+    // 8. Normal strolling / pausing
+    e.wanderTimer--
+    if (e.goal) {
+      if (distXZ(e.body, e.goal) < 0.9 || e.wanderTimer <= 0) {
+        e.goal = null
+        e.path = []
+        e.wanderTimer = 30 + Math.floor(this.rng() * 80)
+      } else {
+        const walkSpd = e.kind === 'cat' && dPlayer < 6 ? e.spec.walkSpeed * 0.65 : e.spec.walkSpeed
+        const steer = this.steerTo(e, world, e.goal, walkSpd)
+        moveX = steer.moveX
+        moveZ = steer.moveZ
+        speed = steer.speed
+        jump = steer.jump
+      }
+    } else if (e.wanderTimer <= 0) {
+      const a = this.rng() * TWO_PI
+      const r = 3 + this.rng() * 6
+      const tx = Math.floor(e.body.x + Math.cos(a) * r)
+      const tz = Math.floor(e.body.z + Math.sin(a) * r)
+      if (world.loaded(tx, tz)) {
+        const ty = world.height(tx, tz)
+        if (Math.abs(ty - e.body.y) <= 4 && isCellSafe(world, tx, ty, tz, Math.ceil(e.body.height), e.spec.swimsByChoice)) {
+          e.goal = { x: tx + 0.5, y: ty, z: tz + 0.5 }
+          e.wanderTimer = 80 + Math.floor(this.rng() * 80)
+        } else {
+          e.wanderTimer = 20
+        }
+      } else {
+        e.wanderTimer = 30
+      }
+    }
+
+    return { moveX, moveZ, speed, jump, highJump }
+  }
+
+  private thinkHostile(
+    e: Entity,
+    world: World,
+    player: PlayerInfo,
+    effLight: number,
+    cats: Entity[],
+  ): { moveX: number; moveZ: number; speed: number; jump: boolean; highJump: boolean } {
+    // Fizzler flees cats!
+    if (e.spec.fleeCats && cats.length > 0) {
+      let nearestCat: Entity | null = null
+      let bestD = 8
+      for (const cat of cats) {
+        const d = distXZ(e.body, cat.body)
+        if (d < bestD) {
+          bestD = d
+          nearestCat = cat
+        }
+      }
+      if (nearestCat) {
+        e.fuseLit = false
+        e.fuseTicks = Math.max(0, e.fuseTicks - 2)
+        const dx = e.body.x - nearestCat.body.x
+        const dz = e.body.z - nearestCat.body.z
+        const len = Math.hypot(dx, dz) || 1
+        return { moveX: dx / len, moveZ: dz / len, speed: e.spec.runSpeed * 1.15, jump: false, highJump: false }
+      }
+    }
+
+    const dPlayer3 = Math.hypot(
+      player.body.x - e.body.x,
+      player.body.y - e.body.y,
+      player.body.z - e.body.z,
+    )
+    const dPlayer = distXZ(e.body, player.body)
+
+    // Cave spider is peaceful by day unless provoked
+    const spiderPeaceful = e.kind === 'cave_spider' && effLight >= 10 && e.aggroTicks <= 0
+    const canAttack = !player.safe && !spiderPeaceful && dPlayer < 22
+
+    if (!canAttack) {
+      if (e.kind === 'fizzler') {
+        e.fuseLit = false
+        e.fuseTicks = Math.max(0, e.fuseTicks - 1)
+      }
+      e.bowTicks = 0
+      // Simple wander
+      e.wanderTimer--
+      if (e.goal) {
+        if (distXZ(e.body, e.goal) < 1 || e.wanderTimer <= 0) {
+          e.goal = null
+          e.path = []
+          e.wanderTimer = 30 + Math.floor(this.rng() * 60)
+        } else {
+          const steer = this.steerTo(e, world, e.goal, e.spec.walkSpeed * 0.75)
+          return { ...steer, highJump: false }
+        }
+      } else if (e.wanderTimer <= 0) {
+        const a = this.rng() * TWO_PI
+        const r = 3 + this.rng() * 5
+        const tx = Math.floor(e.body.x + Math.cos(a) * r)
+        const tz = Math.floor(e.body.z + Math.sin(a) * r)
+        if (world.loaded(tx, tz)) {
+          const ty = world.height(tx, tz)
+          if (Math.abs(ty - e.body.y) <= 3 && isCellSafe(world, tx, ty, tz, Math.ceil(e.body.height), false)) {
+            e.goal = { x: tx + 0.5, y: ty, z: tz + 0.5 }
+            e.wanderTimer = 80
+          }
+        }
+      }
+      return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+    }
+
+    // Look directly at player
+    const toYaw = yawTo(player.body.x - e.body.x, player.body.z - e.body.z)
+    e.lookYawTarget = wrapAngle(toYaw - e.yaw)
+    e.lookPitchTarget = Math.atan2(player.eye.y - (e.body.y + e.spec.eyeHeight), Math.max(0.5, dPlayer))
+
+    // 1. Shambler: slow chase, arms out, 3 melee damage
+    if (e.kind === 'shambler') {
+      e.pose = 1
+      if (dPlayer3 < 1.65 && e.attackCd <= 0) {
+        this.attackPlayer(e, e.spec.damage)
+        e.attackCd = 20
+      }
+      const steer = this.steerTo(e, world, player.body, e.spec.runSpeed)
+      return { ...steer, highJump: false }
+    }
+
+    // 2. Bone archer: keeps 8..12 blocks distance, draws bow, shoots every 2 s
+    if (e.kind === 'bone_archer') {
+      const eyeFrom = { x: e.body.x, y: e.body.y + 1.55, z: e.body.z }
+      const los = dPlayer < 18 && hasLineOfSight(world, eyeFrom, player.eye)
+      if (los) {
+        e.bowTicks++
+        e.pose = clamp(e.bowTicks / BOW_TICKS, 0, 1)
+        e.yaw = turnToward(e.yaw, toYaw, 0.2)
+        if (e.bowTicks >= BOW_TICKS) {
+          e.bowTicks = 0
+          const dx = player.eye.x - eyeFrom.x
+          const dy = player.eye.y - 0.2 - eyeFrom.y
+          const dz = player.eye.z - eyeFrom.z
+          const horiz = Math.hypot(dx, dz) || 1
+          const dist = Math.hypot(dx, dy, dz) || 1
+          const arrowSpeed = 1.6
+          const vel: Vec3 = {
+            x: (dx / dist) * arrowSpeed,
+            y: (dy / dist) * arrowSpeed + Math.min(0.28, horiz * 0.015),
+            z: (dz / dist) * arrowSpeed,
+          }
+          this.hooks.shoot(eyeFrom, vel, e.id)
+          this.hooks.sound('bow', eyeFrom, 0.85)
+        }
+      } else {
+        e.bowTicks = Math.max(0, e.bowTicks - 1)
+        e.pose = clamp(e.bowTicks / BOW_TICKS, 0, 1)
+      }
+
+      if (dPlayer > 12 || !los) {
+        const steer = this.steerTo(e, world, player.body, e.spec.runSpeed)
+        return { ...steer, highJump: false }
+      }
+      if (dPlayer < 8) {
+        const dx = e.body.x - player.body.x
+        const dz = e.body.z - player.body.z
+        const len = Math.hypot(dx, dz) || 1
+        return { moveX: dx / len, moveZ: dz / len, speed: e.spec.walkSpeed, jump: false, highJump: false }
+      }
+      // Strafe subtly inside 8..12 sweet spot
+      const strafeDir = ((this.ticks >> 6) + e.id) % 2 === 0 ? 1 : -1
+      const dx = (player.body.x - e.body.x) / (dPlayer || 1)
+      const dz = (player.body.z - e.body.z) / (dPlayer || 1)
+      return { moveX: -dz * strafeDir, moveZ: dx * strafeDir, speed: e.spec.walkSpeed * 0.45, jump: false, highJump: false }
+    }
+
+    // 3. Cave spider: climbs walls, jumps/lunges, 2 damage
+    if (e.kind === 'cave_spider') {
+      if (dPlayer3 < 1.55 && e.attackCd <= 0) {
+        this.attackPlayer(e, e.spec.damage)
+        e.attackCd = 20
+      }
+      const steer = this.steerTo(e, world, player.body, e.spec.runSpeed)
+      // Leap toward player when 2..5 blocks away
+      let leap = steer.jump
+      if (e.body.grounded && dPlayer >= 2.0 && dPlayer <= 5.0 && this.rng() < 0.08) {
+        leap = true
+        e.vel.x += steer.moveX * 0.25
+        e.vel.z += steer.moveZ * 0.25
+      }
+      return { moveX: steer.moveX, moveZ: steer.moveZ, speed: steer.speed, jump: leap, highJump: false }
+    }
+
+    // 4. Fizzler: silent approach, hisses within 3 blocks for 1.5s, cancels past 7 blocks
+    if (e.kind === 'fizzler') {
+      const eyeFrom = { x: e.body.x, y: e.body.y + 1.0, z: e.body.z }
+      if (!e.fuseLit) {
+        if (dPlayer3 <= 3.0 && hasLineOfSight(world, eyeFrom, player.eye)) {
+          e.fuseLit = true
+          e.fuseTicks = 1
+          this.hooks.sound('fuse', eyeFrom, 0.95)
+        } else {
+          e.fuseTicks = Math.max(0, e.fuseTicks - 1)
+        }
+      } else {
+        if (dPlayer3 > 7.0) {
+          e.fuseLit = false
+          e.fuseTicks = Math.max(0, e.fuseTicks - 2)
+        } else {
+          e.fuseTicks++
+          if (e.fuseTicks >= FUSE_TICKS) {
+            const at = { x: e.body.x, y: e.body.y + 0.6, z: e.body.z }
+            this.removeEntity(e)
+            this.hooks.sound('explosion', at, 1.0)
+            this.hooks.explode(at, 3)
+            return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+          }
+        }
+      }
+
+      if (e.fuseLit) {
+        e.yaw = turnToward(e.yaw, toYaw, 0.2)
+        return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+      }
+      const steer = this.steerTo(e, world, player.body, e.spec.runSpeed)
+      return { ...steer, highJump: false }
+    }
+
+    return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
+  }
+
+  private attackPlayer(attacker: Entity, amount: number): void {
+    this.lastPlayerAttackerId = attacker.id
+    this.hooks.hurtPlayer(
+      amount,
+      { x: attacker.body.x, y: attacker.body.y + attacker.body.height * 0.5, z: attacker.body.z },
+      attacker.kind,
+    )
+    this.hooks.sound('hit', { x: attacker.body.x, y: attacker.body.y + 0.8, z: attacker.body.z }, 0.85)
+  }
+
+  private steerTo(
+    e: Entity,
+    world: World,
+    target: Vec3,
+    speed: number,
+  ): { moveX: number; moveZ: number; speed: number; jump: boolean } {
+    const dist = distXZ(e.body, target)
+    // Run A* at most once per second (20 ticks), staggered by creature id
+    if (dist > 1.5 && ((this.ticks + e.id) % 20 === 0 || e.path.length === 0 && (this.ticks + e.id) % 10 === 0)) {
+      e.path = findPath(world, e.body, target, pathOptsFor(e))
+      e.pathIdx = 0
+    }
+
+    let wp = target
+    while (e.pathIdx < e.path.length && distXZ(e.body, e.path[e.pathIdx]) < 0.55) {
+      e.pathIdx++
+    }
+    if (e.pathIdx < e.path.length) {
+      wp = e.path[e.pathIdx]
+    }
+
+    const dx = wp.x - e.body.x
+    const dz = wp.z - e.body.z
+    const len = Math.hypot(dx, dz)
+    if (len < 0.05) return { moveX: 0, moveZ: 0, speed: 0, jump: false }
+    const needJump = wp.y > e.body.y + 0.4
+    return { moveX: dx / len, moveZ: dz / len, speed, jump: needJump }
+  }
+
+  private moveEntity(
+    e: Entity,
+    world: World,
+    moveX: number,
+    moveZ: number,
+    speed: number,
+    wantJump: boolean,
+    highJump: boolean,
+  ): void {
+    let dirX = moveX
+    let dirZ = moveZ
+    let spd = speed
+    let jump = wantJump
+
+    const cx = Math.floor(e.body.x)
+    const cy = Math.floor(e.body.y + 0.05)
+    const cz = Math.floor(e.body.z)
+
+    // Check safety of next cell before stepping horizontally
+    if (spd > 0 && (dirX !== 0 || dirZ !== 0)) {
+      const probeDist = Math.max(0.55, e.body.width * 0.5 + 0.25)
+      const nx = Math.floor(e.body.x + dirX * probeDist)
+      const nz = Math.floor(e.body.z + dirZ * probeDist)
+      if (!world.loaded(nx, nz)) {
+        spd = 0
+      } else if (nx !== cx || nz !== cz) {
+        const stepY = findStepY(world, cx, cy, cz, nx, nz, pathOptsFor(e))
+        if (stepY < 0) {
+          // Blocked by drop > 3, lava, cactus, deep water, or tall wall
+          if (e.spec.climbs && SOLID[world.get(nx, cy, nz)]) {
+            // Cave spider climbs solid walls
+            e.vel.y = 0.2
+          } else {
+            spd = 0
+            e.goal = null
+            e.path = []
+          }
+        } else if (stepY > cy) {
+          jump = true
+          if (stepY - cy >= 2 && e.kind === 'goat') highJump = true
+        }
+      }
+    }
+
+    // Apply desired horizontal velocity + decay knockback momentum
+    const targetVx = dirX * spd * DT
+    const targetVz = dirZ * spd * DT
+    if (spd > 0) {
+      e.vel.x = e.vel.x * 0.45 + targetVx * 0.55
+      e.vel.z = e.vel.z * 0.45 + targetVz * 0.55
+      e.yaw = turnToward(e.yaw, yawTo(dirX, dirZ), 0.22)
+    } else {
+      e.vel.x *= 0.65
+      e.vel.z *= 0.65
+      if (Math.abs(e.vel.x) < 1e-4) e.vel.x = 0
+      if (Math.abs(e.vel.z) < 1e-4) e.vel.z = 0
+    }
+
+    // Do not walk into unloaded chunks
+    if (!world.loaded(Math.floor(e.body.x + Math.sign(e.vel.x)), Math.floor(e.body.z))) e.vel.x = 0
+    if (!world.loaded(Math.floor(e.body.x), Math.floor(e.body.z + Math.sign(e.vel.z)))) e.vel.z = 0
+
+    // Water buoyancy & capybara chin-height bathing
+    if (e.body.water) {
+      if (e.kind === 'capybara') {
+        const aboveWater = world.get(cx, Math.floor(e.body.y + 0.5), cz) === B.water
+        jump = aboveWater
+      } else {
+        jump = true
+      }
+    }
+
+    // Goat high jump
+    if (highJump && e.body.grounded) {
+      e.vel.y = 0.62
+      jump = false
+    }
+
+    const prevX = e.body.x
+    const prevZ = e.body.z
+    const travel = physicsTick(world, e.body, e.vel, jump, false)
+
+    // Spider wall climbing if horizontally obstructed while wanting to move
+    if (e.spec.climbs && spd > 0 && Math.hypot(travel.x, travel.z) < spd * DT * 0.25) {
+      e.vel.y = 0.2
+      e.body.fall = 0
+    }
+
+    // Chicken slow fall & wing flapping
+    if (e.spec.slowFall && !e.body.grounded) {
+      if (e.vel.y < -0.07) e.vel.y = -0.07
+      e.body.fall = 0
+      e.pose = 0.5 + 0.5 * Math.sin(this.ticks * 1.15)
+    }
+
+    // Fall damage (from 4 blocks; cats and chickens immune, goats resistant)
+    if (travel.landed >= 4 && !e.spec.slowFall && e.kind !== 'cat') {
+      const threshold = e.kind === 'goat' ? 7 : 3
+      const fallDmg = Math.floor(travel.landed - threshold)
+      if (fallDmg > 0) {
+        this.damageEntity(e, fallDmg, e.body, 0, false)
+      }
+    }
+
+    // Update walk cycle & speed for animation
+    const moved = Math.hypot(e.body.x - prevX, e.body.z - prevZ)
+    e.walk += moved
+    const normSpeed = clamp(moved / Math.max(0.05, e.spec.walkSpeed * DT), 0, 1)
+    e.speed = e.speed * 0.65 + normSpeed * 0.35
+    if (e.speed < 0.01) e.speed = 0
+  }
+
+  private spawnBaby(a: Entity, b: Entity): void {
+    a.loveTicks = 0
+    b.loveTicks = 0
+    a.breedCd = BABY_GROW_TICKS
+    b.breedCd = BABY_GROW_TICKS
+    const coat = this.rng() < 0.5 ? a.coat : b.coat
+    const pos = {
+      x: (a.body.x + b.body.x) * 0.5,
+      y: Math.max(a.body.y, b.body.y),
+      z: (a.body.z + b.body.z) * 0.5,
+    }
+    const child = this.createEntity(a.kind, pos, {
+      coat,
+      baby: true,
+      babyTicks: BABY_GROW_TICKS,
+      tame: a.tame || b.tame,
+    })
+    child.sky = a.sky
+    child.block = a.block
+    this.hooks.sound(a.kind, pos, 0.75)
+  }
+
+  private teleportNear(e: Entity, world: World, target: Vec3): void {
+    const tx = Math.floor(target.x)
+    const tz = Math.floor(target.z)
+    for (let r = 2; r <= 4; r++) {
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * TWO_PI
+        const wx = tx + Math.round(Math.cos(ang) * r)
+        const wz = tz + Math.round(Math.sin(ang) * r)
+        if (!world.loaded(wx, wz)) continue
+        const wy = world.height(wx, wz)
+        if (Math.abs(wy - target.y) <= 4 && isCellSafe(world, wx, wy, wz, Math.ceil(e.body.height), false)) {
+          e.body.x = wx + 0.5
+          e.body.y = wy
+          e.body.z = wz + 0.5
+          e.vel.x = e.vel.y = e.vel.z = 0
+          e.path = []
+          return
+        }
+      }
+    }
+  }
+
+  private findNearbyBlock(
+    world: World,
+    pos: Vec3,
+    radius: number,
+    match: (id: number) => boolean,
+  ): Vec3 | null {
+    const ox = Math.floor(pos.x)
+    const oy = Math.floor(pos.y)
+    const oz = Math.floor(pos.z)
+    let best: Vec3 | null = null
+    let bestD = Infinity
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      for (let dz = -radius; dz <= radius; dz += 1) {
+        const wx = ox + dx
+        const wz = oz + dz
+        if (!world.loaded(wx, wz)) continue
+        for (let dy = -2; dy <= 2; dy++) {
+          const wy = oy + dy
+          if (wy < 1 || wy >= 126) continue
+          if (match(world.get(wx, wy, wz))) {
+            const d = dx * dx + dy * dy + dz * dz
+            if (d < bestD) {
+              bestD = d
+              best = { x: wx + 0.5, y: wy, z: wz + 0.5 }
+            }
+          }
+        }
+      }
+    }
+    return best
+  }
+
+  private emitDrops(e: Entity): void {
+    if (e.baby) return
+    const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
+    for (const rule of e.spec.drops) {
+      if (rule.unshearedOnly && e.sheared) continue
+      const count = rule.min + Math.floor(this.rng() * (rule.max - rule.min + 1))
+      if (count <= 0) continue
+      let item = rule.item
+      if (rule.useCoatWool) item = `${e.coat}_wool`
+      else if (e.burned && rule.cooked) item = rule.cooked
+      this.hooks.drop(item, count, pos)
+    }
+  }
+}
