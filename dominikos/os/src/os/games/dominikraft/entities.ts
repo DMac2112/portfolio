@@ -161,9 +161,10 @@ export class Entities {
         if (e.age>=e.delay && s.id && !g.data.body.death && !g.info.building) {
           const d=distance(p,near)
           if (d<1.3) {
-            const n=s.count
+            const n=s.count, id=s.id
             store(s,g.data.bag.pack)
-            if (n>s.count) g.effect({kind:'pickup',id:0})
+            if (n>s.count) g.effect({kind:'pickup',id:0,
+              pickup:{kind:'item',id,x:p.x,y:p.y,z:p.z,age:e.age,yaw:0,pitch:0}})
           } else if (d<2.6) {
             v.x=(near.x-p.x)*.22; v.y=(near.y-p.y)*.22; v.z=(near.z-p.z)*.22
           }

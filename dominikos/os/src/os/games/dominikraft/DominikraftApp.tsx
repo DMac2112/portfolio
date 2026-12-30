@@ -49,7 +49,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
   const [failed,setFailed]=useState(false)
   const [error,setError]=useState<'gl'|'other'>()
   const [options,setOptions]=useState<Options>(()=>{
-    const initial={distance:touch?4:8,angle:70,invert:false,sound:true,music:true}
+    const initial={distance:touch?4:8,angle:70,sway:!matchMedia('(prefers-reduced-motion: reduce)').matches,invert:false,sound:true,music:true}
     try { return {...initial,...JSON.parse(localStorage.getItem('dominikraft.options')||'{}')} }
     catch { return initial }
   })
@@ -169,7 +169,7 @@ function WindowGame({focused,windowId,close}:AppProps) {
         <div className="dk-fade" style={{opacity:1-Math.abs(20-hud.status.sleep)/20}}/>
       </>}
       {hud.status?<div className="dk-target"><Glyph name="crosshair"/></div>:<div className="dk-aim"/>}
-      <div className="dk-status">{stats}{hud.flying && '  Flying'}</div>
+      <div className="dk-status">{hud.lookHint && <div role="status">Click to look around with the mouse</div>}{stats}{hud.flying && '  Flying'}</div>
       <div className="dk-hot">
         {hud.notice?<span>{hud.notice}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
         {hud.status && <Gauges value={hud.status}/>}

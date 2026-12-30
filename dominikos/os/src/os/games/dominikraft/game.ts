@@ -61,9 +61,10 @@ export interface View {
   camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
   milestones?:string[]
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
+  grounded:boolean; sneaking:boolean; glow:[number,number]
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
-export type Effect = { kind:string; volume?:number; id: number; at?: Vec3 }
+export type Effect = { pickup?:Sprite; kind:string; volume?:number; id: number; at?: Vec3 }
 export const starter = [B.grass,B.stone,B.oak_planks,B.bricks,B.glass,B.oak_stairs,B.oak_door,B.torch,B.water]
 export const neutral = ():Controls => ({
   forward:0,right:0,yaw:0,pitch:0,sprint:false,sneak:false,jump:false,toggleFlight:false,
@@ -92,6 +93,7 @@ export class Game {
   private timer=0
   private attack=0
   velocity = {x:0,y:0,z:0}
+  private walkVelocity = {x:0,z:0}
   private cracking = ''
   private cracks = 0
   private delay = 0
@@ -224,7 +226,10 @@ export class Game {
     const underwater=isSubmerged(eye)
     const cam=resolveCamera(this.world,eye,yaw,pitch,camera)
     const cameraUnderwater=camera?isSubmerged(cam.pos):underwater
-    const view:View={eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
+    const hx=Math.floor(x), hy=Math.max(0,Math.min(127,Math.floor(eye.y))), hz=Math.floor(z)
+    const headChunk=this.world.chunkAt(hx,hz), headIndex=index(hx,hy,hz)
+    const glow:[number,number]=[headChunk ? headChunk.sky[headIndex]/15 : 1,headChunk ? headChunk.light[headIndex]/15 : 0]
+    const view:View={grounded:this.player.grounded,sneaking:this.sneak,glow,eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
       day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
     if (full) {
@@ -323,8 +328,16 @@ export class Game {
     const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
-    v.x = (sin*c.forward+cos*c.right)*scale
-    v.z = (sin*c.right-cos*c.forward)*scale
+    const targetX=(sin*c.forward+cos*c.right)*scale
+    const targetZ=(sin*c.right-cos*c.forward)*scale
+    const moving=Math.hypot(c.forward,c.right)>.001
+    const blend=s.flying ? .45 : p.grounded && c.jump ? 1 : !p.grounded ? .18 : moving ? .59 : .9
+    const walk=this.walkVelocity
+    walk.x += (targetX-walk.x)*blend
+    walk.z += (targetZ-walk.z)*blend
+    const cap=speed*STEP, magnitude=Math.hypot(walk.x,walk.z)
+    if (magnitude>cap) { walk.x*=cap/magnitude; walk.z*=cap/magnitude }
+    v.x=walk.x; v.z=walk.z
     const push=this.life.impulse
     v.x+=push.x; v.z+=push.z
     push.x*=.57; push.z*=.57

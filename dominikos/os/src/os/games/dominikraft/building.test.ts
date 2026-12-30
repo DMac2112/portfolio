@@ -83,12 +83,14 @@ function game(building=true) {
 it('walks at 4.32 blocks per 20 ticks and flies only in building mode',()=>{
   for (const mode of [true,false]) {
     const {g}=game(mode)
+    for (let i=0;i<10;i++) g.tick({...neutral(),forward:1}) // up to speed
+    const z=g.player.z
     for (let i=0;i<20;i++) g.tick({...neutral(),forward:1})
-    expect(g.player.z).toBeCloseTo(7.5-4.32)
+    expect(z-g.player.z).toBeCloseTo(4.32)
     const v=g.tick({...neutral(),toggleFlight:true,jump:true})
     expect(v.flying).toBe(mode)
     expect(g.player.y).toBeCloseTo(1+(mode?10.9/20:.42))
-    expect(g.state.time).toBe(21)
+    expect(g.state.time).toBe(31)
   }
 })
 it('picks the looked-at block, swings and emits debris at the mined cell',()=>{

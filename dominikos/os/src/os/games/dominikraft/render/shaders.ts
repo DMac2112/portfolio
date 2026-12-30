@@ -20,8 +20,9 @@ const int SKY=0, SOLID=1, CUTOUT=2, LIQUID=3, TARGET=4, CHIP=5, HAND=6, ORB=8;
 export const vertex = header + `
 layout(location=0) in uvec2 words;
 uniform int faces[6], pigment;
-uniform vec3 size;
-uniform vec2 angles;
+uniform vec3 size, crop; // crop: how much of a picture fits on one unit of a box, and where it starts
+uniform vec2 angles, glow; // glow: sky and lamp light where the player stands
+uniform mat3 turn;
 const vec2 corners[4]=vec2[](vec2(0,1),vec2(1),vec2(1,0),vec2(0));
 const int order[6]=int[](0,1,2,0,2,3);
 const vec3 axes[3]=vec3[](vec3(1,0,0),vec3(0,1,0),vec3(0,0,1));
@@ -61,34 +62,40 @@ void main() {
     vec3 up=axis==1 ? -signum*axes[2] : axes[1];
     uv=corners[order[gl_VertexID%6]];
     vec3 p=(n*.5+cross(up,n)*(uv.x-.5)+up*(.5-uv.y))*size;
-    shade=.78+.22*n.y-.12*abs(n.x);
+    vec3 lit=pass==HAND ? turn*n : n;
+    shade=.78+.22*lit.y-.12*abs(lit.x);
     // A flat picture made solid: its front and back stand in twelve layers, its four narrow sides stay empty.
     if(pass>=HAND && size.z<.05){
       p=axis==2 ? vec3(p.xy,(float(gl_InstanceID)/11.-.5)*size.z) : vec3(0);
       if(face==4) uv.x=1.-uv.x;
       if(gl_InstanceID!=(face==5 ? 11 : 0)) shade*=.74;
     }
-    // Out in the world the tilt comes first. A flat thing tilts in its own plane: an arrow along its flight, a tool with the arm.
-    if(pass>HAND){
-      if(size.z<.05) p.xy=rotate(angles.y)*p.xy;
-      else p.yz=rotate(angles.y)*p.yz;
+    if(pass==HAND){
+      p=turn*p;
+      sky=glow.x; torch=glow.y;
+      if(crop.x>0.) uv=crop.yz+uv*(axis==0 ? size.zy : axis==1 ? size.xz : size.xy)*crop.x;
+    } else {
+      // Out in the world the tilt comes first. A flat thing tilts in its own plane: an arrow along its flight, a tool with the arm.
+      if(pass>HAND){
+        if(size.z<.05) p.xy=rotate(angles.y)*p.xy;
+        else p.yz=rotate(angles.y)*p.yz;
+      }
+      p.xz=rotate(angles.x)*p.xz;
+      if(pass<HAND) p.yz=rotate(angles.y)*p.yz;
     }
-    p.xz=rotate(angles.x)*p.xz;
-    if(pass<=HAND) p.yz=rotate(angles.y)*p.yz;
     relative=origin+p;
     if(pass!=HAND) relative-=eye;
     tile=faces[face];
     tint=pigment;
     if(pigment==1 && face!=3) { tint=0; overlay=axis==1 ? 0 : 1; }
     if(pass==CHIP) uv=uv*.25+.375;
-    // The handle belongs at the lower right, where the hand is.
-    if(pass==HAND && size.z<.05) uv.x=1.-uv.x;
   }
   vec3 sun=mix(vec3(.34,.41,.60),vec3(1.,.99,.96),daylight);
   sun+=dusk*vec3(.20,.025,-.09);
   sun*=1.-rain*.38;
   sun+=vec3(.32,.36,.46)*flash;
   light=shade*max(vec3(.065,.065,.09)+sun*sky*sky*.95,vec3(1.23,.86,.49)*torch*torch);
+  if(pass==HAND) light=max(light,shade*vec3(.30,.30,.36)); // your own hand never turns into a black shape
   vec3 view=pass==HAND ? relative : transpose(camera)*relative;
   gl_Position=vec4(view.xy*lens,-view.z-.08,-view.z);
 }
@@ -170,11 +177,6 @@ void main() {
   if(overlay!=0){
     vec4 tuft=texture(tiles,vec3(uv,${TILE.grass_side_overlay}.));
     texel.rgb=mix(texel.rgb,tuft.rgb*grass,tuft.a);
-  }
-  if(tile<0){
-    vec2 q=floor(uv*vec2(4.,12.));
-    float grain=.965+.07*fract(sin(dot(q,vec2(12.9,78.2)))*43758.5);
-    texel=vec4((uv.y<.62 ? vec3(.80,.58,.43) : uv.y<.70 ? vec3(.80,.84,.88) : vec3(.94,.95,.97))*grain,1);
   }
   if(texel.a<(pass==CUTOUT?.42:.04)) discard;
   if(pass==CUTOUT) texel.a=1.;
