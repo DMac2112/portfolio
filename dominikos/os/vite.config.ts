@@ -71,6 +71,7 @@ function serveSiblingGames(): Plugin {
 
 export default defineConfig({
   base: '/os/',
+  define: { __PAGE__: 'false' }, // the stand-alone game page (vite.play.config.ts) is the only build where this is true
   plugins: [react(), serveSiblingGames()],
   server: { port: 4183, strictPort: true },
   preview: { port: 4181, strictPort: true },

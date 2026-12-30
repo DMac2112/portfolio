@@ -6,12 +6,14 @@
   "description": "DominikOS — Dominik Machowiak's portfolio as a retro desktop OS. Deploys to /os/.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/legal-gate.mjs",
+    "build": "tsc --noEmit && vite build && vite build -c vite.play.config.ts && node scripts/legal-gate.mjs",
     "preview": "vite preview",
+    "play:icons": "vite-node scripts/play-icons.ts",
+    "dev:play": "vite -c vite.play.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "gate": "node scripts/legal-gate.mjs",
-    "ci": "npm run typecheck && npm test && vite build && npm run gate",
+    "ci": "npm run typecheck && npm test && vite build && vite build -c vite.play.config.ts && npm run gate",
     "deploy:local": "node scripts/deploy-local.mjs"
   },
   "dependencies": {
