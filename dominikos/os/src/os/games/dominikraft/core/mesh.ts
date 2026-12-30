@@ -2,7 +2,8 @@
 // Vertex = two unsigned words, 8-byte stride. Bit ranges inclusive, low bit first.
 // A: x 0..8, z 9..17, y 18..29 (chunk-local sixteenths), corner 30..31.
 // Corner 0,1,2,3 → UV (0,1),(1,1),(1,0),(0,0), texture origin top left.
-// B: tile 0..7 (TILES index), face 8..10 (-X,+X,-Y,+Y,-Z,+Z,6=cross).
+// B: tile 0..7 (TILES index), face 8..10 (-X,+X,-Y,+Y,-Z,+Z: the part of the picture at that place;
+// 6: the whole picture from corner to corner, 7: the piece a torch is painted on).
 // B: AO 11..12 (0 clear .. 3 darkest), sky 13..18, block 19..24.
 // Both light fields sum four samples, divide by 60 for 0..1. Interpolate per vertex.
 // B: tint 25..26 (0 none, 1 grass, 2 leaves, 3 water), face shade 27..30 / 10.
@@ -80,6 +81,9 @@ const pos=new Uint32Array(4), attr=pos.slice(), value=pos.slice()
 const pack=(x:number,y:number,z:number)=>x|(y<<18)|(z<<9)
 
 let skin=-1 // a tile to use in place of the block's own
+let fit=-1 // 6 or 7 in place of the face, see B above
+// Lantern, pot and bed are painted to fill their faces.
+const fits=Int8Array.from(BLOCKS,b=>b.shape==='torch' ? 7 : ['lantern','pot','bed'].includes(b.shape) ? 6 : -1)
 function face(p:number,origin:number,f:number,plane:number,
               u0:number,u1:number,v0:number,v1:number) {
   const id=ids[p], axis=f>>1, u=us[f], v=vs[f]
@@ -88,7 +92,7 @@ function face(p:number,origin:number,f:number,plane:number,
   const snowy=id===B.grass && ids[p+324]===B.snow
   const overlay=id===B.grass && axis!==1 && !snowy
   const color=id===B.grass && f!==3 ? 0 : tint[id]
-  const base=(skin<0 ? faceTile(id,meta[p],f,snowy) : skin) | f<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
+  const base=(skin<0 ? faceTile(id,meta[p],f,snowy) : skin) | (fit<0 ? f : fit)<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
   const source=Math.max(EMIT[id],light[p]), planeOrigin=origin+(plane<<shifts[axis])
   for (let k=0;k<4;k++) {
     const right=(k===1 || k===2)===(uSign[f]>0), high=(k>=2)===(vSign[f]>0)
@@ -173,6 +177,7 @@ function block(p:number,origin:number) {
     cross(p,origin,parts[4])
     return
   }
+  fit=fits[id]
   if (shape==='lantern') {
     art(p,origin,parts,parts[1])
     if (meta[p]&1) {
@@ -195,7 +200,7 @@ function block(p:number,origin:number) {
     if (plane===(f&1 ? 16 : 0)) {
       const q=p+offset[f], n=ids[q]
       if (OPAQUE[n]) continue
-      if (n && (n===id ? !FAMILY[id] || (meta[q]^meta[p])>>4 === 0 : !layer[n] || (paney[n] && paney[id] && (paney[n]|paney[id])&1))) {
+      if (n && (n===id && (!FAMILY[id] || (meta[q]^meta[p])<16) || !layer[n] || paney[n] && paney[id] && (paney[n]|paney[id])&1)) {
         mask=geometry(q)
         if (mask===FULL) continue
         touch=f&1 ? 0 : 16

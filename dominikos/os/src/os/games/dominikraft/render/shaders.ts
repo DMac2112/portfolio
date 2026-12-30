@@ -46,9 +46,21 @@ void main() {
   }
   float sky=1., torch=0., shade=1.;
   if(pass<=LIQUID){
-    uint a=words.x,b=words.y;
-    relative=origin-eye+vec3(a&511u,(a>>18)&4095u,(a>>9)&511u)/16.;
+    uint a=words.x,b=words.y,side=(b>>8)&7u;
+    uvec3 at=uvec3(a&511u,(a>>18)&4095u,(a>>9)&511u);
+    relative=origin-eye+vec3(at)/16.;
     uv=corners[a>>30];
+    if(side<6u){
+      // A part of a block shows its own part of the picture. On a far edge the cell ends at 16, not at 0.
+      bvec2 flip=bvec2(side==1u||side==4u, side!=3u), far=bvec2((uv.x>.5)!=flip.x, (uv.y>.5)!=flip.y);
+      uvec2 c=uvec2(side<2u ? at.z : at.x, side==2u||side==3u ? at.z : at.y);
+      vec2 q=vec2(far.x ? ((c.x-1u)&15u)+1u : c.x&15u, far.y ? ((c.y-1u)&15u)+1u : c.y&15u)/16.;
+      uv=vec2(flip.x ? 1.-q.x : q.x, flip.y ? 1.-q.y : q.y);
+    } else if(side==7u){
+      // A torch is painted in the middle of its picture and may hang at any side.
+      uint s=(b>>27)&15u;
+      uv=vec2(7.+2.*uv.x, s==10u ? 4.+2.*uv.y : s==5u ? 14.+2.*uv.y : 3.+10.*uv.y)/16.;
+    }
     tile=int(b&255u);
     tint=int((b>>25)&3u);
     overlay=int(b>>31);
