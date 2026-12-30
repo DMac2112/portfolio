@@ -68,7 +68,7 @@ export function TogetherHost({ worldId, session, touch, toast, onHandle }: {
 export function TogetherButton({ handle, open }: { handle: Handle; open: () => void }) {
   const s = handle.state
   const label = s.panel === 'here' ? `Playing with ${s.name}` : s.panel === 'waiting' ? 'Waiting for your friend…' : 'Play together'
-  return <button onClick={() => { void handle.host.openPanel(); open() }}>{label}</button>
+  return <button data-dk="together" onClick={() => { void handle.host.openPanel(); open() }}>{label}</button>
 }
 
 /** First field or button gets the focus whenever the picture changes. */
@@ -99,7 +99,7 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
   const leaveRoom = () => { h.stop(); setTyped(undefined); back() }
   const mac = s.panel === 'problem' && s.why === 'network' ? macLine() : undefined
   const sendLabel = canShare ? 'Send link' : 'Copy link'
-  const stop = <button type="button" onClick={leaveRoom}>Stop playing together</button>
+  const stop = <button type="button" data-dk="stop" onClick={leaveRoom}>Stop playing together</button>
   const form = (children: React.ReactNode, submit?: () => void) =>
     <form className="dk-panel dk-ask" ref={ref} onSubmit={e => { e.preventDefault(); submit?.() }}>{children}</form>
 
@@ -109,11 +109,11 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
     <h2>Play together</h2>
     <p>Send this link to a friend and tell them the password. They stand next to you a moment later.</p>
     <label>Password
-      <input value={password} onChange={e => setTyped(e.target.value)} autoCapitalize="none" autoComplete="off"
+      <input data-dk="password" value={password} onChange={e => setTyped(e.target.value)} autoCapitalize="none" autoComplete="off"
         autoCorrect="off" spellCheck={false} minLength={SHORT} aria-describedby="dk-pw-hint"/></label>
     <small className="dk-note" id="dk-pw-hint">Pick a word you use nowhere else.</small>
     <p>Only play with people you know: your two browsers connect directly.</p>
-    <button className="dk-go" disabled={password.length < SHORT}>{sendLabel}</button>
+    <button className="dk-go" data-dk="copy" disabled={password.length < SHORT}>{sendLabel}</button>
     <button type="button" onClick={() => { h.stop(); setTyped(undefined); back() }}>Back</button>
   </>, () => send(password))
 
@@ -171,10 +171,10 @@ function Waiting({ s, sendLabel, send, h, play, stop }: {
     <h2>Waiting for your friend…</h2>
     {s.copied && <p role="status">Link copied.</p>}
     {showLink && <label>Copy this link by hand
-      <input ref={field} readOnly value={s.link} onFocus={e => e.currentTarget.select()}/></label>}
+      <input ref={field} data-dk="link" readOnly value={s.link} onFocus={e => e.currentTarget.select()}/></label>}
     <p>Password</p>
-    <strong className="dk-word">{s.password}</strong>
-    <button type="button" onClick={send}>{sendLabel}</button>
+    <strong className="dk-word" data-dk="word">{s.password}</strong>
+    <button type="button" data-dk="copy" onClick={send}>{sendLabel}</button>
     <button type="button" className="dk-go" onClick={play}>Keep playing</button>
     <button type="button" onClick={() => h.newLink()}>New link</button>
     {stop}
