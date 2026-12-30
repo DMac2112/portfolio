@@ -33,7 +33,7 @@
   font:inherit; min-width:0; min-height:44px; margin:0; border-radius:0;
   color:inherit; text-shadow:inherit; accent-color:var(--sun);
 }
-.dk button {
+.dk button,.dk .dk-playlink {
   position:relative; border:3px solid var(--ink); padding:7px 12px 9px; cursor:pointer;
   background-color:#865334;
   background-image:linear-gradient(90deg,transparent 0 9%,#5a291835 9% 26%,transparent 26% 62%,#ffe4a025 62% 83%,transparent 83%),
@@ -45,7 +45,7 @@
 .dk button.dk-go,.dk button[aria-pressed=true] {
   background:#609239; box-shadow:inset 0 4px #bfe86d,inset 0 -5px #39622d,0 2px #14233466;
 }
-.dk-home nav>button { font-size:19px; min-height:49px }
+.dk-home nav>:is(button,a) { font-size:19px; min-height:49px }
 .dk button:active { box-shadow:inset 0 5px #19253c55 }
 .dk :is(input,button):focus-visible { outline:3px solid var(--sun); outline-offset:1px; z-index:1 }
 @media (hover:hover) { .dk button:hover { color:var(--sun); border-color:var(--sun) } }

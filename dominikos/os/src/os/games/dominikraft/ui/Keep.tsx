@@ -35,12 +35,12 @@ export function Keep({id,down,copied,saved,made,done,back,play}:Props) {
     else if (r.state==='failed') { setHeld(undefined); setFailed(true) }
   }
   useEffect(()=>{ if (result) ref.current?.querySelector('button')?.focus({preventScroll:true}) },[result])
-  if (result) return <div className="dk-panel" ref={ref}>
+  if (result) return <div className="dk-panel dk-ask" ref={ref}>
     <h2>{again?'Your new copy is saved.':'The wall is down.'}</h2>
     <p>Your file is {worldOf(result.name)}.dominikraft, {result.how==='shared'?'where you put it':'in your downloads'}.</p>
     <button className="dk-go" onClick={play}>Keep playing</button>
   </div>
-  return <div className="dk-panel" ref={ref}>
+  return <div className="dk-panel dk-ask" ref={ref}>
     <h2>{title}</h2>
     <p>The file holds the whole world and everyone’s things. With it you can open this world on any device, even if this browser forgets it.</p>
     {!again && <p>Once you have it, the wall comes down and the land goes on for ever.</p>}

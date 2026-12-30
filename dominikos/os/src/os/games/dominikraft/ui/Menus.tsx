@@ -97,7 +97,7 @@ export function Worlds({open,back}:WorldProps) {
   }
   if (found) {
     const [here,file]=dates(found.opened.here!.updated,found.opened.info.updated)
-    return <div className="dk-panel" ref={ref} onKeyDown={e=>{
+    return <div className="dk-panel dk-ask" ref={ref} onKeyDown={e=>{
       if (e.code==='Escape') { e.stopPropagation(); void choose('keep') }
     }}>
       <h2>You already have this world.</h2>
