@@ -23,6 +23,7 @@
     "marked": "^9.1.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "trystero": "0.27.0",
     "xp.css": "^0.2.6",
     "xstate": "^5.19.0",
     "zustand": "^4.5.7"
