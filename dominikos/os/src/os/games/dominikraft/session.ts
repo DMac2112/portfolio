@@ -54,7 +54,7 @@ export class Session {
   private current?:{line:number;send:Send;happen:Happen;closing:boolean}
   static join(canvas:HTMLCanvasElement,options:Options,who:Who|string,send:Send,happen:Happen,
               event:(e:Event)=>void,hud:(h:Hud)=>void,stats:(s:string)=>void) {
-    if (!__TOGETHER__) throw new Error('Play together is disabled')
+    if (!__TOGETHER__) throw new Error('Not in this build')
     const visitor=typeof who==='string'?{id:'friend',name:who}:who
     const session=new Session(canvas,preview,false,options,event,hud,stats,false,visitor,undefined,true)
     return {session,line:session.bind(send,happen)}
