@@ -5,20 +5,25 @@ import { ITEMS } from './core/items'
 import { MILESTONES } from './core/milestones'
 import { Inventory, Catalogue } from './ui/Bag'
 import type { Info } from './game'
-import type { Who } from './people'
+import { guest, type Who } from './people'
+import { list, peopleIn } from './saves'
 import { preview, Session, type Event, type Hud, type Options } from './session'
 import { Bar, Gauges, Glyph, XpBar } from './ui/Blocks'
 import { Controls, Ring, TouchBar } from './ui/Pad'
 import { useTouchMode } from './ui/holds'
 import { Create, Settings, Worlds } from './ui/Menus'
+import { Keep, useFirstFocus } from './ui/Keep'
+import { arrival, player } from './ui/worldflow'
 import { MilestoneList, MilestoneToast } from './ui/Milestones'
 import { Swap } from './ui/Swap'
 import { Title } from './ui/Title'
 import { Player } from './ui/Player'
-import { canFullscreen } from './fullscreen'
+import { canFullscreen, enter, isFullscreen, isIPhone, onHomeScreen } from './fullscreen'
+import { FullscreenButton, HomeScreenTip, PlayLink } from './ui/PhoneParts'
+import { rememberTip, optionsLine, playLink, showFullscreenButton, showHomeScreenTip, showQuit, tapToPlayEntersFullscreen, tipSeen } from './ui/phone'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'
+type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'|'arrive'|'keep'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -34,7 +39,7 @@ export interface DominikraftProps {
   touch:boolean
   muted:boolean
   who:Who
-  onQuit:()=>void
+  onQuit?:()=>void // none: nowhere to go back to
   alone?:boolean // the game is the whole page: the name can be changed here
 }
 export default function Dominikraft(props:DominikraftProps) {
@@ -46,7 +51,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const root=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   const session=useRef<Session>()
-  const [world,setWorld]=useState({info:preview,resume:false,takeover:false})
+  const [world,setWorld]=useState<{info:Info;resume:boolean;takeover:boolean;who?:Who;from?:string}>({info:preview,resume:false,takeover:false})
   const [screen,setScreen]=useState<Screen>('title')
   const [hud,setHud]=useState<Hud>()
   const [stats,setStats]=useState('')
@@ -58,16 +63,47 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     catch { return initial }
   })
   const info=world.info
+  const [ask,setAsk]=useState<{info:Info;takeover:boolean;me:Who}>()
+  const [welcome,setWelcome]=useState('')
+  const [tip,setTip]=useState(false)
+  useEffect(()=>{
+    const facts={page:__PAGE__,iPhone:isIPhone(),homeScreen:onHomeScreen(),seenTip:tipSeen()}
+    if (!showHomeScreenTip({...facts,hasWorlds:false})) return
+    let gone=false
+    list().then(w=>{ if (!gone && w.length===0) setTip(true) },()=>{})
+    return ()=>{ gone=true }
+  },[])
+  const [made,setMade]=useState<{id:string;at:number}>()
+  const arriving=useRef(0)
+  const down=info.open===true || made?.id===info.id
+  const copied=made?.id===info.id?made.at:info.copied
   const title=()=>{
     setHud(undefined)
     setStats('')
     setFailed(false)
+    setWelcome('')
     setWorld({info:preview,resume:false,takeover:false})
     setScreen('title')
   }
-  const open=(info:Info,resume=false,takeover=false)=>{
-    setWorld({info,resume,takeover})
+  const launch=(info:Info,resume:boolean,takeover:boolean,me:Who,from?:string,greet='')=>{
+    setWelcome(greet)
+    setWorld({info,resume,takeover,who:me,from})
     setScreen('loading')
+  }
+  // Nobody gets a fresh character without being asked while Guest has one here.
+  const open=(info:Info,resume=false,takeover=false)=>{
+    const me=player(who)
+    setScreen('loading')
+    if (!resume || !info.id) { launch(info,resume,takeover,me); return }
+    const turn=++arriving.current
+    // Unknown who is here: play as Guest, who never takes anyone's place.
+    void peopleIn(info.id).then(people=>people,()=>undefined).then(people=>{
+      if (turn!==arriving.current) return
+      if (!people) { launch(info,resume,takeover,guest); return }
+      const how=arrival(people,who)
+      if (how==='ask') { setAsk({info,takeover,me}); setScreen('arrive') }
+      else launch(info,resume,takeover,me,undefined,how==='welcome'?'Welcome, '+me.name+'.':'')
+    })
   }
   const pause=(next:Screen='pause')=>{
     session.current?.input.stop()
@@ -114,10 +150,16 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     if (blocked) return
     const el=canvas.current!
     if (!el.getContext('webgl2',{alpha:false,antialias:false})) { setError('gl'); return }
-    const game=new Session(el,world.info,world.resume,options,e=>onEvent.current(e),setHud,setStats,world.takeover,who)
+    const game=new Session(el,world.info,world.resume,options,e=>onEvent.current(e),setHud,setStats,world.takeover,world.who??guest,world.from)
     session.current=game
     return ()=>{ session.current=undefined; game.dispose() }
   },[world,blocked])
+  const showing=screen==='playing'
+  useEffect(()=>{
+    if (!welcome || !showing) return
+    const t=setTimeout(()=>setWelcome(''),5000)
+    return ()=>clearTimeout(t)
+  },[welcome,showing])
   useEffect(()=>{ session.current?.configure(options,!muted) },[world,options,muted])
   useEffect(()=>{
     session.current?.active(active)
@@ -134,7 +176,10 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   if (error==='other') throw new Error('Dominikraft stopped')
   if (error==='gl') return <div className="dk"><div className="dk-screen"><p>Turn on hardware acceleration in your browser to play Dominikraft.</p></div></div>
 
-  const back=()=>setScreen(info.id?'pause':'title')
+  const back=()=>{
+    if (screen==='arrive') { arriving.current++; setScreen('list'); return }
+    setScreen(info.id?'pause':'title')
+  }
   const select=(i:number)=>{
     if (session.current && hud) {
       session.current.input.slot=i
@@ -146,10 +191,11 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     e.stopPropagation()
     if (e.code==='F5') { e.preventDefault(); if (!e.repeat && active && info.id) session.current?.toggleView(); return }
     if (e.repeat || !active) return
+    if (tip && screen==='title' && e.code==='Escape') { rememberTip(); setTip(false); return }
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
     if ((screen==='blocks' || screen==='bag' || screen==='swap') && (e.code==='KeyE' || e.code==='Escape')) play()
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-    else if (e.code==='Escape' && ['options','new','list','goals'].includes(screen)) back()
+    else if (e.code==='Escape' && ['options','new','list','goals','arrive','keep'].includes(screen)) back()
     else if (e.code==='Escape' && screen==='pause') play()
     else if (e.code==='Escape' && blocked) title()
   }
@@ -175,7 +221,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       {hud.status?<div className="dk-target"><Glyph name="crosshair"/></div>:<div className="dk-aim"/>}
       <div className="dk-status">{hud.lookHint && <div role="status">Click to look around with the mouse</div>}{stats}{hud.flying && '  Flying'}</div>
       <div className="dk-hot">
-        {hud.notice?<span>{hud.notice}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
+        {hud.notice?<span className="dk-notice">{touch?hud.notice.replace('press Esc','tap Pause'):hud.notice}</span>:welcome?<span className="dk-notice">{welcome}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
         {hud.status && <Gauges value={hud.status}/>}
         {hud.status && <XpBar level={hud.status.level} progress={hud.status.xpProgress}/>}
         {touch?<TouchBar hud={hud} select={select} more={()=>onEvent.current('inventory')}
@@ -186,29 +232,42 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <Controls input={session.current.input} flying={!!hud.flying}/>
         <Ring finger={hud.finger}/>
         <div className="dk-tools">
+          {showFullscreenButton({page:__PAGE__,touch,canFullscreen:canFullscreen(),fullscreen:isFullscreen()}) && <FullscreenButton/>}
           <button onClick={()=>session.current?.toggleView()}>View</button>
           <button onClick={()=>pause()}>Pause</button>
         </div>
       </>}
     </>}
     {!playing && <div className={'dk-screen dk-'+screen}>
-      {screen==='title' && <div className="dk-home">
+      {screen==='title' && tip && <HomeScreenTip onDone={()=>setTip(false)}/>}
+      {screen==='title' && !tip && <div className="dk-home">
         <Title/>
         <Player who={who} alone={alone}/>
         <nav>
           <button className="dk-go" onClick={()=>setScreen('new')}>New world</button>
           <button onClick={()=>setScreen('list')}>Saved worlds</button>
-          <div className="dk-pair"><button onClick={()=>setScreen('options')}>Options</button>
-            <button onClick={onQuit}>Quit</button></div>
+          {playLink({page:__PAGE__,touch}) && <PlayLink/>}
+          {onQuit && showQuit({page:__PAGE__,homeScreen:onHomeScreen()})
+            ?<div className="dk-pair"><button onClick={()=>setScreen('options')}>Options</button>
+              <button onClick={onQuit}>Quit</button></div>
+            :<button onClick={()=>setScreen('options')}>Options</button>}
         </nav>
       </div>}
       {screen==='new' && <Create open={open} back={back}/>}
       {screen==='list' && <Worlds open={w=>open(w,true)} back={back}/>}
-      {screen==='options' && <Settings options={options} muted={muted} back={back} fullscreen={__PAGE__ && alone && canFullscreen()} change={o=>{
+      {screen==='options' && <Settings options={options} muted={muted} back={back} fullscreen={__PAGE__ && alone && canFullscreen()} line={optionsLine({page:__PAGE__,iPhone:isIPhone(),homeScreen:onHomeScreen()})} change={o=>{
         setOptions(o)
         try { localStorage.setItem('dominikraft.options',JSON.stringify(o)) } catch { /* session only */ }
       }}/>}
       {screen==='goals' && <MilestoneList done={hud?.milestones ?? []} back={back}/>}
+      {screen==='arrive' && ask && <Arrive name={ask.me.name}
+        guest={()=>launch(ask.info,true,ask.takeover,ask.me,'guest')}
+        fresh={()=>launch(ask.info,true,ask.takeover,ask.me,undefined,'Welcome, '+ask.me.name+'.')}
+        back={back}/>}
+      {screen==='keep' && info.id && <Keep id={info.id} down={down} copied={copied} back={()=>setScreen('pause')} play={play}
+        saved={()=>session.current?.saved() ?? Promise.resolve(false)}
+        made={()=>session.current?.fileMade() ?? Promise.resolve(false)}
+        done={at=>setMade({id:info.id,at})}/>}
       {screen==='loading' && <p>Growing your world…</p>}
       {screen==='saving' && <p>Saving your world…</p>}
       {blocked && <div className="dk-panel">
@@ -218,11 +277,18 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       </div>}
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
         <h2>{screen==='start'?info.name:'Paused'}</h2>
-        <button className="dk-go" onClick={play}>{touch?'Tap to play':'Click to play'}</button>
+        <button className="dk-go" onClick={()=>{
+          if (tapToPlayEntersFullscreen({page:__PAGE__,touch,canFullscreen:canFullscreen()}) && !isFullscreen()) void enter()
+          play()
+        }}>{touch?'Tap to play':'Click to play'}</button>
         <p>{controls} {!touch && 'E opens your bag. F5 changes view.'}</p>
         <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
         {!info.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
         <button onClick={()=>setScreen('options')}>Options</button>
+        {info.id && (down?<>
+          <button onClick={()=>setScreen('keep')}>Save a new copy of the file</button>
+          {copied && <small className="dk-note">Your last copy is from {new Date(copied).toLocaleDateString()}.</small>}
+        </>:<button onClick={()=>setScreen('keep')}>Keep this world as a file</button>)}
         <button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}
       </div>}
@@ -237,5 +303,16 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       </div>}
     </div>}
     {failed && <div className="dk-warning" role="alert">Couldn’t save. Check your storage.</div>}
+  </div>
+}
+
+function Arrive({name,guest,fresh,back}:{name:string;guest:()=>void;fresh:()=>void;back:()=>void}) {
+  const ref=useFirstFocus<HTMLDivElement>()
+  return <div className="dk-panel" ref={ref}>
+    <h2>{name} is new here.</h2>
+    <p>Guest has played in this world. Carry on with Guest’s things and place, or start fresh?</p>
+    <button className="dk-go" onClick={guest}>Carry on from Guest</button>
+    <button onClick={fresh}>Start fresh</button>
+    <button onClick={back}>Back</button>
   </div>
 }

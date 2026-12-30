@@ -8,6 +8,9 @@
   --eb:calc(var(--edge) + env(safe-area-inset-bottom,0px));
   --et:calc(var(--edge) + env(safe-area-inset-top,0px));
   --cell:44px; --cols:5;
+  --pt:max(6px,env(safe-area-inset-top,0px)); --pr:max(6px,env(safe-area-inset-right,0px));
+  --pb:max(6px,env(safe-area-inset-bottom,0px)); --pl:max(6px,env(safe-area-inset-left,0px));
+  --cw:calc(100cqw - var(--pl) - var(--pr));   /* the width between the notch and the home bar */
 }
 .dk-touchui .dk-aim,.dk-touchui .dk-target { display:none }
 
@@ -67,13 +70,14 @@
 
 /* Menus: two columns when the screen is low. */
 @container (max-height:480px) {
-  .dk-touchui .dk-home { flex-direction:row; flex-wrap:wrap; gap:6px 4cqw; padding:6px }
-  .dk-touchui .dk-home .dk-title { width:min(50cqw,125cqh) }
-  .dk-touchui .dk-home nav { width:min(40cqw,300px) }
+  .dk-touchui .dk-home { flex-direction:row; flex-wrap:wrap; gap:6px calc(var(--cw)*.04); padding:var(--pt) var(--pr) var(--pb) var(--pl) }
+  .dk-touchui .dk-home .dk-title { width:min(calc(var(--cw)*.5),125cqh) }
+  .dk-touchui .dk-home nav { width:min(calc(var(--cw)*.4),300px) }
   .dk-touchui .dk-home nav>button { min-height:42px; font-size:17px }
+  .dk-touchui .dk-home nav>a.dk-playlink { min-height:42px; padding:2px 2px 4px; font-size:14px; line-height:1.1; white-space:nowrap }
 }
 @container (max-height:480px) or ((max-width:360px) and (max-height:600px)) {
-  .dk-touchui .dk-screen { padding:6px }
+  .dk-touchui .dk-screen { padding:var(--pt) var(--pr) var(--pb) var(--pl) }
   .dk-touchui .dk-panel { display:grid; grid-template-columns:1fr 1fr; gap:6px 8px; width:min(100%,600px); padding:10px; align-items:stretch }
   .dk-touchui .dk-panel>:is(h2,p,.dk-go,.dk-pair,.dk-goal-list,.dk-swap-list,.dk-grid,.dk-world,input,form,.dk-bar) { grid-column:1/-1 }
   .dk-touchui .dk-panel h2 { margin:0 }
@@ -97,7 +101,7 @@
 /* Bag sideways: figure and crafting left, slots right. */
 .dk-bagleft,.dk-bagright { display:contents }
 @container (orientation:landscape) and (max-height:520px) {
-  .dk-touchui .dk-split { --cell:clamp(36px,min(7cqw,11cqh),48px); grid-template-columns:auto auto; align-items:start; gap:8px; padding:5px }
+  .dk-touchui .dk-split { --cell:clamp(36px,min(calc(var(--cw)*.07),11cqh),48px); grid-template-columns:auto auto; align-items:start; gap:8px; padding:5px }
   .dk-touchui .dk-split>header { grid-column:2; grid-row:1 }
   .dk-touchui .dk-split .dk-bagleft { display:grid; gap:4px; align-content:start; width:calc(var(--cell)*5.3); grid-column:1; grid-row:1 / span 2 }
   .dk-touchui .dk-split .dk-bagright { display:grid; gap:5px; align-content:start; grid-column:2; grid-row:2 }
@@ -109,3 +113,12 @@
   .dk-touchui .dk-goal-list,.dk-touchui .dk-swap-list { grid-template-columns:1fr }
   .dk-touchui .dk-goal-list { max-height:calc(100cqh - 150px) }
 }
+
+/* Play on the whole screen, from DominikOS on a phone: the game's button look, as a link. */
+.dk a.dk-playlink {
+  display:grid; place-items:center; box-sizing:border-box; min-height:44px; padding:7px 12px 9px; text-align:center; text-decoration:none;
+  font:inherit; font-size:17px; color:inherit; text-shadow:inherit; border:3px solid var(--ink);
+  background:#609239; box-shadow:inset 0 4px #bfe86d,inset 0 -5px #39622d,0 2px #14233466; touch-action:manipulation;
+}
+.dk a.dk-playlink:active { box-shadow:inset 0 5px #19253c55 }
+.dk a.dk-playlink:focus-visible { outline:3px solid var(--sun); outline-offset:1px }

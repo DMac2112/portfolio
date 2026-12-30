@@ -329,7 +329,7 @@ export class Person {
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
     if (travel.touched && !this.touchedWall) {
       this.touchedWall=true
-      this.notice('This wall keeps your world safe in this browser.')
+      this.notice('The wall keeps this world safe in here. To go on, press Esc and keep the world as a file.')
     }
     if (s.flying) p.fall = 0
     const walked = Math.hypot(travel.x,travel.z)
