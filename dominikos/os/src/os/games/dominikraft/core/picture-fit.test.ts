@@ -17,7 +17,7 @@ const faces = [0, 1, 2, 3, 4, 5]
 
 describe('every part of a block shows its own part of the picture', () => {
   it.each(['stone', 'oak_slab', 'oak_stairs', 'oak_fence', 'oak_fence_gate', 'oak_trapdoor', 'oak_door', 'glass_pane', 'iron_bars',
-    'coloured_glass', 'coloured_pane', 'carpet', 'wall_picture', 'ladder', 'farmland', 'snow'])('%s: by its place in the cell', key => {
+    'coloured_glass', 'coloured_pane', 'carpet', 'wall_picture', 'ladder', 'farmland', 'snow', 'cake'])('%s: by its place in the cell', key => {
     expect(fits(B[key])).toEqual(faces)
   })
   it.each(['lantern', 'flower_pot', 'bed'])('%s: painted to fill its faces', key => {
@@ -25,6 +25,9 @@ describe('every part of a block shows its own part of the picture', () => {
   })
   it('a torch keeps its own piece on the floor and on every wall', () => {
     for (let m = 0; m < 5; m++) expect(fits(B.torch, m)).toEqual([7])
+  })
+  it('a bitten cake still has every face, and its cut face shows the inside', () => {
+    for (let m = 0; m < 7; m++) expect(fits(B.cake, m)).toEqual(faces)
   })
   it('plants are whole pictures', () => {
     for (const b of BLOCKS) if (b.shape === 'cross') expect(fits(b.id), b.key).toEqual([6])

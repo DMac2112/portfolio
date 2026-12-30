@@ -79,6 +79,9 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'break_8',
   'break_9',
   'cage',
+  ...[0, 1, 2, 3].flatMap(i => ['carrots', 'potatoes', 'beetroots', 'stem'].map(k => `${k}_${i}`)),
+  'pumpkin_stem_ripe',
+  'melon_stem_ripe',
 ])
 
 export const TRANSLUCENT_TILES: ReadonlyMap<string, number> = new Map([
@@ -1348,6 +1351,79 @@ function paintWheat(c: Canvas16, stage: number): void {
   }
 }
 
+// Roots and vines of the field: stage 0-3 of fronds on 1px stalks, the root showing at the soil line from stage 2.
+interface Look { x: number[]; w: number; leaf: RGB[]; root: RGB[]; rows: number[][]; stalk?: RGB }
+const LOOK: Record<string, Look> = {
+  carrots: { x: [3, 8, 12], w: 1, leaf: [[52, 122, 48], [84, 166, 62], [132, 206, 92]], root: [[196, 84, 18], [244, 140, 42]], rows: [[0, 0, 1], [0, 2, 3]] },
+  potatoes: { x: [4, 9, 13], w: 2, leaf: [[38, 94, 52], [60, 126, 62], [98, 164, 80]], root: [[132, 98, 54], [196, 160, 98]], rows: [[0, 0, 2], [0, 3, 4]] },
+  beetroots: { x: [4, 11], w: 2, leaf: [[56, 96, 50], [86, 138, 62], [128, 176, 84]], root: [[104, 20, 58], [170, 42, 98]], rows: [[0, 2, 3], [3, 5, 5]], stalk: [168, 44, 78] },
+}
+function paintCrop(c: Canvas16, kind: string, stage: number): void {
+  const L = LOOK[kind], h = [3, 6, 9, 12][stage]
+  c.clear()
+  L.x.forEach((x, i) => {
+    const top = SIZE - h + (i & 1) * 2
+    for (let y = top; y < SIZE; y++) {
+      const dy = y - top
+      c.set(x, y, L.stalk && dy > 1 ? L.stalk : L.leaf[dy < 2 ? 2 : dy < 5 ? 1 : 0])
+      if (stage && dy % 2 === 1 && y < 14) {
+        const side = (dy >> 1 & 1) ? 1 : -1
+        for (let k = 1; k <= L.w; k++) c.set(x + side * k, y - (k > 1 ? 1 : 0), L.leaf[k > 1 ? 0 : 1])
+      }
+    }
+    if (stage > 1) L.rows[stage - 2].forEach((w, r) => {
+      for (let k = 0; k < w; k++) c.set(x - (w >> 1) + k, 13 + r, L.root[k === 0 || r === 0 ? 1 : 0])
+    })
+  })
+}
+// Pumpkin and melon vine: one climbing stalk with a leaf pair every fourth row; ripe ones are woody with a bloom.
+function paintVine(c: Canvas16, stage: number, bloom?: RGB): void {
+  c.clear()
+  const green: RGB[] = [[52, 112, 44], [86, 156, 58], [130, 198, 84]], wood: RGB = [146, 106, 52], h = bloom ? 13 : [3, 7, 11, 14][stage]
+  for (let dy = 0; dy < h; dy++) {
+    const y = SIZE - 1 - dy, x = 8 + ((dy >> 2) & 1)
+    c.set(x, y, bloom && dy > 2 ? wood : green[dy > h - 3 ? 2 : 1])
+    if ((stage || bloom) && dy % 4 === 3 && dy < h - 1) {
+      const side = (dy >> 2 & 1) ? 1 : -1
+      c.rect(x + side * 2 - (side < 0 ? 1 : 0), y - 1, 2, 2, green[1])
+      c.set(x + side, y, green[0])
+      c.set(x + side * 3 - (side < 0 ? 1 : 0), y - 1, green[2])
+    }
+  }
+  if (bloom) c.rect(7, 1, 3, 3, bloom).set(8, 2, [255, 236, 150])
+}
+
+function paintHay(c: Canvas16, top: boolean): void {
+  const straw: RGB[] = [[170, 128, 36], [204, 164, 58], [232, 198, 88], [248, 224, 126]]
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const n = hash2(top ? x >> 1 : x, top ? y : y >> 2, 91 + +top)
+    c.set(x, y, straw[Math.min(3, Math.floor(n * 4))])
+  }
+  if (top) for (const [x, y] of [[4, 4], [11, 9], [7, 12]]) c.rect(x, y, 2, 2, straw[0])
+  else for (const y of [4, 11]) c.hline(0, y, 16, [112, 72, 30]).hline(0, y + 1, 16, [146, 100, 42])
+}
+
+// The cake: sponge, jam and cream. Only the lower half of the side shows (the cake is 8/16 high).
+function paintCake(c: Canvas16, part: 'side' | 'top' | 'bottom' | 'inner'): void {
+  const cream: RGB = [250, 244, 232], sponge: RGB = [218, 166, 92], crumb: RGB = part === 'inner' ? [248, 222, 150] : sponge
+  const jam: RGB = [184, 34, 52]
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const n = hash2(x, y, 37) * 14 - 7
+    let col: RGB = part === 'bottom' ? sponge : crumb
+    if (part === 'top') {
+      const edge = Math.min(x, y, 15 - x, 15 - y)
+      col = edge < 1 ? [236, 206, 214] : cream
+    } else if (part !== 'bottom') {
+      if (y === 8 || y === 9 || y < 8) col = cream
+      if (y === 9 && x % 3) col = [226, 214, 198]
+      if (y === 11 || y === 12) col = jam
+      if (y === 15) col = shiftRgb(col, -26)
+    }
+    c.set(x, y, shiftRgb(col, n))
+  }
+  if (part === 'top') for (const [x, y] of [[4, 4], [11, 5], [7, 11], [12, 12]]) c.rect(x, y, 2, 2, jam).set(x, y, [236, 96, 104])
+}
+
 function paintPumpkinSide(c: Canvas16, face: boolean, lit: boolean): void {
   const ramp: readonly RGB[] = [[154, 68, 16], [194, 94, 24], [222, 120, 38], [240, 150, 62]]
   for (let y = 0; y < SIZE; y++) {
@@ -2103,6 +2179,17 @@ const PAINTERS: Record<string, Painter> = {
 
   farmland_dry: c => paintFarmland(c, false),
   farmland_wet: c => paintFarmland(c, true),
+
+  ...Object.fromEntries(Object.keys(LOOK).flatMap(k => [0, 1, 2, 3].map(i => [`${k}_${i}`, (c: Canvas16) => paintCrop(c, k, i)]))),
+  ...Object.fromEntries([0, 1, 2, 3].map(i => [`stem_${i}`, (c: Canvas16) => paintVine(c, i)])),
+  pumpkin_stem_ripe: c => paintVine(c, 3, [240, 140, 36]),
+  melon_stem_ripe: c => paintVine(c, 3, [236, 120, 140]),
+  hay_side: c => paintHay(c, false),
+  hay_top: c => paintHay(c, true),
+  cake_side: c => paintCake(c, 'side'),
+  cake_top: c => paintCake(c, 'top'),
+  cake_bottom: c => paintCake(c, 'bottom'),
+  cake_inner: c => paintCake(c, 'inner'),
 
   wheat_0: c => paintWheat(c, 0),
   wheat_1: c => paintWheat(c, 1),

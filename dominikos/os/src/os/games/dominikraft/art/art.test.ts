@@ -162,6 +162,27 @@ describe('Dominikraft tiles', () => {
   })
 })
 
+describe('farm and fishing pictures', () => {
+  const names = ['carrot', 'potato', 'beetroot', 'beetroot_seeds', 'pumpkin_seeds', 'melon_seeds', 'melon_slice', 'sugar', 'baked_potato', 'cookie',
+    'pumpkin_pie', 'beetroot_soup', 'vegetable_stew', 'golden_carrot', 'fishing_rod', 'silverfin', 'cooked_silverfin', 'mudgill', 'cooked_mudgill']
+  it('paints each by key with binary alpha and no two alike', () => {
+    const seen = new Set<string>()
+    for (const n of names) {
+      const b = paintItem(n)
+      for (let i = 3; i < BYTES; i += 4) expect(b[i] === 0 || b[i] === 255, n).toBe(true)
+      seen.add(bufKey(b))
+    }
+    expect(seen.size).toBe(names.length)
+  })
+  it('crop stages differ and keep real see-through pixels', () => {
+    for (const k of ['carrots', 'potatoes', 'beetroots', 'stem']) {
+      const imgs = [0, 1, 2, 3].map(i => paintTile(`${k}_${i}`))
+      expect(new Set(imgs.map(bufKey)).size).toBe(4)
+      for (const b of imgs) expect([...b].some((v, i) => i % 4 === 3 && v === 0)).toBe(true)
+    }
+  })
+})
+
 describe('Dominikraft items and HUD', () => {
   const PLAN_BASE_ITEMS = [
     'stick', 'coal', 'charcoal', 'iron_ingot', 'gold_ingot', 'diamond', 'leather', 'feather',

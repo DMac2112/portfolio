@@ -1663,11 +1663,51 @@ function paintDye(colourName: string): Uint8ClampedArray {
   return enforceBinaryAlpha(new Canvas16().blit(DYE_ROWS, legend).data)
 }
 
+// Field, kitchen and fishing items (ids 415 up, not in ITEM_NAMES): painted by key. Rows are padded to 16.
+const pad = (rows: string[]): SpriteRows => Array.from({ length: 16 }, (_, i) => (rows[i] ?? '').padEnd(16, '.'))
+const ramp = (k: RGB, a: RGB, b: RGB, c: RGB, d: RGB): Legend => ({ k, '0': a, '1': b, '2': c, '3': d })
+const CARROT = pad(['', '............kk', '..........kkbck', '.........kbcabk', '........kkkkbkk', '.......k3321k', '......k33221k', '.....k332211k', '....k332211k', '...k332211k', '..k332211k', '..k32211k', '.k3211k', '.kk21k', '..kkk'])
+const CARROT_LEAF = { a: [58, 128, 50], b: [92, 176, 66], c: [140, 214, 96] } as const
+const POTATO = pad(['', '', '', '.....kkkkkk', '...kk333333kk', '..k33333322221k', '.k3333e3332221k', '.k33333332e221k', '.k3333222222211k', '.k233222e22211k', '..k22222222111k', '..kk1122221111k', '....kk111111kk', '......kkkkkk'])
+const FISH = pad(['', '', '', '', '', '....kkkkkkk', '..kk3333222kk.kk', '.k3e33322221kk2k', '.k33322221111k2k', '..kk3322211kk.kk', '....kkkkkkk'])
+const FISH2 = pad(['', '', '', '', '.....kkkk', '...kkg3333kk', '..k3g33332221k.k', '.k33g3e3322211kk', '.k33g333222111kk', '.kb3g33222211k.k', '..kbbg32221111kk', '...kkbb11111kk', '.....kkkkkk'])
+const EXTRA_SPRITES: Record<string, { rows: SpriteRows; legend: Legend }> = {
+  carrot: { rows: CARROT, legend: { ...ramp([110, 46, 12], [178, 70, 14], [212, 98, 22], [240, 134, 40], [252, 176, 78]), ...CARROT_LEAF, k: [60, 56, 20] } },
+  golden_carrot: { rows: CARROT, legend: { ...ramp([112, 80, 8], [188, 138, 18], [222, 172, 34], [246, 206, 62], [255, 240, 150]), ...CARROT_LEAF, k: [70, 56, 12] } },
+  potato: { rows: POTATO, legend: { ...ramp([74, 46, 24], [118, 80, 42], [150, 108, 58], [180, 138, 80], [208, 170, 110]), e: [96, 62, 34] } },
+  baked_potato: { rows: POTATO.map((r, i) => i === 5 ? '..k33wwwww2221k.' : r), legend: { ...ramp([84, 44, 16], [128, 70, 26], [164, 98, 38], [196, 130, 58], [222, 164, 88]), e: [100, 54, 22], w: [250, 232, 160] } },
+  beetroot: { rows: pad(['....k.kk', '...kckbck', '...kcbbk', '....kkk', '...kkkkkk', '..k333221k', '.k33322221k', '.k3322222111k', '.k2222211110k', '.k2222111100k', '..k21111100k', '...kk11100k', '.....kkkkk', '......k0']),
+    legend: { ...ramp([46, 8, 28], [92, 16, 52], [128, 26, 72], [164, 42, 100], [206, 82, 138]), b: [84, 140, 62], c: [128, 186, 88] } },
+  fishing_rod: { rows: pad(['', '...........kkk', '..........k3kdk', '.........k32kdk', '........k32k.dk', '.......k32k..dk', '......k32k...d', '.....k32k....d', '....k32k.....kk', '...k32k.....k.k', '..k32k.......kk', '.k32k', '.k2k', '.kk']), legend: ramp([52, 32, 14], [96, 62, 30], [130, 90, 44], [166, 124, 66], [166, 124, 66]) },
+  sugar: { rows: pad(['', '', '', '', '......kkk', '....kk434kk', '...k4444334k', '..k44434333k', '.k4343333232k', '.k3333332222k', '.k3322222221k', '..kk1111111k', '....kkkkkkk']), legend: ramp([88, 100, 128], [140, 156, 186], [188, 202, 224], [226, 234, 246], [255, 255, 255]) },
+  cookie: { rows: pad(['', '', '....kkkkkkk', '..kk3333333kk', '.k333c3333331k', '.k33333332c31k', '.k3c333333331k', '.k333333c33221k', '.k33333333221k', '.k233c3333221k', '..k222332221k', '...kk1122211k', '.....kkkkkk']), legend: { ...ramp([92, 56, 20], [150, 98, 40], [184, 128, 58], [212, 162, 86], [212, 162, 86]), '3': [212, 162, 86], c: [76, 44, 26] } },
+  pumpkin_pie: { rows: pad(['', '', '', '....kkkkkkkk', '..kk44444444kk', '.k3b2b2b2b2b2bk', '.k3222222222221k', 'k32222222222221k', 'k33222222222111k', '.kbbbbbbbbbbbk', '..k3333333333k', '..k1111111111k', '...kkkkkkkkk']), legend: { ...ramp([96, 52, 16], [150, 86, 30], [226, 128, 38], [244, 164, 62], [250, 196, 98]), '2': [226, 128, 38], b: [206, 148, 80], '4': [242, 186, 98], '3': [222, 170, 98], '1': [168, 104, 44] } },
+  melon_slice: { rows: pad(['', '', '', '.......kkkk', '.....kk3333kk', '...kk4433333k', '..k4444333322k', '.k444s4333s322k', '.k44444s333332k', '.kkkkkkkkkkkkkk', '.kaaaaaaaaaaaak', '..kbbbbbbbbbbk', '...kkkkkkkkkk']), legend: { k: [28, 70, 36], a: [82, 156, 70], b: [40, 104, 52], '2': [196, 48, 56], '3': [226, 84, 86], '4': [246, 136, 130], s: [34, 24, 20] } },
+  silverfin: { rows: FISH, legend: { ...ramp([32, 46, 74], [78, 110, 160], [120, 156, 200], [168, 200, 226], [220, 236, 248]), e: [16, 20, 34] } },
+  cooked_silverfin: { rows: FISH, legend: { ...ramp([60, 32, 14], [112, 62, 26], [156, 94, 42], [196, 132, 66], [226, 172, 96]), e: [40, 22, 10] } },
+  mudgill: { rows: FISH2, legend: { ...ramp([28, 38, 22], [56, 66, 36], [82, 98, 50], [112, 130, 66], [140, 158, 88]), g: [18, 22, 14], b: [170, 156, 104], e: [236, 226, 150] } },
+  cooked_mudgill: { rows: FISH2, legend: { ...ramp([54, 28, 12], [102, 56, 24], [142, 88, 40], [180, 122, 60], [210, 156, 88]), g: [40, 20, 8], b: [214, 178, 112], e: [250, 232, 170] } },
+}
+const STEW = BASE_SPRITES.mushroom_stew
+Object.assign(EXTRA_SPRITES, {
+  beetroot_soup: { rows: STEW.rows, legend: { ...STEW.legend, s: [150, 26, 64], c: [190, 50, 96], r: [112, 16, 50], b: [170, 38, 78] } },
+  vegetable_stew: { rows: STEW.rows, legend: { ...STEW.legend, s: [226, 128, 40], c: [224, 204, 150], r: [74, 132, 52], b: [180, 44, 84] } },
+})
+const seeds = (a: RGB, b: RGB): { rows: SpriteRows; legend: Legend } => ({
+  rows: pad(['', '', '', '....kk', '...kabk.....kk', '...kabk....kabk', '....kk......kk', '.....kk....kk.kk', '....kabk..kabk', '.kk.kabk...kk', 'kabk.kk...kk', 'kabk....kabk', '.kk.....kabk', '.........kk']),
+  legend: { k: mixRgb(a, [0, 0, 0], 0.6), a, b },
+})
+Object.assign(EXTRA_SPRITES, {
+  beetroot_seeds: seeds([112, 44, 50], [168, 84, 82]),
+  pumpkin_seeds: seeds([226, 214, 170], [250, 244, 214]),
+  melon_seeds: seeds([48, 36, 30], [104, 84, 66]),
+})
+
 export function paintItem(name: string): Uint8ClampedArray {
   if (name.endsWith('_dye') && (DYE_NAMES as readonly string[]).includes(name)) return paintDye(name.slice(0, -4))
   const key = name.startsWith('wooden_') ? `wood_${name.slice(7)}` : name
 
-  const base = BASE_SPRITES[key]
+  const base = BASE_SPRITES[key] ?? EXTRA_SPRITES[key]
   if (base) {
     return enforceBinaryAlpha(new Canvas16().blit(base.rows, base.legend).data)
   }

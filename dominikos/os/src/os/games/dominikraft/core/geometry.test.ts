@@ -4,6 +4,7 @@ import { Chunk, index } from './chunk'
 import { meshChunk } from './mesh'
 import { body, move, physicsTick } from './physics'
 import { raycast } from './ray'
+import { boxes, carries } from './shapes'
 import { World } from './world'
 
 const zero={x:0,y:0,z:0}
@@ -178,4 +179,23 @@ it('meshes a detached worker chunk against supplied borders',()=>{
 it('transfers buffers and rebuilds the exact same mesh after save/load',async()=>{
   const {checkCore}=await import('./browser-check')
   expect(checkCore().triangles).toBeGreaterThan(0)
+})
+
+it('a cake is 14 wide, half a block high, and each bite takes 2/16 from the west side',()=>{
+  expect([...boxes(B.cake,0)]).toEqual([1,0,1,15,8,15])
+  expect([...boxes(B.cake,3)]).toEqual([7,0,1,15,8,15])
+  expect([...boxes(B.cake,6)]).toEqual([13,0,1,15,8,15])
+  expect(carries(B.cake,0,3)).toBe(false)
+  const w=setup()
+  w.set(5,9,5,B.cake)
+  const fresh=meshChunk(w.load(0,0)).solid
+  const faceTiles=(m:number)=>{
+    w.load(0,0).meta[index(5,9,5)]=m
+    const a=meshChunk(w.load(0,0)).solid, out:number[]=[]
+    for (let i=1;i<a.length;i+=12) out.push(a[i]&255|((a[i]>>>8)&7)<<8)
+    return out
+  }
+  expect(fresh.length).toBe(72)
+  expect(faceTiles(0).filter(t=>(t&255)===TILE.cake_inner).length).toBe(0)
+  expect(faceTiles(2).filter(t=>(t&255)===TILE.cake_inner)).toEqual([TILE.cake_inner])
 })

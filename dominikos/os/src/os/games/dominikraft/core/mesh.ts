@@ -178,6 +178,7 @@ function block(p:number,origin:number) {
     return
   }
   fit=fits[id]
+  const cake=id===B.cake
   if (shape==='lantern') {
     art(p,origin,parts,parts[1])
     if (meta[p]&1) {
@@ -196,6 +197,7 @@ function block(p:number,origin:number) {
   }
   for (let j=0;j<parts.length;j+=6) for (let f=0;f<6;f++) {
     const plane=parts[j+(f>>1)+(f&1 ? 3 : 0)], u=us[f], v=vs[f]
+    if (cake) skin=f===0 && meta[p] ? TILE.cake_inner : -1
     let mask:Uint8Array|undefined, touch=plane
     if (plane===(f&1 ? 16 : 0)) {
       const q=p+offset[f], n=ids[q]
@@ -209,6 +211,7 @@ function block(p:number,origin:number) {
     if (mask) clip(p,origin,f,plane,parts[j+u],parts[j+u+3],parts[j+v],parts[j+v+3],mask,0,touch)
     else face(p,origin,f,plane,parts[j+u],parts[j+u+3],parts[j+v],parts[j+v+3])
   }
+  skin=-1
 }
 
 export function meshChunk(c:Chunk, lookup?:(cx:number,cz:number)=>Chunk|undefined):Mesh {
