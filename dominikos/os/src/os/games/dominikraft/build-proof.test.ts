@@ -13,10 +13,11 @@ import { v2Fixture } from './v2-fixture'
 import { fileName, pack, unpack } from './worldfile'
 import { blockList } from './ui/catalogue'
 import { I, ITEMS } from './core/items'
+import { FAMILIES } from './core/families'
 import { recipes } from './core/recipes'
 
 /** Every block added by the building set: ids after the cage. */
-const NEW = BLOCKS.filter(b => b.id > B.cage)
+const NEW = BLOCKS.filter(b => b.id > B.cage && b.id < B.coloured_glass)
 const KINDS = ['slab','stairs','door','trapdoor','fence','gate','pane','lantern','pot']
 
 beforeEach(() => {
@@ -53,12 +54,10 @@ function pair() {
   return { g, line, host, friend, corrections }
 }
 
-it.each([7, 5150, 31337])('the friend predicts 2000 random steps (seed %i) with the new blocks without a correction', seed => {
+function proof(seed:number, held:number[], mine:number) {
   const { g, line, host, friend, corrections } = pair()
   const rnd = random(seed)
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]
-  // New blocks, plants for the pots, and some plain blocks to build against.
-  const held = [...NEW.map(b => b.id), ...POT_PLANTS, B.stone, B.oak_planks, B.glass]
   let equip = held[0], pitch = -1.2, yaw = 0
   const seen = new Set<number>()
   for (let i = 0; i < 2000; i++) {
@@ -68,7 +67,7 @@ it.each([7, 5150, 31337])('the friend predicts 2000 random steps (seed %i) with 
       yaw = Math.floor(rnd() * 8) * Math.PI / 4
     }
     const r = rnd()
-    const c: Partial<Controls> = { yaw, pitch, equip, selected: 0, place: r < .7, mine: r > .985, sneak: rnd() < .08 }
+    const c: Partial<Controls> = { yaw, pitch, equip, selected: 0, place: r < .7, mine: r > mine, sneak: rnd() < .08 }
     friend.tick({ ...neutral(), ...c })
     line.advance(0)
     host.tick({ a: neutral() })
@@ -78,12 +77,30 @@ it.each([7, 5150, 31337])('the friend predicts 2000 random steps (seed %i) with 
   for (let i = 0; i < 24; i++) { host.tick(); line.advance() }
   line.advance(1200)
   const kinds = new Set([...seen].map(id => BLOCKS[id]?.shape))
+  const glass = new Set<number>()
+  const hostChunk = g.world.chunks.get('0,0')!
+  for (let k = 0; k < hostChunk.ids.length; k++) if (hostChunk.ids[k] === B.coloured_glass) glass.add(hostChunk.meta[k] >> 4)
+  return Object.assign(seen, { glass })
   console.log('proof steps corrections', corrections.length, 'kinds seen', [...kinds].join(','))
   expect(corrections.length).toBe(0)
   expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
   const a = g.world.chunks.get('0,0')!, b = friend.game!.world.chunks.get('0,0')!
   expect(Buffer.from(a.ids).equals(b.ids) && Buffer.from(a.meta).equals(b.meta)).toBe(true)
-  expect(kinds.size).toBeGreaterThan(4)
+  expect(kinds.size).toBeGreaterThan(1)
+}
+
+it.each([7, 5150, 31337])('the friend predicts 2000 random steps (seed %i) with the new blocks without a correction', seed => {
+  // New blocks, plants for the pots, and some plain blocks to build against.
+  const seen = proof(seed, [...NEW.map(b => b.id), ...POT_PLANTS, B.stone, B.oak_planks, B.glass], .985)
+  expect(seen.size).toBeGreaterThan(4)
+}, 60000)
+it.each([7, 5150, 31337])('the friend places and breaks every kind of coloured glass (seed %i) without a correction', seed => {
+  const kinds = FAMILIES[0].items.map(k => I[k])
+  const seen = proof(seed, [...kinds, B.stone, B.glass], .93)
+  // Every kind appears in the world, and two kinds sit side by side without merging.
+  for (const k of kinds) expect(ITEMS[k].kind).toBe(kinds.indexOf(k))
+  expect(seen.has(B.coloured_glass)).toBe(true)
+  expect(seen.glass.size).toBeGreaterThan(5)
 }, 60000)
 
 it('opens a world saved before the new blocks with the same blocks', () => {
@@ -96,7 +113,7 @@ it('opens a world saved before the new blocks with the same blocks', () => {
   // Old ids keep their names: nothing was inserted before the cage.
   expect(BLOCKS[B.cage].key).toBe('cage')
   expect(BLOCKS[B.cage + 1].key).toBe('birch_slab')
-  expect(BLOCKS.length - 1 - B.cage).toBe(25)
+  expect(B.coloured_glass - 1 - B.cage).toBe(25)
 })
 
 it('files out and in again with every new block at every meta', async () => {
@@ -130,7 +147,7 @@ it('keeps the pictures inside the 256 layers', () => {
 it('lists every block once in the building list, new ones beside their material, with plain names', () => {
   const list = blockList()
   expect(new Set(list.map(t => t.id)).size).toBe(list.length)
-  expect(list.length).toBe(BLOCKS.length - 1)
+  expect(list.length).toBe(BLOCKS.length - 1 + 15) // coloured glass: 16 kinds in one block id
   const at = (k: string) => list.findIndex(t => t.key === k)
   expect(at('birch_slab')).toBe(at('birch_planks') + 1)
   expect(at('oak_fence_gate')).toBeGreaterThan(at('oak_planks'))

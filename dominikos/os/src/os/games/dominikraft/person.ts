@@ -9,7 +9,7 @@ import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
 import { boxes } from './core/shapes'
-import { I, ITEMS, stack, store, take, wear } from './core/items'
+import { I, ITEMS, itemFor, stack, store, take, wear } from './core/items'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
 import { destroy } from './building'
@@ -402,9 +402,9 @@ export class Person {
       else this.life.toss(take(s))
     }
     if (!predict && c.pick && id) {
-      const j=slots.indexOf(id)
+      const item=itemFor(id,this.world.meta(h!.x,h!.y,h!.z)),j=slots.indexOf(item)
       if (j>=0) this.state.selected=j
-      else if (building) slots[i]=id
+      else if (building) slots[i]=item
     }
     if (this.attack) this.attack--
     // Only solid blocks shield a creature: a torch or tall grass in front of it does not swallow the tap.
@@ -433,8 +433,9 @@ export class Person {
     this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
     if (this.cracks>=1-1e-8) {
       if (predict) {
+        const item=itemFor(id,this.world.meta(h.x,h.y,h.z))
         destroy(this.world,h)
-        if (feedback) this.sound({kind:'break',id,at:h})
+        if (feedback) this.sound({kind:'break',id:item,at:h})
       }
       else this.game.breakBlock(h,s.id,false,this.id)
       if (!building && !predict) {
@@ -444,6 +445,6 @@ export class Person {
       }
       this.cracks=0
       this.delay=building?4:2
-    } else if ((!predict || feedback) && this.world.time%5===0) this.sound({kind:'dig',id})
+    } else if ((!predict || feedback) && this.world.time%5===0) this.sound({kind:'dig',id:itemFor(id,this.world.meta(h!.x,h!.y,h!.z))})
   }
 }

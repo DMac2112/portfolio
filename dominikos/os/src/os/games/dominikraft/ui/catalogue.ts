@@ -1,9 +1,10 @@
 import { B, BLOCKS } from '../core/blocks'
-import { ITEMS, type Item } from '../core/items'
+import { FAMILIES } from '../core/families'
+import { ITEMS, itemFor, type Item } from '../core/items'
 
 /** The block each new block sits next to in the creative list. */
 function anchor(key: string) {
-  if (key === 'glass_pane' || key === 'iron_bars') return 'glass'
+  if (key === 'coloured_glass' || key === 'glass_pane' || key === 'iron_bars') return 'glass'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'
@@ -17,7 +18,8 @@ export function blockList(): Item[] {
     const a = B[anchor(b.key)]
     let at = list.indexOf(a)
     while (list[at + 1] > B.cage) at++
-    list.splice(at + 1, 0, b.id)
+    const kinds = FAMILIES.find(f => f.key === b.key)?.items.length
+    list.splice(at + 1, 0, ...(kinds ? Array.from({ length: kinds }, (_, k) => itemFor(b.id, k << 4)) : [b.id]))
   }
   return list.map(id => ITEMS[id])
 }

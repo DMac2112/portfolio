@@ -5,7 +5,7 @@ import type { Reader } from './chunk'
 export const FENCE = 1, GATE = 2, PANE = 4, GLASS = 8, CUBE = 16
 /** Join class of each id. */
 export const CLASS = Uint8Array.from(BLOCKS, b =>
-  b.shape === 'fence' ? FENCE : b.shape === 'gate' ? GATE : b.shape === 'pane' ? PANE : b.id === B.glass ? GLASS :
+  b.shape === 'fence' ? FENCE : b.shape === 'gate' ? GATE : b.shape === 'pane' ? PANE : b.id === B.glass || b.id === B.coloured_glass ? GLASS :
   b.shape === 'cube' && b.solid && b.opaque ? CUBE : 0)
 /** Which classes each joining id reaches out to. Zero means the id never joins. */
 export const JOINERS = Uint8Array.from(BLOCKS, b =>

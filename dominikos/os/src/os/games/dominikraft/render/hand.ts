@@ -47,7 +47,9 @@ export function paintHand(): Uint8ClampedArray[] {
   const hem = new Canvas16().fill(shiftRgb(shirt, -6, false)).hline(0, 3, 16, shiftRgb(shirt, -34, false)).hline(0, 11, 16, shiftRgb(shirt, -34, false))
   return [fingers, new Canvas16().fill(skin), nail, sleeve, hem].map((c, i) => c.softNoise(77+i, 5).data)
 }
-export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[id]?.shape)
+/** The block an item id stands for: itself below 256, the family block for a kind's item, else 0. */
+export const blockOf = (id: number) => id >= 256 ? ITEMS[id]?.block ?? 0 : id
+export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
 
 export const FENCE_ICONS = BLOCKS.filter(b => ['fence','gate','pane','lantern','pot'].includes(b.shape)).map(b => b.id)
 const rects = {
@@ -84,7 +86,7 @@ export function paintFenceIcon(id: number): Uint8ClampedArray {
 }
 // Meta zero treads span X. Rotate their Y/Z offsets with the whole item in the shader.
 export function itemParts(id:number,r:number,depth:number,put:(size:V,crop:V)=>void) {
-  const shape=BLOCKS[id]?.shape
+  const shape=BLOCKS[blockOf(id)]?.shape
   if (shape!=='slab' && shape!=='stairs') return put([r,r,depth],[0,0,0])
   const b=boxes(id,0)
   for (let i=0;i<b.length;i+=6) {
@@ -98,7 +100,7 @@ export function gripFor(id: number): Grip {
   if (!id) return 'empty'
   if (id === B.torch) return 'torch'
   if (id === I.bow) return 'bow'
-  if (id < 256 && BLOCKS[id].shape !== 'cross') return 'palm'
+  if (blockOf(id) && BLOCKS[blockOf(id)].shape !== 'cross') return 'palm'
   if (ITEMS[id]?.food || (flat(id) && ITEMS[id]?.tool === 'hand')) return 'pinch'
   return flat(id) ? 'tool' : 'palm'
 }

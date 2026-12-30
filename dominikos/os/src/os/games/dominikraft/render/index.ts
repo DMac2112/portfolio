@@ -13,7 +13,7 @@ import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { FENCE_ICONS, HAND_TILES, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
+import { FENCE_ICONS, HAND_TILES, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
 
@@ -64,7 +64,7 @@ interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number;
 const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
 const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
-const flat = (id: number) => id>=256 || ['torch','cross','ladder','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[id]?.shape)
+const flat = (id: number) => id>=256 && !blockOf(id) || ['torch','cross','ladder','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[blockOf(id)]?.shape)
 const { sin, cos, PI } = Math
 
 function program(gl: GL) {
@@ -271,11 +271,12 @@ export class Renderer {
 
   private material(id: number) {
     const { gl, u } = this
-    const block = BLOCKS[id]
+    // A family item (coloured glass) is the block of its kind: same cube, the kind's tiles.
+    const real = blockOf(id), block = id < 256 || real ? BLOCKS[real] : undefined, meta = id >= 256 ? (ITEMS[id]?.kind ?? 0) << 4 : 0
     const icon = FENCE_ICONS.indexOf(id)
     const iconTile = TILES.length+ITEM_NAMES.length+4+HAND_TILES+icon
-    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(id,0,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
-    gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(real,meta,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
+    gl.uniform1i(u.pigment, real===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 
   private item(id:number,r:number,depth:number) {

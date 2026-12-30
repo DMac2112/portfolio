@@ -12,7 +12,7 @@ import { generateChunk } from './core/gen'
 import { cageBreakXp, tickCages, type CageKind } from './core/dungeon'
 import type { Body } from './core/physics'
 import { destroy, intersects } from './building'
-import { I, stack } from './core/items'
+import { I, itemFor, stack } from './core/items'
 import { oreXp } from './core/experience'
 import type { SwapView } from './core/swaps'
 import { harvest, loot } from './core/mining'
@@ -184,7 +184,7 @@ export class Game {
       if (isDoor(above) && !isDoor(id)) this.drop(above,1,center(at))
     }
     destroy(w,at)
-    if (!blast) this.effect({kind:'break',id,at},at,source)
+    if (!blast) this.effect({kind:'break',id:itemFor(id,m),at},at,source)
   }
 
   // A later click must not target a block just placed or toggled by another player.

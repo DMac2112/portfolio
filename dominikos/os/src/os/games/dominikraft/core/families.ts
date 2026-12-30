@@ -1,0 +1,30 @@
+// One block id, many kinds. The kind lives in meta bits 4-7 (meta >> 4); bits 0-3 keep the shape's meaning.
+// Order is saved in worlds and items: only ever append.
+export const COLOURS = ['white','light_grey','grey','black','brown','red','orange','yellow','lime','green',
+  'cyan','sky','blue','purple','magenta','pink'] as const
+export const COLOUR_NAMES = ['White','Light grey','Grey','Black','Brown','Red','Orange','Yellow','Lime','Green',
+  'Cyan','Sky','Blue','Purple','Magenta','Pink'] as const
+export const PICTURES = ['sunset_hill','ship','fruit_bowl','night_sky','goat','mountain','flower','rain_window'] as const
+export const PICTURE_NAMES = ['Sunset hill picture','Ship picture','Fruit bowl picture','Night sky picture',
+  'Goat picture','Mountain picture','Flower picture','Rainy window picture'] as const
+
+export interface Family {
+  /** Block key. */
+  key: string
+  /** Tile name per kind. */
+  tiles: readonly string[]
+  /** Block name per kind. */
+  names: readonly string[]
+  /** First item id; kind k is item `first + k`. */
+  first: number
+  /** Item key per kind. */
+  items: readonly string[]
+}
+/** Saved item ids from 335, append only. Later steps add their rows at the end. */
+export const FAMILIES: readonly Family[] = [
+  { key: 'coloured_glass', first: 335, tiles: COLOURS.map(c => c + '_glass'),
+    names: COLOUR_NAMES.map(n => n + ' glass'), items: COLOURS.map(c => c + '_glass') },
+]
+/** Kind of a block's meta. Any byte is a valid kind; a kind past the family's list draws as kind 0. */
+export const kind = (meta: number) => (meta >> 4) & 15
+export const kindMeta = (k: number, low = 0) => (low & 15) | ((k & 15) << 4)

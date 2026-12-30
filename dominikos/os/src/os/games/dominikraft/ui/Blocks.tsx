@@ -7,8 +7,8 @@ import { FENCE_ICONS, paintFenceIcon } from '../render/hand'
 import type { Hud } from '../session'
 
 const textures=new Map<number,HTMLCanvasElement>()
-function tile(id:number,f:number) {
-  const i=faceTile(id,0,f), k=id*256+i
+function tile(id:number,f:number,meta=0) {
+  const i=faceTile(id,meta,f), k=(id*256+meta)*256+i
   if (textures.has(k)) return textures.get(k)!
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=16
@@ -32,8 +32,10 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
     c.clearRect(0,0,48,48)
     c.imageSmoothingEnabled=false
     if (!id) return
-    const shape=BLOCKS[id]?.shape
-    if (id>=256 || FENCE_ICONS.includes(id)) {
+    // A family item (coloured glass) is drawn as its block of that kind.
+    const item=ITEMS[id],bid=id>=256?item?.block||0:id,meta=id>=256?item?.kind<<4||0:0
+    const shape=BLOCKS[bid]?.shape
+    if ((id>=256 && !bid) || FENCE_ICONS.includes(id)) {
       const icon=document.createElement('canvas')
       icon.width=icon.height=16
       const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
@@ -44,19 +46,19 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       return
     }
     if (['door','trapdoor','torch','cross','ladder'].includes(shape)) {
-      c.drawImage(tile(id,4),2,2,44,44)
+      c.drawImage(tile(bid,4,meta),2,2,44,44)
       return
     }
     // Project the upper face and two visible sides of each tread.
     const prism=(depth:number,height:number,base:number)=>{
       const offset=16-depth, y=1+(16-base-height)*1.5
       const side=(face:number,shade:number,w:number)=>{
-        c.drawImage(tile(id,face),0,16-base-height,w,height,0,0,w,height)
+        c.drawImage(tile(bid,face,meta),0,16-base-height,w,height,0,0,w,height)
         c.fillStyle='rgba(12,21,34,'+shade+')'
         c.fillRect(0,0,w,height)
       }
       c.setTransform(1.375,.6875,-1.375,.6875,24,y)
-      c.drawImage(tile(id,3),0,0,16,depth,0,0,16,depth)
+      c.drawImage(tile(bid,3,meta),0,0,16,depth,0,0,16,depth)
       c.setTransform(1.375,.6875,0,1.5,2+1.375*offset,y+.6875*depth)
       side(4,.09,16)
       c.setTransform(1.375,-.6875,0,1.5,24+1.375*offset,y+11+.6875*depth)

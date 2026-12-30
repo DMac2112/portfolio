@@ -1,4 +1,5 @@
-import { B, BLOCKS, FACING, POT_PLANTS, SOLID, isDoor } from './core/blocks'
+import { B, BLOCKS, FACING, FAMILY, POT_PLANTS, SOLID, isDoor } from './core/blocks'
+import { ITEMS } from './core/items'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import { ladderHatch, type Body } from './core/physics'
 import type { Hit } from './core/ray'
@@ -70,6 +71,14 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (plant >= 0) return w.set(x,y,z,target,plant+1)
   }
   if (!sneak && isDoor(target)) return toggleDoor(w,hit,target,current,p)
+  // A held family item (coloured glass) places its block with the kind in meta bits 4-7.
+  let kindBits=0
+  if (id>=256) {
+    const held=ITEMS[id]
+    if (!held?.block) return false
+    kindBits=held.kind<<4
+    id=held.block
+  }
   if (!id || !BLOCKS[id]) return false
   const {face,normal:n} = hit
   const shape = BLOCKS[id].shape
@@ -125,6 +134,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (BLOCKS[id].key.endsWith('_log')) meta = n.y ? 0 : n.x ? 1 : 2
     else if ([B.pumpkin,B.lit_pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
   }
+  if (FAMILY[id]) meta=(meta&15)|kindBits
   if (SOLID[id] && (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4)))) return false
   if (second) w.set(second.x,second.y,second.z,id,meta|4)
   return w.set(x,y,z,id,meta)

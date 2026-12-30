@@ -1,3 +1,5 @@
+import { FAMILIES, kind } from './families'
+export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
   'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
@@ -159,6 +161,24 @@ define('flower_pot', 0, 'stone','hand', { shape: 'pot', opaque: false, absorptio
 export const POT_PLANTS = ['dandelion','poppy','cornflower','red_mushroom','brown_mushroom','fern',
   'oak_sapling','birch_sapling','spruce_sapling','cactus'].map(k => B[k])
 
+// Step 1b: families. One block id per shape, the kind in meta bits 4-7 (see families.ts).
+define('coloured_glass', .3, 'glass','hand', { opaque: false, drop: null }, FAMILIES[0].tiles[0])
+for (const f of FAMILIES) for (const t of f.tiles) tile(t)
+
+/** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
+export const FAMILY = new Uint8Array(BLOCKS.length)
+export const FAMILY_TILE = new Uint8Array(BLOCKS.length * 16)
+export const FAMILY_NAMES: (readonly string[] | undefined)[] = []
+for (const f of FAMILIES) {
+  const id = B[f.key]
+  FAMILY[id] = 1
+  for (let k = 0; k < 16; k++) FAMILY_TILE[id * 16 + k] = TILE[f.tiles[k] ?? f.tiles[0]]
+  FAMILY_NAMES[id] = f.names
+  BLOCKS[id].name = f.names[0]
+}
+/** Name of a block with this meta (the kind's name for a family block). */
+export const blockName = (id: number, meta = 0) => FAMILY_NAMES[id]?.[kind(meta)] ?? FAMILY_NAMES[id]?.[0] ?? BLOCKS[id]?.name ?? ''
+
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)
 export const ABSORB = Uint8Array.from(BLOCKS, b => b.absorption)
@@ -173,6 +193,7 @@ export function emission(id: number, meta: number) {
 // Bit 2: lit / bed head / upper door / upside-down stairs or slab. Door bit 3: open.
 export const isDoor = (id: number) => BLOCKS[id]?.shape === 'door'
 export function faceTile(id: number, meta: number, f: number, snowy = false) {
+  if (FAMILY[id]) return FAMILY_TILE[id * 16 + ((meta >> 4) & 15)]
   const t = BLOCKS[id].tiles
   if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
   if (id === B.wheat) return TILE.wheat_0 + (meta & 7)

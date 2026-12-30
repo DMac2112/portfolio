@@ -135,7 +135,7 @@ export class Session {
         if (kind==='place' || kind==='door' || kind==='bow' && id) this.stroke.confirm('place',now)
         if (['eat','break','place','dig','door','bow'].includes(kind)) this.swing=.001
         if (this.audible && this.options.sound) {
-          const material=BLOCKS[id]?.sound
+          const material=BLOCKS[id>=256?ITEMS[id]?.block??0:id]?.sound
           const sound=()=>play(kind,material==='cloth'?'wool':material==='gravel'?'earth':material,r.effect.volume??(kind==='step'?.22:.5))
           if (contact>now && !this.reduced && this.contacts.length<64) this.contacts.push({at:contact,sound})
           else sound()

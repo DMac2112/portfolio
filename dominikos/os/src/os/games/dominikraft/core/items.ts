@@ -1,21 +1,42 @@
 import { ITEM_NAMES } from '../art/icons'
-import { BLOCKS, type Tool } from './blocks'
+import { B, BLOCKS, type Tool } from './blocks'
+import { FAMILIES, kind } from './families'
 
 export interface Item {
   id:number; key:string; name:string; stack:number; tool:Tool|'sword'
   level:number; speed:number; uses:number; damage:number; food:number; saturation:number
   armour:number; slot:number; fuel:number
+  /** Block this item places (0: not placeable) and which kind of it. Kind is meta bits 4-7. */
+  block:number; kind:number
 }
 export const ITEMS:Item[]=[]
 export const I:Record<string,number>={}
 function register(id:number,key:string,name=key.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())) {
   I[key]=id
   ITEMS[id]={id,key,name,stack:64,tool:'hand',level:0,speed:1,uses:0,damage:1,
-    food:0,saturation:0,armour:0,slot:-1,fuel:0}
+    food:0,saturation:0,armour:0,slot:-1,fuel:0,block:0,kind:0}
 }
-for (const b of BLOCKS) register(b.id,b.key,b.name)
+for (const b of BLOCKS) { register(b.id,b.key,b.name); ITEMS[b.id].block=b.id }
 // The harvested grain and the planted crop have separate ids.
 ITEM_NAMES.forEach((key,i)=>register(256+i,key))
+// Family kinds: fixed ids from 335 (families.ts), saved in bags and chests, never derived from list lengths.
+const FAMILY_ITEM:(number[]|undefined)[]=[]
+for (const f of FAMILIES) {
+  if (ITEMS.length>f.first) throw new Error('item ids overlap the family range')
+  const block=B[f.key]
+  FAMILY_ITEM[block]=f.items.map((key,k)=>{
+    register(f.first+k,key,f.names[k])
+    Object.assign(ITEMS[f.first+k],{block,kind:k})
+    return f.first+k
+  })
+}
+/** Item that gives this block back: the kind's item for a family block, else the block's own id. */
+export function itemFor(blockId:number,meta=0) {
+  const list=FAMILY_ITEM[blockId]
+  return list ? list[kind(meta)] ?? list[0] : blockId
+}
+/** Meta kind bits to place for a held item (0 for ordinary items). */
+export const kindOf=(item:number)=>ITEMS[item]?.kind<<4||0
 const foods:Record<string,number[]> = {
   bread:[5,6],apple:[4,2.4],golden_apple:[4,9.6],pork:[3,1.8],beef:[3,1.8],
   cooked_pork:[8,12.8],cooked_beef:[8,12.8],mutton:[2,1.2],cooked_mutton:[6,9.6],
