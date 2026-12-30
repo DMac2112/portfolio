@@ -45,6 +45,8 @@ function build(id:number,m:number) {
       }
       return Uint8Array.from(a)
     }
+    case 'lantern': return m&1 ? Uint8Array.of(5,4,5,11,13,11, 7,13,7,9,16,9) : Uint8Array.of(5,0,5,11,9,11, 6,9,6,10,11,10)
+    case 'pot': return Uint8Array.of(5,0,5,11,6,11)
     case 'gate': {
       // Facing 0,2 spans east-west, 1,3 north-south. Open leaves swing toward the facing side.
       const z=!!(m&1), a:number[]=[]

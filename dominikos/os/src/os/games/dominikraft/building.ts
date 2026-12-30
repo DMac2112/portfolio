@@ -1,4 +1,4 @@
-import { B, BLOCKS, FACING, SOLID, isDoor } from './core/blocks'
+import { B, BLOCKS, FACING, POT_PLANTS, SOLID, isDoor } from './core/blocks'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import type { Body } from './core/physics'
 import type { Hit } from './core/ray'
@@ -57,6 +57,12 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (intersects(p,hit,target,next)) return false
     return w.set(x,y,z,target,next)
   }
+  if (!sneak && target === B.flower_pot) {
+    // A filled pot gives its plant back. An empty one takes the plant in the hand. Else the click places as usual.
+    const plant = POT_PLANTS.indexOf(id)
+    if (current) return w.set(x,y,z,target,0)
+    if (plant >= 0) return w.set(x,y,z,target,plant+1)
+  }
   if (!sneak && isDoor(target)) {
     const other = otherHalf(w,x,y,z,target)
     if (!other || intersects(p,hit,target,current^8) || intersects(p,other,target,current^12)) return false
@@ -92,6 +98,14 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'lantern') {
+      // Top face: stands. Bottom face: hangs. Side face: stands if it can, else hangs.
+      const below = !!SOLID[w.get(x,y-1,z)], above = !!SOLID[w.get(x,y+1,z)]
+      const hang = n.y > 0 ? false : n.y < 0 ? true : !below
+      if (!(hang ? above : below)) return false
+      meta = +hang
+    } else if (shape === 'pot') {
+      if (!SOLID[w.get(x,y-1,z)]) return false
     } else if (shape === 'fence' || shape === 'pane') {
       meta = joins(w,x,y,z,id)
     } else if (shape === 'gate') {

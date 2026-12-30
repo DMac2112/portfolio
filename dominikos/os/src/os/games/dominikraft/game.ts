@@ -111,7 +111,7 @@ export class Game {
     this.things={entities:saved?.things?.entities??[],chests:saved?.things?.chests??{},kilns:saved?.things?.kilns??{}}
     this.entities=new Entities(this,this.things.entities)
     if (!info.building) this.world.dislodged=(x,y,z,id,m)=>{
-      for (const s of loot(id,m,0)) this.entities.drop(s,center({x,y,z}))
+      for (const s of loot(id,m,0,Math.random,true)) this.entities.drop(s,center({x,y,z}))
     }
   }
 

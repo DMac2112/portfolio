@@ -8,7 +8,7 @@
 // B: tint 25..26 (0 none, 1 grass, 2 leaves, 3 water), face shade 27..30 / 10.
 // B: bit 31 = composite grass_side_overlay with grass tint over untinted base.
 // Add chunk origin (cx*16,0,cz*16) after unpacking A. No index buffer.
-import { B, BLOCKS, EMIT, OPAQUE, faceTile } from './blocks'
+import { B, BLOCKS, EMIT, OPAQUE, POT_PLANTS, TILE, faceTile } from './blocks'
 import { Chunk } from './chunk'
 import { boxes, FULL } from './shapes'
 
@@ -38,7 +38,7 @@ class Buffer {
 const normal=[0,1,2,0,2,3], flipped=[0,1,3,1,2,3]
 const layers=[new Buffer(),new Buffer(),new Buffer()]
 const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.glass_pane || b.id===B.ice ?
-  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch','fence','gate','pane'].includes(b.shape) ? 1 : 0)
+  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch','fence','gate','pane','lantern','pot'].includes(b.shape) ? 1 : 0)
 // Glass and panes share cell borders: no seam faces between them.
 const paney=Uint8Array.from(BLOCKS,b=>+(b.shape==='pane' || b.id===B.glass))
 const tint=Uint8Array.from(BLOCKS,b=>['none','grass','leaves','water'].indexOf(b.tint))
@@ -78,6 +78,7 @@ const shifts=[0,18,9]
 const pos=new Uint32Array(4), attr=pos.slice(), value=pos.slice()
 const pack=(x:number,y:number,z:number)=>x|(y<<18)|(z<<9)
 
+let skin=-1 // a tile to use in place of the block's own
 function face(p:number,origin:number,f:number,plane:number,
               u0:number,u1:number,v0:number,v1:number) {
   const id=ids[p], axis=f>>1, u=us[f], v=vs[f]
@@ -86,7 +87,7 @@ function face(p:number,origin:number,f:number,plane:number,
   const snowy=id===B.grass && ids[p+324]===B.snow
   const overlay=id===B.grass && axis!==1 && !snowy
   const color=id===B.grass && f!==3 ? 0 : tint[id]
-  const base=faceTile(id,meta[p],f,snowy) | f<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
+  const base=(skin<0 ? faceTile(id,meta[p],f,snowy) : skin) | f<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
   const source=Math.max(EMIT[id],light[p])
   for (let k=0;k<4;k++) {
     const right=(k===1 || k===2)===(uSign[f]>0), high=(k>=2)===(vSign[f]>0)
@@ -117,6 +118,30 @@ function cross(p:number,origin:number,h:number) {
   }
 }
 
+// The lantern and pot pictures are drawn at their true place in the cell. Each box face is
+// stretched over the whole tile at its plane, so the art lands exactly on the box.
+function art(p:number,origin:number,parts:Uint8Array,dy:number) {
+  for (let f=0;f<6;f++) {
+    const plane=parts[(f>>1)+(f&1 ? 3 : 0)]
+    if (f>>1===1) face(p,origin,f,plane,0,16,0,16)
+    else face(p,origin,f,plane,0,16,dy,16+dy)
+  }
+}
+// The plant in a pot: its own tile as a small cross, 10 high above the soil at y 6.
+function potted(p:number,origin:number,plant:number) {
+  attr.fill(faceTile(plant,0,0) | 6<<8 | sky[p]<<15 | light[p]<<21 | tint[plant]<<25 | 10<<27)
+  const low=6<<18, high=16<<18
+  for (let i=0;i<4;i++) {
+    const a=pack(i&1 ? 13 : 3,0,i&2 ? 13 : 3)
+    const b=pack(16,0,16)-a
+    pos[0]=origin+a+low
+    pos[1]=(origin+b+low) | 1<<30
+    pos[2]=(origin+b+high) | 2<<30
+    pos[3]=(origin+a+high) | 3<<30
+    layers[1].quad(pos,attr,false)
+  }
+}
+
 // Subtract touching rectangles from a face. Handles both halves of a stair,
 // the back of a step against a slab, and the exposed rim between liquid levels.
 function clip(p:number,origin:number,f:number,plane:number,
@@ -142,8 +167,25 @@ function geometry(p:number) {
 }
 function block(p:number,origin:number) {
   const id=ids[p], parts=geometry(p)
-  if (BLOCKS[id].shape==='cross') {
+  const shape=BLOCKS[id].shape
+  if (shape==='cross') {
     cross(p,origin,parts[4])
+    return
+  }
+  if (shape==='lantern') {
+    art(p,origin,parts,parts[1])
+    if (meta[p]&1) {
+      // The chain: a thin box in the tile of the bars.
+      skin=TILE.iron_bars
+      for (let f=0;f<6;f++) face(p,origin,f,parts[6+(f>>1)+(f&1 ? 3 : 0)],parts[6+us[f]],parts[9+us[f]],parts[6+vs[f]],parts[9+vs[f]])
+      skin=-1
+    }
+    return
+  }
+  if (shape==='pot') {
+    art(p,origin,parts,0)
+    const plant=POT_PLANTS[meta[p]-1]
+    if (plant) potted(p,origin,plant)
     return
   }
   for (let j=0;j<parts.length;j+=6) for (let f=0;f<6;f++) {

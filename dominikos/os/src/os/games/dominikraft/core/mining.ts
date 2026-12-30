@@ -1,4 +1,4 @@
-import { B, BLOCKS } from './blocks'
+import { B, BLOCKS, POT_PLANTS } from './blocks'
 import { I, ITEMS, stack } from './items'
 
 export function harvest(id:number,held:number) {
@@ -22,6 +22,7 @@ export function loot(id:number,meta:number,held:number,rng=Math.random,blast=fal
     if (id===B.oak_leaves && rng()<.005) out.push(stack(I.apple))
     return out
   }
+  if (id===B.flower_pot) return [stack(id),...(POT_PLANTS[meta-1]?[stack(POT_PLANTS[meta-1])]:[])]
   if (id===B.tall_grass || id===B.fern)
     return held===I.shears?[stack(id)]:rng()<.125?[stack(I.seeds)]:[]
   if (id===B.gravel && rng()<.1) return [stack(I.flint)]

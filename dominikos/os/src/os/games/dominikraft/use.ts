@@ -1,5 +1,5 @@
-import { B, BLOCKS, isDoor } from './core/blocks'
-import { I, ITEMS, take, type Stack } from './core/items'
+import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
+import { I, ITEMS, stack, take, type Stack } from './core/items'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { otherHalf, place } from './building'
@@ -72,6 +72,17 @@ export class Use {
       return true
     }
     if (!c.sneak && h && !this.charge) {
+      const pot=id===B.flower_pot ? g.world.meta(h.x,h.y,h.z) : 0
+      if (id===B.flower_pot && (pot || POT_PLANTS.includes(s.id))) {
+        // Same place() the friend predicts: it puts the plant in or empties the pot.
+        if (place(g.world,g.player,h,s.id,c.yaw,false)) {
+          if (!pot) life.spend(s)
+          else if (!creative) life.give(stack(POT_PLANTS[pot-1]))
+          g.sound({kind:'place',id:pot?POT_PLANTS[pot-1]:s.id})
+        }
+        this.delay=4
+        return true
+      }
       if (toggles(id)) {
         if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'door',id})
         this.delay=4

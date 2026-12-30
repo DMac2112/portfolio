@@ -1,5 +1,5 @@
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -152,6 +152,12 @@ for (const wood of WOODS)
 // Step 3: thin panes. Meta bits 0-3: joined sides, like fences.
 define('glass_pane', .3, 'glass','hand', { shape: 'pane', opaque: false, drop: null }, 'glass')
 define('iron_bars', 5, 'stone','pickaxe', { shape: 'pane', opaque: false, minLevel: 1 }, 'iron_bars')
+// Step 4. Lantern meta bit 0: hanging. Pot meta: 0 empty, else 1 + index in POT_PLANTS.
+define('lantern', 3.5, 'stone','pickaxe', { shape: 'lantern', opaque: false, absorption: 0, emission: 15, minLevel: 1 }, 'lantern_side','lantern_top')
+define('flower_pot', 0, 'stone','hand', { shape: 'pot', opaque: false, absorption: 0 }, 'flower_pot_side','flower_pot_top')
+/** Block (and item) id of each plant a pot can hold. Saved as meta: append only. */
+export const POT_PLANTS = ['dandelion','poppy','cornflower','red_mushroom','brown_mushroom','fern',
+  'oak_sapling','birch_sapling','spruce_sapling','cactus'].map(k => B[k])
 
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)

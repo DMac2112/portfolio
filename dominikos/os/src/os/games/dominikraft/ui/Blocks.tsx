@@ -51,7 +51,7 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       c.drawImage(icon,2,2,44,44)
       return
     }
-    if (['door','trapdoor','torch','cross','ladder'].includes(shape)) {
+    if (['door','trapdoor','torch','cross','ladder','lantern','pot'].includes(shape)) {
       c.drawImage(tile(id,4),2,2,44,44)
       return
     }
