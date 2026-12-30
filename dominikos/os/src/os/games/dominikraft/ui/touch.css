@@ -1,0 +1,96 @@
+/* Touch layout. Everything here hangs off .dk-touchui, so the mouse and keyboard screens stay as they are. */
+.dk-touchui {
+  --u:clamp(56px,16cqmin,68px);          /* one arrow square */
+  --j:max(72px,calc(var(--u)*1.3));      /* the jump button */
+  --edge:12px;
+  --el:calc(var(--edge) + env(safe-area-inset-left,0px));
+  --er:calc(var(--edge) + env(safe-area-inset-right,0px));
+  --eb:calc(var(--edge) + env(safe-area-inset-bottom,0px));
+  --et:calc(var(--edge) + env(safe-area-inset-top,0px));
+  --cell:44px; --cols:5;
+}
+.dk-touchui .dk-aim,.dk-touchui .dk-target { display:none }
+
+/* Old pocket-game squares: half see-through, pale pixel arrows, clipped corners. */
+.dk-pb {
+  display:grid; place-items:center; margin:2px; min-width:0; min-height:0;
+  background:#131f3282; clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  box-shadow:inset 0 0 0 2px #ecf6ff3d,inset 4px 4px #ffffff1f,inset -4px -4px #0a12234d;
+  touch-action:none; -webkit-user-select:none; user-select:none;
+}
+.dk-pb[hidden] { display:none }
+.dk-pb[aria-pressed=true] { background:#d9ecfe66; box-shadow:inset 0 0 0 2px #ffffffb8,inset 4px 4px #ffffff40 }
+.dk-pb canvas { width:32px; width:round(down,calc(var(--u)*.6),16px); aspect-ratio:1; height:auto; image-rendering:pixelated; pointer-events:none }
+.dk-cross {
+  position:absolute; left:var(--el); bottom:var(--eb); width:calc(var(--u)*3); height:calc(var(--u)*3);
+  display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); touch-action:none; z-index:2;
+}
+.dk-ul { grid-area:1/1 } .dk-u { grid-area:1/2 } .dk-ur { grid-area:1/3 }
+.dk-l { grid-area:2/1 } .dk-m { grid-area:2/2 } .dk-r { grid-area:2/3 } .dk-d { grid-area:3/2 }
+.dk-jump,.dk-fly { position:absolute; right:var(--er); bottom:var(--eb); width:var(--j); height:var(--j); z-index:2 }
+.dk-jump canvas { width:48px; width:round(down,calc(var(--j)*.6),16px) }
+.dk-fly { width:var(--u); height:var(--u); right:calc(var(--er) + (var(--j) - var(--u))/2); bottom:calc(var(--eb) + var(--j) + 6px) }
+
+/* Bar: nine slots and the bag button. Two rows upright, one row sideways. */
+.dk-touchui .dk-hot { bottom:calc(var(--eb) + var(--u)*3 + 10px); --bw:calc(var(--cols)*var(--cell)) }
+.dk-touchui .dk-bar { display:grid; grid-template-columns:repeat(var(--cols),var(--cell)); width:var(--bw); outline:3px solid var(--ink); background:#162135c4 }
+.dk.dk-touchui .dk-bar button { width:var(--cell); height:var(--cell); touch-action:manipulation }
+.dk.dk-touchui .dk-bar .dk-more { background:#131f3290; border-color:#1b2939; box-shadow:inset 0 0 0 2px #ecf6ff30 }
+.dk-touchui .dk-more canvas { width:round(down,calc(var(--cell)*.8),16px); height:auto; aspect-ratio:1; margin:auto }
+.dk-touchui .dk-gauges,.dk-touchui .dk-xp { width:var(--bw) }
+.dk-touchui .dk-gauges canvas { width:calc(var(--bw)/21) }
+.dk-touchui .dk-xp { height:10px }
+.dk-touchui .dk-xp>b { font-size:15px; bottom:-5px }
+
+/* Pause and View, small, top right. */
+.dk-touchui .dk-tools { top:var(--et); right:var(--er); gap:6px; z-index:2 }
+.dk.dk-touchui .dk-tools button { min-height:36px; padding:3px 12px 5px; font-size:14px; background:#131f3290; border:2px solid #ecf6ff61 }
+.dk-touchui .dk-toast-touch { top:calc(var(--et) + 44px); right:var(--er) }
+.dk-touchui .dk-screen { z-index:5 }
+
+/* Rings that fill while a finger holds. */
+.dk-rings { position:absolute; inset:0; pointer-events:none; z-index:3 }
+.dk-ring { position:absolute; width:64px; height:64px; transform:translate(-50%,-50%); overflow:visible; fill:none; filter:drop-shadow(0 0 1px #19253c) }
+.dk-ring circle { stroke:var(--sun); stroke-width:4; stroke-dashoffset:0; transform:rotate(-90deg); transform-origin:50% 50% }
+.dk-ring circle.dk-track { stroke:#19253c99; stroke-width:5 }
+.dk-bar .dk-ring-auto { inset:-3px; width:calc(100% + 6px); height:calc(100% + 6px); left:auto; top:auto; transform:none; pointer-events:none }
+.dk-bar .dk-ring-auto circle:not(.dk-track) { stroke-dasharray:0 1; animation:dk-hold 1s linear forwards }
+@keyframes dk-hold { to { stroke-dasharray:1 1 } }
+
+@container (orientation:landscape) {
+  .dk-touchui .dk-hot {
+    bottom:var(--eb); left:calc(var(--el) + var(--u)*2 + 6px); right:calc(var(--er) + var(--j) + 6px); transform:none;
+    --cols:10; --cell:min(44px,calc((100cqw - var(--el) - var(--er) - var(--u)*2 - var(--j) - 12px)/10));
+  }
+}
+@container (orientation:landscape) and (max-height:400px) { .dk-touchui .dk-xp { display:none } }
+
+/* Menus: two columns when the screen is low. */
+@container (max-height:480px) {
+  .dk-touchui .dk-screen { padding:6px }
+  .dk-touchui .dk-panel { display:grid; grid-template-columns:1fr 1fr; gap:6px 8px; width:min(100%,600px); padding:10px; align-items:stretch }
+  .dk-touchui .dk-panel>:is(h2,p,.dk-go,.dk-pair,.dk-goal-list,.dk-swap-list,.dk-grid,.dk-world,input,form,.dk-bar,:last-child:nth-child(odd)) { grid-column:1/-1 }
+  .dk-touchui .dk-panel h2 { margin:0 }
+  .dk-touchui .dk-panel p { margin:0 }
+  .dk.dk-touchui .dk-panel button { min-height:40px; padding-top:4px; padding-bottom:6px }
+  .dk-touchui .dk-panel.dk-picker { display:flex; flex-direction:column }
+  .dk-touchui .dk-panel.dk-goals,.dk-touchui .dk-panel.dk-swap { width:min(100%,680px) }
+  .dk-touchui .dk-goal-list { max-height:calc(100cqh - 120px); grid-template-columns:1fr 1fr }
+  .dk-touchui .dk-swap-list { grid-template-columns:1fr 1fr; max-height:calc(100cqh - 100px); overflow:auto }
+  .dk-touchui .dk-panel label { gap:2px }
+  .dk-touchui .dk-home { flex-direction:row; flex-wrap:wrap; gap:6px 4cqw; padding:6px }
+  .dk-touchui .dk-home .dk-title { width:min(50cqw,125cqh) }
+  .dk-touchui .dk-home nav { width:min(40cqw,300px) }
+  .dk-touchui .dk-home nav>button { min-height:42px; font-size:17px }
+}
+
+/* Bag sideways: figure and crafting left, slots right. */
+.dk-bagleft,.dk-bagright { display:contents }
+@container (orientation:landscape) and (max-height:520px) {
+  .dk-touchui .dk-split { --cell:clamp(36px,min(7cqw,11cqh),48px); grid-template-columns:auto auto; align-items:start; gap:8px; padding:5px }
+  .dk-touchui .dk-split .dk-bagleft { display:grid; gap:4px; align-content:start; width:calc(var(--cell)*5.3) }
+  .dk-touchui .dk-split .dk-bagright { display:grid; gap:5px; align-content:start }
+  .dk-touchui .dk-split .dk-bench { flex-wrap:wrap; min-height:0; justify-content:flex-start; row-gap:4px }
+  .dk-touchui .dk-split .dk-pack { border:0; padding:0 }
+  .dk-touchui .dk-split h2 { font-size:17px }
+}

@@ -7,11 +7,12 @@ import type { AppProps } from '../../types'
 import { cameraLabel } from './camera'
 import { ITEMS } from './core/items'
 import { MILESTONES } from './core/milestones'
-import { label } from './use'
 import { Inventory, Catalogue } from './ui/Bag'
 import type { Info } from './game'
 import { preview, Session, type Event, type Hud, type Options } from './session'
-import { Bar, Gauges, Glyph, Touch, XpBar } from './ui/Blocks'
+import { Bar, Gauges, Glyph, XpBar } from './ui/Blocks'
+import { Controls, Ring, TouchBar } from './ui/Pad'
+import { useTouchMode } from './ui/holds'
 import { Create, Settings, Worlds } from './ui/Menus'
 import { MilestoneList, MilestoneToast } from './ui/Milestones'
 import { Swap } from './ui/Swap'
@@ -35,7 +36,7 @@ export default function DominikraftApp(props:AppProps) {
 
 function WindowGame({focused,windowId,close}:AppProps) {
   const {input,prefs}=useSystem()
-  const touch=input==='touch'
+  const touch=useTouchMode(input==='touch')
   const visible=useProgramVisible()
   const minimized=useOSStore(s=>s.windows[windowId]?.state==='minimized')
   const active=focused && visible && !minimized
@@ -158,8 +159,8 @@ function WindowGame({focused,windowId,close}:AppProps) {
     document.addEventListener('keydown',key,true)
     return ()=>document.removeEventListener('keydown',key,true)
   },[active,playing])
-  const controls=touch?'Drag to look. Tap to place. Hold to break.':'WASD to move. Left click breaks. Right click places. Esc pauses.'
-  return <div className="dk" ref={root} tabIndex={-1}
+  const controls=touch?'Drag to look. Tap to build. Hold to dig.':'WASD to move. Left click breaks. Right click places. Esc pauses.'
+  return <div className={touch?'dk dk-touchui':'dk'} ref={root} tabIndex={-1}
     onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={keys}>
     <canvas className="dk-view" tabIndex={-1} aria-label="Dominikraft world" ref={canvas}/>
     {!info.building && info.id && <MilestoneToast key={info.id} done={hud?.milestones} touch={touch}/>}
@@ -174,13 +175,15 @@ function WindowGame({focused,windowId,close}:AppProps) {
         {hud.notice?<span>{hud.notice}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
         {hud.status && <Gauges value={hud.status}/>}
         {hud.status && <XpBar level={hud.status.level} progress={hud.status.xpProgress}/>}
-        <Bar hud={hud} select={select}/>
+        {touch?<TouchBar hud={hud} select={select} more={()=>onEvent.current('inventory')}
+          drop={i=>{select(i);session.current?.input.press('KeyQ');session.current?.input.release('KeyQ')}}/>
+          :<Bar hud={hud} select={select}/>}
       </div>
       {touch && <>
-        <Touch input={session.current.input} use={label(hud.slots[hud.selected])}/>
+        <Controls input={session.current.input} flying={!!hud.flying}/>
+        <Ring finger={hud.finger}/>
         <div className="dk-tools">
           <button onClick={()=>session.current?.toggleView()}>View</button>
-          <button onClick={()=>onEvent.current('inventory')}>Bag</button>
           <button onClick={()=>pause()}>Pause</button>
         </div>
       </>}
