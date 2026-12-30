@@ -8,6 +8,7 @@ function anchor(key: string) {
   if (key === 'coloured_pane') return 'glass_pane'
   if (key === 'wool' || key === 'carpet') return 'black_wool'
   if (key === 'wall_picture') return 'ladder'
+  if (key === 'hay' || key === 'cake') return 'wheat'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'
@@ -26,7 +27,8 @@ export function findPieces(query: string, items: boolean): Item[] {
 /** Blocks for the creative list: ids stay saved bytes, so the new ones are slotted in by material. */
 export function blockList(): Item[] {
   const list = BLOCKS.filter(b => b.id && b.id <= B.cage).map(b => b.id)
-  for (const b of BLOCKS.filter(b => b.id > B.cage)) {
+  // The crop block is only ever planted from a seed, never held, so it is not offered.
+  for (const b of BLOCKS.filter(b => b.id > B.cage && b.id !== B.crops)) {
     const a = B[anchor(b.key)]
     let at = list.indexOf(a)
     while (list[at + 1] > B.cage) at++

@@ -174,6 +174,18 @@ describe('farm and fishing pictures', () => {
     }
     expect(seen.size).toBe(names.length)
   })
+  it('the cookie is a round disc with dark chips, not a lump like the potato', () => {
+    const b = paintItem('cookie'), solid: number[][] = []
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (b[(y * 16 + x) * 4 + 3]) solid.push([x, y])
+    const w = Math.max(...solid.map(p => p[0])) - Math.min(...solid.map(p => p[0])) + 1
+    const h = Math.max(...solid.map(p => p[1])) - Math.min(...solid.map(p => p[1])) + 1
+    expect(Math.abs(w - h)).toBeLessThanOrEqual(1)
+    // a disc fills about pi/4 of its box; the potato does not
+    expect(solid.length / (w * h)).toBeGreaterThan(.72)
+    const dark = solid.filter(([x, y]) => b[(y * 16 + x) * 4] < 80).length
+    expect(dark).toBeGreaterThan(10)
+    expect(bufKey(b)).not.toBe(bufKey(paintItem('baked_potato')))
+  })
   it('crop stages differ and keep real see-through pixels', () => {
     for (const k of ['carrots', 'potatoes', 'beetroots', 'stem']) {
       const imgs = [0, 1, 2, 3].map(i => paintTile(`${k}_${i}`))

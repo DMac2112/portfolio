@@ -1,6 +1,6 @@
-import { B, BLOCKS, FACING, FAMILY, POT_PLANTS, SOLID, isDoor } from './core/blocks'
+import { B, BLOCKS, FACING, FAMILY, POT_PLANTS, SOLID, isDoor, kindMeta } from './core/blocks'
 import { FAMILIES } from './core/families'
-import { ITEMS } from './core/items'
+import { CROP_OF, ITEMS } from './core/items'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import { ladderHatch, type Body } from './core/physics'
 import type { Hit } from './core/ray'
@@ -79,6 +79,10 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
   if (!sneak && target === B.cake) {
     // One slice a use; the seventh takes the cake away.
     return w.set(x,y,z,current >= 6 ? 0 : target,current + 1)
+  }
+  if (id in CROP_OF) {
+    // A seed or root goes on farmland with air above; anywhere else it is eaten or thrown, not placed.
+    return target === B.farmland && !w.get(x,y+1,z) && w.set(x,y+1,z,B.crops,kindMeta(CROP_OF[id]))
   }
   if (!sneak && isDoor(target)) return toggleDoor(w,hit,target,current,p)
   // A held family item (coloured glass) places its block with the kind in meta bits 4-7.

@@ -37,9 +37,9 @@ function floor() {
   c.ids.fill(B.stone, 0, 256 * 5)
   return c
 }
-function pair() {
-  const g = new Game({ id: '', name: 'test', seed: 782, building: true, updated: 1700000000000 }, { x: 8.5, y: 5, z: 8.5 })
-  g.world.attach(floor())
+function pair(make: () => Chunk = floor, y = 5) {
+  const g = new Game({ id: '', name: 'test', seed: 782, building: true, updated: 1700000000000 }, { x: 8.5, y, z: 8.5 })
+  g.world.attach(make())
   g.join('a', 'Host')
   g.join('known', 'Guest'); g.leave('known')
   const line = new Pipe(80, 0, 9), corrections: number[] = []
@@ -49,13 +49,13 @@ function pair() {
   friend.join('Guest')
   line.advance(1000)
   expect(friend.ready).toBe(true)
-  friend.game!.world.attach(floor())
+  friend.game!.world.attach(make())
   line.advance(500)
   return { g, line, host, friend, corrections }
 }
 
-function proof(seed:number, held:number[], mine:number) {
-  const { g, line, host, friend, corrections } = pair()
+function proof(seed:number, held:number[], mine:number, make: () => Chunk = floor, y = 5) {
+  const { g, line, host, friend, corrections } = pair(make, y)
   const rnd = random(seed)
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]
   let equip = held[0], pitch = -1.2, yaw = 0
@@ -122,6 +122,18 @@ it.each([7, 5150, 31337])('the friend hangs, cycles and breaks wall pictures (se
   expect(seen.has(B.wall_picture)).toBe(true)
 }, 60000)
 
+/** A floor whose top layer is farmland (alternating dry and wet), with a few raised blocks for cake to stand on. */
+function field() {
+  const c = floor()
+  for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) { c.ids[index(x, 4, z)] = B.farmland; c.meta[index(x, 4, z)] = x & 1 ? 7 : 0 }
+  return c
+}
+const SEEDS = [I.carrot, I.potato, I.beetroot_seeds, I.pumpkin_seeds, I.melon_seeds]
+it.each([7, 5150, 31337])('the friend plants every crop on farmland, eats cake and lands on hay (seed %i) without a correction', seed => {
+  const seen = proof(seed, [...SEEDS, I.bone_meal, B.cake, B.hay, B.stone, B.dirt], .93, field, 4.9375)
+  expect(seen.has(B.crops)).toBe(true)
+}, 60000)
+
 it('opens a world saved before the new blocks with the same blocks', () => {
   const [chunk] = decodeChunks(v2Fixture.changedChunk)
   const ids = [...new Set(chunk.ids)]
@@ -166,11 +178,14 @@ it('keeps both picture stacks inside the 256 layers', () => {
 it('lists every block once in the building list, new ones beside their material, with plain names', () => {
   const list = blockList()
   expect(new Set(list.map(t => t.id)).size).toBe(list.length)
-  expect(list.length).toBe(BLOCKS.length - 1 + 15 + 7 + 15 + 15 + 7) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, pictures 8, one block id each
+  expect(list.some(t => t.id === B.crops)).toBe(false)
+  expect(list.length).toBe(BLOCKS.length - 2 + 15 + 7 + 15 + 15 + 7) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, pictures 8, one block id each
   const at = (k: string) => list.findIndex(t => t.key === k)
   expect(at('birch_slab')).toBe(at('birch_planks') + 1)
   expect(at('oak_fence_gate')).toBeGreaterThan(at('oak_planks'))
   expect(at('oak_fence_gate')).toBeLessThan(at('oak_planks') + 10)
+  expect(at('hay')).toBe(at('wheat') + 1)
+  expect(at('cake')).toBe(at('wheat') + 2)
   expect(at('iron_bars')).toBeGreaterThan(at('glass'))
   expect(at('lantern')).toBeGreaterThan(at('torch'))
   for (const [k, n] of [['birch_slab','Birch slab'],['stone_brick_stairs','Stone brick stairs'],
