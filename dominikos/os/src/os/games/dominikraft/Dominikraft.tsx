@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useGameLoop } from '../../hooks/useGameLoop'
 import { cameraLabel } from './camera'
 import { ITEMS } from './core/items'
@@ -21,9 +21,17 @@ import { Player } from './ui/Player'
 import { canFullscreen, enter, isFullscreen, isIPhone, onHomeScreen } from './fullscreen'
 import { FullscreenButton, HomeScreenTip, PlayLink } from './ui/PhoneParts'
 import { rememberTip, optionsLine, playLink, showFullscreenButton, showHomeScreenTip, showQuit, tapToPlayEntersFullscreen, tipSeen } from './ui/phone'
+import type { Handle } from './ui/FirstPlayer'
 import './ui/game.css'
 
-type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'|'arrive'|'keep'
+// Play together: with the switch off this is `null` and the import() calls are dropped from the build.
+const Together = __TOGETHER__ ? {
+  Host: lazy(() => import('./ui/FirstPlayer').then(m => ({ default: m.TogetherHost }))),
+  Button: lazy(() => import('./ui/FirstPlayer').then(m => ({ default: m.TogetherButton }))),
+  Panel: lazy(() => import('./ui/FirstPlayer').then(m => ({ default: m.TogetherPanel }))),
+} : null
+
+type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'|'arrive'|'keep'|'together'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
   static getDerivedStateFromError() { return {bad:true} }
@@ -65,6 +73,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const info=world.info
   const [ask,setAsk]=useState<{info:Info;takeover:boolean;me:Who}>()
   const [welcome,setWelcome]=useState('')
+  const [together,setTogether]=useState<Handle|null>(null)
   const [tip,setTip]=useState(false)
   useEffect(()=>{
     const facts={page:__PAGE__,iPhone:isIPhone(),homeScreen:onHomeScreen(),seenTip:tipSeen()}
@@ -195,7 +204,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
     if ((screen==='blocks' || screen==='bag' || screen==='swap') && (e.code==='KeyE' || e.code==='Escape')) play()
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-    else if (e.code==='Escape' && ['options','new','list','goals','arrive','keep'].includes(screen)) back()
+    else if (e.code==='Escape' && ['options','new','list','goals','arrive','keep','together'].includes(screen)) back()
     else if (e.code==='Escape' && screen==='pause') play()
     else if (e.code==='Escape' && blocked) title()
   }
@@ -238,6 +247,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         </div>
       </>}
     </>}
+    {Together && info.id && <Suspense fallback={null}><Together.Host key={world.info.id+':'+(world.from??'')} worldId={info.id}
+      session={()=>session.current} touch={touch} toast={setWelcome} onHandle={setTogether}/></Suspense>}
     {!playing && <div className={'dk-screen dk-'+screen}>
       {screen==='title' && tip && <HomeScreenTip onDone={()=>setTip(false)}/>}
       {screen==='title' && !tip && <div className="dk-home">
@@ -268,6 +279,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         saved={()=>session.current?.saved() ?? Promise.resolve(false)}
         made={()=>session.current?.fileMade() ?? Promise.resolve(false)}
         done={at=>setMade({id:info.id,at})}/>}
+      {Together && screen==='together' && together && <Suspense fallback={null}>
+        <Together.Panel handle={together} touch={touch} back={()=>setScreen('pause')} play={play}/></Suspense>}
       {screen==='loading' && <p>Growing your world…</p>}
       {screen==='saving' && <p>Saving your world…</p>}
       {blocked && <div className="dk-panel">
@@ -285,6 +298,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
         {!info.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
         <button onClick={()=>setScreen('options')}>Options</button>
+        {Together && info.id && together && <Suspense fallback={null}>
+          <Together.Button handle={together} open={()=>setScreen('together')}/></Suspense>}
         {info.id && (down?<>
           <button onClick={()=>setScreen('keep')}>Save a new copy of the file</button>
           {copied && <small className="dk-note">Your last copy is from {new Date(copied).toLocaleDateString()}.</small>}

@@ -111,7 +111,7 @@ export function Worlds({open,back}:WorldProps) {
   return <div className="dk-panel" ref={ref}>
     {rewind?.before ? <>
       <h2>Go back to {dates(rewind.before,rewind.before)[0]}? Everything since then is lost.</h2>
-      <div className="dk-pair"><button onClick={()=>{setFailure(''); setRewind(undefined)}}>Keep it as it is</button>
+      <div className="dk-pair"><button className="dk-go" onClick={()=>{setFailure(''); setRewind(undefined)}}>Keep it as it is</button>
         <button onClick={async()=>{
           try {
             const r=await goBack(rewind.id)

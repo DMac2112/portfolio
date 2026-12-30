@@ -172,3 +172,4 @@
 .dk-panel .dk-foot { position:sticky; bottom:0; display:flex; flex-direction:column; gap:8px }
 .dk-panel small.dk-note { display:block; color:#ffeec5; font-size:13px; margin-top:-4px }
 .dk-world small+small { margin-top:2px }
+.dk-word { display:block; margin:0 0 4px; font-size:28px; line-height:1.2; color:var(--sun); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text }
