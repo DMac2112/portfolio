@@ -125,7 +125,7 @@ export class Life {
   }
   hurt(amount:number,cause:string,from?:Vec3,physical=true) {
     const g=this.g,{bag:b,body:v}=g.data,p=g.player
-    if (g.info.building || !damage(v,b.armour,amount,cause,physical)) return
+    if (g.quiet || g.info.building || !damage(v,b.armour,amount,cause,physical)) return
     g.effect({kind:'hurt',id:0})
     if (from) {
       const dx=p.x-from.x,dz=p.z-from.z,n=Math.hypot(dx,dz)||1

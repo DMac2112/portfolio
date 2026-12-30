@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Game, type Info } from '../game'
+import { Game, type Info, type Effect } from '../game'
 import { Chunk } from '../core/chunk'
 import { B } from '../core/blocks'
 import type { Character } from '../people'
@@ -32,7 +32,7 @@ it('sends every field of a world and a character',()=>{
     selected:3,slots:Array(9).fill(0),counts:Array(9).fill(0),sneaking:true,fall:2,velocityY:-1,camera:1,
     milestones:{done:['a'],sawNight:true}}
   const weather={active:false,timer:9,strength:0,thunderTimer:9,flash:0}
-  const start:Message={kind:'start',seq:1,info,spawn:{x:8.5,y:5,z:8.5},id:'friend',character,time:9,weather}
+  const start:Required<Extract<Message,{kind:'start'}>>={kind:'start',seq:1,build:__GAME__,hostName:'Host',info,spawn:{x:8.5,y:5,z:8.5},id:'friend',character,time:9,weather}
   expect(decode(encode(start))).toEqual(start)
 })
 it('lets someone join a world that was kept as a file, with the longest name there is',()=>{
@@ -56,4 +56,26 @@ it('ends the connection, not the game, when an answer throws',()=>{
   friend.tick({forward:0,right:0,yaw:0,pitch:0,sprint:false,sneak:false,jump:false,toggleFlight:false,mine:false,place:false,pick:false,drop:false,selected:0,equip:B.stone})
   expect(()=>line.advance(200)).not.toThrow()
   expect(ends).toEqual(['broken'])
+})
+
+
+it('sends every transferable effect field',()=>{
+  const effect:Required<Omit<Effect,'source'|'to'>>={kind:'pickup',id:0,volume:0.5,at:{x:1,y:2,z:3},
+    pickup:{kind:'item',id:B.stone,x:1,y:2,z:3,yaw:0,pitch:0,age:1}}
+  const message:Required<Extract<Message,{kind:'effects'}>>={kind:'effects',seq:1,effects:[effect]}
+  expect(decode(encode(message))).toEqual(message)
+})
+
+it('round trips every trading view field and rejects invalid offers',()=>{
+  const swap:Required<NonNullable<import('../game').View['swap']>>={entityId:42,trade:'farmer',uses:[0,1,6],have:[5,6,7]}
+  const state:Required<Extract<Message,{kind:'swapState'}>>={kind:'swapState',seq:1,swap,notice:'Hello'}
+  expect(decode(encode(state))).toEqual(state)
+  expect(()=>encode({...state,swap:{...swap,uses:[0,1,7]}})).toThrow()
+})
+
+it('refuses a duplicate name without changing the host player',()=>{
+  const {g,host,friend}=pair('Host')
+  expect(host.closed).toBe(true)
+  expect(friend.closed).toBe(true)
+  expect([...g.people.keys()]).toEqual(['a'])
 })

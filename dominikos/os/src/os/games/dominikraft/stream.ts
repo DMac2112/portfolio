@@ -33,7 +33,7 @@ export class Stream {
 
   constructor(private w:World,ports:MessagePort[],readonly edits:Map<string,Uint8Array>,
               private send:(result:Result,buffers?:Transferable[])=>void,private ready:()=>void,
-              private areas?:Areas) {
+              readonly areas?:Areas) {
     this.idle = [...ports]
     this.pump.port1.onmessage = () => { this.pending=false; this.work() }
     for (const port of ports) port.onmessage = ({data}:MessageEvent<Generated>)=>{

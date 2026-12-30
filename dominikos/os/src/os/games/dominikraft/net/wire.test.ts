@@ -89,3 +89,15 @@ describe('wire', () => {
     }
   })
 })
+
+
+it('strictly bounds transient effects, swap jobs and notices', () => {
+  const effect = {kind:'thunder',id:0,volume:.5}
+  const packet: Message = {kind:'effects',seq:1,effects:[effect]}
+  expect(decode(encode(packet))).toEqual(packet)
+  expect(() => encode({...packet,effects:Array(33).fill(effect)})).toThrow()
+  expect(() => encode({...packet,effects:[{...effect,volume:2}]})).toThrow()
+  expect(() => encode({...packet,effects:[{...effect,kind:'unknown'}]})).toThrow()
+  expect(() => encode({kind:'swap',seq:1,action:'trade'})).toThrow()
+  expect(() => encode({kind:'swapState',seq:1,notice:'x'.repeat(121)})).toThrow()
+})

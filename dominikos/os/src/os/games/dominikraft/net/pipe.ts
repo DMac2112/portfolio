@@ -1,6 +1,7 @@
 import { random } from '../core/noise'
 import type { Link } from './wire'
 
+type Endpoint=Pick<Link,'receive'|'cut'>
 type Delivery={at:number;bytes:Uint8Array;toHost:boolean}
 
 /** Fake milliseconds, one-way latency. Jitter never reorders reliable traffic. */
@@ -10,13 +11,13 @@ export class Pipe {
   private queue:Delivery[]=[]
   private last=[0,0]
   private rng:()=>number
-  private host?:Link
-  private friend?:Link
+  private host?:Endpoint
+  private friend?:Endpoint
   toHost=0
   toFriend=0
   constructor(public delay=0,public jitter=0,seed=1) { this.rng=random(seed) }
   now=()=>this.time
-  connect(host:Link,friend:Link) { this.host=host; this.friend=friend }
+  connect(host:Endpoint,friend:Endpoint) { this.host=host; this.friend=friend }
   fromHost=(b:Uint8Array)=>this.push(b,false)
   fromFriend=(b:Uint8Array)=>this.push(b,true)
   private push(b:Uint8Array,toHost:boolean) {

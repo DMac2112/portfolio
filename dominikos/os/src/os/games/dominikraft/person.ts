@@ -37,6 +37,7 @@ export class Person {
   readonly use=new Use(this)
   readonly milestones?:MilestoneTracker
   active=false
+  quiet=false
   private swing=0
   private swapTarget:number|null=null
   private text=''
@@ -62,7 +63,7 @@ export class Person {
   get entities() { return this.game.entities }
   get creatures() { return this.game.creatures }
   /** Alive and on land that is there: only then does time pass for them. */
-  get awake() { return !this.data.body.death && this.world.loaded(Math.floor(this.player.x),Math.floor(this.player.z)) }
+  get awake() { return !this.quiet && !this.data.body.death && this.world.loaded(Math.floor(this.player.x),Math.floor(this.player.z)) }
 
   constructor(readonly game:Game,readonly id:string,readonly name:string,saved?:Character) {
     const {info,spawn}=game
@@ -98,7 +99,7 @@ export class Person {
   }
 
   effect(e:Effect) { this.game.send(this.id,e) }
-  sound(e:Effect) { this.game.effect(e,e.at??this.player) }
+  sound(e:Effect) { this.game.effect(e,e.at??this.player,this.id) }
   spawnXp(amount:number,at:Vec3) { this.game.spawnXp(amount,at) }
   shoot(from:Vec3,velocity:Vec3,by=0) { this.game.shoot(from,velocity,by,this.id) }
   notice(text:string) { this.text=text; this.timer=40 }
@@ -281,7 +282,7 @@ export class Person {
     this.use.restore(m)
   }
 
-  step(c:Controls|undefined,thunder:boolean,raining:boolean,predict=false) {
+  step(c:Controls|undefined,thunder:boolean,raining:boolean,predict=false,feedback=false) {
     const p = this.player, s = this.state, v = this.velocity, w = this.world
     const vital=this.data.body
     if (!this.awake) return
@@ -347,13 +348,13 @@ export class Person {
       this.stride += walked
       if (this.stride > 1.75) {
         this.stride = 0
-        this.sound({kind:'step',id:w.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))})
+        if (!predict || feedback) this.sound({kind:'step',id:w.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))})
       }
     } else this.bob = 0
     s.position = {x:p.x,y:p.y,z:p.z}
     const view=this.view(false)
     if (predict) {
-      if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view,true)
+      if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view,true,feedback)
       else this.use.cancel()
       return true
     }
@@ -368,7 +369,7 @@ export class Person {
     return true
   }
 
-  private interact(c:Controls,v:View,predict=false) {
+  private interact(c:Controls,v:View,predict=false,feedback=false) {
     const {slots,selected:i}=this.state,building=this.info.building,h=v.hit,id=v.target
     if (c.mine || c.place) this.swing=5
     if (!predict && building && c.equip) slots[i]=c.equip
@@ -387,7 +388,7 @@ export class Person {
     const reach=building?5:4.5
     const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.reach(),reach,false,true) : h
     const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.reach(),shield?.distance??reach):null
-    if (this.use.run(c,v,s,target?.id,predict)) { this.cracks=0; return }
+    if (this.use.run(c,v,s,target?.id,predict,feedback)) { this.cracks=0; return }
     if (target && (c.mine || c.point && c.place)) {
       if (!this.attack) {
         this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
@@ -407,8 +408,11 @@ export class Person {
     if (!h || !id || this.delay || !c.mine) return
     this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
     if (this.cracks>=1-1e-8) {
-      if (predict) destroy(this.world,h)
-      else this.game.breakBlock(h,s.id)
+      if (predict) {
+        destroy(this.world,h)
+        if (feedback) this.sound({kind:'break',id,at:h})
+      }
+      else this.game.breakBlock(h,s.id,false,this.id)
       if (!building && !predict) {
         this.data.body.exhaustion+=.005
         const tool=ITEMS[s.id].tool
@@ -416,6 +420,6 @@ export class Person {
       }
       this.cracks=0
       this.delay=building?4:2
-    } else if (this.world.time%5===0) this.sound({kind:'dig',id})
+    } else if ((!predict || feedback) && this.world.time%5===0) this.sound({kind:'dig',id})
   }
 }

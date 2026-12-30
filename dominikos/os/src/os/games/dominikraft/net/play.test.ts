@@ -334,8 +334,12 @@ it('drops 10,000 malformed, doubled and out-of-order frames per kind in each dir
         noisy[i]^=1+Math.floor(rng()*255)
         // Random payloads may be legal. Exercise the parser on those, but
         // require definite invalidity for traffic sent to a live endpoint.
-        const bad=j%5===0?good.subarray(0,i):j%5===1?doubled:j%5===2?late:j%5===3?duplicate:
+        let bad=j%5===0?good.subarray(0,i):j%5===1?doubled:j%5===2?late:j%5===3?duplicate:
           decode(noisy)?noisy.subarray(0,4):noisy
+        // An incompatible handshake is an intentional refusal, not malformed traffic.
+        if (bad.length>=5 && bad[0]!==good[0] && (bad[0]===0 || bad[0]===5)) bad=bad.subarray(0,1)
+        if ((packet.kind==='hello'||packet.kind==='start') && bad.length>=8 &&
+          (bad[1]!==good[1] || !good.slice(2,8).every((v,k)=>bad[2+k]===v))) bad=bad.subarray(0,1)
         server.receive(bad)
         client.receive(bad)
       }
@@ -425,7 +429,7 @@ it('interpolates remote bodies for 100 ms then freezes, and fades small local co
 it('closes on a thousand controls per second without running queued actions',()=>{
   const g=table(),onClosed=vi.fn()
   const host=new Host(g,()=>true,{now:()=>0,onClosed})
-  host.receive(encode({kind:'hello',seq:1,name:'Guest'}))
+  host.receive(encode({kind:'hello',seq:1,name:'Guest',build:__GAME__}))
   for(let n=1;n<=1000;n++)host.receive(encode({kind:'input',seq:n+1,n,c:{...neutral(),mine:true,...down}}))
   expect(onClosed.mock.calls).toEqual([['broken']])
   expect(g.world.chunks.get('0,0')!.modified).toBe(false)
@@ -454,7 +458,7 @@ it('bounds a blocked transport at 2 MiB and releases the character on overflow',
   for(let i=0;i<c.ids.length;i++)c.ids[i]=i%2?B.stone:B.glass
   c.modified=true
   const host=new Host(g,()=>false,{now:()=>0,onClosed})
-  host.receive(encode({kind:'hello',seq:1,name:'Guest'}))
+  host.receive(encode({kind:'hello',seq:1,name:'Guest',build:__GAME__}))
   let peak=0
   for(let seq=2;seq<=35;seq++){
     host.receive(encode({kind:'ask',seq,key:'0,0'}))
@@ -465,4 +469,23 @@ it('bounds a blocked transport at 2 MiB and releases the character on overflow',
   expect(host.queuedBytes).toBe(0)
   expect(onClosed.mock.calls).toEqual([['broken']])
   expect(g.people.size).toBe(1)
+})
+
+it('refuses an incompatible build before joining the host world',()=>{
+  const g=table(), refused:string[]=[],sent:Uint8Array[]=[]
+  const host=new Host(g,b=>{sent.push(b)}, {onRefused:why=>refused.push(why)})
+  host.receive(encode({kind:'hello',seq:1,name:'Guest',build:'incompatible'}))
+  expect(refused).toEqual(['version'])
+  expect(decode(sent[0])).toMatchObject({kind:'refused',why:'version'})
+  expect(g.people.size).toBe(1)
+})
+
+it('freezes a quiet guest and resumes after new input',()=>{
+  const {host,friend,line,g}=pair()
+  const before=host.person!.player.x
+  for (let i=0;i<5;i++) { host.tick({a:neutral()},true); line.advance() }
+  expect(host.person!.player.x).toBe(before)
+  for (let i=0;i<12;i++) { friend.tick({...neutral(),right:1}); line.advance(0); host.tick({a:neutral()},false); line.advance() }
+  expect(host.person!.player.x).not.toBe(before)
+  expect(g.people.size).toBe(2)
 })
