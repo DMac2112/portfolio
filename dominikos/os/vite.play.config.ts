@@ -6,14 +6,14 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { gameDefines } from './scripts/game-defines';
+import { gameDefines, workers } from './scripts/game-defines';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root: path.join(here, 'play'),
   base: '/os/play/',
-  worker: { format: 'es' },
+  worker: workers,
   define: { ...gameDefines(here), __PAGE__: 'true' },
   plugins: [react()],
   publicDir: path.join(here, 'play', 'public'),

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { gameDefines } from './scripts/game-defines';
+import { gameDefines, workers } from './scripts/game-defines';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Sibling static game folders served on the same origin (deployed topology §3): /game1/ and
@@ -73,7 +73,7 @@ function serveSiblingGames(): Plugin {
 
 export default defineConfig({
   base: '/os/',
-  worker: { format: 'es' },
+  worker: workers,
   define: { ...gameDefines(here), __PAGE__: 'false' }, // the stand-alone game page (vite.play.config.ts) is the only build where this is true
   plugins: [react(), serveSiblingGames()],
   server: { port: 4183, strictPort: true },
