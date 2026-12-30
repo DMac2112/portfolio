@@ -51,6 +51,11 @@ export function paintHand(): Uint8ClampedArray[] {
 export const blockOf = (id: number) => id >= 256 ? ITEMS[id]?.block ?? 0 : id
 export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'picture', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
 
+/** See-through things on the dark of a slot: dense enough to show their colour. */
+export function denser(pixels: Uint8ClampedArray) {
+  for (let k=3;k<pixels.length;k+=4) if (pixels[k]) pixels[k]=Math.max(pixels[k],184)
+  return pixels
+}
 // Block ids, then the item of each coloured pane kind: every kind gets its own picture.
 export const FENCE_ICONS = [
   ...BLOCKS.filter(b => !FAMILY[b.id] && ['fence','gate','pane','lantern','pot'].includes(b.shape)).map(b => b.id),
@@ -67,15 +72,9 @@ export function paintFenceIcon(id: number): Uint8ClampedArray {
   id = blockOf(id)
   const out = new Uint8ClampedArray(1024), src = paintTile(TILES[faceTile(id, kindMeta, 4)])
   if (id===B.glass_pane || id===B.coloured_pane) {
-    // Clear parts take a pale tint: blue for plain glass, the kind's own colour for coloured.
-    let fill=[159,210,226,210]
-    if (id===B.coloured_pane) {
-      const sum=[0,0,0]; let n=0
-      for (let k=0;k<src.length;k+=4) if (src[k+3]===255) { for (let c=0;c<3;c++) sum[c]+=src[k+c]; n++ }
-      fill=[...sum.map(v=>Math.round(v/Math.max(1,n))),150]
-    }
-    for (let k=0;k<src.length;k+=4) if (!src[k+3]) src.set(fill,k)
-    return src
+    // On the dark of a slot plain glass takes a pale blue.
+    if (id===B.glass_pane) for (let k=0;k<src.length;k+=4) if (!src[k+3]) src.set([159,210,226,210],k)
+    return denser(src)
   }
   if (id===B.lantern || id===B.flower_pot) {
     const lamp=id===B.lantern

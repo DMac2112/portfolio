@@ -135,16 +135,25 @@ function makeMockGL() {
 }
 
 describe('CreatureRenderer and skin atlas', () => {
-  it('packs all creature skins and variants into a single 1024x1024 atlas', () => {
+  it('packs all creature skins and variants into a single 1024x640 atlas', () => {
     const atlas = buildSkinAtlas()
     expect(atlas.width).toBe(1024)
-    expect(atlas.height).toBe(1024)
-    expect(atlas.pixels.length).toBe(1024 * 1024 * 4)
+    expect(atlas.height).toBe(640)
+    expect(atlas.pixels.length).toBe(1024 * 640 * 4)
     expect(atlas.tileCount).toBeGreaterThan(200)
-    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 64)
+    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 40)
     expect(atlas.lookup.has('sheep:blue:body')).toBe(true)
     expect(atlas.lookup.has('sheep:sheared:body')).toBe(true)
     expect(atlas.lookup.has('bone_archer:bow')).toBe(true)
+  })
+
+  it('the drawing code finds every skin where the sheet has it', () => {
+    const { gl, raw } = makeMockGL(), atlas = buildSkinAtlas()
+    const renderer = new CreatureRenderer(gl)
+    const code = raw.shaderSource.mock.calls.map(c => String(c[1])).join('\n')
+    const [, cols, rows] = /atlasUv = .*\/ vec2\((\d+)\.0, (\d+)\.0\)/.exec(code)!
+    expect([+cols * 16, +rows * 16]).toEqual([atlas.width, atlas.height])
+    renderer.dispose()
   })
 
   it('interpolates creature state smoothly between ticks including shortest-arc yaw', () => {

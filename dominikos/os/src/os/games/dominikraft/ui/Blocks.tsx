@@ -3,7 +3,7 @@ import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
 import { paintHud, paintItem } from '../art/icons'
 import { ITEMS } from '../core/items'
 import { paintTile } from '../render/tiles'
-import { FENCE_ICONS, paintFenceIcon } from '../render/hand'
+import { FENCE_ICONS, denser, paintFenceIcon } from '../render/hand'
 import type { Hud } from '../session'
 
 const textures=new Map<number,HTMLCanvasElement>()
@@ -14,7 +14,7 @@ function tile(id:number,f:number,meta=0) {
   canvas.width=canvas.height=16
   const ctx=canvas.getContext('2d')!
   const image=ctx.createImageData(16,16)
-  image.data.set(paintTile(TILES[i]))
+  image.data.set(denser(paintTile(TILES[i])))
   const tint=BLOCKS[id].tint
   const color=tint==='leaves'?[.36,.73,.265]:tint==='water'?[.24,.57,.97]:
     tint==='grass' && (id!==B.grass || f===3)?[.55,.87,.31]:null

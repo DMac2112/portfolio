@@ -39,7 +39,6 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'birch_sapling',
   'spruce_sapling',
   'glass',
-  ...COLOUR_NAMES.map(c => `${c}_glass`),
   'torch',
   'ladder',
   'oak_door_upper',
@@ -93,6 +92,9 @@ export const TRANSLUCENT_TILES: ReadonlyMap<string, number> = new Map([
   ['water_flow_2', 170],
   ['water_flow_3', 170],
 ])
+
+/** Coloured glass: real see-through colour, the frame denser than the pane. Keeps the alpha it is painted with. */
+export const TINTED_TILES: ReadonlySet<string> = new Set(COLOUR_NAMES.map(c => `${c}_glass`))
 
 export const SEAMLESS_TILES: ReadonlySet<string> = new Set([
   'stone',
@@ -2190,28 +2192,19 @@ const PAINTERS: Record<string, Painter> = {
 // ---------------------------------------------------------------------------
 
 function paintStainedGlass(c: Canvas16, colour: string): void {
-  c.clear()
-  const ramp = PAL.wool[colour]
-  const clear: RGB = [214, 240, 246]
-  const hi = mixRgb(ramp[2], clear, 0.28)
-  const mid = mixRgb(ramp[1], clear, 0.12)
-  const lo = mixRgb(ramp[0], [20, 30, 40], 0.1)
+  const [lo, mid, hi] = PAL.wool[colour]
+  const pane = 112, frame = 214, glint = 176
+  c.fill(mid, pane)
   for (let i = 0; i < SIZE; i++) {
-    c.set(i, 0, i < 12 ? hi : mid)
-    c.set(0, i, i < 12 ? hi : mid)
-    c.set(i, 15, i > 4 ? lo : mid)
-    c.set(15, i, i > 4 ? lo : mid)
+    c.set(i, 0, i < 12 ? hi : mid, frame)
+    c.set(0, i, i < 12 ? hi : mid, frame)
+    c.set(i, 15, i > 4 ? lo : mid, frame)
+    c.set(15, i, i > 4 ? lo : mid, frame)
   }
-  // Sparse tinted pane so the colour reads, but most of the pane stays see-through.
-  for (let y = 1; y < 15; y++) {
-    for (let x = 1; x < 15; x++) {
-      if ((x * 3 + y * 5) % 7 === 0) c.set(x, y, ramp[1])
-      else if ((x * 5 + y * 3) % 11 === 0) c.set(x, y, ramp[0])
-    }
-  }
-  for (const [x, y] of [[2, 2], [3, 2], [2, 3], [5, 4], [11, 10]]) c.set(x, y, hi)
-  c.set(4, 5, mid)
-  c.set(10, 11, mid)
+  // The same reflections as on clear glass.
+  const light = mixRgb(hi, [255, 255, 255], 0.45)
+  for (const [x, y] of [[2, 2], [3, 2], [2, 3], [5, 4], [11, 10]]) c.set(x, y, light, glint)
+  for (const [x, y] of [[4, 5], [10, 11]]) c.set(x, y, hi, glint)
 }
 
 export const PICTURE_NAMES: readonly string[] = Object.freeze([
@@ -2430,6 +2423,7 @@ function enforceContract(name: string, data: Uint8ClampedArray): void {
   const translucentAlpha = TRANSLUCENT_TILES.get(name)
   const isGrey = GREY_TILES.has(name)
   const isCutout = CUTOUT_TILES.has(name)
+  if (TINTED_TILES.has(name)) return
   for (let i = 0; i < BYTES; i += 4) {
     const a = data[i + 3]
     if (translucentAlpha !== undefined) {

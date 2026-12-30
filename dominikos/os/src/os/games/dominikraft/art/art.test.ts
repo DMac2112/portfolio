@@ -7,6 +7,7 @@ import {
   TILE_NAMES,
   GREY_TILES,
   CUTOUT_TILES,
+  TINTED_TILES,
   TRANSLUCENT_TILES,
   SEAMLESS_TILES,
   paintTile,
@@ -120,7 +121,7 @@ describe('Dominikraft tiles', () => {
         } else if (targetAlpha !== undefined) {
           expect(a, `${name} translucent alpha`).toBeGreaterThanOrEqual(targetAlpha - 15)
           expect(a, `${name} translucent alpha`).toBeLessThanOrEqual(targetAlpha + 15)
-        } else {
+        } else if (!TINTED_TILES.has(name)) {
           expect(a, `${name} expected opaque alpha 255, got ${a}`).toBe(255)
         }
 
@@ -443,13 +444,15 @@ describe('colour, glass, picture and dye art', () => {
     for (const n of names) {
       const b = paintTile(n)
       expect(b.length, n).toBe(1024)
-      let clear = 0
-      for (let i = 3; i < 1024; i += 4) {
-        if (CUTOUT_TILES.has(n)) expect(b[i] === 0 || b[i] === 255, n).toBe(true)
-        else expect(b[i], n).toBe(255)
-        if (b[i] === 0) clear++
-      }
-      if (n.endsWith('_glass')) expect(clear, n).toBeGreaterThan(100)
+      if (n.endsWith('_glass')) {
+        // Tinted all over: you look through every part, and the frame is denser than the pane.
+        expect(TINTED_TILES.has(n), n).toBe(true)
+        const pane = b[(8 * 16 + 8) * 4 + 3], frame = b[3]
+        expect(pane, n).toBeGreaterThan(80)
+        expect(pane, n).toBeLessThan(150)
+        expect(frame, n).toBeGreaterThan(pane + 60)
+        for (let i = 3; i < 1024; i += 4) expect(b[i] >= pane && b[i] < 255, n).toBe(true)
+      } else for (let i = 3; i < 1024; i += 4) expect(b[i], n).toBe(255)
     }
   })
   it('keeps the 16 wools distinct', () => {

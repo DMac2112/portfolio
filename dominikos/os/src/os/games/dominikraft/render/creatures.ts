@@ -45,9 +45,9 @@ export interface PartInstance {
 }
 
 const ATLAS_COLS = 64
-const ATLAS_ROWS = 64
+const ATLAS_ROWS = 40
 const ATLAS_W = ATLAS_COLS * 16 // 1024
-const ATLAS_H = ATLAS_ROWS * 16 // 1024
+const ATLAS_H = ATLAS_ROWS * 16 // 640
 const MAX_BOX_INSTANCES = 1024
 const MAX_SHADOW_INSTANCES = 256
 const FLOATS_PER_BOX = 28 // 16 mat4 + 4 facesA + 4 facesB/light + 4 fx
@@ -564,7 +564,7 @@ export function buildCreatureParts(
 }
 
 // ---------------------------------------------------------------------------
-// Single 2D Skin Atlas Builder (1024x1024 = 64x64 tiles of 16x16)
+// Single 2D Skin Atlas Builder (1024x640 = 64x40 tiles of 16x16)
 // ---------------------------------------------------------------------------
 
 function hashTileBytes(data: Uint8ClampedArray): number {
@@ -826,7 +826,7 @@ void main() {
   int col = vTile & 63;
   int row = vTile >> 6;
   vec2 clamped = clamp(vUv, vec2(0.002), vec2(0.998));
-  vec2 atlasUv = (vec2(float(col), float(row)) + clamped) / vec2(64.0, 32.0);
+  vec2 atlasUv = (vec2(float(col), float(row)) + clamped) / vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0);
   vec4 texel = texture(skinAtlas, atlasUv);
   if (texel.a < 0.5) discard;
   vec3 lit = texel.rgb * vLight;
@@ -963,7 +963,7 @@ export class CreatureRenderer {
       this.shadowUniforms[name] = gl.getUniformLocation(this.shadowProg, name)
     }
 
-    // 2. Single skin atlas texture (1024x1024 RGBA8, crisp NEAREST pixel look)
+    // 2. Single skin atlas texture (1024x640 RGBA8, crisp NEAREST pixel look)
     this.atlasTex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex)
     gl.texImage2D(
