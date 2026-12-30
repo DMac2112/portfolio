@@ -10,7 +10,8 @@ import type { SavedCreatures } from './creatures'
 import { World } from './core/world'
 import { generateChunk } from './core/gen'
 import { cageBreakXp, tickCages, type CageKind } from './core/dungeon'
-import { destroy } from './building'
+import type { Body } from './core/physics'
+import { destroy, intersects } from './building'
 import { I, stack } from './core/items'
 import { oreXp } from './core/experience'
 import type { SwapView } from './core/swaps'
@@ -23,6 +24,7 @@ import type { Character, Common, Save } from './people'
 import { Person } from './person'
 
 export interface Creatures {
+  someBody?(test:(body:Body)=>boolean):boolean
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
   hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
@@ -103,6 +105,11 @@ export class Game {
     }
     const wall=info.id && !info.open ? info.wall : undefined
     this.world=new World(info.seed,generateChunk,info.version??1,wall)
+    this.world.occupied=(at,id,m)=>{
+      const test=(b:Body)=>intersects(b,at,id,m)
+      for (const p of this.people.values()) if (!p.data.body.death && test(p.player)) return true
+      return !!this.creatures?.someBody?.(test)
+    }
     const time=this.world.time=saved?.time??0
     this.savedCreatures=saved?.creatures
     this.weather=initialWeather(info.seed,saved?.weather)

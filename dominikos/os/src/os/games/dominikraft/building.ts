@@ -1,8 +1,8 @@
 import { B, BLOCKS, FACING, POT_PLANTS, SOLID, isDoor } from './core/blocks'
 import { HEIGHT, type Vec3 } from './core/chunk'
-import type { Body } from './core/physics'
+import { ladderHatch, type Body } from './core/physics'
 import type { Hit } from './core/ray'
-import { hitBoxes } from './core/shapes'
+import { carries, hitBoxes } from './core/shapes'
 import { joins } from './core/joins'
 import type { World } from './core/world'
 
@@ -40,21 +40,27 @@ export function destroy(w: World, {x,y,z}: Vec3) {
   w.set(x,y,z,0)
 }
 
+export function toggleDoor(w:World,at:Vec3,id:number,m:number,p?:Body) {
+  const {x,y,z}=at, other=otherHalf(w,x,y,z,id)
+  const blocked=(cell:Vec3,next:number)=>p && intersects(p,cell,id,next) || w.occupied?.(cell,id,next)
+  if (!other || blocked(at,m^8) || blocked(other,m^12)) return false
+  w.set(other.x,other.y,other.z,id,m^12)
+  return w.set(x,y,z,id,m^8)
+}
+
 export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, sneak: boolean) {
   let {x,y,z} = hit
   const target = w.get(x,y,z), current = w.meta(x,y,z)
-  if (!sneak && BLOCKS[target]?.shape === 'trapdoor') {
-    if (intersects(p,hit,target,current^8)) return false
-    return w.set(x,y,z,target,current^8)
-  }
-  if (!sneak && BLOCKS[target]?.shape === 'gate') {
-    // Opening swings the leaves away from whoever opens it.
+  const kind=BLOCKS[target]?.shape
+  if (!sneak && (kind==='trapdoor' || kind==='gate')) {
+    // Opening swings the gate away from whoever opens it.
     let next = current ^ 8
-    if (!(current & 8)) {
+    if (kind==='gate' && !(current & 8)) {
       const east = current & 1, off = east ? p.x - (x+.5) : p.z - (z+.5)
       next = (current & ~3) | (east ? (off < 0 ? 1 : 3) : (off < 0 ? 2 : 0)) | 8
     }
-    if (intersects(p,hit,target,next)) return false
+    if (!ladderHatch(w,target,x,y,z,next) &&
+        (intersects(p,hit,target,next) || w.occupied?.(hit,target,next))) return false
     return w.set(x,y,z,target,next)
   }
   if (!sneak && target === B.flower_pot) {
@@ -63,26 +69,28 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (current) return w.set(x,y,z,target,0)
     if (plant >= 0) return w.set(x,y,z,target,plant+1)
   }
-  if (!sneak && isDoor(target)) {
-    const other = otherHalf(w,x,y,z,target)
-    if (!other || intersects(p,hit,target,current^8) || intersects(p,other,target,current^12)) return false
-    w.set(other.x,other.y,other.z,target,current^12)
-    return w.set(x,y,z,target,current^8)
-  }
+  if (!sneak && isDoor(target)) return toggleDoor(w,hit,target,current,p)
   if (!id || !BLOCKS[id]) return false
   const {face,normal:n} = hit
   const shape = BLOCKS[id].shape
   const up = face === 2 || (!n.y && hit.point.y-y > .5)
   const merge = shape === 'slab' && target === id && face === (current & 4 ? 2 : 3)
-  if (!merge && target !== B.tall_grass && target !== B.fern) {
+  const soft = (b:number,m:number) => b===B.tall_grass || b===B.fern || b===B.snow && !m
+  const layer = id===B.snow && target===id && current<7
+  if (!merge && !layer && !soft(target,current)) {
     x += n.x; y += n.y; z += n.z
+  }
+  if (id===B.snow && w.get(x,y,z)===id && w.meta(x,y,z)<7) {
+    const next=w.meta(x,y,z)+1
+    return !intersects(p,{x,y,z},id,next) && w.set(x,y,z,id,next)
   }
   const facing = Math.round(yaw*2/Math.PI) & 3
   const free = (a:number,b:number,c:number) => {
     if (!w.loaded(a,c) || b<0 || b>=HEIGHT) return false
     const old = w.get(a,b,c)
-    return !old || old === B.tall_grass || old === B.fern || BLOCKS[old].shape === 'liquid'
+    return !old || soft(old,w.meta(a,b,c)) || BLOCKS[old].shape === 'liquid'
   }
+  const rests = (dy:number) => carries(w.get(x,y+dy,z),w.meta(x,y+dy,z),dy>0 ? 2 : 3)
   let meta = 0
   let second: Vec3 | undefined
   if (shape === 'slab' && w.get(x,y,z) === id && (merge || !!(w.meta(x,y,z)&4) !== up)) {
@@ -96,16 +104,15 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
           (shape === 'bed' && !SOLID[w.get(second.x,y-1,second.z)])) return false
       meta = shape === 'door' ? facing^2 : facing
     } else if (shape === 'torch' || shape === 'ladder') {
-      if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
+      if (n.y ? face===2 || shape==='ladder' || !rests(-1) : !carries(target,current,face)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
     } else if (shape === 'lantern') {
       // Top face: stands. Bottom face: hangs. Side face: stands if it can, else hangs.
-      const below = !!SOLID[w.get(x,y-1,z)], above = !!SOLID[w.get(x,y+1,z)]
-      const hang = n.y > 0 ? false : n.y < 0 ? true : !below
-      if (!(hang ? above : below)) return false
+      const hang = n.y > 0 ? false : n.y < 0 ? true : !rests(-1)
+      if (!rests(hang ? 1 : -1)) return false
       meta = +hang
     } else if (shape === 'pot') {
-      if (!SOLID[w.get(x,y-1,z)]) return false
+      if (!rests(-1)) return false
     } else if (shape === 'fence' || shape === 'pane') {
       meta = joins(w,x,y,z,id)
     } else if (shape === 'gate') {

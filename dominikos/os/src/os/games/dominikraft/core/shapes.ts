@@ -1,4 +1,4 @@
-import { B, BLOCKS, FACING } from './blocks'
+import { B, BLOCKS, FACING, SOLID } from './blocks'
 
 // Groups of six: minimum xyz, maximum xyz, in sixteenths. Shared immutable geometry.
 export const FULL=Uint8Array.of(0,0,0,16,16,16)
@@ -91,6 +91,21 @@ export function boxes(id:number,meta:number) {
 }
 
 const tall:Uint8Array[]=[]
+// The parts on each outer face are disjoint, so their areas add up.
+export function carries(id:number,m:number,face:number) {
+  if (!SOLID[id] || id===B.snow && !m) return false
+  const b=boxes(id,m), a=face>>1, edge=a+(face&1 ? 3 : 0)
+  const side=a===0 ? 2 : 0
+  let area=0
+  for (let i=0;i<b.length;i+=6) {
+    const gap=Math.abs(b[i+edge]-(face&1 ? 16 : 0))
+    if (a===1) {
+      if (gap<=2 && b[i]<8 && b[i+3]>8 && b[i+2]<8 && b[i+5]>8) return true
+    } else if (!gap) area+=(b[i+4]-b[i+1])*(b[i+side+3]-b[i+side])
+  }
+  return area===256
+}
+
 function buildTall(id:number,m:number) {
   const shape=BLOCKS[id].shape
   if (shape==='fence') {

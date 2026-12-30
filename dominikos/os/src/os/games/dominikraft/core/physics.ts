@@ -16,25 +16,33 @@ export function body(p:Vec3,width=.6,height=1.8): Body {
 
 const epsilon=1e-8
 const bounds=new Float64Array(6), cell=new Int32Array(3)
+export function ladderHatch(w:Reader,id:number,x:number,y:number,z:number,meta?:number) {
+  return BLOCKS[id].shape==='trapdoor' && (meta ?? w.meta(x,y,z))&8 && w.get(x,y-1,z)===B.ladder
+}
+
 // Sweep all cells along one axis. Test only the two orthogonal intervals for overlap.
-function sweep(w:Reader,b:Body,a:number,d:number) {
+function sweep(w:Reader,b:Body,a:number,d:number,feet=b.y) {
   if (!d) return 0
   const r=b.width/2
   bounds[0]=b.x-r; bounds[1]=b.y; bounds[2]=b.z-r
   bounds[3]=b.x+r; bounds[4]=b.y+b.height; bounds[5]=b.z+r
   const start=bounds[d>0 ? a+3 : a]
   const u=(a+1)%3, v=(a+2)%3
-  const min=Math.floor(Math.min(start,start+d)-epsilon)
+  const min=Math.min(start,start+d)-epsilon
   const max=Math.floor(Math.max(start,start+d)+epsilon)
   // A tall block (fence) one cell below the lowest cell still reaches into it.
-  const low=a===1 ? min : Math.floor(bounds[1])
-  const lift=(k:number)=>k===1 ? 1 : 0
-  for (cell[a]=min-lift(a);cell[a]<=max;cell[a]++)
-    for (cell[u]=Math.floor(bounds[u])-lift(u);cell[u]<bounds[u+3]-epsilon;cell[u]++)
-      for (cell[v]=Math.floor(bounds[v])-lift(v);cell[v]<bounds[v+3]-epsilon;cell[v]++) {
+  const bottom=a===1 ? min : feet
+  const low=Math.floor(bottom), firstY=Math.floor(bottom-.5)
+  const firstU=u===1 ? firstY : Math.floor(bounds[u])
+  const firstV=v===1 ? firstY : Math.floor(bounds[v])
+  for (cell[a]=a===1 ? firstY : Math.floor(min);cell[a]<=max;cell[a]++)
+    for (cell[u]=firstU;cell[u]<bounds[u+3]-epsilon;cell[u]++)
+      for (cell[v]=firstV;cell[v]<bounds[v+3]-epsilon;cell[v]++) {
         const id=w.get(cell[0],cell[1],cell[2])
-        if (!SOLID[id] || cell[1]<low && !TALL[id]) continue
+        if (!SOLID[id] || cell[1]<low && !TALL[id] || ladderHatch(w,id,cell[0],cell[1],cell[2])) continue
         const parts=hitBoxes(id,w.meta(cell[0],cell[1],cell[2]))
+        // A step lifts the feet past a tread, never past a fence rail.
+        bounds[1]=TALL[id] ? feet : b.y
         for (let j=0;j<parts.length;j+=6) {
           if (cell[u]+parts[j+u]/16>=bounds[u+3]-epsilon ||
               cell[u]+parts[j+u+3]/16<=bounds[u]+epsilon ||
@@ -47,18 +55,6 @@ function sweep(w:Reader,b:Body,a:number,d:number) {
         }
       }
   return d
-}
-
-// Would the body stand on a fence or a gate after moving by d along axis a?
-function perched(w:Reader,b:Body,a:0|2,d:number,from:number) {
-  const r=b.width/2, cy=Math.floor(b.y-epsilon)-1
-  const x0=Math.floor(b.x-r+(a===0 ? d : 0)), x1=Math.floor(b.x+r-epsilon+(a===0 ? d : 0))
-  const z0=Math.floor(b.z-r+(a===2 ? d : 0)), z1=Math.floor(b.z+r-epsilon+(a===2 ? d : 0))
-  for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) {
-    const id=w.get(x,cy,z)
-    if (TALL[id] && hitBoxes(id,w.meta(x,cy,z)).length && cy+1.5<=b.y+epsilon && cy+1.5>from+epsilon) return true
-  }
-  return false
 }
 
 function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean) {
@@ -77,9 +73,8 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
   let d=sweep(w,b,a,delta)
   if (canStep && d!==delta) {
     b.y+=sweep(w,b,1,.6)
-    const high=sweep(w,b,a,delta)
-    // Never step up onto the top of a fence.
-    if (Math.abs(high)>Math.abs(d) && !perched(w,b,a,high,y)) d=high
+    const high=sweep(w,b,a,delta,y)
+    if (Math.abs(high)>Math.abs(d)) d=high
     else b.y=y
   }
   b[prop]+=d
@@ -114,7 +109,7 @@ function environment(w:Reader,b:Body) {
       for (let y=Math.floor(b.y);y<b.y+b.height;y++) {
         const id=w.get(x,y,z)
         if (id===B.water && y+boxes(id,w.meta(x,y,z))[4]/16>b.y) b.water=true
-        if (id===B.ladder || BLOCKS[id].shape==='trapdoor' && w.meta(x,y,z)&8 && w.get(x,y-1,z)===B.ladder) b.ladder=true
+        if (id===B.ladder || ladderHatch(w,id,x,y,z)) b.ladder=true
       }
 }
 

@@ -70,6 +70,11 @@ void main() {
       if(face==4) uv.x=1.-uv.x;
       if(gl_InstanceID!=(face==5 ? 11 : 0)) shade*=.74;
     }
+    // Negative scale marks a tread. Project the entire block before turning it.
+    if(pass>=HAND && crop.x<0.){
+      p.yz+=crop.yz;
+      uv=.5-vec2(dot(p,cross(up,n)),-dot(p,up))*crop.x;
+    }
     if(pass==HAND){
       p=turn*p;
       sky=glow.x; torch=glow.y;

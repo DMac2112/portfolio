@@ -3,7 +3,7 @@ import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
 import { paintHud, paintItem } from '../art/icons'
 import { ITEMS } from '../core/items'
 import { paintTile } from '../render/tiles'
-import { paintFenceIcon } from '../render/hand'
+import { FENCE_ICONS, paintFenceIcon } from '../render/hand'
 import type { Hud } from '../session'
 
 const textures=new Map<number,HTMLCanvasElement>()
@@ -32,26 +32,18 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
     c.clearRect(0,0,48,48)
     c.imageSmoothingEnabled=false
     if (!id) return
-    if (id>=256) {
+    const shape=BLOCKS[id]?.shape
+    if (id>=256 || FENCE_ICONS.includes(id)) {
       const icon=document.createElement('canvas')
       icon.width=icon.height=16
       const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
-      image.data.set(paintItem(ITEMS[id].key))
+      image.data.set(id>=256?paintItem(ITEMS[id].key):paintFenceIcon(id))
       ctx.putImageData(image,0,0)
-      c.drawImage(icon,0,0,48,48)
+      const pad=id>=256?0:2
+      c.drawImage(icon,pad,pad,48-pad*2,48-pad*2)
       return
     }
-    const shape=BLOCKS[id].shape
-    if (shape==='fence' || shape==='gate' || shape==='pane') {
-      const icon=document.createElement('canvas')
-      icon.width=icon.height=16
-      const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
-      image.data.set(paintFenceIcon(id))
-      ctx.putImageData(image,0,0)
-      c.drawImage(icon,2,2,44,44)
-      return
-    }
-    if (['door','trapdoor','torch','cross','ladder','lantern','pot'].includes(shape)) {
+    if (['door','trapdoor','torch','cross','ladder'].includes(shape)) {
       c.drawImage(tile(id,4),2,2,44,44)
       return
     }

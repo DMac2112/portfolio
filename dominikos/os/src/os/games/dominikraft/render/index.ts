@@ -13,7 +13,7 @@ import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { FENCE_ICONS, HAND_TILES, LENS, paintFenceIcon, paintHand, type Hand } from './hand'
+import { FENCE_ICONS, HAND_TILES, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
 
@@ -278,6 +278,15 @@ export class Renderer {
     gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 
+  private item(id:number,r:number,depth:number) {
+    const {gl,u}=this
+    itemParts(id,r,depth,(size,crop)=>{
+      gl.uniform3fv(u.size,size)
+      gl.uniform3fv(u.crop,crop)
+      gl.drawArraysInstanced(gl.TRIANGLES,0,36,flat(id)?LAYERS:1)
+    })
+  }
+
   /** The thing in the hand of a body drawn in the world, turning with its arm. */
   private holding(held: number, pb: CreatureView) {
     const { gl, u } = this
@@ -290,9 +299,8 @@ export class Renderer {
     const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + (isFlat ? HELD_ASIDE : .5)
     const out = isFlat ? cos(PI/4 + lift)*.35 : .17, up = isFlat ? sin(PI/4 + lift)*.35 : .04
     gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
-    gl.uniform3f(u.size, r, r, isFlat ? .04 : r)
     gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
+    this.item(held,r,isFlat ? .04 : r)
   }
 
   draw(frame: Frame) {
@@ -420,9 +428,8 @@ export class Renderer {
         const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
         const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
         gl.uniform3f(u.origin,e.x,e.y+(arrow?0:fuse?.47:.22+.055*sin(time*3+e.x)),e.z)
-        gl.uniform3f(u.size,r,r,flat(e.id)?r/16:r)
         gl.uniform2f(u.angles,arrow?PI/2-e.yaw:fuse?0:time*2+e.x,arrow?e.pitch-PI/4:0)
-        gl.drawArraysInstanced(gl.TRIANGLES,0,36,flat(e.id)?LAYERS:1)
+        this.item(e.id,r,flat(e.id)?r/16:r)
       }
       if (hasBillboards) {
         gl.enable(gl.BLEND)

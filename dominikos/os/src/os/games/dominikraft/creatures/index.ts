@@ -1,10 +1,11 @@
+import { toggleDoor } from '../building'
 import { B, BLOCKS, SOLID, TALL, isDoor } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
 import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
 import { hash, random } from '../core/noise'
-import { airBelow, body, physicsTick, type Body } from '../core/physics'
+import { airBelow, body, ladderHatch, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes, hitBoxes } from '../core/shapes'
 import { precipitationAt } from '../core/weather'
@@ -206,7 +207,7 @@ function pushOutOfSolid(world: World, b: Body): void {
       if (!world.loaded(x, z)) continue
       for (let y = minY; y <= maxY; y++) {
         const id = world.get(x, y, z)
-        if (!SOLID[id] || y < minY + 1 && !TALL[id]) continue
+        if (!SOLID[id] || y < minY + 1 && !TALL[id] || ladderHatch(world,id,x,y,z)) continue
         const parts = hitBoxes(id, world.meta(x, y, z))
         for (let j = 0; j < parts.length; j += 6) {
           const x0 = x + parts[j] / 16, y0 = y + parts[j + 1] / 16, z0 = z + parts[j + 2] / 16
@@ -276,15 +277,9 @@ function setDoorOpen(world: World, door: Vec3, open: boolean): boolean {
   const y = Math.floor(door.y)
   const z = Math.floor(door.z)
   const id = world.get(x, y, z)
-  if (!world.loaded(x, z) || !isDoor(id)) return false
-  const lo = world.meta(x, y, z)
-  if (((lo & 8) !== 0) === open) return false
-  world.set(x, y, z, id, open ? lo | 8 : lo & ~8)
-  if (world.get(x, y + 1, z) === id) {
-    const hi = world.meta(x, y + 1, z)
-    world.set(x, y + 1, z, id, open ? hi | 8 : hi & ~8)
-  }
-  return true
+  if (!world.loaded(x,z) || !isDoor(id)) return !open
+  const m=world.meta(x,y,z)
+  return !!(m&8)===open || toggleDoor(world,{x,y,z},id,m)
 }
 
 /** Ground to stand on near y in this column, or null. */
@@ -320,6 +315,9 @@ function doorstep(home: Vec3, door: Vec3): Vec3 {
 export class Creatures {
   private readonly rng: () => number
   private readonly entities: Entity[] = []
+  someBody(test:(b:Body)=>boolean) {
+    return this.entities.some(e=>!e.dying && test(e.body))
+  }
   private readonly byId = new Map<number, Entity>()
   private readonly populatedVillages = new Set<string>()
   private readonly villages = new Map<string, VillagePlan>()
@@ -1359,8 +1357,7 @@ export class Creatures {
     for (const o of this.entities) {
       if (!o.dying && Math.abs(o.body.y - at.y) < 2 && distXZ(o.body, at) < 0.8) return false
     }
-    setDoorOpen(world, at, false)
-    return true
+    return setDoorOpen(world, at, false)
   }
 
   private think(

@@ -23,6 +23,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
   },Math.min(10,radius+2),saved)
   let fresh=!saved
   return {
+    someBody:test=>animals.someBody(test),
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
     hit:(id,amount,from,fromPlayer=true,shooter)=>{
       const hit=animals.hit(id,amount,from,0.45,fromPlayer)

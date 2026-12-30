@@ -60,6 +60,9 @@
 .dk-bar .dk-ring-auto circle:not(.dk-track) { stroke-dasharray:0 1; animation:dk-hold 1s linear forwards }
 @keyframes dk-hold { to { stroke-dasharray:1 1 } }
 
+@container (orientation:landscape) and (min-width:460px) {
+  .dk-touchui .dk-picker .dk-bar { --cols:9 }
+}
 @container (orientation:landscape) {
   .dk-touchui .dk-hot {
     bottom:var(--eb); left:calc(var(--el) + var(--u)*2 + 6px); right:calc(var(--er) + var(--j) + 6px); transform:none;

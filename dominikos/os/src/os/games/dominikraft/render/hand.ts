@@ -1,3 +1,4 @@
+import { boxes } from '../core/shapes'
 import { Canvas16, shiftRgb, type RGB } from '../art/pixel'
 import { paintSkin } from '../art/skins'
 import { B, BLOCKS, faceTile, TILES } from '../core/blocks'
@@ -48,8 +49,7 @@ export function paintHand(): Uint8ClampedArray[] {
 }
 export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[id]?.shape)
 
-// A fence or gate in the hand, in the bag and on the ground is its planks cut to the shape of the thing.
-export const FENCE_ICONS = BLOCKS.filter(b => b.shape === 'fence' || b.shape === 'gate' || b.shape === 'pane').map(b => b.id)
+export const FENCE_ICONS = BLOCKS.filter(b => ['fence','gate','pane','lantern','pot'].includes(b.shape)).map(b => b.id)
 const rects = {
   fence: [[2,2,3,14],[11,2,3,14],[5,5,6,3],[5,10,6,3]],
   pane: [[2,0,12,16]],
@@ -57,6 +57,22 @@ const rects = {
 }
 export function paintFenceIcon(id: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(1024), src = paintTile(TILES[faceTile(id, 0, 4)])
+  if (id===B.glass_pane) {
+    for (let k=0;k<src.length;k+=4) if (!src[k+3]) src.set([159,210,226,210],k)
+    return src
+  }
+  if (id===B.lantern || id===B.flower_pot) {
+    const lamp=id===B.lantern
+    for (let y=0;y<16;y++) for (let x=0;x<16;x++) {
+      const inset=lamp ? (y<2 ? 5 : 2) : (y<5 ? 0 : 2)
+      if (x<inset || x>=16-inset) continue
+      const u=5+Math.floor((x-inset)*6/(16-2*inset))
+      const v=lamp ? 7+Math.floor(Math.max(0,y-2)*9/14) : 10+Math.floor(y*6/16)
+      const k=(v*16+u)*4
+      out.set(src.subarray(k,k+4),(y*16+x)*4)
+    }
+    return out
+  }
   for (const [x0, y0, w, h] of rects[BLOCKS[id].shape as 'fence' | 'gate' | 'pane'])
     for (let y = y0; y < y0+h; y++) for (let x = x0; x < x0+w; x++) {
       // Darker on the right and bottom edge, so the parts read as separate boards.
@@ -66,12 +82,23 @@ export function paintFenceIcon(id: number): Uint8ClampedArray {
     }
   return out
 }
+// Meta zero treads span X. Rotate their Y/Z offsets with the whole item in the shader.
+export function itemParts(id:number,r:number,depth:number,put:(size:V,crop:V)=>void) {
+  const shape=BLOCKS[id]?.shape
+  if (shape!=='slab' && shape!=='stairs') return put([r,r,depth],[0,0,0])
+  const b=boxes(id,0)
+  for (let i=0;i<b.length;i+=6) {
+    const center=(a:number)=>(b[i+a]+b[i+a+3]-16)*r/32
+    put([r,(b[i+4]-b[i+1])*r/16,(b[i+5]-b[i+2])*r/16],[-1/r,center(1),center(2)])
+  }
+}
 export { B, I, ITEMS }
 export type Grip = 'tool' | 'palm' | 'pinch' | 'torch' | 'bow' | 'empty'
 export function gripFor(id: number): Grip {
   if (!id) return 'empty'
   if (id === B.torch) return 'torch'
   if (id === I.bow) return 'bow'
+  if (id < 256 && BLOCKS[id].shape !== 'cross') return 'palm'
   if (ITEMS[id]?.food || (flat(id) && ITEMS[id]?.tool === 'hand')) return 'pinch'
   return flat(id) ? 'tool' : 'palm'
 }
@@ -220,13 +247,17 @@ export class Hand {
       if (grip === 'torch') {
         // Only the stick and its flame: columns 7 and 8 of the picture, from row 3 down.
         put(moved(at, turn, [0, .26, 0]), turn, [.09, .585, .09], -1, [1/(16*.045), 7/16, 3/16])
-      } else if (flat(this.held)) {
+      } else if (grip === 'palm') {
+        // What you build with stands upright on the fist, its picture towards you.
+        if (flat(this.held)) put(moved(at, turn, [0, .33, 0]), turn, [.44, .44, .0275], -1)
+        else itemParts(this.held,.36,.36,(size,crop)=>put(moved(at, turn, [0,.3,0]),turn,size,-1,crop))
+      } else {
         // The handle runs from the lower left to the upper right of the picture: stand it up along the fist.
         const plane = times(turn, times([0, 0, 1, 0, 1, 0, -1, 0, 0], turned(0, 0, Math.PI/4+this.item.tilt)))
         const along = this.item.along/16*s
         const offset = grip === 'pinch' ? .14 : grip === 'bow' ? .2 : along
         put(moved(at, turn, [0, offset, 0]), plane, [s, s, s/16], -1)
-      } else put(moved(at, turn, [0, .3, 0]), turn, [.36, .36, .36], -1)
+      }
     }
   }
 }

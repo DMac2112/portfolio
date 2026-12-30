@@ -88,16 +88,16 @@ function face(p:number,origin:number,f:number,plane:number,
   const overlay=id===B.grass && axis!==1 && !snowy
   const color=id===B.grass && f!==3 ? 0 : tint[id]
   const base=(skin<0 ? faceTile(id,meta[p],f,snowy) : skin) | f<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
-  const source=Math.max(EMIT[id],light[p])
+  const source=Math.max(EMIT[id],light[p]), planeOrigin=origin+(plane<<shifts[axis])
   for (let k=0;k<4;k++) {
     const right=(k===1 || k===2)===(uSign[f]>0), high=(k>=2)===(vSign[f]>0)
     const a=q+(right ? stride[u] : -stride[u]), b=q+(high ? stride[v] : -stride[v])
-    const corner=a+b-q, closed=OPAQUE[ids[a]] && OPAQUE[ids[b]]
-    const ao=closed ? 3 : OPAQUE[ids[a]]+OPAQUE[ids[b]]+OPAQUE[ids[corner]]
+    const corner=a+b-q, sides=OPAQUE[ids[a]]+OPAQUE[ids[b]], closed=sides===2
+    const ao=closed ? 3 : sides+OPAQUE[ids[corner]]
     const sun=sky[q]+sky[a]+sky[b]+(closed ? sky[q] : sky[corner])
     const glow=Math.max(4*source,light[q]+light[a]+light[b]+(closed ? light[q] : light[corner]))
     value[k]=sun+glow+(3-ao)*16
-    pos[k]=(origin+(plane<<shifts[axis])+((right ? u1 : u0)<<shifts[u])+
+    pos[k]=(planeOrigin+((right ? u1 : u0)<<shifts[u])+
       ((high ? v1 : v0)<<shifts[v])) | k<<30
     attr[k]=base | ao<<11 | sun<<13 | glow<<19
   }
@@ -166,8 +166,8 @@ function geometry(p:number) {
   return boxes(id,meta[p])
 }
 function block(p:number,origin:number) {
-  const id=ids[p], parts=geometry(p)
-  const shape=BLOCKS[id].shape
+  const id=ids[p], shape=BLOCKS[id].shape
+  const parts=shape==='cube' ? FULL : geometry(p)
   if (shape==='cross') {
     cross(p,origin,parts[4])
     return

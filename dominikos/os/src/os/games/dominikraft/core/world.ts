@@ -1,6 +1,6 @@
 import { rejoinAround } from './joins'
 import { ABSORB, B, BLOCKS, emission, SOLID } from './blocks'
-import { Chunk, index, key, VOLUME, type Reader } from './chunk'
+import { Chunk, index, key, VOLUME, type Vec3, type Reader } from './chunk'
 import { generateChunk } from './gen'
 import { relight, relightBorder, updateLight } from './light'
 import { inside, rampart, type Wall } from './wall'
@@ -23,6 +23,7 @@ class Batch {
 
 export class World implements Reader {
   readonly chunks=new Map<string,Chunk>()
+  occupied?:(at:Vec3,id:number,m:number)=>boolean
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   // A mirror receives edits but never schedules liquid, gravity or growth.
   mirror?:{beforeAttach:(c:Chunk)=>void; focus:(keys:Set<string>)=>void}
@@ -81,6 +82,7 @@ export class World implements Reader {
     const c=this.chunks.get(key(cx,cz))
     if (!c) return
     this.chunks.delete(key(cx,cz))
+    if (this.last===c) this.last=undefined
     for (const bucket of this.wheel) bucket.delete(c)
     this.pending.delete(c)
     c.neighbors.forEach((n,d)=>{ if (n) n.neighbors[d^1]=undefined })
@@ -105,7 +107,12 @@ export class World implements Reader {
     return out
   }
 
-  chunkAt(x:number,z:number) { return this.chunks.get(key(x>>4,z>>4)) }
+  private last?:Chunk
+  chunkAt(x:number,z:number) {
+    const cx=x>>4, cz=z>>4
+    if (this.last?.cx===cx && this.last.cz===cz) return this.last
+    return this.last=this.chunks.get(key(cx,cz))
+  }
   // Simulation, spawning and placement see only playable chunks. Rendering
   // and collision still read the entire linked terrain through get/chunkAt.
   loaded(x:number,z:number) { return this.chunkAt(x,z)?.readOnly===false }

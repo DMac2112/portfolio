@@ -1,5 +1,6 @@
 import { B, BLOCKS, FACING, OPAQUE, SOLID, WOODS } from './blocks'
 import { index, type Reader } from './chunk'
+import { carries } from './shapes'
 import { tree } from './trees'
 import { precipitationAt } from './weather'
 
@@ -79,8 +80,8 @@ function supported(w:Grid,x:number,y:number,z:number,id:number,m:number,under:nu
     const d=id===B.ladder ? FACING[m&3]^1 : FACING[(m-1)&3]
     return !w.loaded(x+DX[d],z+DZ[d]) || !!SOLID[w.get(x+DX[d],y,z+DZ[d])]
   }
-  if (id===B.lantern) return !!SOLID[m&1 ? w.get(x,y+1,z) : under]
-  if (id===B.flower_pot) return !!SOLID[under]
+  if (id===B.lantern && m&1) return carries(w.get(x,y+1,z),w.meta(x,y+1,z),2)
+  if (id===B.lantern || id===B.flower_pot) return carries(under,w.meta(x,y-1,z),3)
   if (id===B.cactus) return (under===B.sand || under===id) &&
     horizontal.every(d=>!SOLID[w.get(x+DX[d],y,z+DZ[d])])
   if (id===B.wheat) return under===B.farmland

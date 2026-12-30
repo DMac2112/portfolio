@@ -290,7 +290,8 @@ it('keeps bounded peer maps and step times through 6000 village ticks',()=>{
   g.creatures=wildlife(g,3,{nextId:41,creatures,populatedVillages:[v.key]})
   const {host,friend,line}=visit(g)
   const maps=()=>[sizes(host),{...sizes(friend),areas:friend.areas.keys.size}]
-  let peak=0,sum=0,base=maps()
+  const steps:number[]=[]
+  let sum=0,base=maps()
   for(let i=-500;i<6000;i++) {
     const input={...neutral(),yaw:i*.15,forward:1,jump:i%20===0,sprint:true}
     friend.tick(input); line.advance(0)
@@ -298,7 +299,7 @@ it('keeps bounded peer maps and step times through 6000 village ticks',()=>{
     const start=performance.now()
     host.tick(local)
     const elapsed=performance.now()-start
-    if(i>=0) {peak=Math.max(peak,elapsed); sum+=elapsed}
+    if(i>=0) {steps.push(elapsed); sum+=elapsed}
     line.advance()
     if(i===1999) base=maps()
     if(i%100===0) {
@@ -306,12 +307,14 @@ it('keeps bounded peer maps and step times through 6000 village ticks',()=>{
       expect((.18+g.world.time/24000)%1).toBeGreaterThanOrEqual(.5)
     }
   }
-  console.log('village ms',peak,sum/6000,'maps',JSON.stringify([base,maps()]))
+  steps.sort((a,b)=>a-b)
+  console.log('village ms',steps[5999],steps[5940],sum/6000,'maps',JSON.stringify([base,maps()]))
   expect(host.closed||friend.closed||friend.unconfirmed).toBeFalsy()
   expect(g.creatureViews().filter(c=>c.kind==='cow')).toHaveLength(40)
   expect(maps()).toEqual(base)
-  expect(sum/6000).toBeLessThan(4)
-  expect(peak).toBeLessThan(25)
+  // A single long step is the computer doing something else. A slow game shows in the slowest hundredth.
+  expect(sum/6000).toBeLessThan(2)
+  expect(steps[5940]).toBeLessThan(8)
 },25000)
 
 it.each([1949,9833])('balances every tick of a shared survival run (seed %i)',seed=>{
