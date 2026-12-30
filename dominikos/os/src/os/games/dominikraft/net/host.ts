@@ -159,7 +159,8 @@ export class Host extends Link {
     }
     this.game.tick(inputs)
     this.step++
-    if (this.person) this.update()
+    // Something the format cannot carry ends the connection, never the first player's game.
+    if (this.person) try { this.update() } catch { this.finish('broken') }
   }
   private delta(k:string,packet:Packet) {
     const stamp=JSON.stringify(packet)

@@ -13,6 +13,7 @@ import { ITEMS, type Stack } from '../core/items'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/skins'
+import { cleanName } from '../trust'
 
 export type Input = Controls & { point?: { yaw: number; pitch: number } }
 export type Motion = ReturnType<import('../person').Person['motion']>
@@ -50,11 +51,13 @@ export type Message = Base &
       }
   )
 
+/** The same rule as for a saved name; empty when nothing is left of it. */
 export function name(s: string): string {
-  return s
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
-    .trim()
-    .slice(0, 24)
+  try {
+    return cleanName(s)
+  } catch {
+    return ''
+  }
 }
 const fail = (): never => {
   throw new Error('Invalid wire message')
@@ -250,7 +253,7 @@ const vitals = obj({
 })
 const xp = obj({ level: u32, points: u32 })
 const character = obj({
-  name: short,
+  name: text,
   seen: f64,
   position: vec,
   yaw: angle,
@@ -269,6 +272,7 @@ const character = obj({
 const info = obj({
   wall: opt(obj({ x0: i32, z0: i32, x1: i32, z1: i32 })),
   open: opt(bool),
+  copied: opt(f64),
   start: opt(vec),
   id: short,
   name: text,
@@ -431,7 +435,7 @@ const sprite = obj({
   stack: opt(stack),
   xp: opt(u32),
 })
-const other = obj({ id: short, name: short, body: creature, held: item, swing: small })
+const other = obj({ id: short, name: text, body: creature, held: item, swing: small })
 const block = obj({ x: i32, y: int(2, 0, 127), z: i32, id: int(2, 0, BLOCKS.length - 1), meta: u8 })
 const bytes: Schema = {
   write(w, v) {
@@ -668,8 +672,13 @@ export abstract class Link {
       return
     }
     this.incoming++
-    if (m.kind === 'bye') this.finish('bye')
-    else if (!this.accept(m)) this.reject()
+    // Whatever goes wrong with a message ends the connection, never the game around it.
+    try {
+      if (m.kind === 'bye') this.finish('bye')
+      else if (!this.accept(m)) this.reject()
+    } catch {
+      this.finish('broken')
+    }
   }
   // A stalled transport may resume with hundreds of reliable edits. Allow a
   // burst of 32 plus 120 frames/s, leaving room below the receiver's limit
