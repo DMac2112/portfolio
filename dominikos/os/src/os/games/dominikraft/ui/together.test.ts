@@ -297,6 +297,25 @@ describe('friend', () => {
     const x = friendRig(); x.ss.setItem('dominikraft.join', KEY); await x.f.start(''); expect(x.f.state.panel).toBe('form')
     x.f.join('Bea', 'fox1'); await tick(); expect(x.r.last().key).toBe(KEY)
   })
+  it('Join pressed before the link was read counts once it is', async () => {
+    const x = friendRig(), ready = x.f.start('#join=' + KEY); x.f.join('Bea', 'fox1')
+    expect(x.f.state).toEqual({ panel: 'looking' }); expect(x.r.rooms).toHaveLength(0)
+    await ready; await tick(); expect(x.r.last()).toMatchObject({ key: KEY, pw: 'fox1' }); expect(x.f.state).toEqual({ panel: 'looking' })
+    x.r.last().on.open(); expect(x.names).toEqual(['Bea'])
+  })
+  it('cancel takes an early Join back', async () => {
+    const x = friendRig(), ready = x.f.start('#join=' + KEY); x.f.join('Bea', 'fox1'); x.f.cancel()
+    await ready; await tick(); expect(x.f.state).toEqual({ panel: 'form' }); expect(x.r.rooms).toHaveLength(0)
+  })
+  it('an early Join with half a link, or with a part that does not load, is answered', async () => {
+    const x = friendRig(), ready = x.f.start('#join=bad'); x.f.join('Bea', 'fox1'); await ready
+    expect(x.f.state).toEqual({ panel: 'problem', text: 'This link is not complete. Ask your friend to send it again.' })
+    const y = friendRig({ loadKeys: async () => { throw new Error('offline') } }), late = y.f.start('#join=' + KEY); y.f.join('Bea', 'fox1'); await late
+    expect(y.f.state).toMatchObject({ panel: 'problem', reload: true }); expect(y.replaceHash).not.toHaveBeenCalled()
+  })
+  it('reading the link does not disturb somebody who is already typing', async () => {
+    const x = friendRig(); await x.f.start('#join=' + KEY); expect(x.d.show).not.toHaveBeenCalled()
+  })
   it('a broken key is said so', async () => {
     const x = friendRig(); await x.f.start('#join=bad')
     expect(x.f.state).toEqual({ panel: 'problem', text: 'This link is not complete. Ask your friend to send it again.' })

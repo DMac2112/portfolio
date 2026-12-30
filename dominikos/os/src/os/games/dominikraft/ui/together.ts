@@ -37,7 +37,7 @@ const S = {
   hostNetwork: 'Your friend found you, but your two networks do not let you connect directly. Try the same Wi-Fi or a phone\'s hotspot.',
   relays: 'No way to find your friend right now. Check your internet and try again.',
   removed: 'was removed. The old link no longer works. Make a new one.',
-  missing: 'Play together is not in this build yet.',
+  missing: 'A part of the game did not load. Check your internet, then reload the page.',
   incomplete: 'This link is not complete. Ask your friend to send it again.',
   looking: 'Looking for your friend\'s game…',
   getting: 'Getting the land around you…',
@@ -303,6 +303,7 @@ export function friend(d: FriendDeps) {
   const wake = hold(d), bye = parting(d, LIMITS.byeMs), mend = mending(d)
   let state: FriendState = { panel: 'form' }
   let key = '', who = '', pw = '', host = '', started = false, meeting: Meeting | null = null, line: Line | null = null
+  let early = false // Join was pressed before the link was read
   let gen = 0, attempt = 0, lastReady: boolean | undefined
   let giveUp: unknown = null, quietT: unknown = null, lookT: unknown = null
   const set = (s: FriendState) => { state = s; d.show(s) }
@@ -314,11 +315,11 @@ export function friend(d: FriendDeps) {
     gen++; attempt++; clear(); line = null; meeting = null
     if (l && m && how === 'bye') { bye.start(a, was, m); l.bye() }
     else { if (l && how) l[how](); m?.leave() }
-    started = false; lastReady = undefined; wake.off()
+    started = early = false; lastReady = undefined; wake.off()
   }
   // The key stays in this tab, so that after any problem a reload leads back to the form.
   const forget = () => d.sessionStorage.removeItem(JOIN)
-  const fail = (t: string, reload = false) => { endAll(null); set({ panel: 'problem', text: t, reload }) }
+  const fail = (t: string, reload?: boolean) => { endAll(null); set({ panel: 'problem', text: t, reload }) }
   const back = (s: FriendState) => { endAll(null); set(s) }
 
   function lose() {
@@ -334,6 +335,12 @@ export function friend(d: FriendDeps) {
     lookT ??= d.clock.setTimeout(() => { lookT = null; if (state.panel === 'gone') { look(); searchOn() } }, LIMITS.lookMs)
   }
 
+  function go() {
+    endAll(null); bye.done(); d.sessionStorage.setItem(JOIN, key)
+    if (state.panel !== 'looking') set({ panel: 'looking' })
+    look()
+  }
+
   /** Meets with the key and the password at hand. */
   function look() {
     meeting?.leave(); meeting = null; lastReady = undefined
@@ -344,7 +351,7 @@ export function friend(d: FriendDeps) {
       lost: () => { if (g !== gen) bye.lost(g); else if (line || started) lose() },
       ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
       trouble: t => onTrouble(t, g),
-    })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => { if (g === gen) fail(S.missing) })
+    })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => { if (g === gen) fail(S.missing, true) })
   }
 
   function enter(g: number) {
@@ -353,7 +360,7 @@ export function friend(d: FriendDeps) {
     const a = ++attempt
     try {
       line = d.door.join(who, b => { if (a === attempt) meeting?.send(b); else bye.send(a, b) }, h => { if (a === attempt) happen(h) })
-    } catch { fail(S.missing); return }
+    } catch { fail(S.missing, true); return }
     wake.on()
     if (lastReady !== undefined) line.ready(lastReady)
     if (state.panel !== 'gone' || !started) set({ panel: 'getting' })
@@ -398,20 +405,20 @@ export function friend(d: FriendDeps) {
     /** `hash` is location.hash. The key leaves the address bar at once and waits in sessionStorage. */
     async start(hash: string) {
       let k: Keys
-      try { k = await d.loadKeys() } catch { return set({ panel: 'problem', text: S.missing }) }
+      try { k = await d.loadKeys() } catch { return fail(S.missing, true) }
       const got = k.keyIn(hash)
       if (got) { d.sessionStorage.setItem(JOIN, got); d.replaceHash() }
       const found = got ?? k.keyIn('#join=' + (d.sessionStorage.getItem(JOIN) ?? ''))
-      if (!found) return set({ panel: 'problem', text: S.incomplete })
+      if (!found) return fail(S.incomplete)
       key = found
-      set({ panel: 'form' })
+      if (early) go()
+      else if (state.panel !== 'form') set({ panel: 'form' }) // a form that is being filled in stays as it is
     },
     join(name: string, password: string) {
-      if (!key || state.panel !== 'form' || !name.trim()) return
+      if (state.panel !== 'form' || !name.trim()) return
       who = name.trim(); pw = password
-      endAll(null); bye.done(); d.sessionStorage.setItem(JOIN, key)
-      set({ panel: 'looking' })
-      look()
+      if (key) return go()
+      early = true; set({ panel: 'looking' })
     },
     /** Cancel while looking or getting, or leave from the quiet offer. */
     cancel() { if (state.panel === 'form' || state.panel === 'problem') return; endAll(line ? 'bye' : null); set({ panel: 'form' }) },
