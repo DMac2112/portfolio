@@ -2,6 +2,7 @@
 // for the whole visit, the pause-menu button, the panel). Loaded with import() only when __TOGETHER__ is on.
 // Panels only draw host().state and call its methods; the sentences come from together.ts.
 import { useEffect, useRef, useState } from 'react'
+import './panels.css'
 import type { Session } from '../session'
 import { keepBefore } from '../saves'
 import { together as door, loadKeys, loadMeet } from './door'
@@ -101,7 +102,7 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
   const sendLabel = canShare ? 'Send link' : 'Copy link'
   const stop = <button type="button" data-dk="stop" onClick={leaveRoom}>Stop playing together</button>
   const form = (children: React.ReactNode, submit?: () => void) =>
-    <form className="dk-panel dk-ask" ref={ref} onSubmit={e => { e.preventDefault(); submit?.() }}>{children}</form>
+    <form className="dk-panel dk-ask dk-tg" ref={ref} onSubmit={e => { e.preventDefault(); submit?.() }}>{children}</form>
 
   if (s.panel === 'closed') return null
 
@@ -122,9 +123,11 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
 
   if (s.panel === 'here') return form(<>
     <h2>{s.name} is here.</h2>
-    <button type="button" className="dk-go" onClick={play}>Keep playing</button>
-    <button type="button" onClick={() => h.remove()}>Remove {s.name}</button>
-    {stop}
+    <div className="dk-tg-actions">
+      <button type="button" className="dk-go" onClick={play}>Keep playing</button>
+      <button type="button" onClick={() => h.remove()}>Remove {s.name}</button>
+      {stop}
+    </div>
   </>)
 
   // A problem. One sentence, then what can be done about it.
@@ -174,9 +177,11 @@ function Waiting({ s, sendLabel, send, h, play, stop }: {
       <input ref={field} data-dk="link" readOnly value={s.link} onFocus={e => e.currentTarget.select()}/></label>}
     <p>Password</p>
     <strong className="dk-word" data-dk="word">{s.password}</strong>
-    <button type="button" data-dk="copy" onClick={send}>{sendLabel}</button>
-    <button type="button" className="dk-go" onClick={play}>Keep playing</button>
-    <button type="button" onClick={() => h.newLink()}>New link</button>
-    {stop}
+    <div className="dk-tg-actions">
+      <button type="button" data-dk="copy" onClick={send}>{sendLabel}</button>
+      <button type="button" className="dk-go" onClick={play}>Keep playing</button>
+      <button type="button" onClick={() => h.newLink()}>New link</button>
+      {stop}
+    </div>
   </>
 }

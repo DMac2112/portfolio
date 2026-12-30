@@ -1,0 +1,12 @@
+/* Play together panels. Imported only by the lazy panel modules, so a build without the switch has none of it. */
+.dk-word { display:block; margin:0 0 4px; font-size:28px; line-height:1.2; color:var(--sun); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text }
+.dk .dk-panel.dk-tg :is(button,input) { min-height:44px }
+.dk-tg-actions { display:flex; flex-direction:column; gap:10px }
+.dk-tg-actions>* { min-width:0 }
+@container (max-height:400px) {
+  .dk .dk-panel.dk-tg { gap:4px }
+  .dk-tg .dk-word { font-size:22px; margin:0 }
+  .dk-tg-actions { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px }
+  .dk-tg label { gap:2px }
+  .dk-screen:has(.dk-tg) { padding:4px }
+}

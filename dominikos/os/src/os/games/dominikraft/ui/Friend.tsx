@@ -2,6 +2,7 @@
 // the "Leave" panel over the still picture). Loaded with import() only when __TOGETHER__ is on, on the play page.
 // Panels only draw friend().state and call its methods; the sentences come from together.ts.
 import { useEffect, useRef, useState } from 'react'
+import './panels.css'
 import { accountFor, GUEST, MAX_NAME, PICTURES, signIn } from '../../../users'
 import { canFullscreen, enter, isFullscreen } from '../fullscreen'
 import type { Event, Hud, Options, Session } from '../session'
@@ -97,7 +98,7 @@ export function FriendPanel({ handle, who, touch, back }: { handle: FriendHandle
     f.join(typed, password)
   }
 
-  if (s.panel === 'form') return <form className="dk-panel dk-ask" data-dk="join-form" onSubmit={e => { e.preventDefault(); join() }}>
+  if (s.panel === 'form') return <form className="dk-panel dk-ask dk-tg" data-dk="join-form" onSubmit={e => { e.preventDefault(); join() }}>
     <h2>Join a friend</h2>
     {s.note && <p role="alert" data-dk="note">{s.note}</p>}
     <label>Your name
@@ -112,7 +113,7 @@ export function FriendPanel({ handle, who, touch, back }: { handle: FriendHandle
 
   if (s.panel === 'looking' || s.panel === 'getting') {
     const mac = s.panel === 'looking' && s.note === text('network') ? macLine() : undefined
-    return <div className="dk-panel dk-ask" ref={ref} data-dk={s.panel}>
+    return <div className="dk-panel dk-ask dk-tg" ref={ref} data-dk={s.panel}>
       <h2>{text(s.panel)}</h2>
       {s.panel === 'looking' && s.note && <p role="status" data-dk="note">{s.note}</p>}
       {mac && <p>{mac}</p>}
@@ -120,7 +121,7 @@ export function FriendPanel({ handle, who, touch, back }: { handle: FriendHandle
     </div>
   }
 
-  if (s.panel === 'problem') return <div className="dk-panel dk-ask" ref={ref} data-dk="problem">
+  if (s.panel === 'problem') return <div className="dk-panel dk-ask dk-tg" ref={ref} data-dk="problem">
     <h2>Join a friend</h2>
     <p role="alert" data-dk="note">{s.text}</p>
     {s.reload
@@ -139,7 +140,7 @@ export function FriendOverlay({ handle, leave }: { handle: FriendHandle; leave: 
   const shown = s.panel === 'gone' || (s.panel === 'quiet' && s.leave)
   useEffect(() => { if (shown) ref.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }) }, [shown])
   if (!shown) return null
-  return <div className="dk-screen dk-gone"><div className="dk-panel dk-ask" ref={ref} data-dk="gone">
+  return <div className="dk-screen dk-gone"><div className="dk-panel dk-ask dk-tg" ref={ref} data-dk="gone">
     <p role="status">{s.text}</p>
     <button className="dk-go" data-dk="leave" onClick={leave}>Leave</button>
   </div></div>

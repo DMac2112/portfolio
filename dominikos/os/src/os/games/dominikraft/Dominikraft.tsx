@@ -39,6 +39,21 @@ const Friend = __TOGETHER__ && __PAGE__ ? {
   Overlay: lazy(() => import('./ui/Friend').then(m => ({ default: m.FriendOverlay }))),
 } : null
 
+// What Play together keeps in the game while it is on. Called only under __TOGETHER__, so a build without it has none of this.
+function useTogether(alone:boolean) {
+  const [joinOn,setJoinOn]=useState(()=>{
+    if (!Friend || !alone) return false
+    try { return joinWanted(location.hash,sessionStorage) } catch { return joinWanted(location.hash,undefined) }
+  })
+  const [joinKey,setJoinKey]=useState(0)
+  const [fh,setFh]=useState<FriendHandle|null>(null)
+  const [visiting,setVisiting]=useState(false)
+  const [together,setTogether]=useState<Handle|null>(null)
+  const friendTitle=useRef('')
+  const optionsNow=useRef<Options>()
+  return {optionsNow,joinOn,setJoinOn,joinKey,setJoinKey,fh,setFh,visiting,setVisiting,together,setTogether,friendTitle}
+}
+
 type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'|'arrive'|'keep'|'together'|'join'
 class Boundary extends Component<{children:ReactNode},{bad:boolean}> {
   state={bad:false}
@@ -68,15 +83,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const canvas=useRef<HTMLCanvasElement>(null)
   const session=useRef<Session>()
   const [world,setWorld]=useState<{info:Info;resume:boolean;takeover:boolean;who?:Who;from?:string}>({info:preview,resume:false,takeover:false})
-  const [joinOn,setJoinOn]=useState(()=>{
-    if (!Friend || !alone) return false
-    try { return joinWanted(location.hash,sessionStorage) } catch { return joinWanted(location.hash,undefined) }
-  })
-  const [joinKey,setJoinKey]=useState(0)
-  const [fh,setFh]=useState<FriendHandle|null>(null)
-  const [visiting,setVisiting]=useState(false)
-  const friendTitle=useRef('')
-  const [screen,setScreen]=useState<Screen>(joinOn?'join':'title')
+  const tg=(__TOGETHER__?useTogether(alone):undefined) as ReturnType<typeof useTogether>
+  const [screen,setScreen]=useState<Screen>(__TOGETHER__ && tg.joinOn?'join':'title')
   const [hud,setHud]=useState<Hud>()
   const [stats,setStats]=useState('')
   const [failed,setFailed]=useState(false)
@@ -89,7 +97,6 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const info=world.info
   const [ask,setAsk]=useState<{info:Info;takeover:boolean;me:Who}>()
   const [welcome,setWelcome]=useState('')
-  const [together,setTogether]=useState<Handle|null>(null)
   const [tip,setTip]=useState(false)
   useEffect(()=>{
     const facts={page:__PAGE__,iPhone:isIPhone(),homeScreen:onHomeScreen(),seenTip:tipSeen()}
@@ -107,23 +114,22 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     setStats('')
     setFailed(false)
     setWelcome('')
-    setVisiting(false)
+    if (__TOGETHER__) tg.setVisiting(false)
     setWorld({info:preview,resume:false,takeover:false})
     setScreen('title')
   }
   // Leaving a friend's game, or the join page: the key is forgotten and the title comes back.
-  const leaveJoin=()=>{
-    fh?.friend.stop()
-    setJoinOn(false); setFh(null)
+  const leaveJoin=__TOGETHER__?()=>{
+    tg.fh?.friend.stop()
+    tg.setJoinOn(false); tg.setFh(null)
     title()
-  }
-  const optionsNow=useRef(options)
-  optionsNow.current=options
-  const stage:Stage={
-    canvas:()=>canvas.current, options:()=>optionsNow.current, event:e=>onEvent.current(e), hud:h=>setHud(h), stats:t=>setStats(t),
-    begin:()=>{ const old=session.current; session.current=undefined; old?.dispose(); setVisiting(true) },
+  }:undefined as never
+  if (__TOGETHER__) tg.optionsNow.current=options
+  const stage:Stage=__TOGETHER__?{
+    canvas:()=>canvas.current, options:()=>tg.optionsNow.current!, event:e=>onEvent.current(e), hud:h=>setHud(h), stats:t=>setStats(t),
+    begin:()=>{ const old=session.current; session.current=undefined; old?.dispose(); tg.setVisiting(true) },
     attach:s=>{ session.current=s },
-  }
+  }:undefined as never
   const launch=(info:Info,resume:boolean,takeover:boolean,me:Who,from?:string,greet='')=>{
     setWelcome(greet)
     setWorld({info,resume,takeover,who:me,from})
@@ -148,10 +154,10 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     session.current?.input.stop()
     setScreen(next)
   }
-  const joinBack=()=>{
-    const p=fh?.state.panel
-    if (p==='looking' || p==='getting') fh?.friend.cancel(); else leaveJoin()
-  }
+  const joinBack=__TOGETHER__?()=>{
+    const p=tg.fh?.state.panel
+    if (p==='looking' || p==='getting') tg.fh?.friend.cancel(); else leaveJoin()
+  }:undefined as never
   const play=()=>{
     if (!active || !session.current) return
     if (screen==='bag') session.current.command({kind:'close'})
@@ -195,28 +201,35 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     if (!el.getContext('webgl2',{alpha:false,antialias:false})) { setError('gl'); return }
     const game=new Session(el,world.info,world.resume,options,e=>onEvent.current(e),setHud,setStats,world.takeover,world.who??guest,world.from)
     session.current=game
-    // A visit swaps the title's picture for the friend's; whichever is current is the one to close.
-    return ()=>{ const now=session.current; session.current=undefined; now?.dispose() }
-  },[world,blocked])
-  const fstate=fh?.state
-  useEffect(()=>{
-    if (!fstate) return
-    if (fstate.panel==='start') { friendTitle.current=fstate.title; setScreen('start') }
-    else if (fstate.panel==='form' || fstate.panel==='looking' || fstate.panel==='problem' || fstate.panel==='getting') {
-      if (visiting && fstate.panel!=='getting') title()
-      setScreen('join')
-    } else if (fstate.panel==='gone' || fstate.panel==='quiet') session.current?.input.stop()
-  },[fstate]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(()=>{
-    if (!Friend || !alone) return
-    const again=()=>{
-      if (!joinHash(location.hash)) return
-      if (visiting) title()
-      setScreen('join'); setJoinOn(true); setJoinKey(k=>k+1)
+    // A visit swaps the title's picture for the friend's, and the friend's is then the one to close.
+    return ()=>{
+      if (__TOGETHER__ && session.current!==game) { const now=session.current; session.current=undefined; now?.dispose(); return }
+      session.current=undefined; game.dispose()
     }
-    window.addEventListener('hashchange',again)
-    return ()=>window.removeEventListener('hashchange',again)
-  },[alone,visiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  },[world,blocked])
+  const fstate=__TOGETHER__?tg.fh?.state:undefined
+  if (__TOGETHER__) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- the switch is fixed at build time, so the order never changes
+    useEffect(()=>{
+      if (!fstate) return
+      if (fstate.panel==='start') { tg.friendTitle.current=fstate.title; setScreen('start') }
+      else if (fstate.panel==='form' || fstate.panel==='looking' || fstate.panel==='problem' || fstate.panel==='getting') {
+        if (tg.visiting && fstate.panel!=='getting') title()
+        setScreen('join')
+      } else if (fstate.panel==='gone' || fstate.panel==='quiet') session.current?.input.stop()
+    },[fstate]) // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useEffect(()=>{
+      if (!Friend || !alone) return
+      const again=()=>{
+        if (!joinHash(location.hash)) return
+        if (tg.visiting) title()
+        setScreen('join'); tg.setJoinOn(true); tg.setJoinKey(k=>k+1)
+      }
+      window.addEventListener('hashchange',again)
+      return ()=>window.removeEventListener('hashchange',again)
+    },[alone,tg.visiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
   const showing=screen==='playing'
   useEffect(()=>{
     if (!welcome || !showing) return
@@ -258,8 +271,9 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
     if ((screen==='blocks' || screen==='bag' || screen==='swap') && (e.code==='KeyE' || e.code==='Escape')) play()
     else if (screen==='blocks' && /^Digit[1-9]$/.test(e.code)) select(+e.code[5]-1)
-    else if (e.code==='Escape' && ['options','new','list','goals','arrive','keep','together'].includes(screen)) back()
-    else if (e.code==='Escape' && screen==='join') joinBack()
+    else if (e.code==='Escape' && ['options','new','list','goals','arrive','keep'].includes(screen)) back()
+    else if (__TOGETHER__ && e.code==='Escape' && screen==='together') back()
+    else if (__TOGETHER__ && e.code==='Escape' && screen==='join') joinBack()
     else if (e.code==='Escape' && screen==='pause') play()
     else if (e.code==='Escape' && blocked) title()
   }
@@ -285,7 +299,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       {hud.status?<div className="dk-target"><Glyph name="crosshair"/></div>:<div className="dk-aim"/>}
       <div className="dk-status">{hud.lookHint && <div role="status">Click to look around with the mouse</div>}{stats}{hud.flying && '  Flying'}</div>
       <div className="dk-hot">
-        {hud.notice?<span className="dk-notice">{touch?hud.notice.replace('press Esc','tap Pause'):hud.notice}</span>:fstate?.panel==='quiet'?<span className="dk-notice">{fstate.text}</span>:welcome?<span className="dk-notice">{welcome}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
+        {hud.notice?<span className="dk-notice">{touch?hud.notice.replace('press Esc','tap Pause'):hud.notice}</span>:__TOGETHER__ && fstate?.panel==='quiet'?<span className="dk-notice">{fstate.text}</span>:welcome?<span className="dk-notice">{welcome}</span>:hud.slots[hud.selected]!==0 && <span>{ITEMS[hud.slots[hud.selected]].name}</span>}
         {hud.status && <Gauges value={hud.status}/>}
         {hud.status && <XpBar level={hud.status.level} progress={hud.status.xpProgress}/>}
         {touch?<TouchBar hud={hud} select={select} more={()=>onEvent.current('inventory')}
@@ -302,10 +316,12 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         </div>
       </>}
     </>}
-    {Together && info.id && <Suspense fallback={null}><Together.Host key={world.info.id+':'+(world.from??'')} worldId={info.id}
-      session={()=>session.current} touch={touch} toast={setWelcome} onHandle={setTogether}/></Suspense>}
-    {Friend && joinOn && <Suspense fallback={null}><Friend.Host key={joinKey} stage={stage} onHandle={setFh}/></Suspense>}
-    {Friend && fh && <Suspense fallback={null}><Friend.Overlay handle={fh} leave={leaveJoin}/></Suspense>}
+    {__TOGETHER__ && <Suspense fallback={null}>
+      {Together && info.id && <Together.Host key={world.info.id+':'+(world.from??'')} worldId={info.id}
+        session={()=>session.current} touch={touch} toast={setWelcome} onHandle={tg.setTogether}/>}
+      {Friend && tg.joinOn && <Friend.Host key={tg.joinKey} stage={stage} onHandle={tg.setFh}/>}
+      {Friend && tg.fh && <Friend.Overlay handle={tg.fh} leave={leaveJoin}/>}
+    </Suspense>}
     {!playing && <div className={'dk-screen dk-'+screen}>
       {screen==='title' && tip && <HomeScreenTip onDone={()=>setTip(false)}/>}
       {screen==='title' && !tip && <div className="dk-home">
@@ -336,10 +352,10 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         saved={()=>session.current?.saved() ?? Promise.resolve(false)}
         made={()=>session.current?.fileMade() ?? Promise.resolve(false)}
         done={at=>setMade({id:info.id,at})}/>}
-      {Together && screen==='together' && together && <Suspense fallback={null}>
-        <Together.Panel handle={together} touch={touch} back={()=>setScreen('pause')} play={play}/></Suspense>}
-      {Friend && screen==='join' && fh && <Suspense fallback={null}>
-        <Friend.Panel handle={fh} who={who} touch={touch} back={leaveJoin}/></Suspense>}
+      {__TOGETHER__ && <Suspense fallback={null}>
+        {Together && screen==='together' && tg.together && <Together.Panel handle={tg.together} touch={touch} back={()=>setScreen('pause')} play={play}/>}
+        {Friend && screen==='join' && tg.fh && <Friend.Panel handle={tg.fh} who={who} touch={touch} back={leaveJoin}/>}
+      </Suspense>}
       {screen==='loading' && <p>Growing your world…</p>}
       {screen==='saving' && <p>Saving your world…</p>}
       {blocked && <div className="dk-panel">
@@ -348,7 +364,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <button onClick={title}>Back</button>
       </div>}
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
-        <h2>{screen==='start'?(visiting?friendTitle.current:info.name):'Paused'}</h2>
+        <h2>{screen==='start'?(__TOGETHER__ && tg.visiting?tg.friendTitle.current:info.name):'Paused'}</h2>
         <button className="dk-go" onClick={()=>{
           if (tapToPlayEntersFullscreen({page:__PAGE__,touch,canFullscreen:canFullscreen()}) && !isFullscreen()) void enter()
           play()
@@ -357,14 +373,14 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
         {!info.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
         <button onClick={()=>setScreen('options')}>Options</button>
-        {Together && info.id && together && <Suspense fallback={null}>
-          <Together.Button handle={together} open={()=>setScreen('together')}/></Suspense>}
+        {__TOGETHER__ && Together && info.id && tg.together && <Suspense fallback={null}>
+          <Together.Button handle={tg.together} open={()=>setScreen('together')}/></Suspense>}
         {info.id && (down?<>
           <button onClick={()=>setScreen('keep')}>Save a new copy of the file</button>
           {copied && <small className="dk-note">Your last copy is from {new Date(copied).toLocaleDateString()}.</small>}
         </>:<button onClick={()=>setScreen('keep')}>Keep this world as a file</button>)}
-        {!visiting && <button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>}
-        {visiting && <button data-dk="leave" onClick={leaveJoin}>Leave</button>}
+        {__TOGETHER__ && tg.visiting?<button data-dk="leave" onClick={leaveJoin}>Leave</button>
+          :<button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>}
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}
       </div>}
       {screen==='blocks' && hud && <Catalogue hud={hud} select={select} done={play}
@@ -374,7 +390,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       {screen==='dead' && <div className="dk-panel">
         <h2>You died</h2><p>{hud?.status?.death}</p>
         <button className="dk-go" onClick={play}>Respawn</button>
-        {visiting?<button onClick={leaveJoin}>Leave</button>
+        {__TOGETHER__ && tg.visiting?<button onClick={leaveJoin}>Leave</button>
           :<button onClick={()=>{setScreen('saving');session.current?.finish()}}>Title</button>}
       </div>}
     </div>}
