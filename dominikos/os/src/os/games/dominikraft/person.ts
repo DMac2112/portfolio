@@ -1,0 +1,377 @@
+import { B, BLOCKS, SOLID } from './core/blocks'
+import { index, type Vec3 } from './core/chunk'
+import { precipitationAt } from './core/weather'
+import { MilestoneTracker } from './core/milestones'
+import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
+import { ROOF_RADIUS, ROOF_SPAN } from './render/weather'
+import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
+import { raycast } from './core/ray'
+import { confine } from './core/wall'
+import { cageKind, dungeonsNear } from './core/dungeon'
+import { boxes } from './core/shapes'
+import { I, ITEMS, stack, take, wear } from './core/items'
+import { addXp, initialExperience } from './core/experience'
+import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
+import { ticks } from './core/mining'
+import { Life, status } from './survival'
+import { Use } from './use'
+import { bag } from './core/inventory'
+import { vitals } from './core/vitals'
+import type { CreatureView } from './creatures/types'
+import type { Character } from './people'
+import { direction, neutral, starter, STEP, type Controls, type Effect, type Game, type View } from './game'
+
+export class Person {
+  readonly player:Body
+  readonly state:Character
+  readonly data:NonNullable<Character['survival']>
+  readonly life=new Life(this)
+  readonly use=new Use(this)
+  readonly milestones?:MilestoneTracker
+  active=false
+  private swing=0
+  private swapTarget:number|null=null
+  private text=''
+  private timer=0
+  private attack=0
+  velocity = {x:0,y:0,z:0}
+  private walkVelocity = {x:0,z:0}
+  private cracking = ''
+  private cracks = 0
+  private delay = 0
+  private bob = 0
+  private stride = 0
+  private walkDist = 0
+  private walkSpeed = 0
+  private bodyYaw = 0
+  private sprint = false
+  sneak = false
+  private touchedWall=false
+
+  get info() { return this.game.info }
+  get world() { return this.game.world }
+  get weather() { return this.game.weather }
+  get entities() { return this.game.entities }
+  get creatures() { return this.game.creatures }
+  /** Alive and on land that is there: only then does time pass for them. */
+  get awake() { return !this.data.body.death && this.world.loaded(Math.floor(this.player.x),Math.floor(this.player.z)) }
+
+  constructor(readonly game:Game,readonly id:string,readonly name:string,saved?:Character) {
+    const {info,spawn}=game
+    this.state = saved ? {...saved,name} : {
+      name,seen:0,position:{...spawn},yaw:0,pitch:0,flying:false,selected:0,
+      slots:info.building ? [...starter] : Array(9).fill(0),counts:Array(9).fill(0),
+    }
+    this.bodyYaw = this.state.yaw
+    this.player = body(this.state.position)
+    // Older saves lack posture. Start low until the first loaded tick checks headroom.
+    this.sneak = saved?.sneaking ?? !!saved
+    if (this.sneak) this.player.height = 1.5
+    this.player.fall = saved?.fall ?? 0
+    this.velocity.y = saved?.velocityY ?? 0
+    this.state.counts??=Array(9).fill(0)
+    const old=saved?.survival
+    this.data={
+      bag:old?.body?.death ? bag() : {...bag(this.state.slots,this.state.counts),...old?.bag},
+      body:{...vitals(),...old?.body},
+      xp:initialExperience(old?.xp),
+      spawn:{...old?.spawn??spawn},
+    }
+    const wall=this.world.wall
+    if (wall) {
+      confine(wall,this.player,this.player.width/2)
+      confine(wall,this.data.spawn,this.player.width/2)
+    }
+    if (!info.building) {
+      this.milestones = new MilestoneTracker(this.state.milestones, () => this.effect({ kind: 'levelup', id: 0 }))
+      this.state.survival=this.data
+      this.life.action({kind:'close'})
+    }
+  }
+
+  effect(e:Effect) { this.game.send(this.id,e) }
+  sound(e:Effect) { this.game.effect(e,e.at??this.player) }
+  spawnXp(amount:number,at:Vec3) { this.game.spawnXp(amount,at) }
+  shoot(from:Vec3,velocity:Vec3,by=0) { this.game.shoot(from,velocity,by,this.id) }
+  notice(text:string) { this.text=text; this.timer=40 }
+  dayNumber() { return Math.floor(0.18 + this.world.time / 24000) }
+  openSwap(entityId:number) {
+    if (this.info.building || this.data.body.death) return
+    if (this.life.open) this.life.action({kind:'close'})
+    this.swapTarget=entityId
+    this.milestones?.onMeetVillager()
+  }
+  closeSwap() { this.swapTarget=null }
+  doSwap(index:number):boolean {
+    if (this.swapTarget===null || !this.creatures?.swapView || !this.creatures?.recordSwap) return false
+    const dayNum=this.dayNumber()
+    const sv=this.creatures.swapView(this.swapTarget,dayNum)
+    if (!sv) { this.swapTarget=null; return false }
+    const offer=TRADE_OFFERS[sv.trade][index]
+    if (!offer) return false
+    const ok=performSwap(this.data.bag.pack,offer,sv.uses[index]??0,s=>this.life.toss(s))
+    if (!ok) return false
+    this.creatures.recordSwap(this.swapTarget,index,dayNum)
+    this.life.sync()
+    this.effect({kind:'pickup',id:0})
+    this.milestones?.onSwap()
+    return true
+  }
+  cycleCamera() {
+    this.state.camera = cycleCameraMode(this.state.camera ?? 0)
+    this.notice('View: ' + cameraLabel(this.state.camera))
+  }
+  aim() { return direction(this.state.yaw,this.state.pitch) }
+  eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
+  hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
+  collectXp(amount:number) {
+    if (this.info.building || amount<=0) return
+    const {leveledUp,level}=addXp(this.data.xp,amount)
+    this.effect({kind:'orb',id:0,volume:.35})
+    if (leveledUp) this.effect({kind:'levelup',id:0})
+    this.milestones?.onLevel(level)
+  }
+  character(seen=Date.now()):Character {
+    this.life.sync()
+    const {x,y,z}=this.player
+    const saved:Character={...this.state,seen,position:{x,y,z},sneaking:this.player.height<1.8,
+      fall:this.player.fall,velocityY:this.velocity.y,milestones:this.milestones?.save()}
+    if (!this.info.building) {
+      // The station lives in the world. Only the cursor and crafting grid travel with the character.
+      const {pack,armour,cursor,grid}=this.data.bag
+      saved.survival={...this.data,bag:{pack,armour,cursor,grid}}
+    }
+    return saved
+  }
+  other() {
+    return {id:this.id,name:this.name,body:this.playerBody(),held:this.state.slots[this.state.selected],swing:this.swing}
+  }
+  private playerBody():CreatureView {
+    const {x,y,z}=this.player,{yaw,pitch}=this.state
+    const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
+    const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
+    let headYaw=yaw-this.bodyYaw
+    while (headYaw>Math.PI) headYaw-=Math.PI*2
+    while (headYaw<-Math.PI) headYaw+=Math.PI*2
+    return {
+      id:-1,kind:'player',coat:'default',baby:false,tame:false,sitting:false,sheared:false,
+      x,y,z,yaw:this.bodyYaw,headYaw:Math.max(-1,Math.min(1,headYaw)),headPitch:pitch,
+      walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
+      death:this.data.body.death?1:0,fuse:0,pose:0,
+      sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,above:airBelow(this.world,this.player),
+      armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
+    }
+  }
+  view(full=true):View {
+    const {x,y,z} = this.player
+    const {yaw,pitch,slots,counts,selected,flying} = this.state
+    const camera:CameraMode = this.state.camera ?? 0
+    const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
+    const ray = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
+    const hit=ray && this.world.loaded(ray.x,ray.z) ? ray : null
+    const isSubmerged=(pt:Vec3)=>{
+      const a=Math.floor(pt.x), b=Math.floor(pt.y), c=Math.floor(pt.z)
+      return this.world.get(a,b,c)===B.water &&
+        (this.world.get(a,b+1,c)===B.water || pt.y-b<boxes(B.water,this.world.meta(a,b,c))[4]/16)
+    }
+    const underwater=isSubmerged(eye)
+    const cam=resolveCamera(this.world,eye,yaw,pitch,camera)
+    const cameraUnderwater=camera?isSubmerged(cam.pos):underwater
+    const hx=Math.floor(x), hy=Math.max(0,Math.min(127,Math.floor(eye.y))), hz=Math.floor(z)
+    const headChunk=this.world.chunkAt(hx,hz), headIndex=index(hx,hy,hz)
+    const glow:[number,number]=[headChunk ? headChunk.sky[headIndex]/15 : 1,headChunk ? headChunk.light[headIndex]/15 : 0]
+    const view:View={others:[],grounded:this.player.grounded,sneaking:this.sneak,glow,eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
+      meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
+      day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
+    if (full) {
+      if (!this.info.building) {
+        view.status=status(this.data,underwater)
+        if (this.milestones) view.milestones=this.milestones.list()
+      }
+      if (this.life.open) view.bag=this.data.bag
+      if (this.swapTarget!==null && this.creatures?.swapView) {
+        const sv=this.creatures.swapView(this.swapTarget,this.dayNumber())
+        if (sv) {
+          sv.have=TRADE_OFFERS[sv.trade].map(o=>countInPack(this.data.bag.pack,I[o.give]))
+          view.swap=sv
+        } else this.swapTarget=null
+      }
+      if (this.timer) view.notice=this.text
+      if (this.use.charge) view.charge=this.use.charge
+      if (this.entities.all.length) view.sprites=this.entities.sprites(this.player)
+      if (this.creatures) view.creatures=this.game.creatureViews()
+      if ((this.info.version ?? 1) >= 2) {
+        const nearCages = dungeonsNear(this.info.seed, x, z, 24)
+        for (let idx = 0; idx < nearCages.length; idx++) {
+          const d = nearCages[idx]
+          if (!this.world.loaded(d.cx, d.cz) || this.world.get(d.cx, d.cy, d.cz) !== B.cage) continue
+          const kind = cageKind(this.world.meta(d.cx, d.cy, d.cz))
+          const t = this.world.time
+          view.creatures = view.creatures ? [...view.creatures] : []
+          view.creatures.push({
+            id: -200 - idx, kind, coat: 'default', baby: false, tame: false, sitting: false, sheared: false,
+            x: d.cx + 0.5, y: d.cy + 0.16, z: d.cz + 0.5, yaw: (t * 0.14) % (Math.PI * 2),
+            headYaw: 0, headPitch: 0, walk: t * 0.08, speed: 0.35, hurt: 0, death: 0, fuse: 0, pose: 0,
+            sky: 15, block: 15, mini: true,
+          })
+          view.sprites = view.sprites ? [...view.sprites] : []
+          for (let f = 0; f < 2; f++) {
+            const a = t * 0.17 + f * Math.PI + idx
+            const lift = ((t * 0.04 + f * 0.5) % 1) * 0.72
+            view.sprites.push({
+              kind: 'flame', id: 0, age: t + f * 7, yaw: 0, pitch: 0,
+              x: d.cx + 0.5 + Math.cos(a) * 0.28,
+              y: d.cy + 0.22 + lift,
+              z: d.cz + 0.5 + Math.sin(a) * 0.28,
+            })
+          }
+        }
+      }
+      if (this.weather.strength > 0.01) {
+        const ox = Math.floor(x), oz = Math.floor(z)
+        const kind = precipitationAt(this.info.seed, ox, oz, Math.floor(y))
+        const roofs = new Uint8Array(ROOF_SPAN * ROOF_SPAN)
+        for (let dz = -ROOF_RADIUS; dz <= ROOF_RADIUS; dz++)
+          for (let dx = -ROOF_RADIUS; dx <= ROOF_RADIUS; dx++)
+            roofs[(dz + ROOF_RADIUS) * ROOF_SPAN + (dx + ROOF_RADIUS)] = this.world.height(ox + dx, oz + dz)
+        const indoors = this.world.height(ox, oz) > y + this.player.height
+        view.weather = { strength: this.weather.strength, kind, flash: this.weather.flash, indoors, originX: ox, originZ: oz, roofs }
+      }
+      if (camera) view.playerBody=this.playerBody()
+      if (this.game.people.size>1) for (const other of this.game.people.values())
+        if (other!==this) view.others.push(other.other())
+    }
+    return view
+  }
+
+  step(c:Controls|undefined,thunder:boolean,raining:boolean) {
+    const p = this.player, s = this.state, v = this.velocity, w = this.world
+    const vital=this.data.body
+    if (!this.awake) return
+    this.life.checkSpawn()
+    if (this.swing) this.swing--
+    if (!c) this.walkVelocity.x=this.walkVelocity.z=0
+    if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
+    if (this.timer) this.timer--
+    s.yaw = c.yaw
+    s.pitch = c.pitch
+    s.selected = c.selected
+    if (this.info.building && c.toggleFlight) { s.flying = !s.flying; v.y = 0 }
+    const wantSneak = c.sneak && !s.flying
+    if (wantSneak) {
+      p.height = 1.5
+      this.sneak = true
+    } else if (p.height < 1.8) {
+      if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
+      else this.sneak = true
+    } else this.sneak = false
+    this.sprint = c.sprint && !this.sneak && c.forward > 0 && vital.food>=6
+    const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
+    const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
+    const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
+    const targetX=(sin*c.forward+cos*c.right)*scale
+    const targetZ=(sin*c.right-cos*c.forward)*scale
+    const moving=Math.hypot(c.forward,c.right)>.001
+    const blend=s.flying ? .45 : p.grounded && c.jump ? 1 : !p.grounded ? .18 : moving ? .59 : .9
+    const walk=this.walkVelocity
+    walk.x += (targetX-walk.x)*blend
+    walk.z += (targetZ-walk.z)*blend
+    const cap=speed*STEP, magnitude=Math.hypot(walk.x,walk.z)
+    if (magnitude>cap) { walk.x*=cap/magnitude; walk.z*=cap/magnitude }
+    v.x=walk.x; v.z=walk.z
+    const push=this.life.impulse
+    v.x+=push.x; v.z+=push.z
+    push.x*=.57; push.z*=.57
+    // Do not walk over the edge of a chunk still in transit.
+    if (!w.canApproach(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z))) v.x = 0
+    if (!w.canApproach(Math.floor(p.x),Math.floor(p.z+Math.sign(v.z)))) v.z = 0
+    if (!w.canApproach(Math.floor(p.x+Math.sign(v.x)),Math.floor(p.z+Math.sign(v.z)))) v.z=0
+    if (s.flying) v.y = (+c.jump-+c.sneak)*speed*STEP
+    const jumped=p.grounded && c.jump
+    const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
+    if (travel.touched && !this.touchedWall) {
+      this.touchedWall=true
+      this.notice('This wall keeps your world safe in this browser.')
+    }
+    if (s.flying) p.fall = 0
+    const walked = Math.hypot(travel.x,travel.z)
+    this.walkDist += walked
+    const normSpd = Math.min(1, walked / (4.32 * STEP))
+    this.walkSpeed = this.walkSpeed * .65 + normSpd * .35
+    if (this.walkSpeed < .01) this.walkSpeed = 0
+    let dyaw = s.yaw - this.bodyYaw
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2
+    if (walked > .001) this.bodyYaw += dyaw * .45
+    else if (Math.abs(dyaw) > .85) this.bodyYaw += dyaw - Math.sign(dyaw) * .85
+    if (p.grounded && !s.flying && walked > .001) {
+      this.bob += walked*3.6
+      this.stride += walked
+      if (this.stride > 1.75) {
+        this.stride = 0
+        this.sound({kind:'step',id:w.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))})
+      }
+    } else this.bob = 0
+    s.position = {x:p.x,y:p.y,z:p.z}
+    const view=this.view(false)
+    const px = Math.floor(p.x), pz = Math.floor(p.z)
+    const localPrecip = this.weather.strength > 0.01 ? precipitationAt(this.info.seed, px, pz, Math.floor(p.y)) : 'dry'
+    const outdoors = p.y + p.height >= w.height(px, pz)
+    if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
+    if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
+    if (!this.life.open && this.swapTarget===null && !vital.sleep && !vital.death) this.interact(c,view)
+    else this.use.cancel()
+    return true
+  }
+
+  private interact(c:Controls,v:View) {
+    const {slots,selected:i}=this.state,building=this.info.building,h=v.hit,id=v.target
+    if (c.mine || c.place) this.swing=5
+    if (building && c.equip) slots[i]=c.equip
+    const s=building?stack(slots[i]):this.data.bag.pack[i]
+    if (c.drop && s.id) {
+      if (building) slots[i]=0
+      else this.life.toss(take(s))
+    }
+    if (c.pick && id) {
+      const j=slots.indexOf(id)
+      if (j>=0) this.state.selected=j
+      else if (building) slots[i]=id
+    }
+    if (this.attack) this.attack--
+    // Only solid blocks shield a creature: a torch or tall grass in front of it does not swallow the tap.
+    const reach=building?5:4.5
+    const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.aim(),reach,false,true) : h
+    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),shield?.distance??reach):null
+    if (this.use.run(c,v,s,target?.id)) { this.cracks=0; return }
+    if (target && c.mine) {
+      if (!this.attack) {
+        this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
+        if (!building) {
+          const tool=ITEMS[s.id].tool
+          if (tool!=='hand') wear(s,tool==='sword'?1:2)
+          this.data.body.exhaustion+=.1
+        }
+        this.attack=10
+      }
+      this.cracks=0
+      return
+    }
+    const key=h && c.mine?[h.x,h.y,h.z,id,s.id].join(','):''
+    if (key!==this.cracking) { this.cracks=0; this.cracking=key }
+    if (this.delay) this.delay--
+    if (!h || !id || this.delay || !c.mine) return
+    this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
+    if (this.cracks>=1-1e-8) {
+      this.game.breakBlock(h,s.id)
+      if (!building) {
+        this.data.body.exhaustion+=.005
+        const tool=ITEMS[s.id].tool
+        if (tool!=='hand' && (BLOCKS[id].hardness>0 || tool==='shears')) wear(s,tool==='sword'?2:1)
+      }
+      this.cracks=0
+      this.delay=building?4:2
+    } else if (this.world.time%5===0) this.sound({kind:'dig',id})
+  }
+}

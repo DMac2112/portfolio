@@ -8,7 +8,7 @@ import { raycast } from './core/ray'
 import type { Game } from './game'
 
 export interface Entity {
-  kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; stuck?:Vec3; origin?:Vec3; xp?:number
+  kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; shooter?:string; stuck?:Vec3; origin?:Vec3; xp?:number
 }
 export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'; yaw:number; pitch:number; age:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
@@ -34,19 +34,22 @@ export class Entities {
   prime(at:Vec3,chain=false) {
     this.all.push({kind:'fuse',s:stack(B.tnt),p:this.at(at,.94),v:scatter(),age:0,
       delay:chain?10+Math.floor(Math.random()*20):80,owner:0})
-    this.g.effect({kind:'fuse',id:B.tnt})
+    this.g.effect({kind:'fuse',id:B.tnt},at)
   }
-  shoot(from:Vec3,v:Vec3,owner=0) {
-    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,origin:{...from}})
-    this.g.effect({kind:'bow',id:0})
+  shoot(from:Vec3,v:Vec3,owner=0,shooter?:string) {
+    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,shooter,origin:{...from}})
+    this.g.effect({kind:'bow',id:0},from)
   }
   explode(at:Vec3,power:number,byFizzler=false) {
-    const g=this.g,w=g.world,p=g.player
-    const dist=distance(at,{...p,y:p.y+.8})
-    const hpBefore=g.data.body.health
-    const impact=1-dist/(power*2)
-    if (impact>0) g.hurt(Math.floor((impact*impact+impact)*7*power+1),'You were caught in a blast.',at)
-    if (byFizzler && !g.info.building) g.milestones?.onFizzlerBlast(g.data.body.health<hpBefore,dist)
+    const g=this.g,w=g.world
+    for (const p of g.people.values()) {
+      if (p.data.body.death) continue
+      const dist=distance(at,{...p.player,y:p.player.y+.8})
+      const hpBefore=p.data.body.health
+      const impact=1-dist/(power*2)
+      if (impact>0) p.hurt(Math.floor((impact*impact+impact)*7*power+1),'You were caught in a blast.',at)
+      if (byFizzler && !g.info.building) p.milestones?.onFizzlerBlast(p.data.body.health<hpBefore,dist)
+    }
     g.creatures?.blast(at,power)
     g.effect({kind:'explosion',id:B.tnt,at})
     for (let x=Math.floor(at.x-power);x<=at.x+power;x++)
@@ -65,8 +68,10 @@ export class Entities {
     if (e.stuck) {
       const {x,y,z}=e.stuck
       if (!SOLID[g.world.get(x,y,z)]) { delete e.stuck; v.x=v.z=0; v.y=-.05 }
-      else if (!owner && e.age>8 && distance(p,{...g.player,y:g.player.y+.8})<1.6)
-        store(e.s,g.data.bag.pack)
+      else if (!owner && e.age>8) {
+        const person=this.nearest(p)
+        if (person && distance(p,{...person.player,y:person.player.y+.8})<1.6) store(e.s,person.data.bag.pack)
+      }
       return
     }
     const speed=Math.hypot(v.x,v.y,v.z)
@@ -75,19 +80,26 @@ export class Entities {
     const hit=raycast(g.world,p,d,speed,false,true),range=hit?.distance??speed
     const target=g.creatures?.aim(p,d,range)
     if (target && target.id!==owner) {
-      g.creatures?.hit(target.id,Math.ceil(speed*2),p,!owner)
+      g.creatures?.hit(target.id,Math.ceil(speed*2),p,!owner,e.shooter)
       if (!owner && e.origin) {
         const dt=target.distance??0
-        g.milestones?.onBowHit(distance({x:p.x+d.x*dt,y:p.y+d.y*dt,z:p.z+d.z*dt},e.origin))
+        g.people.get(e.shooter ?? '')?.milestones?.onBowHit(distance({x:p.x+d.x*dt,y:p.y+d.y*dt,z:p.z+d.z*dt},e.origin))
       }
       e.s=stack()
       return
     }
     if (owner) {
-      const a=g.player
-      const t=Math.max(0,Math.min(range,(a.x-p.x)*d.x+(a.y+.9-p.y)*d.y+(a.z-p.z)*d.z))
-      if (Math.hypot(a.x-p.x-d.x*t,a.z-p.z-d.z*t)<.45 && Math.abs(a.y+.9-p.y-d.y*t)<1) {
-        g.hurt(Math.ceil(speed*2),'An arrow struck you.',p)
+      let victim: ReturnType<Entities['nearest']>, best=Infinity
+      for (const person of g.people.values()) {
+        if (person.data.body.death || g.info.building) continue
+        const a=person.player
+        const t=Math.max(0,Math.min(range,(a.x-p.x)*d.x+(a.y+.9-p.y)*d.y+(a.z-p.z)*d.z))
+        if (t<best && Math.hypot(a.x-p.x-d.x*t,a.z-p.z-d.z*t)<.45 && Math.abs(a.y+.9-p.y-d.y*t)<1) {
+          best=t; victim=person
+        }
+      }
+      if (victim) {
+        victim.hurt(Math.ceil(speed*2),'An arrow struck you.',p)
         e.s=stack()
         return
       }
@@ -100,21 +112,32 @@ export class Entities {
     p.x+=v.x; p.y+=v.y; p.z+=v.z
     v.x*=.99; v.z*=.99; v.y=v.y*.99-.05
   }
+  private nearest(at:Vec3) {
+    let best: (typeof this.g.people extends Map<string,infer P> ? P : never) | undefined
+    let bestDistance=Infinity
+    for (const p of this.g.people.values()) {
+      if (p.data.body.death || this.g.info.building) continue
+      const d=distance(at,{...p.player,y:p.player.y+.75})
+      if (d<bestDistance) { best=p; bestDistance=d }
+    }
+    return best
+  }
   tick() {
     const g=this.g,w=g.world, list=this.all
-    const near={...g.player,y:g.player.y+.75}
     for (let i=list.length-1;i>=0;i--) {
       const e=list[i],{p,v,s}=e
       if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
       e.age++
+      const person=this.nearest(p)
+      const near=person ? {...person.player,y:person.player.y+.75} : p
       if (e.kind==='arrow') {
         this.arrow(e)
         if (w.wall && confine(w.wall,p,p.width/2)) v.x=v.z=0
       } else if (e.kind==='orb') {
-        const alive=!g.data.body.death && !g.info.building && e.age>=e.delay && (e.xp??0)>0
+        const alive=!!person && e.age>=e.delay && (e.xp??0)>0
         const d=alive?distance(p,near):Infinity
         if (alive && d<ORB_PICKUP_RANGE) {
-          g.collectXp(e.xp!)
+          person!.collectXp(e.xp!)
           e.xp=0
         } else {
           if (alive && d<ORB_MAGNET_RANGE) {
@@ -158,12 +181,12 @@ export class Entities {
           if (t.kind==='item' && t.s.id===s.id && distance(p,t.p)<1.1 && transfer(s,t.s))
             t.age=Math.min(t.age,e.age)
         }
-        if (e.age>=e.delay && s.id && !g.data.body.death && !g.info.building) {
+        if (e.age>=e.delay && s.id && person) {
           const d=distance(p,near)
           if (d<1.3) {
             const n=s.count, id=s.id
-            store(s,g.data.bag.pack)
-            if (n>s.count) g.effect({kind:'pickup',id:0,
+            store(s,person.data.bag.pack)
+            if (n>s.count) person.effect({kind:'pickup',id:0,
               pickup:{kind:'item',id,x:p.x,y:p.y,z:p.z,age:e.age,yaw:0,pitch:0}})
           } else if (d<2.6) {
             v.x=(near.x-p.x)*.22; v.y=(near.y-p.y)*.22; v.z=(near.z-p.z)*.22
@@ -173,9 +196,9 @@ export class Entities {
       if (!e.s.id || p.y< -5 || e.age>=(e.kind==='arrow'?1200:6000)) list.splice(i,1)
     }
   }
-  sprites():Sprite[] {
+  sprites(viewer:Vec3):Sprite[] {
     const out:Sprite[]=[]
-    for (const {kind,s,p,v,age,xp} of this.all) if (distance(p,this.g.player)<48)
+    for (const {kind,s,p,v,age,xp} of this.all) if (distance(p,viewer)<48)
       out.push({kind,id:kind==='orb'?orbSize(xp??1):s.id,x:p.x,y:p.y,z:p.z,age,
         yaw:Math.atan2(v.x,v.z),pitch:Math.atan2(v.y,Math.hypot(v.x,v.z))})
     return out

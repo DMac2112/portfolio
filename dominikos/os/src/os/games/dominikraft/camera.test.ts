@@ -5,7 +5,8 @@ import { I, stack } from './core/items'
 import { World } from './core/world'
 import { airBelow, body, move, SHADOW_DROP } from './core/physics'
 import { HOLD_LIFT, playerHandPose, resolveCamera } from './camera'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { Input } from './input'
 import { buildCreatureParts, buildSkinAtlas } from './render/creatures'
 
@@ -43,7 +44,7 @@ describe('B. Third-person camera view', () => {
   it('cycles views, persists with the world, and populates playerBody with walk, armour, and hurt', () => {
     const info = { id: 'cam', seed: 3, name: 'Cam', building: false, updated: 0 }
     const spawn = { x: 7.5, y: 4, z: 7.5 }
-    const g = new Game(info, spawn)
+    const g = solo(info, spawn)
     const c = new Chunk(0, 0)
     c.ids.fill(B.dirt, 0, 4 * 256)
     g.world.attach(c)
@@ -81,7 +82,7 @@ describe('B. Third-person camera view', () => {
     // Persists camera choice across save & reload
     g.cycleCamera()
     expect(g.view().camera).toBe(2)
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect(copy.view().camera).toBe(2)
   })
 
@@ -98,7 +99,7 @@ describe('B. Third-person camera view', () => {
   })
 
   it('lifts the arm of a player who holds something, and keeps the thing in that hand', () => {
-    const g = new Game({ id: 'arm', seed: 3, name: 'Arm', building: false, updated: 0 }, { x: 7.5, y: 4, z: 7.5 })
+    const g = solo({ id: 'arm', seed: 3, name: 'Arm', building: false, updated: 0 }, { x: 7.5, y: 4, z: 7.5 })
     g.cycleCamera()
     const base = g.view().playerBody!
     const arm = (holding: boolean) => JSON.stringify(buildCreatureParts({ ...base, holding }).filter(p => p.skinKey.includes('arm_r')))

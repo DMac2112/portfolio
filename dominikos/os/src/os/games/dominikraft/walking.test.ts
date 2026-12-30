@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
 import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { body, physicsTick } from './core/physics'
 
 function flat() {
-  const game=new Game({id:'walk',seed:1,name:'Walk',building:true,updated:0},{x:7.5,y:4,z:7.5})
+  const game=solo({id:'walk',seed:1,name:'Walk',building:true,updated:0},{x:7.5,y:4,z:7.5})
   const chunk=new Chunk(0,0)
   chunk.ids.fill(B.stone,0,4*256)
   game.world.attach(chunk)

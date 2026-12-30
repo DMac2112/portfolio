@@ -7,7 +7,8 @@ import { body, move } from './core/physics'
 import { villagesNear } from './core/village'
 import { rampart, wallFor } from './core/wall'
 import { World } from './core/world'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { Stream } from './stream'
 import { wildlife } from './wildlife'
 
@@ -38,17 +39,19 @@ it('chooses a fixed 32-square with the fewest villages touching it for 20 starts
 })
 
 it('expands old worlds once for edits, player, spawn, pets and tossed items',()=>{
-  const old=new Game({...info,id:'',building:false},spawn)
+  const old=solo({...info,id:'',building:false},spawn)
   expect(old.world.wall).toBeUndefined()
-  old.state.position={...spawn,x:-1600.5}
+  old.player.x=-1600.5
   old.data.spawn={...spawn,z:-800}
-  old.state.creatures={creatures:[{...spawn,tame:true,z:960}]}
+
   old.entities.drop(stack(B.bricks),{...spawn,x:1280})
-  const g=new Game({...info,building:false},spawn,old.snapshot(),undefined,['70,-90'])
+  const saved=old.game.snapshot()
+  saved.world.creatures={creatures:[{...spawn,tame:true,z:960}]} as never
+  const g=solo({...info,building:false},spawn,saved,undefined,['70,-90'])
   expect(g.info.wall).toEqual({x0:-103,z0:-92,x1:83,z1:63})
-  const resume=new Game({...g.info},spawn,g.snapshot(),undefined,['82,62'])
+  const resume=solo({...g.info},spawn,g.game.snapshot(),undefined,['82,62'])
   expect(resume.world.wall).toEqual(g.info.wall)
-  expect(new Game({...g.info,open:true},spawn).world.wall).toBeUndefined()
+  expect(solo({...g.info,open:true},spawn).world.wall).toBeUndefined()
 })
 
 it('builds solid stone from bedrock through every course, with no gaps at the turns',()=>{
@@ -105,7 +108,7 @@ it('preserves inside terrain and freezes outside water, sand, explosions and sav
   const stream=new Stream(w,[],new Map(),()=>{},()=>{})
   stream.enable(false)
   expect([...stream.save().keys()]).toEqual(['0,0'])
-  stream.focus(0,0,0)
+  stream.focus([{x:0,z:0,radius:0,local:true}])
   expect([...stream.save().keys()]).toEqual(['0,0'])
 })
 
@@ -126,7 +129,7 @@ it('clips all sides and corners above the towers and slides along the face',()=>
 })
 
 it('notices first contact once, blocks mining and stops flight above the wall',()=>{
-  const g=new Game({...info,wall:small},{x:8,y:65,z:.35})
+  const g=solo({...info,wall:small},{x:8,y:65,z:.35})
   g.world.attach(new Chunk(0,0))
   g.world.attach(new Chunk(0,-1))
   let v=g.view()
@@ -134,7 +137,7 @@ it('notices first contact once, blocks mining and stops flight above the wall',(
   expect(v.notice).toBe('This wall keeps your world safe in this browser.')
   expect(v.cracks).toBe(0)
   expect(v.hit).toBeNull()
-  g.breakBlock({x:8,y:65,z:-1},0)
+  g.game.breakBlock({x:8,y:65,z:-1},0)
   expect(g.entities.all).toHaveLength(0)
   g.player.y=135
   g.state.flying=true
@@ -145,10 +148,10 @@ it('notices first contact once, blocks mining and stops flight above the wall',(
 })
 
 it('keeps mobs, arrows, orbs and thrown items inside even above the masonry',()=>{
-  const g=new Game({...info,wall:small,building:false},spawn)
+  const g=solo({...info,wall:small,building:false},spawn)
   g.world.attach(new Chunk(0,0))
   g.world.attach(new Chunk(1,0))
-  const animals=wildlife(g,3,{creatures:[]})
+  const animals=wildlife(g.game,3,{creatures:[]})
   const at={...spawn,x:15.95,y:140}
   expect(animals.spawn!('shambler',{...at,x:17})).toBe(false)
   expect(animals.spawn!('shambler',at)).toBe(true)
@@ -177,7 +180,7 @@ it.each([true,false])('opens nearest first and restores plain editable terrain w
     if (r.type==='opened') done()
   },()=>{})
   stream.enable(active)
-  stream.focus(8,8,2)
+  stream.focus([{x:8,z:8,radius:2,local:true}])
   stream.open(spawn)
   await opened
   stream.enable(false)

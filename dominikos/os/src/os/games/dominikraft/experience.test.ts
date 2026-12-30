@@ -16,14 +16,15 @@ import {
   xpProgress,
 } from './core/experience'
 import { I, stack } from './core/items'
-import { Game, neutral, type Effect } from './game'
+import { solo } from './solo.test-helper'
+import { neutral, type Effect } from './game'
 import { wildlife } from './wildlife'
 
 function flatGame(building = false) {
   const effects: Effect[] = []
   const info = { id: 'xp-test', seed: 91, name: 'XP', building, updated: 0 }
   const spawn = { x: 8.5, y: 4, z: 8.5 }
-  const g = new Game(info, spawn, undefined, (e) => effects.push(e))
+  const g = solo(info, spawn, undefined, (e) => effects.push(e))
   for (let cx = -1; cx <= 1; cx++) {
     for (let cz = -1; cz <= 1; cz++) {
       const c = new Chunk(cx, cz)
@@ -99,7 +100,7 @@ describe('A. Experience', () => {
     const { g } = flatGame(false)
     // Diamond ore mined with iron pickaxe -> spawns orb
     g.world.set(10, 4, 8, B.diamond_ore)
-    g.breakBlock({ x: 10, y: 4, z: 8 }, I.iron_pickaxe)
+    g.game.breakBlock({ x: 10, y: 4, z: 8 }, I.iron_pickaxe)
     expect(g.entities.all.some((e) => e.kind === 'orb' && (e.xp ?? 0) >= 3)).toBe(true)
     g.entities.all.length = 0
 
@@ -114,7 +115,7 @@ describe('A. Experience', () => {
     g.entities.all.length = 0
 
     // Player-killed shambler drops 5 XP; breeding two cows drops 1..7 XP
-    g.creatures = wildlife(g, 4, {
+    g.game.creatures = wildlife(g.game, 4, {
       v: 1,
       nextId: 10,
       creatures: [
@@ -123,9 +124,9 @@ describe('A. Experience', () => {
         { id: 3, kind: 'cow', coat: 'default', baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false, x: 15.2, y: 4, z: 8.5, yaw: 0, hp: 10, breedCd: 0, eggTimer: 0 },
       ],
     })
-    g.creatures.hit(1, 10, g.eye())
-    g.creatures.use(2, 'wheat')
-    g.creatures.use(3, 'wheat')
+    g.game.creatures.hit(1, 10, g.eye())
+    g.game.creatures.use(2, 'wheat')
+    g.game.creatures.use(3, 'wheat')
     const startXp = g.data.xp.level * 100 + g.data.xp.points
     for (let i = 0; i < 45; i++) g.tick(neutral())
     const totalNow =
@@ -199,14 +200,14 @@ describe('A. Experience', () => {
     expect(g.milestones!.has('level_10')).toBe(true)
 
     // Save & reload preserves XP
-    const snap = structuredClone(g.snapshot())
-    const reloaded = new Game(info, spawn, snap)
+    const snap = structuredClone(g.game.snapshot())
+    const reloaded = solo(info, spawn, snap)
     expect(reloaded.data.xp).toEqual(g.data.xp)
 
     // Old save without xp field starts at 0
     const oldSnap = structuredClone(snap)
-    delete (oldSnap.survival as { xp?: unknown }).xp
-    const migrated = new Game(info, spawn, oldSnap)
+    delete (oldSnap.people.guest.survival as { xp?: unknown }).xp
+    const migrated = solo(info, spawn, oldSnap)
     expect(migrated.data.xp).toEqual({ level: 0, points: 0 })
 
     // Death drops min(100, 7 * level) as orbs and resets bar to zero

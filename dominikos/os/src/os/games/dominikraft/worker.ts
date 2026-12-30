@@ -1,5 +1,6 @@
 import { wildlife } from './wildlife'
 import { findSpawn } from './core/gen'
+import type { Person } from './person'
 import { Game } from './game'
 import type { Job, Result } from './pool'
 import { areasFor, load, write } from './saves'
@@ -7,7 +8,10 @@ import { Stream } from './stream'
 import { lockWorld, type WorldLock } from './world-lock'
 
 const send = (result:Result,buffers:Transferable[]=[]) => self.postMessage(result,{transfer:buffers})
-let game:Game, stream:Stream, radius:number
+let game:Game, local:Person, stream:Stream, radius:number
+function focus() {
+  stream.focus(Array.from(game.people.values(),p=>({x:p.player.x,z:p.player.z,radius,local:p===local})))
+}
 let active=true, ready=false, stopped=false
 let lock:WorldLock | undefined
 let opening:Promise<void>
@@ -21,18 +25,30 @@ async function start(job:Extract<Job,{type:'start'}>) {
   // A second tab may have stale menu metadata after a handover.
   const info=saved?.info ?? job.info
   const migrate=!!saved && !info.open && !info.wall
-  const spawn=migrate || !saved ? findSpawn(info.seed) : saved.state.position
-  game = new Game(info,spawn,saved?.state,effect=>send({type:'effect',effect}),saved?.areas.keys)
-  if (info.id && (migrate || !saved))
-    await write(info.id,{info,state:game.snapshot(),chunks:new Map()})
+  const {who,from}=job,key=who.name.toLowerCase()
+  const known=!!info.start
+  info.start??=findSpawn(info.seed)
+  const people=saved?.people??{}
+  if (from && from!==key) {
+    if (!Object.hasOwn(people,from) || Object.hasOwn(people,key)) throw new Error('Character unavailable')
+    const moved={...people[from],name:who.name}
+    delete people[from]
+    Object.defineProperty(people,key,{value:moved,enumerable:true,configurable:true,writable:true})
+  }
+  game=new Game(info,info.start,saved?.world,effect=>{
+    if (effect.to===who.id) send({type:'effect',effect})
+  },saved?.areas.keys,people)
+  local=game.join(who.id,who.name)
+  if (info.id && (migrate || !saved || from || !known || !Object.hasOwn(people,key)))
+    await write(info.id,{info,...game.snapshot(),chunks:new Map()})
   if (info.id && !info.building) game.creatures=wildlife(game,radius)
   stream = new Stream(game.world,job.ports,new Map(),send,()=>{
     if (ready) return
     ready=true
-    send({type:'ready',view:game.view(),yaw:game.state.yaw,pitch:game.state.pitch})
+    send({type:'ready',view:game.view(local.id),yaw:local.state.yaw,pitch:local.state.pitch})
   },saved?.areas ?? areasFor(job.info.id))
   stream.enable(active)
-  stream.focus(game.player.x,game.player.z,radius)
+  focus()
 }
 
 type End='finish'|'close'|'moved'
@@ -63,12 +79,12 @@ async function drain() {
         const info={...game.info,updated:Date.now()}
         if (unlock) info.open=true
         const chunks=stream.save()
-        await write(info.id,{info,state:structuredClone(game.snapshot()),chunks})
+        await write(info.id,{info,...structuredClone(game.snapshot()),chunks})
         stream.committed(chunks)
         if (unlock) {
           openingWall=false
           game.info.open=true
-          stream.open(game.player)
+          stream.open(local.player)
         }
       }
       ok=true
@@ -127,29 +143,30 @@ function handle(data:Job) {
     case 'radius':
       radius=data.distance
       if (game?.creatures) game.creatures=wildlife(game,radius,game.creatures.save())
-      if (stream) stream.focus(game.player.x,game.player.z,radius)
+      if (stream) focus()
       break
     case 'camera':
       if (!ready) return
-      game.cycleCamera()
-      send({type:'refresh',view:game.view()})
+      local.cycleCamera()
+      send({type:'refresh',view:game.view(local.id)})
       break
     case 'bag':
       if (!ready) return
-      game.life.action(data.action)
-      if (data.action.kind==='respawn') stream.focus(game.player.x,game.player.z,radius)
-      send({type:'refresh',view:game.view()})
+      local.life.action(data.action)
+      if (data.action.kind==='respawn') focus()
+      send({type:'refresh',view:game.view(local.id)})
       break
     case 'swap':
       if (!ready) return
-      if (data.action==='close') game.closeSwap()
-      else if (data.index!==undefined) game.doSwap(data.index)
-      send({type:'refresh',view:game.view()})
+      if (data.action==='close') local.closeSwap()
+      else if (data.index!==undefined) local.doSwap(data.index)
+      send({type:'refresh',view:game.view(local.id)})
       break
     case 'tick':
       if (!active || !ready) return
-      send({type:'view',view:game.tick(data.controls)})
-      stream.focus(game.player.x,game.player.z,radius)
+      game.tick({[local.id]:data.controls})
+      send({type:'view',view:game.view(local.id)})
+      focus()
       stream.schedule()
   }
 }

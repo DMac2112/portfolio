@@ -42,7 +42,7 @@ export async function checkHandoff() {
     await wait('next:ready')
     next.send({type:'finish'})
     await wait('next:finished')
-    if ((await load(info.id))?.state.time!==1) throw new Error('Missing final tick')
+    if ((await load(info.id))?.world.time!==1) throw new Error('Missing final tick')
     return 'passed'
   } finally {
     for (const pool of pools) pool.dispose(false)
@@ -112,10 +112,10 @@ export async function checkGame(building=true) {
       saved=ok=>ok ? resolve() : reject(new Error('Save failed'))
       pool!.send({type:'finish'})
     })
-    const state=(await load(info.id))?.state
-    if (!building && state?.survival?.bag.pack.length!==36) throw new Error('Missing saved bag')
-    if (!building && !state?.creatures) throw new Error('Missing saved creatures')
-    if (state?.time!==1) throw new Error('Missing saved tick')
+    const state=await load(info.id)
+    if (!building && state?.people.guest.survival?.bag.pack.length!==36) throw new Error('Missing saved bag')
+    if (!building && !state?.world.creatures) throw new Error('Missing saved creatures')
+    if (state?.world.time!==1) throw new Error('Missing saved tick')
     return {meshes,contextRestore:lose?'passed':'unsupported',save:'passed'}
   } finally {
     clearTimeout(timer)

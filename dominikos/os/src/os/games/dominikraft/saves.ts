@@ -1,11 +1,37 @@
-import type { Info, Progress } from './game'
+import type { Info } from './game'
+import type { Character, Common, Save } from './people'
+import type { Survival } from './survival'
 import { lockWorld } from './world-lock'
 
-export interface Save {
-  info: Info
-  state: Progress
-  chunks: Map<string,Uint8Array>
+export type { Save } from './people'
+type Header=Omit<Save,'chunks'>
+interface Legacy {
+  info:Info
+  state:Omit<Character,'name'|'seen'|'survival'> & Omit<Common,'things'> & {survival?:Survival}
+  chunks?:Save['chunks']
 }
+
+function header(record:Header|Legacy):Header {
+  if (!('state' in record)) return record
+  const {info,state}=record
+  const {time,weather,creatures,survival,...fields}=state
+  const guest:Character={...fields,name:'Guest',seen:info.updated}
+  const world:Common={time,weather,creatures}
+  if (survival) {
+    const {entities=[],chests={},kilns={},...personal}=survival
+    world.things={entities,chests,kilns}
+    guest.survival=personal
+  }
+  return {info,world,people:{guest}}
+}
+
+export function peopleIn(id:string) {
+  return transaction(['saves'],'readonly',tx=>{
+    const req=tx.objectStore('saves').get(id)
+    return ()=>req.result ? Object.entries(header(req.result).people).map(([id,{name,seen}])=>({id,name,seen})) : []
+  })
+}
+
 export interface Areas {
   keys:Set<string>
   read:(key:string)=>Promise<Uint8Array | undefined>
@@ -68,10 +94,10 @@ function readArea(id:string,k:string) {
   })
 }
 
-function put(tx:IDBTransaction,id:string,{info,state,chunks}:Save) {
+function put(tx:IDBTransaction,id:string,{info,world,people,chunks}:Save) {
   const areas=tx.objectStore('chunks')
   for (const [k,bytes] of chunks) areas.put(bytes,[id,k])
-  tx.objectStore('saves').put({info,state},id)
+  tx.objectStore('saves').put({info,world,people},id)
   tx.objectStore('worlds').put(info,id)
 }
 
@@ -85,20 +111,21 @@ export function load(id:string) {
     const req=tx.objectStore('saves').get(id)
     const areas=areasFor(id)
     req.onsuccess=()=>{
-      const save:Save | undefined=req.result
+      const save:Header|Legacy|undefined=req.result
       if (!save) return
       // Only this world's first open pays for splitting a legacy record.
-      if (save.chunks) {
-        put(tx,id,save)
+      if ('state' in save && save.chunks) {
+        put(tx,id,{...header(save),chunks:save.chunks})
         areas.keys=new Set(save.chunks.keys())
       } else {
+        if ('state' in save) tx.objectStore('saves').put(header(save),id)
         const keys=tx.objectStore('chunks').getAllKeys(range(id))
         keys.onsuccess=()=>{
           for (const [,k] of keys.result as [string,string][]) areas.keys.add(k)
         }
       }
     }
-    return ()=>req.result ? {info:req.result.info as Info,state:req.result.state as Progress,areas} : undefined
+    return ()=>req.result ? {...header(req.result),areas} : undefined
   })
 }
 

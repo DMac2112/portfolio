@@ -26,14 +26,14 @@ export interface CreatureView {
 }
 
 export interface PlayerInfo {
-  body:Body; eye:Vec3; yaw:number
+  id?:string; body:Body; eye:Vec3; yaw:number
   held:string                    // key of the item in the hand, '' for none
   sneaking:boolean
   safe:boolean                   // building mode, dead or asleep: nobody attacks
 }
 
 export interface CreatureHooks {
-  hurtPlayer(amount:number,from:Vec3,by:CreatureName):void
+  hurtPlayer(amount:number,from:Vec3,by:CreatureName,target?:string):void
   drop(item:string,count:number,at:Vec3):void
   xp?(amount:number,at:Vec3):void
   shoot(from:Vec3,velocity:Vec3,by:number):void

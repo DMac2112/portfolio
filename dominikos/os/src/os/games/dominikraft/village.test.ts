@@ -8,7 +8,8 @@ import { recipes } from './core/recipes'
 import { MAX_SWAP_USES, TRADE_OFFERS, VILLAGER_TRADES } from './core/swaps'
 import { MAX_VILLAGERS_PER_VILLAGE, starterVillage } from './core/village'
 import { World } from './core/world'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { wildlife } from './wildlife'
 
 describe('C. Villages, villagers, swaps, and performance', () => {
@@ -213,15 +214,15 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     const v = starterVillage(seed)!
     const info = { id: 'vil-test', name: 'Village', seed, building: false, updated: 0, version: 2 }
     const start = { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 }
-    const g = new Game(info, start)
+    const g = solo(info, start)
     for (let cx = (v.minX >> 4) - 1; cx <= (v.maxX >> 4) + 1; cx++) {
       for (let cz = (v.minZ >> 4) - 1; cz <= (v.maxZ >> 4) + 1; cz++) g.world.load(cx, cz)
     }
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
 
     // Tick so villagers populate
     for (let i = 0; i < 25; i++) g.tick(neutral())
-    const villagers = g.creatures.views().filter((c) => c.kind === 'villager')
+    const villagers = g.game.creatures.views().filter((c) => c.kind === 'villager')
     expect(villagers.length).toBeGreaterThanOrEqual(5)
     expect(villagers.length).toBeLessThanOrEqual(MAX_VILLAGERS_PER_VILLAGE)
     const trades = new Set(villagers.map((c) => c.coat))
@@ -230,7 +231,7 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     // Test swaps with farmer: 6 uses then sold out, returns next day
     const farmer = villagers.find((c) => c.coat === 'farmer')!
     g.data.bag.pack[0] = stack(I.wheat, 64)
-    const useRes = g.creatures.use(farmer.id, '')
+    const useRes = g.game.creatures.use(farmer.id, '')
     expect(useRes.used).toBe(true)
     expect(useRes.villager?.trade).toBe('farmer')
     g.openSwap(farmer.id)
@@ -251,15 +252,15 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     // Fleeing a shambler, out in the village
     g.world.time = 1500
     const indoors = (c: { x: number; z: number }) => v.houses.some((h) => c.x > h.x0 && c.x < h.x0 + h.w && c.z > h.z0 && c.z < h.z0 + h.d)
-    const outside = () => g.creatures!.views().find((c) => c.kind === 'villager' && !indoors(c) && Math.hypot(c.x - g.player.x, c.z - g.player.z) > 4)
+    const outside = () => g.game.creatures!.views().find((c) => c.kind === 'villager' && !indoors(c) && Math.hypot(c.x - g.player.x, c.z - g.player.z) > 4)
     for (let i = 0; i < 1200 && !outside(); i++) g.tick(neutral())
     const runner = outside()!
     expect(runner).toBeTruthy()
     const startDist = 2
-    g.creatures.spawn!('shambler', { x: runner.x + startDist, y: runner.y, z: runner.z })
+    g.game.creatures.spawn!('shambler', { x: runner.x + startDist, y: runner.y, z: runner.z })
     const shamblerX = runner.x + startDist
     for (let i = 0; i < 20; i++) g.tick(neutral())
-    const after = g.creatures.views().find((c) => c.id === runner.id)!
+    const after = g.game.creatures.views().find((c) => c.id === runner.id)!
     expect(Math.hypot(after.x - shamblerX, after.z - runner.z)).toBeGreaterThan(startDist + 0.5)
   })
 
@@ -267,12 +268,12 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     const seed = 1837791561
     const v = starterVillage(seed)!
     const info = { id: 'day-test', name: 'Village', seed, building: true, updated: 0, version: 2 }
-    const g = new Game(info, { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 })
+    const g = solo(info, { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 })
     for (let cx = (v.minX >> 4) - 1; cx <= (v.maxX >> 4) + 1; cx++) {
       for (let cz = (v.minZ >> 4) - 1; cz <= (v.maxZ >> 4) + 1; cz++) g.world.load(cx, cz)
     }
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
-    const people = () => g.creatures!.views().filter((c) => c.kind === 'villager')
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
+    const people = () => g.game.creatures!.views().filter((c) => c.kind === 'villager')
     const run = (ticks: number, time: number, look?: () => void) => {
       for (let i = 0; i < ticks; i++) {
         g.world.time = time + (i % 20)
@@ -302,12 +303,12 @@ describe('C. Villages, villagers, swaps, and performance', () => {
   })
 
   it('opens a swap past tall grass, but not through a wall', () => {
-    const g = new Game({ id: 'tap-test', name: 'Tap', seed: 7, building: false, updated: 0, version: 2 }, { x: 0.5, y: 100, z: 4.5 })
+    const g = solo({ id: 'tap-test', name: 'Tap', seed: 7, building: false, updated: 0, version: 2 }, { x: 0.5, y: 100, z: 4.5 })
     for (let cx = -1; cx <= 1; cx++) for (let cz = -1; cz <= 1; cz++) g.world.load(cx, cz)
     for (let x = -4; x <= 4; x++) for (let z = -4; z <= 8; z++) g.world.set(x, 99, z, B.stone)
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
     g.tick(neutral())
-    g.creatures.spawn!('villager' as never, { x: 0.5, y: 100, z: 1.5 })
+    g.game.creatures.spawn!('villager' as never, { x: 0.5, y: 100, z: 1.5 })
     const aimAndUse = (between: number) => {
       g.closeSwap()
       g.world.set(0, 100, 3, B.grass)
@@ -344,20 +345,20 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     // Full village tick benchmark
     const seed = 1837791561
     const v = starterVillage(seed)!
-    const g = new Game(
+    const g = solo(
       { id: 'perf', name: 'Perf', seed, building: false, updated: 0, version: 2 },
       { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 },
     )
     for (let cx = (v.minX >> 4) - 1; cx <= (v.maxX >> 4) + 1; cx++) {
       for (let cz = (v.minZ >> 4) - 1; cz <= (v.maxZ >> 4) + 1; cz++) g.world.load(cx, cz)
     }
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
     for (let i = 0; i < 30; i++) g.tick(neutral())
     const ticks = 80
     const tTick = performance.now()
     for (let i = 0; i < ticks; i++) g.tick(neutral())
     const msPerTick = (performance.now() - tTick) / ticks
-    console.log(`Full village tick (${g.creatures.views().length} creatures): ${msPerTick.toFixed(3)}ms/tick`)
+    console.log(`Full village tick (${g.game.creatures.views().length} creatures): ${msPerTick.toFixed(3)}ms/tick`)
     expect(msPerTick).toBeLessThan(8)
 
     // Print coordinates for seeds 1837791561, 1, 7, 42

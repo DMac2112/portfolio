@@ -8,14 +8,15 @@ import { recipes } from './core/recipes'
 import { World } from './core/world'
 import { place } from './building'
 import { Creatures, type CreatureHooks, type PlayerInfo, type SavedCreature } from './creatures'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { wildlife } from './wildlife'
 
 const spawn = { x: 7.5, y: 4, z: 7.5 }
 const info = { id: 'bug-test', seed: 77, name: 'BugTest', building: false, updated: 0 }
 
 function flatGame(radius = 0, floorY = 4, floor = B.dirt) {
-  const g = new Game(info, { x: 7.5, y: floorY, z: 7.5 })
+  const g = solo(info, { x: 7.5, y: floorY, z: 7.5 })
   for (let cx = -radius; cx <= radius; cx++) {
     for (let cz = -radius; cz <= radius; cz++) {
       const c = new Chunk(cx, cz)
@@ -99,11 +100,11 @@ describe('A. Inventory, buckets, storage, and crafting integrity', () => {
     g.data.bag.chest![0] = stack(I.gold_ingot, 5)
     g.data.bag.cursor = stack(I.stick, 2)
     // Breaking the open chest closes the bag, returns cursor to pack, and drops only that chest's items
-    g.breakBlock({ x: 7, y: 4, z: 7 }, I.iron_axe)
+    g.game.breakBlock({ x: 7, y: 4, z: 7 }, I.iron_axe)
     expect(g.life.open).toBe(false)
     expect(g.data.bag.pack[0]).toEqual(stack(I.stick, 2))
     expect(g.entities.all.some(e => e.s.id === I.gold_ingot && e.s.count === 5)).toBe(true)
-    expect(g.data.chests['6,4,7'][0]).toEqual(stack(I.diamond, 3))
+    expect(g.game.things.chests['6,4,7'][0]).toEqual(stack(I.diamond, 3))
   })
 
   it('allows placing water at player feet and does not waste bone meal on blocked saplings', () => {
@@ -169,14 +170,14 @@ describe('A. World borders, liquids, falling blocks, and saves', () => {
 
   it('upgrades old partial survival saves without crashing', () => {
     const g = flatGame()
-    const partial = structuredClone(g.snapshot()) as unknown as Record<string, unknown>
-    const surv = partial.survival as Record<string, unknown>
+    const partial = structuredClone(g.game.snapshot())
+    const surv = partial.world.things as Record<string, unknown>
     delete surv.kilns
     delete surv.chests
-    delete (surv.body as Record<string, unknown>).sleep
-    const restored = new Game(info, spawn, partial as never)
-    expect(restored.data.chests).toEqual({})
-    expect(restored.data.kilns).toEqual({})
+    delete (partial.people.guest.survival!.body as Record<string, unknown>).sleep
+    const restored = solo(info, spawn, partial)
+    expect(restored.game.things.chests).toEqual({})
+    expect(restored.game.things.kilns).toEqual({})
     expect(restored.data.body.sleep).toBe(0)
   })
 })
@@ -378,8 +379,8 @@ describe('A. Creatures, arrows, shade, drowning, unloaded chunks, breeding cap, 
       y: 60,
       z: 8.5 + Math.sin((i / 30) * Math.PI * 2) * (5 + (i % 4) * 3),
     })))
-    g.creatures = wildlife(g, 6, initial)
-    for (let i = 0; i < 60; i++) g.drop(B.dirt, 1, { x: 2 + (i % 10) * 1.4, y: 61, z: 2 + Math.floor(i / 10) * 1.4 })
+    g.game.creatures = wildlife(g.game, 6, initial)
+    for (let i = 0; i < 60; i++) g.game.drop(B.dirt, 1, { x: 2 + (i % 10) * 1.4, y: 61, z: 2 + Math.floor(i / 10) * 1.4 })
     // Start several water sources flowing
     g.world.set(4, 61, 4, B.water, 0)
     g.world.set(12, 61, 12, B.water, 0)
@@ -401,9 +402,9 @@ describe('hunt regressions', () => {
     g.hurt(100, 'fell')
     // The hunt refills the pack even after death. Never revive that stale kit.
     g.data.bag.pack[0] = stack(B.stone, 12)
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect(copy.view().status?.death).toBe('fell')
-    expect(copy.data.entities.map(e => e.s)).toEqual([stack(B.stone, 12)])
+    expect(copy.game.things.entities.map(e => e.s)).toEqual([stack(B.stone, 12)])
     expect(copy.data.bag.pack).toEqual(slots(36))
     expect(copy.state.slots).toEqual(Array(9).fill(0))
   })
@@ -429,7 +430,7 @@ describe('hunt regressions', () => {
     const g = flatGame()
     g.tick({...neutral(), sneak:true})
     g.world.set(7, 5, 7, B.oak_slab, 4)
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     copy.world.attach(g.world.chunks.get('0,0')!)
     expect(copy.player.height).toBe(1.5)
     copy.tick(neutral())
@@ -438,9 +439,9 @@ describe('hunt regressions', () => {
 
   it('checks headroom once the chunks of a pre-posture save arrive', () => {
     const g = flatGame()
-    const saved = structuredClone(g.snapshot())
-    delete saved.sneaking
-    const copy = new Game(info, spawn, saved)
+    const saved = structuredClone(g.game.snapshot())
+    delete saved.people.guest.sneaking
+    const copy = solo(info, spawn, saved)
     copy.world.attach(new Chunk(0,0))
     copy.world.set(7,3,7,B.stone)
     copy.world.set(7,5,7,B.oak_slab,4)
@@ -455,7 +456,7 @@ describe('hunt regressions', () => {
     const g = flatGame()
     g.player.y += 15
     for (let i = 0; i < 10; i++) g.tick(neutral())
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect([copy.player.fall,copy.velocity.y]).toEqual([g.player.fall,g.velocity.y])
   })
 

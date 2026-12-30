@@ -1,9 +1,10 @@
+import { guest, type Who } from './people'
 import type { Chunk } from './core/chunk'
 import type { Mesh } from './core/mesh'
 import type { Controls, Effect, Info, View } from './game'
 
 export type Generated = Pick<Chunk,'cx'|'cz'|'ids'|'meta'>
-export type Job = {type:'start'; info:Info; resume:boolean; ports:MessagePort[]; distance:number; takeover:boolean}
+export type Job = {type:'start'; who:Who; from?:string; info:Info; resume:boolean; ports:MessagePort[]; distance:number; takeover:boolean}
   | {type:'bag'; action:import('./core/inventory').Action}
   | {type:'swap'; action:'trade'|'close'; index?:number}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
@@ -21,7 +22,7 @@ export class Pool {
   private simulation = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   private generators: Worker[] = []
   private closed = false
-  constructor(info:Info,resume:boolean,distance:number,receive:(r:Result)=>void,takeover=false) {
+  constructor(info:Info,resume:boolean,distance:number,receive:(r:Result)=>void,takeover=false,who:Who=guest,from?:string) {
     const ports:MessagePort[] = []
     const fail = () => { if (!this.closed) receive({type:'error'}) }
     this.simulation.onerror = fail
@@ -38,7 +39,7 @@ export class Pool {
       generator.postMessage({port:port1,seed:info.seed,version:info.version ?? 1},[port1])
       ports.push(port2)
     }
-    this.simulation.postMessage({type:'start',info,resume,distance,ports,takeover} satisfies Job,ports)
+    this.simulation.postMessage({type:'start',who,from,info,resume,distance,ports,takeover} satisfies Job,ports)
   }
   send(job:Job) { if (!this.closed) this.simulation.postMessage(job) }
   dispose(save:boolean) {

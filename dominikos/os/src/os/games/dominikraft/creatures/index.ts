@@ -325,7 +325,8 @@ export class Creatures {
   private currentDayNum = 0
   private nextId = 1
   private ticks = 0
-  private lastPlayerPos: Vec3 | null = null
+  private playerMotion = new Map<string,{pos:Vec3; still:number}>()
+  private currentTarget?: string
   private playerStillTicks = 0
   private lastPlayerAttackerId = 0
   private lastPlayerTargetId = 0
@@ -759,13 +760,14 @@ export class Creatures {
     return { used: false }
   }
 
-  herd(world: World, cx: number, cz: number): void {
+  herd(world: World, cx: number, cz: number, exclusions:Vec3[] = []): void {
     const center = { x: cx * 16 + 8, y: 64, z: cz * 16 + 8 }
     let localPassive = 0
     for (const e of this.entities) {
       if (e.spec.role === 'passive' && e.kind !== 'villager' && distXZ(e.body, center) <= 96) localPassive++
     }
-    if (localPassive >= MAX_PASSIVE_NEAR) return
+    const totalPassive = this.entities.filter(e => e.spec.role === 'passive' && e.kind !== 'villager' && !e.dying).length
+    if (localPassive >= MAX_PASSIVE_NEAR || (exclusions.length > 0 && totalPassive >= MAX_PASSIVE_NEAR)) return
 
     const chunkHash = hash(this.seed, cx, cz, 0x51a7)
     // Always try when localPassive is 0 so the first grass chunk near spawn gets life;
@@ -792,7 +794,7 @@ export class Creatures {
     const kind = pickDayKind(rng)
     const spec = CREATURE_SPECS[kind]
     const desired = spec.herdMin + Math.floor(rng() * (spec.herdMax - spec.herdMin + 1))
-    const count = Math.min(desired, MAX_PASSIVE_NEAR - localPassive)
+    const count = Math.min(desired, MAX_PASSIVE_NEAR - localPassive, exclusions.length ? MAX_PASSIVE_NEAR - totalPassive : desired)
     const sharedCoat = kind === 'sheep' && rng() < 0.7 ? pickCoat(kind, rng) : undefined
 
     for (let i = 0; i < count; i++) {
@@ -801,7 +803,7 @@ export class Creatures {
         const oz = i === 0 && t === 0 ? 0 : Math.floor((rng() - 0.5) * 6)
         const wx = Math.floor(anchor.x) + ox
         const wz = Math.floor(anchor.z) + oz
-        if (!world.loaded(wx, wz)) continue
+        if (!world.loaded(wx, wz) || exclusions.some(p => Math.hypot(wx+.5-p.x,wz+.5-p.z)<20)) continue
         const wy = world.height(wx, wz)
         if (wy < 2 || wy >= 125) continue
         const floor = world.get(wx, wy - 1, wz)
@@ -818,26 +820,23 @@ export class Creatures {
     }
   }
 
-  tick(world: World, player: PlayerInfo, day: number, raining = false, dayNum = 0): void {
+  tick(world: World, input: PlayerInfo | PlayerInfo[], day: number, raining = false, dayNum = 0): void {
+    const players = Array.isArray(input) ? input : [input]
+    if (!players.length) return
     this.ticks++
     this.ground = world
     this.currentDayNum = dayNum
     const daylight = computeDaylight(day)
 
-    // Track whether the player is standing still (for goat ramming)
-    if (this.lastPlayerPos) {
-      const moved = Math.hypot(
-        player.body.x - this.lastPlayerPos.x,
-        player.body.z - this.lastPlayerPos.z,
-      )
-      if (moved < 0.06 && !player.safe) this.playerStillTicks++
-      else this.playerStillTicks = 0
+    for (let i=0;i<players.length;i++) {
+      const p=players[i], key=p.id ?? String(i), old=this.playerMotion.get(key)
+      const moved=old ? Math.hypot(p.body.x-old.pos.x,p.body.z-old.pos.z) : Infinity
+      this.playerMotion.set(key,{pos:{x:p.body.x,y:p.body.y,z:p.body.z},still:moved<.06 && !p.safe ? (old?.still ?? 0)+1 : 0})
     }
-    this.lastPlayerPos = { x: player.body.x, y: player.body.y, z: player.body.z }
 
     // Periodic spawn & despawn management
     if (this.ticks % 20 === 0) {
-      this.managePopulation(world, player, daylight)
+      for (const person of players) this.managePopulation(world, person, daylight, players)
     }
 
     // Collect reference lists once per tick for cheap capybara/cat/breeding/villager queries
@@ -856,7 +855,14 @@ export class Creatures {
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      this.tickEntity(e, world, player, daylight, day, raining, capybaras, cats, lovers, shamblers)
+      const living = players.filter(p => !p.safe)
+      const candidates = living.length ? living : players
+      const eye = {x:e.body.x,y:e.body.y+e.spec.eyeHeight,z:e.body.z}
+      const visible = candidates.filter(p => hasLineOfSight(world, eye, p.eye))
+      const target = (visible.length ? visible : candidates).reduce((a,b) => distXZ(e.body,a.body) <= distXZ(e.body,b.body) ? a : b)
+      this.currentTarget = target.id
+      this.playerStillTicks = this.playerMotion.get(target.id ?? String(players.indexOf(target)))?.still ?? 0
+      this.tickEntity(e, world, target, daylight, day, raining, capybaras, cats, lovers, shamblers)
     }
   }
 
@@ -950,14 +956,13 @@ export class Creatures {
     return near >= MAX_BREED_PASSIVE || total >= MAX_TOTAL_PASSIVE
   }
 
-  private managePopulation(world: World, player: PlayerInfo, daylight: number): void {
+  private managePopulation(world: World, player: PlayerInfo, daylight: number, players: PlayerInfo[]): void {
     let passiveNear = 0
     let hostileNear = 0
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      const d = distXZ(e.body, player.body)
-      const isLoaded = world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))
-      if (e.spec.role === 'hostile' && !e.dying && (d > 64 || !isLoaded)) {
+      const d = Math.min(...players.map(p => distXZ(e.body, p.body)))
+      if (e.spec.role === 'hostile' && !e.dying && (d > 64 || (players.length === 1 && !world.loaded(Math.floor(e.body.x),Math.floor(e.body.z))))) {
         this.removeEntity(e)
         continue
       }
@@ -974,7 +979,7 @@ export class Creatures {
         const dist = 22 + this.rng() * 24
         const wx = Math.floor(player.body.x + Math.cos(angle) * dist)
         const wz = Math.floor(player.body.z + Math.sin(angle) * dist)
-        if (!world.loaded(wx, wz)) continue
+        if (!world.loaded(wx, wz) || players.some(p => Math.hypot(wx+.5-p.body.x,wz+.5-p.body.z)<20)) continue
         const wy = world.height(wx, wz)
         if (wy < 2 || wy >= 125 || world.get(wx, wy - 1, wz) !== B.grass) continue
         const light = readLight(world, wx, wy, wz)
@@ -1020,7 +1025,7 @@ export class Creatures {
 
         if (wy < 2 || wy >= 125) continue
         const actualDist = Math.hypot(wx + 0.5 - player.body.x, wy - player.body.y, wz + 0.5 - player.body.z)
-        if (actualDist < 20 || actualDist > 48) continue
+        if (actualDist < 20 || actualDist > 48 || players.some(p => Math.hypot(wx+.5-p.body.x,wy-p.body.y,wz+.5-p.body.z)<20)) continue
 
         // Avoid popping in right in front of the player at the inner boundary (20..26 blocks)
         if (actualDist < 26) {
@@ -1032,6 +1037,12 @@ export class Creatures {
           }
         }
 
+        if (players.some(p => {
+          const dx=wx+.5-p.body.x, dz=wz+.5-p.body.z
+          const d=Math.hypot(dx,wy-p.body.y,dz)
+          return d<26 && (dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw))/d>0.72 &&
+            hasLineOfSight(world,p.eye,{x:wx+.5,y:wy+1,z:wz+.5})
+        })) continue
         const light = readLight(world, wx, wy, wz)
         const effLight = Math.max(light.sky * daylight, light.block)
         if (effLight > 7) continue
@@ -1557,7 +1568,7 @@ export class Creatures {
         e.lookPitchTarget = -0.5
         if (!player.safe && Math.hypot(e.body.x - player.body.x, e.body.y - player.body.y, e.body.z - player.body.z) < 1.55) {
           // Half a heart (1 damage), funny big push!
-          this.hooks.hurtPlayer(1, { x: e.body.x, y: e.body.y + 0.5, z: e.body.z }, 'goat')
+          this.hurtTarget(1, { x: e.body.x, y: e.body.y + 0.5, z: e.body.z }, 'goat')
           this.hooks.sound('hit', { x: player.body.x, y: player.body.y + 1, z: player.body.z }, 0.9)
           e.ramState = 'idle'
           e.ramCd = 400
@@ -1874,9 +1885,14 @@ export class Creatures {
     return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
   }
 
+  private hurtTarget(amount:number,from:Vec3,by:Entity['kind']):void {
+    if (this.currentTarget === undefined) this.hooks.hurtPlayer(amount,from,by)
+    else this.hooks.hurtPlayer(amount,from,by,this.currentTarget)
+  }
+
   private attackPlayer(attacker: Entity, amount: number): void {
     this.lastPlayerAttackerId = attacker.id
-    this.hooks.hurtPlayer(
+    this.hurtTarget(
       amount,
       { x: attacker.body.x, y: attacker.body.y + attacker.body.height * 0.5, z: attacker.body.z },
       attacker.kind,

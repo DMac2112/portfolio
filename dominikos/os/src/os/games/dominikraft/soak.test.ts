@@ -12,7 +12,8 @@ import { ITEMS, I, stack, type Stack } from './core/items'
 import { random } from './core/noise'
 import { match, recipes } from './core/recipes'
 import { TRADE_OFFERS, VILLAGER_TRADES } from './core/swaps'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { address } from './survival'
 import { wildlife } from './wildlife'
 
@@ -32,7 +33,7 @@ function dice(seed: number) {
 }
 
 function flat(radius = 1, floorY = 4, floor = B.stone, building = false, version = 1) {
-  const g = new Game({ id: 'soak', name: 'Soak', seed: 91, building, updated: 0, version }, { x: 8.5, y: floorY, z: 8.5 })
+  const g = solo({ id: 'soak', name: 'Soak', seed: 91, building, updated: 0, version }, { x: 8.5, y: floorY, z: 8.5 })
   for (let cx = -radius; cx <= radius; cx++) for (let cz = -radius; cz <= radius; cz++) {
     const c = new Chunk(cx, cz)
     c.ids.fill(floor, 0, floorY * 256)
@@ -48,8 +49,8 @@ function add(n: Tally, s: Stack, times = 1) {
   if (s.id && times) n.set(label(s), (n.get(label(s)) ?? 0) + s.count * times)
 }
 /** Everything there is: bag, armour, crafting field, hand, chests, furnaces and the ground. */
-function owned(g: Game) {
-  const n: Tally = new Map(), { bag, chests, kilns } = g.data
+function owned(g: ReturnType<typeof solo>) {
+  const n: Tally = new Map(), { bag } = g.data, { chests, kilns } = g.game.things
   for (const s of [...bag.pack, ...bag.armour, ...bag.grid, bag.cursor]) add(n, s)
   for (const c of Object.values(chests)) for (const s of c) add(n, s)
   for (const k of Object.values(kilns)) for (const s of k.slots) add(n, s)
@@ -69,8 +70,8 @@ function change(from: Tally, to: Tally) {
 }
 
 /** Every field holds a possible stack of its own, and only what belongs there. */
-function untidy(g: Game) {
-  const { bag, chests, kilns } = g.data
+function untidy(g: ReturnType<typeof solo>) {
+  const { bag } = g.data, { chests, kilns } = g.game.things
   const cells: [string, Stack][] = [
     ...bag.pack.map((s, i): [string, Stack] => ['pack ' + i, s]), ...bag.armour.map((s, i): [string, Stack] => ['armour ' + i, s]),
     ...bag.grid.map((s, i): [string, Stack] => ['grid ' + i, s]), ['cursor', bag.cursor],
@@ -103,7 +104,7 @@ describe('things', () => {
     g.world.set(chestAt.x, 4, chestAt.z, B.chest)
     g.world.set(kilnAt.x, 4, kilnAt.z, B.furnace)
     g.world.set(tableAt.x, 4, tableAt.z, B.crafting_table)
-    g.creatures = wildlife(g, 0, {
+    g.game.creatures = wildlife(g.game, 0, {
       v: 1, nextId: 9, creatures: VILLAGER_TRADES.map((trade, i) => ({
         id: i + 1, kind: 'villager', coat: trade, baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false,
         x: 2.5 + i, y: 4, z: 14.5, yaw: 0, hp: 20, breedCd: 0, eggTimer: 1e9,
@@ -130,7 +131,7 @@ describe('things', () => {
         let act: Action | undefined, name = '', wanted: string | undefined = ''
         if (what < 6) {
           for (const s of data.bag.pack) if (!s.id && d.chance(.5)) Object.assign(s, something())
-          for (const f of Object.values(data.kilns)) if (!f.slots[0].id && !f.slots[1].id) {
+          for (const f of Object.values(g.game.things.kilns)) if (!f.slots[0].id && !f.slots[1].id) {
             f.slots[0] = stack(d.pick(smeltable), 1 + d.int(4))
             f.slots[1] = stack(d.pick(fuels))
           }
@@ -156,7 +157,7 @@ describe('things', () => {
         else if (what < 90) {
           const steps = 1 + d.int(d.chance(.2) ? 300 : 30), c = { ...neutral(), drop: d.chance(.4), selected: d.int(9) }
           name = 'steps ' + steps + JSON.stringify(c)
-          const fuelled = Object.values(data.kilns)
+          const fuelled = Object.values(g.game.things.kilns)
           const inside = fuelled.map(f => f.slots.map(s => ({ ...s })))
           for (let i = 0; i < steps; i++) g.tick(c)
           // What the furnace turned into something else.
@@ -174,7 +175,7 @@ describe('things', () => {
         } else if (what < 93) {
           const at = d.pick([chestAt, kilnAt, tableAt]), id = world.get(at.x, at.y, at.z)
           name = 'break ' + BLOCKS[id].key
-          g.breakBlock(at, d.pick([I.diamond_pickaxe, I.diamond_axe, 0]), d.chance(.2))
+          g.game.breakBlock(at, d.pick([I.diamond_pickaxe, I.diamond_axe, 0]), d.chance(.2))
           // The block itself lies on the ground too, if the tool was right.
           const rest = owned(g)
           expect(['', BLOCKS[id].key + ' +1'], `seed ${seed}, ${n}: ${name}`).toContain(change(before, rest))
@@ -276,7 +277,7 @@ it('crafts every recipe with exactly its ingredients', () => {
 })
 
 it('edits both height limits in distant positive and negative chunks', () => {
-  const w=new Game({ id: 'soak', name: 'Soak', seed: 91, building: false, updated: 0, open: true }, { x: 8.5, y: 4, z: 8.5 }).world // no wall
+  const w=solo({ id: 'soak', name: 'Soak', seed: 91, building: false, updated: 0, open: true }, { x: 8.5, y: 4, z: 8.5 }).world // no wall
   for (const x of [-100000,100000]) {
     const z=-x
     w.load(x>>4,z>>4)
@@ -294,7 +295,7 @@ it('edits both height limits in distant positive and negative chunks', () => {
 
 it('bounds wildlife across twenty accelerated day/night cycles', () => {
   dice(91)
-  const g=flat(2,4,B.grass), animals=wildlife(g,2)
+  const g=flat(2,4,B.grass), animals=wildlife(g.game,2)
   let peak=0
   // Sample every 60 game ticks, including both daytime and nighttime spawn windows.
   for (let t=0; t<20*24000*SOAK; t+=60) {

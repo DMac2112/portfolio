@@ -12,7 +12,8 @@ import {
 import { findSpawn, generateChunk } from './core/gen'
 import { I, ITEMS } from './core/items'
 import { World } from './core/world'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { wildlife } from './wildlife'
 
 // Recorded BEFORE any changes to world generation. Must never change for version 1 / unversioned worlds.
@@ -127,11 +128,11 @@ describe('World version compatibility and B. Dungeons', () => {
     const d = dungeonForCell(seed, 0, 0)!
     const info = { id: 'dg-test', name: 'DG', seed, building: false, updated: 0, version: 2 }
     const start = { x: d.cx + 2.5, y: d.cy, z: d.cz + 0.5 }
-    const g = new Game(info, start)
+    const g = solo(info, start)
     const bcx = d.cx >> 4
     const bcz = d.cz >> 4
     for (let cx = bcx - 1; cx <= bcx + 1; cx++) for (let cz = bcz - 1; cz <= bcz + 1; cz++) g.world.load(cx, cz)
-    g.creatures = wildlife(g, 4, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 4, { v: 1, nextId: 1, creatures: [] })
 
     // View shows mini turning creature and flames while cage is intact
     const v = g.view()
@@ -148,20 +149,20 @@ describe('World version compatibility and B. Dungeons', () => {
     // In the dark within 16 blocks, cage spawns its creature kind (never > 6 near)
     const kind = cageKind(g.world.meta(d.cx, d.cy, d.cz))
     for (let t = 0; t < 240; t++) g.tick(neutral())
-    const countDark = g.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)
+    const countDark = g.game.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)
     expect(countDark).toBeGreaterThan(0)
     expect(countDark).toBeLessThanOrEqual(6)
 
     // Placing a torch on top of the cage stops further spawning
-    g.creatures = wildlife(g, 4, { v: 1, nextId: 50, creatures: [] })
+    g.game.creatures = wildlife(g.game, 4, { v: 1, nextId: 50, creatures: [] })
     g.world.set(d.cx, d.cy + 1, d.cz, B.torch)
     for (let t = 0; t < 250; t++) g.tick(neutral())
-    const countLit = g.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)
+    const countLit = g.game.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)
     expect(countLit).toBe(0)
 
     // Breaking cage with pickaxe gives XP, not itself
     g.entities.all.length = 0
-    g.breakBlock({ x: d.cx, y: d.cy, z: d.cz }, I.stone_pickaxe)
+    g.game.breakBlock({ x: d.cx, y: d.cy, z: d.cz }, I.stone_pickaxe)
     expect(g.world.get(d.cx, d.cy, d.cz)).toBe(0)
     expect(g.entities.all.some((e) => e.kind === 'item' && e.s.id === B.cage)).toBe(false)
     const xp = g.entities.all.filter((e) => e.kind === 'orb').reduce((s, e) => s + (e.xp ?? 0), 0)

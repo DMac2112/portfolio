@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { wildlife } from './wildlife'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { I, ITEMS, stack, wear } from './core/items'
@@ -11,7 +12,7 @@ import { furnace } from './core/furnace'
 const spawn={x:7.5,y:4,z:7.5}
 const info={id:'w',seed:25,name:'Test',building:false,updated:0}
 function setup() {
-  const g=new Game(info,spawn)
+  const g=solo(info,spawn)
   const c=new Chunk(0,0)
   c.ids.fill(B.dirt,0,4*256)
   g.world.attach(c)
@@ -75,7 +76,7 @@ it('limits sprinting, eats for 32 ticks and wears armour from the hand',()=>{
 })
 it('merges moving stacks, expires them and throws one with delayed pickup',()=>{
   const g=setup()
-  for (let i=0;i<2;i++) g.drop('stick',4,{x:2,y:4,z:2})
+  for (let i=0;i<2;i++) g.game.drop('stick',4,{x:2,y:4,z:2})
   for (const e of g.entities.all) e.v={x:0,y:0,z:0}
   for (let i=0;i<10;i++) g.entities.tick()
   expect(g.entities.all).toHaveLength(1)
@@ -114,23 +115,24 @@ it('persists storage, active smelting, tool wear, health and drops, returning a 
   d.bag.pack[0]=stack(I.iron_axe,1,33)
   d.bag.grid[0]=stack(I.egg,2)
   d.body.health=7
-  d.chests['3,4,3']=[stack(I.gold_ingot)]
-  d.kilns['5,4,5']={...furnace(),burn:80}
-  g.drop('coal',3,spawn)
-  const copy=new Game(info,spawn,structuredClone(g.snapshot()))
+  g.game.things.chests['3,4,3']=[stack(I.gold_ingot)]
+  g.game.things.kilns['5,4,5']={...furnace(),burn:80}
+  g.game.drop('coal',3,spawn)
+  const copy=solo(info,spawn,structuredClone(g.game.snapshot()))
   expect(copy.data.bag.pack[0].wear).toBe(33)
   expect(copy.state.slots[1]).toBe(I.egg)
   expect(copy.data.body.health).toBe(7)
-  expect(copy.data.chests).toEqual(d.chests)
-  expect(copy.data.kilns).toEqual(d.kilns)
+  expect(copy.game.things.chests).toEqual(g.game.things.chests)
+  expect(copy.game.things.kilns).toEqual(g.game.things.kilns)
   expect(copy.entities.all).toEqual(g.entities.all)
 })
 it('upgrades old hotbars and drops items on death before respawning',()=>{
-  const legacy=structuredClone(setup().state)
+  const snapshot=structuredClone(setup().game.snapshot())
+  const legacy=snapshot.people.guest
   delete legacy.survival
   legacy.slots[7]=I.iron_pickaxe
   legacy.counts[7]=1
-  const g=new Game(info,spawn,legacy)
+  const g=solo(info,spawn,snapshot)
   expect(g.data.bag.pack[7].id).toBe(I.iron_pickaxe)
   g.hurt(100,'You fell.')
   expect(g.view().status?.death).toBe('You fell.')
@@ -232,19 +234,19 @@ it('tills beside water, plants, fertilises, then harvests grain and seeds',()=>{
   expect(w.get(7,4,4)).toBe(B.wheat)
   for (let i=0;i<4;i++) use(2)
   expect(w.meta(7,4,4)).toBe(7)
-  g.breakBlock({x:7,y:4,z:4},0)
+  g.game.breakBlock({x:7,y:4,z:4},0)
   expect(g.entities.all.map(e=>e.s.id)).toEqual([I.wheat,I.seeds])
 })
 
 it('seeds a herd on lit grass and keeps its identity across a save and radius change',()=>{
-  const g=new Game(info,spawn),c=new Chunk(0,0)
+  const g=solo(info,spawn),c=new Chunk(0,0)
   c.ids.fill(B.grass,0,4*256)
   g.world.attach(c)
-  g.creatures=wildlife(g,4)
+  g.game.creatures=wildlife(g.game,4)
   const herd=g.tick(neutral()).creatures!
   expect(herd.length).toBeGreaterThan(0)
-  const copy=new Game(info,spawn,structuredClone(g.snapshot()))
-  copy.creatures=wildlife(copy,8)
+  const copy=solo(info,spawn,structuredClone(g.game.snapshot()))
+  copy.game.creatures=wildlife(copy.game,8)
   expect(copy.view().creatures!.map(a=>[a.id,a.kind])).toEqual(herd.map(a=>[a.id,a.kind]))
 })
 
@@ -253,7 +255,7 @@ it('recovers a mid-craft autosave with a full bag, spilling only the excess at t
   for (let i=0;i<36;i++) b.pack[i]=stack(B.dirt,64)
   b.cursor=stack(I.diamond,2)
   b.grid[1]=stack(I.stick)
-  const copy=new Game(info,spawn,structuredClone(g.snapshot()))
+  const copy=solo(info,spawn,structuredClone(g.game.snapshot()))
   expect(copy.entities.all.map(e=>e.s)).toEqual([stack(I.diamond,2),stack(I.stick)])
   expect(copy.entities.all[0].p.x).toBe(spawn.x)
   expect(copy.data.bag.pack.every(s=>s.id===B.dirt && s.count===64)).toBe(true)

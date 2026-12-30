@@ -3,14 +3,15 @@ import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { I, stack } from './core/items'
 import { MILESTONES } from './core/milestones'
-import { Game, neutral, type Effect } from './game'
+import { solo } from './solo.test-helper'
+import { neutral, type Effect } from './game'
 import { wildlife } from './wildlife'
 
 function makeGame(building = false) {
   const effects: Effect[] = []
   const info = { id: 'ms-test', seed: 19, name: 'Goals', building, updated: 0 }
   const spawn = { x: 7.5, y: 4, z: 7.5 }
-  const g = new Game(info, spawn, undefined, (e) => effects.push(e))
+  const g = solo(info, spawn, undefined, (e) => effects.push(e))
   for (let cx = -1; cx <= 2; cx++) {
     const c = new Chunk(cx, 0)
     c.ids.fill(B.dirt, 0, 4 * 256)
@@ -94,7 +95,7 @@ describe('D. Survival milestones', () => {
     expect(g.milestones!.has('ladder_ride')).toBe(true)
 
     // Two capybaras near player + tame dog + 20-block bow hit
-    g.creatures = wildlife(g, 6, {
+    g.game.creatures = wildlife(g.game, 6, {
       v: 1,
       nextId: 10,
       creatures: [
@@ -110,18 +111,18 @@ describe('D. Survival milestones', () => {
     expect(g.milestones!.has('tame_dog')).toBe(true)
 
     // 20-block bow shot directly at the cow's current position (distance > 20 blocks)
-    const cow = g.creatures!.views().find((c) => c.kind === 'cow')!
+    const cow = g.game.creatures!.views().find((c) => c.kind === 'cow')!
     const from = { x: cow.x - 22, y: cow.y + 0.8, z: cow.z }
     g.shoot(from, { x: 2.8, y: 0.22, z: 0 }, 0)
     for (let i = 0; i < 20; i++) g.entities.tick()
     expect(g.milestones!.has('long_shot')).toBe(true)
 
     // Fizzler explosion within 12 blocks that doesn't hurt the player (beyond blast radius 6)
-    g.explode({ x: 15.5, y: 4.5, z: 7.5 }, 3, true)
+    g.game.explode({ x: 15.5, y: 4.5, z: 7.5 }, 3, true)
     expect(g.milestones!.has('fizzler_dodge')).toBe(true)
 
     // Saved with the world and restored without re-firing levelup
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect(copy.milestones!.list()).toEqual(g.milestones!.list())
   })
 })

@@ -5,16 +5,21 @@ import { decodeChunks, encodeChunks } from './core/save'
 import { World } from './core/world'
 import { Game } from './game'
 import { MemoryDB } from './memory-db.test-helper'
-import { areasFor, list, load, write } from './saves'
+import { v2Fixture } from './v2-fixture'
+import { areasFor, list, load, peopleIn, write } from './saves'
 import { Stream } from './stream'
 
 const info={id:'a',name:'Home',seed:7,building:true,updated:1}
-const state=new Game(info,{x:0,y:70,z:0}).snapshot()
+const game=new Game(info,{x:0,y:70,z:0})
+game.join('guest','Guest')
+const snapshot=game.snapshot()
+const {name,seen,...fields}=snapshot.people.guest
+const state={...fields,time:0}
 const chunk=new Chunk(0,0)
 chunk.modified=true
 chunk.ids[0]=B.bricks
 const bytes=encodeChunks([chunk])
-const standIn={info,state,chunks:new Map([['0,0',bytes]])}
+const standIn={info,...snapshot,chunks:new Map([['0,0',bytes]])}
 let db:MemoryDB
 beforeEach(()=>{
   db=new MemoryDB()
@@ -27,13 +32,14 @@ afterEach(()=>{
 })
 
 it('keeps the legacy record on abort, migrates on open and reads only keys on reopen',async()=>{
-  db.records.set('saves:"a"',standIn)
+  const legacy={info,state,chunks:standIn.chunks}
+  db.records.set('saves:"a"',legacy)
   db.abortNext=true
   await expect(load('a')).rejects.toThrow()
   expect(db.records.size).toBe(1)
-  expect(db.records.get('saves:"a"')).toEqual(standIn)
+  expect(db.records.get('saves:"a"')).toEqual(legacy)
   expect((await load('a'))?.areas.keys).toEqual(new Set(['0,0']))
-  expect(db.records.get('saves:"a"')).toEqual({info,state})
+  expect(db.records.get('saves:"a"')).toMatchObject({info,world:{time:0},people:{guest:{name:'Guest',seen:1}}})
   const saved=await load('a')
   expect(saved?.areas.keys).toEqual(new Set(['0,0']))
   expect(await list()).toEqual([info])
@@ -82,7 +88,7 @@ it('retries aborted edits, skips clean areas and keeps newer edits through evict
   stream.enable(false)
   const save=async()=>{
     const chunks=stream.save()
-    await write('a',{info,state,chunks})
+    await write('a',{info,...snapshot,chunks})
     stream.committed(chunks)
   }
   world.set(0,0,0,B.bricks)
@@ -99,7 +105,7 @@ it('retries aborted edits, skips clean areas and keeps newer edits through evict
   world.set(0,0,0,B.glass)
   db.beforeCommit=async()=>{
     world.set(0,0,0,B.stone)
-    stream.focus(100,100,1)
+    stream.focus([{x:100,z:100,radius:1,local:true}])
     db.beforeCommit=undefined
   }
   await save()
@@ -118,7 +124,7 @@ it.each([true,false])('never generates saved land during slow or failed reads, r
   const event=new Promise<string>(resolve=>{ report=resolve })
   const stream=new Stream(world,[port],new Map(),m=>report(m.type),()=>{},{keys:new Set(['0,0']),read})
   try {
-    stream.focus(0,0,0)
+    stream.focus([{x:0,z:0,radius:0,local:true}])
     await new Promise(resolve=>setTimeout(resolve,30))
     expect(world.loaded(0,0)).toBe(false)
     stream.schedule()
@@ -129,4 +135,28 @@ it.each([true,false])('never generates saved land during slow or failed reads, r
     if (recover) expect(world.get(0,0,0)).toBe(B.bricks)
     expect(stream.save().size).toBe(0)
   } finally { stream.enable(false) }
+})
+
+it.each([1,2])('opens v%i as Guest without losing shared or personal data',async version=>{
+  const {info,state,changedChunk}=v2Fixture
+  const k='1,-1',id=info.id
+  db.records.set('saves:'+JSON.stringify(id),version===1?
+    {info,state,chunks:new Map([[k,changedChunk]])}:{info,state})
+  if (version===2) db.records.set('chunks:'+JSON.stringify([id,k]),changedChunk)
+  expect(await peopleIn(id)).toEqual([{id:'guest',name:'Guest',seen:info.updated}])
+  expect(db.reads).toEqual(['saves:'+JSON.stringify(id)])
+  expect(db.writes).toEqual([])
+  const opened=(await load(id))!
+  const {time,weather,survival,...personal}=state
+  const {entities,chests,kilns,...life}=survival
+  expect(opened.world).toEqual({time,weather,things:{entities,chests,kilns}})
+  expect(opened.people).toEqual({guest:{...personal,survival:life,name:'Guest',seen:info.updated}})
+  expect(opened.areas.keys).toEqual(new Set([k]))
+  expect(await opened.areas.read(k)).toEqual(changedChunk)
+  const restored=new Game(opened.info,life.spawn,opened.world,undefined,opened.areas.keys,opened.people)
+  const p=restored.join('local','Guest')
+  expect(p.data).toEqual(life)
+  expect(restored.things.chests).toEqual(chests)
+  expect(p.player).toMatchObject(personal.position)
+  expect(restored.world.time).toBe(time)
 })

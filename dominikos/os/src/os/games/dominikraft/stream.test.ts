@@ -38,13 +38,13 @@ it('transfers buffers, replaces generated terrain with saved chunks and keeps di
     expect(msg.mesh.solid.byteLength).toBe(0)
   },resolve)
   try {
-    stream.focus(0,0,2)
+    stream.focus([{x:0,z:0,radius:2,local:true}])
     await ready
     expect(requested).not.toContain('0,0')
     expect(w.get(0,0,0)).toBe(B.bricks)
     expect(meshSizes.every(n=>n>0)).toBe(true)
     w.set(0,0,0,B.glass)
-    stream.focus(-160,0,2)
+    stream.focus([{x:-160,z:0,radius:2,local:true}])
     expect(w.loaded(0,0)).toBe(false)
     expect(stream.save().get('0,0')).not.toEqual(encodeChunks([center]))
   } finally { stream.enable(false); port1.close(); port2.close() }

@@ -22,3 +22,6 @@ export interface Common {
   things?:Pick<Survival,'entities'|'chests'|'kilns'>
 }
 export interface Save { info:Info; world:Common; people:Record<string,Character>; chunks:Map<string,Uint8Array> }
+
+export interface Who { id:string; name:string }
+export const guest:Who={id:'guest',name:'Guest'}

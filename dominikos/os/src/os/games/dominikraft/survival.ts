@@ -1,6 +1,6 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import type { Vec3 } from './core/chunk'
-import { act, bag, type Action } from './core/inventory'
+import { act, type Bag, type Action } from './core/inventory'
 import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
 import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
@@ -9,15 +9,15 @@ import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/ex
 import { damage, defence, hazards, vitals } from './core/vitals'
 import { body } from './core/physics'
 import { center, type Entity } from './entities'
-import type { Game, Progress } from './game'
+import type { Person } from './person'
+import type { Game } from './game'
 
 export const address=({x,y,z}:Vec3)=>[x,y,z].join(',')
-export function survival(s:Progress,spawn:Vec3) {
-  return {bag:bag(s.slots,s.counts),body:vitals(),xp:initialExperience(),spawn:{...spawn},entities:[] as Entity[],
-    chests:{} as Record<string,Stack[]>,kilns:{} as Record<string,Furnace>}
+export interface Survival {
+  bag:Bag; body:ReturnType<typeof vitals>; xp:ReturnType<typeof initialExperience>; spawn:Vec3
+  entities:Entity[]; chests:Record<string,Stack[]>; kilns:Record<string,Furnace>
 }
-export type Survival=ReturnType<typeof survival>
-export function status(d:Survival,underwater=false) {
+export function status(d:Person['data'],underwater=false) {
   const b=d.body
   return {underwater,health:Math.ceil(b.health),food:b.food,air:Math.ceil(Math.max(0,b.breath)/30),
     armour:defence(d.bag.armour),hurt:b.safe,death:b.death,sleep:b.sleep,fire:b.fire>0,
@@ -54,7 +54,7 @@ export class Life {
     Object.assign(p,{x:x+.5,y,z:z+.5})
   }
   impulse={x:0,z:0}
-  constructor(private g:Game) {}
+  constructor(private g:Person) {}
   sync() {
     const {state:s,data:d}=this.g
     if (this.g.info.building) return
@@ -65,7 +65,7 @@ export class Life {
   }
   station(id:number,at:Vec3) {
     if (this.open) this.action({kind:'close'})
-    const {data:d}=this.g,b=d.bag,k=address(at)
+    const d=this.g.game.things,b=this.g.data.bag,k=address(at)
     b.station=k
     if (id===B.chest) {
       const m=this.g.world.meta(at.x,at.y,at.z)
@@ -75,27 +75,10 @@ export class Life {
       }
       if (m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
       b.chest=d.chests[k]
-      this.g.effect({kind:'chest',id})
+      this.g.game.effect({kind:'chest',id},at)
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
     else b.grid=slots(9)
     this.open=true
-  }
-  spill(at:Vec3) {
-    const {data:d}=this.g,k=address(at)
-    if (d.bag.station===k) this.action({kind:'close'})
-    if (!(k in d.chests) && this.g.world.get(at.x,at.y,at.z)===B.chest) {
-      const m=this.g.world.meta(at.x,at.y,at.z)
-      if (m&DUNGEON_CHEST_FLAG) d.chests[k]=dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z)
-      else if (m&VILLAGE_CHEST_FLAG) d.chests[k]=villageChestLoot(this.g.info.seed,at.x,at.y,at.z)
-    }
-    const out=d.kilns[k]?.slots[2]
-    if (out?.id && out.count>0) {
-      const pts=furnaceXp(out.id,out.count)
-      if (pts>0) this.g.spawnXp(pts,center(at))
-    }
-    for (const t of d.chests[k]??d.kilns[k]?.slots??[]) this.g.entities.drop(t,center(at))
-    delete d.chests[k]
-    delete d.kilns[k]
   }
   action(a:Action) {
     const g=this.g,d=g.data
@@ -162,22 +145,10 @@ export class Life {
     }
   }
   tick(underwater:boolean,travel:number,fall:number,sprint:boolean,jumped:boolean) {
-    const g=this.g,{body:v,kilns}=g.data,w=g.world
+    const g=this.g,{body:v}=g.data,w=g.world
     v.exhaustion+=travel*(g.player.water?.01:sprint?.1:0)+(jumped?sprint?.2:.05:0)
     hazards(w,g.player,v,underwater,fall,(n,c)=>this.hurt(n,c,undefined,false))
-    if (v.sleep && --v.sleep===20) {
-      // Keep the scheduling wheel in phase across the night.
-      w.time+=Math.floor((24000-w.time%24000)/32)*32
-      g.milestones?.onSleep()
-    }
-    for (const [k,f] of Object.entries(kilns)) {
-      if (!f.burn && !f.slots[0].id && !f.cook) continue
-      const [x,y,z]=k.split(',').map(Number)
-      if (!w.loaded(x,z)) continue
-      fire(f)
-      const m=w.meta(x,y,z)
-      if (!!(m&4)!==!!f.burn && w.get(x,y,z)===B.furnace) w.set(x,y,z,B.furnace,m^4)
-    }
+    if (v.sleep && (v.sleep!==20 || (.18+w.time/24000)%1<.5)) v.sleep--
   }
   eat(s:Stack) {
     const {body:v}=this.g.data,a=ITEMS[s.id]
@@ -193,5 +164,34 @@ export class Life {
     if (this.g.info.building) return
     if (ITEMS[s.id].uses) wear(s,n)
     else take(s,n)
+  }
+}
+
+export function spill(g:Game,at:Vec3) {
+  const d=g.things,k=address(at)
+  for (const p of g.people.values()) if (p.data.bag.station===k) p.life.action({kind:'close'})
+  if (!(k in d.chests) && g.world.get(at.x,at.y,at.z)===B.chest) {
+    const m=g.world.meta(at.x,at.y,at.z)
+    if (m&DUNGEON_CHEST_FLAG) d.chests[k]=dungeonChestLoot(g.info.seed,at.x,at.y,at.z)
+    else if (m&VILLAGE_CHEST_FLAG) d.chests[k]=villageChestLoot(g.info.seed,at.x,at.y,at.z)
+  }
+  const out=d.kilns[k]?.slots[2]
+  if (out?.id && out.count>0) {
+    const pts=furnaceXp(out.id,out.count)
+    if (pts>0) g.spawnXp(pts,center(at))
+  }
+  for (const t of d.chests[k]??d.kilns[k]?.slots??[]) g.entities.drop(t,center(at))
+  delete d.chests[k]
+  delete d.kilns[k]
+}
+
+export function tickKilns({world:w,things:{kilns}}:Game) {
+  for (const [k,f] of Object.entries(kilns)) {
+    if (!f.burn && !f.slots[0].id && !f.cook) continue
+    const [x,y,z]=k.split(',').map(Number)
+    if (!w.loaded(x,z)) continue
+    fire(f)
+    const m=w.meta(x,y,z)
+    if (!!(m&4)!==!!f.burn && w.get(x,y,z)===B.furnace) w.set(x,y,z,B.furnace,m^4)
   }
 }

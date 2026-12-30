@@ -5,7 +5,8 @@ import { body } from './core/physics'
 import type { Hit } from './core/ray'
 import { World } from './core/world'
 import { destroy, place } from './building'
-import { Game, neutral, type Effect } from './game'
+import { solo } from './solo.test-helper'
+import { neutral, type Effect } from './game'
 
 function site(w=new World(22)) {
   const c=new Chunk(0,0)
@@ -76,7 +77,7 @@ it('keeps bed halves paired when placed towards the west',()=>{
 
 function game(building=true) {
   const effects:Effect[]=[]
-  const g=new Game({id:'a',name:'A',updated:0,seed:42,building},p,undefined,e=>effects.push(e))
+  const g=solo({id:'a',name:'A',updated:0,seed:42,building},p,undefined,e=>effects.push(e))
   site(g.world)
   return {g,effects}
 }
@@ -90,7 +91,7 @@ it('walks at 4.32 blocks per 20 ticks and flies only in building mode',()=>{
     const v=g.tick({...neutral(),toggleFlight:true,jump:true})
     expect(v.flying).toBe(mode)
     expect(g.player.y).toBeCloseTo(1+(mode?10.9/20:.42))
-    expect(g.state.time).toBe(31)
+    expect(g.world.time).toBe(31)
   }
 })
 it('picks the looked-at block, swings and emits debris at the mined cell',()=>{

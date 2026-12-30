@@ -6,14 +6,16 @@ import type { Job, Result } from './pool'
 import { lockWorld } from './world-lock'
 
 const info={id:'worker-test',name:'Home',seed:7,building:true,updated:1}
-const state=new Game(info,{x:0,y:70,z:0}).snapshot()
+const game=new Game(info,{x:0,y:70,z:0})
+game.join('guest','Guest')
+const snapshot=game.snapshot()
 let db:MemoryDB
 let ports:MessagePort[]=[]
 
 beforeEach(()=>{
   db=new MemoryDB()
   db.install()
-  db.records.set('saves:"worker-test"',{info,state})
+  db.records.set('saves:"worker-test"',{info,...snapshot})
   let held:Promise<void> | undefined
   vi.stubGlobal('navigator',{locks:{
     async request(name:string,options:LockOptions,grant:(lock:unknown)=>Promise<void>) {
@@ -34,7 +36,7 @@ afterEach(()=>{
   vi.unstubAllGlobals()
 })
 
-async function worker() {
+async function worker(who={id:'guest',name:'Guest'},from?:string) {
   vi.resetModules()
   const events:Result['type'][]=[]
   const listeners=new Map<string,()=>void>()
@@ -55,7 +57,7 @@ async function worker() {
   }
   const send=(data:Job)=>scope.onmessage({data})
   const next=(type:Result['type'])=>new Promise<void>(resolve=>listeners.set(type,resolve))
-  send({type:'start',resume:true,info,ports:[port1],distance:0,takeover:false})
+  send({type:'start',who,from,resume:true,info,ports:[port1],distance:0,takeover:false})
   return {send,next,events}
 }
 
@@ -84,7 +86,7 @@ it.each(['finish','close'] as const)('coalesces requests and waits for both comm
   w.send({type:'save'})
   await w.next(type==='close'?'closed':'finished')
   expect(commits).toBe(2)
-  expect(db.records.get('saves:"worker-test"')).toMatchObject({state:{time:1}})
+  expect(db.records.get('saves:"worker-test"')).toMatchObject({world:{time:1}})
   expect(db.writes).toHaveLength(4)
 })
 
@@ -104,7 +106,7 @@ it('refuses a failed handover, then commits before releasing and fences off the 
   const owner=await lockWorld(info.id,true,()=>{})
   try {
     expect(owner).toBeDefined()
-    expect(db.records.get('saves:"worker-test"')).toMatchObject({state:{time:2}})
+    expect(db.records.get('saves:"worker-test"')).toMatchObject({world:{time:2}})
     if (!w.events.includes('moved')) await w.next('moved')
     db.writes=[]
     w.send({type:'save'})
@@ -116,7 +118,7 @@ it('refuses a failed handover, then commits before releasing and fences off the 
 
 it('persists a legacy boundary before ready and keeps the saved one on a stale menu resume',async()=>{
   const legacy={...info,wall:undefined}
-  db.records.set('saves:"worker-test"',{info:legacy,state})
+  db.records.set('saves:"worker-test"',{info:legacy,...snapshot})
   db.records.set('chunks:["worker-test","-75,0"]',new Uint8Array())
   const w=await worker()
   await w.next('ready')

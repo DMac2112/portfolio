@@ -4,7 +4,8 @@ import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { place } from './building'
 import { center } from './entities'
-import type { Game, Controls, View } from './game'
+import type { Person } from './person'
+import type { Controls, View } from './game'
 
 export function label(id:number) {
   if (ITEMS[id].food) return 'Eat'
@@ -18,7 +19,7 @@ export class Use {
   private last=-1
   charge=0
   private delay=0
-  constructor(private g:Game) {}
+  constructor(private g:Person) {}
   cancel() { this.last=-1; this.charge=0 }
   run(c:Controls,v:View,s:Stack,target?:number) {
     const g=this.g,b=g.data.bag,life=g.life,creative=g.info.building
@@ -57,7 +58,7 @@ export class Use {
     }
     if (!c.sneak && h && !this.charge) {
       if (id===B.oak_door) {
-        if (place(g.world,g.player,h,0,c.yaw,false)) g.effect({kind:'door',id})
+        if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'door',id})
         this.delay=4
         return true
       }
@@ -84,7 +85,7 @@ export class Use {
       if (g.data.body.food<20 || s.id===I.golden_apple || s.id===I.milk_bucket || creative) {
         if (++this.charge%5===0) {
           const d=g.aim()
-          g.effect({kind:'eat',id:s.id,at:{x:v.eye.x+d.x*.52-.5,y:v.eye.y+d.y*.52-.72,z:v.eye.z+d.z*.52-.5}})
+          g.sound({kind:'eat',id:s.id,at:{x:v.eye.x+d.x*.52-.5,y:v.eye.y+d.y*.52-.72,z:v.eye.z+d.z*.52-.5}})
         }
         if (this.charge>=32) { life.eat(s); this.charge=0; this.delay=4 }
       }
@@ -127,10 +128,10 @@ export class Use {
     } else if (held===I.water_bucket || held===I.lava_bucket) {
       if (!place(w,g.player,h,held===I.water_bucket?B.water:B.lava,c.yaw,true)) return false
       life.replace(s,I.bucket)
-      g.effect({kind:'splash',id})
+      g.sound({kind:'splash',id})
       return true
     } else if (!place(w,g.player,h,held,c.yaw,c.sneak)) return false
-    g.effect({kind:'place',id:held})
+    g.sound({kind:'place',id:held})
     life.spend(s)
     return true
   }

@@ -29,7 +29,8 @@ import {
 } from './core/village'
 import { World } from './core/world'
 import { findPath, isCellSafe, type PathOptions } from './creatures/path'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { wildlife } from './wildlife'
 
 // 1837791561, 1, 7, 42 plus 20 more seeds that each place a starter village
@@ -49,7 +50,7 @@ function loadVillage(world: World, v: VillagePlan, pad = 1) {
 function flatGame(building = false, version = 2) {
   const info = { id: 'rev-test', name: 'Rev', seed: 91, building, updated: 0, version }
   const spawn = { x: 8.5, y: 4, z: 8.5 }
-  const g = new Game(info, spawn)
+  const g = solo(info, spawn)
   for (let cx = -1; cx <= 1; cx++) {
     for (let cz = -1; cz <= 1; cz++) {
       const c = new Chunk(cx, cz)
@@ -86,12 +87,12 @@ describe('Review 1: Saves', () => {
     const v = starterVillage(seed)!
     const start = { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 }
     for (const extra of [{}, { version: 1 }]) {
-      const g = new Game({ id: 'v1-old', name: 'Old', seed, building: false, updated: 0, ...extra }, start)
+      const g = solo({ id: 'v1-old', name: 'Old', seed, building: false, updated: 0, ...extra }, start)
       loadVillage(g.world, v, 0)
-      g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+      g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
       for (let i = 0; i < 40; i++) g.tick(neutral())
       expect(g.data.xp).toEqual({ level: 0, points: 0 })
-      expect(g.creatures.views().filter((c) => c.kind === 'villager').length).toBe(0)
+      expect(g.game.creatures.views().filter((c) => c.kind === 'villager').length).toBe(0)
       const c = g.world.chunks.get(key(v.cx >> 4, v.cz >> 4))!
       const ref = generateChunk(seed, v.cx >> 4, v.cz >> 4, 1)
       expect(Buffer.compare(c.ids, ref.ids)).toBe(0)
@@ -104,7 +105,7 @@ describe('Review 1: Saves', () => {
     const v = starterVillage(seed)!
     const info = { id: 'vil-part', name: 'Part', seed, building: false, updated: 0, version: 2 }
     const start = { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 }
-    const g = new Game(info, start)
+    const g = solo(info, start)
 
     // Load only the west half of the village chunks first
     const midCx = v.cx >> 4
@@ -113,28 +114,28 @@ describe('Review 1: Saves', () => {
     for (let cx = (v.minX >> 4) - 1; cx <= midCx; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) g.world.load(cx, cz)
     }
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
 
     for (let i = 0; i < 60; i++) g.tick(neutral())
-    const partialCount = g.creatures.views().filter((c) => c.kind === 'villager').length
+    const partialCount = g.game.creatures.views().filter((c) => c.kind === 'villager').length
     const loadedSlots = v.villagers.filter((s) =>
       g.world.loaded(Math.floor(s.home.x), Math.floor(s.home.z)),
     ).length
     expect(partialCount).toBe(loadedSlots)
 
     // Save and reload with the same half loaded, then load the remaining chunks
-    const snap = structuredClone(g.snapshot())
-    const g2 = new Game(info, start, snap)
+    const snap = structuredClone(g.game.snapshot())
+    const g2 = solo(info, start, snap)
     for (let cx = (v.minX >> 4) - 1; cx <= midCx; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) g2.world.load(cx, cz)
     }
-    g2.creatures = wildlife(g2, 6)
+    g2.game.creatures = wildlife(g2.game, 6)
     for (let i = 0; i < 40; i++) g2.tick(neutral())
-    expect(g2.creatures.views().filter((c) => c.kind === 'villager').length).toBe(loadedSlots)
+    expect(g2.game.creatures.views().filter((c) => c.kind === 'villager').length).toBe(loadedSlots)
 
     loadVillage(g2.world, v, 1)
     for (let i = 0; i < 40; i++) g2.tick(neutral())
-    const finalVillagers = g2.creatures.views().filter((c) => c.kind === 'villager')
+    const finalVillagers = g2.game.creatures.views().filter((c) => c.kind === 'villager')
     expect(finalVillagers.length).toBe(Math.min(MAX_VILLAGERS_PER_VILLAGE, v.villagers.length))
   })
 
@@ -143,9 +144,9 @@ describe('Review 1: Saves', () => {
     const v = starterVillage(seed)!
     const info = { id: 'vil-save', name: 'Save', seed, building: false, updated: 0, version: 2 }
     const start = { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 }
-    const g = new Game(info, start)
+    const g = solo(info, start)
     loadVillage(g.world, v, 1)
-    g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
+    g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
 
     g.world.time = 1500
     let openedHouse: (typeof v.houses)[number] | undefined
@@ -153,7 +154,7 @@ describe('Review 1: Saves', () => {
       g.world.time = 1500 + (i % 20)
       g.tick(neutral())
       // A door left open behind a villager who already stepped out onto the doorstep
-      const people = g.creatures.views().filter((c) => c.kind === 'villager')
+      const people = g.game.creatures.views().filter((c) => c.kind === 'villager')
       openedHouse = v.houses.find((h) => {
         if ((g.world.meta(h.door.x, h.door.y, h.door.z) & 8) === 0) return false
         const sx = h.door.x + (h.facing === 1 ? 1 : h.facing === 3 ? -1 : 0) + 0.5
@@ -167,20 +168,20 @@ describe('Review 1: Saves', () => {
     }
     expect(openedHouse).toBeDefined()
 
-    const farmer = g.creatures.views().find((c) => c.kind === 'villager' && c.coat === 'farmer')!
+    const farmer = g.game.creatures.views().find((c) => c.kind === 'villager' && c.coat === 'farmer')!
     g.data.bag.pack[0] = stack(I.wheat, 20)
     g.openSwap(farmer.id)
     expect(g.doSwap(0)).toBe(true)
     expect(g.doSwap(0)).toBe(true)
 
-    const snap = structuredClone(g.snapshot())
+    const snap = structuredClone(g.game.snapshot())
     const savedChunks = new Map<string, { ids: Uint8Array; meta: Uint8Array }>()
     for (const [k, c] of g.world.chunks) {
       if (c.modified) savedChunks.set(k, { ids: c.ids.slice(), meta: c.meta.slice() })
     }
-    const beforeCount = g.creatures.views().filter((c) => c.kind === 'villager').length
+    const beforeCount = g.game.creatures.views().filter((c) => c.kind === 'villager').length
 
-    const g2 = new Game(info, start, snap)
+    const g2 = solo(info, start, snap)
     loadVillage(g2.world, v, 1)
     for (const [k, data] of savedChunks) {
       const c = g2.world.chunks.get(k)!
@@ -188,11 +189,11 @@ describe('Review 1: Saves', () => {
       c.meta.set(data.meta)
       c.modified = true
     }
-    g2.creatures = wildlife(g2, 6)
+    g2.game.creatures = wildlife(g2.game, 6)
 
     expect(g2.world.meta(openedHouse!.door.x, openedHouse!.door.y, openedHouse!.door.z) & 8).toBe(8)
 
-    const sv = g2.creatures.swapView!(farmer.id, g2.dayNumber())!
+    const sv = g2.game.creatures.swapView!(farmer.id, g2.dayNumber())!
     expect(sv.trade).toBe('farmer')
     expect(sv.uses[0]).toBe(2)
 
@@ -202,14 +203,14 @@ describe('Review 1: Saves', () => {
       g2.tick(neutral())
     }
     expect(g2.world.meta(openedHouse!.door.x, openedHouse!.door.y, openedHouse!.door.z) & 8).toBe(0)
-    expect(g2.creatures.views().filter((c) => c.kind === 'villager').length).toBe(beforeCount)
+    expect(g2.game.creatures.views().filter((c) => c.kind === 'villager').length).toBe(beforeCount)
 
     // At dusk everyone returns home and closes their door
     for (let i = 0; i < 1800; i++) {
       g2.world.time = 7400 + (i % 20)
       g2.tick(neutral())
     }
-    for (const c of g2.creatures.views().filter((x) => x.kind === 'villager')) {
+    for (const c of g2.game.creatures.views().filter((x) => x.kind === 'villager')) {
       const house = v.houses.find((h) => Math.hypot(h.home.x - c.x, h.home.z - c.z) < 0.6)
       expect(house, `villager ${c.id} lost way home at ${c.x.toFixed(1)},${c.z.toFixed(1)}`).toBeTruthy()
       expect(g2.world.meta(house!.door.x, house!.door.y, house!.door.z) & 8).toBe(0)
@@ -221,7 +222,7 @@ describe('Review 1: Saves', () => {
     const d = dungeonForCell(seed, 0, 0)!
     const info = { id: 'dg-save', name: 'DG', seed, building: false, updated: 0, version: 2 }
     const start = { x: d.cx + 2.5, y: d.cy, z: d.cz + 0.5 }
-    const g = new Game(info, start)
+    const g = solo(info, start)
     for (let cx = (d.cx >> 4) - 1; cx <= (d.cx >> 4) + 1; cx++) {
       for (let cz = (d.cz >> 4) - 1; cz <= (d.cz >> 4) + 1; cz++) g.world.load(cx, cz)
     }
@@ -233,8 +234,8 @@ describe('Review 1: Saves', () => {
     g.data.bag.chest![firstNonEmpty] = stack()
     g.life.action({ kind: 'close' })
 
-    const snap = structuredClone(g.snapshot())
-    const g2 = new Game(info, start, snap)
+    const snap = structuredClone(g.game.snapshot())
+    const g2 = solo(info, start, snap)
     for (let cx = (d.cx >> 4) - 1; cx <= (d.cx >> 4) + 1; cx++) {
       for (let cz = (d.cz >> 4) - 1; cz <= (d.cz >> 4) + 1; cz++) g2.world.load(cx, cz)
     }
@@ -259,14 +260,14 @@ describe('Review 2: Experience', () => {
     g.life.action({ kind: 'close' })
     g.entities.all.length = 0
 
-    g.breakBlock({ x: 9, y: 4, z: 8 }, I.stone_pickaxe)
+    g.game.breakBlock({ x: 9, y: 4, z: 8 }, I.stone_pickaxe)
     const xp = g.entities.all.filter((e) => e.kind === 'orb').reduce((s, e) => s + (e.xp ?? 0), 0)
     expect(xp).toBe(7)
   })
 
   it('does not double breed or double breeding XP when 3+ animals are in love mode together', () => {
     const { g } = flatGame(false)
-    g.creatures = wildlife(g, 4, {
+    g.game.creatures = wildlife(g.game, 4, {
       v: 1,
       nextId: 10,
       creatures: [
@@ -275,17 +276,17 @@ describe('Review 2: Experience', () => {
         { id: 3, kind: 'cow', coat: 'default', baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false, x: 13.0, y: 4, z: 8.5, yaw: 0, hp: 10, breedCd: 0, eggTimer: 0 },
       ],
     })
-    g.creatures.use(1, 'wheat')
-    g.creatures.use(2, 'wheat')
-    g.creatures.use(3, 'wheat')
+    g.game.creatures.use(1, 'wheat')
+    g.game.creatures.use(2, 'wheat')
+    g.game.creatures.use(3, 'wheat')
     g.tick(neutral())
-    const babies = g.creatures.views().filter((c) => c.baby)
+    const babies = g.game.creatures.views().filter((c) => c.baby)
     expect(babies.length).toBe(1)
   })
 
   it('does not award player kill XP when a creature is killed by a bone archer arrow', () => {
     const { g } = flatGame(false)
-    g.creatures = wildlife(g, 4, {
+    g.game.creatures = wildlife(g.game, 4, {
       v: 1,
       nextId: 10,
       creatures: [
@@ -337,7 +338,7 @@ describe('Review 2: Experience', () => {
   it('produces zero XP in building mode across ore, furnace, death, and orb pickup', () => {
     const { g } = flatGame(true)
     g.world.set(10, 4, 8, B.diamond_ore)
-    g.breakBlock({ x: 10, y: 4, z: 8 }, I.iron_pickaxe)
+    g.game.breakBlock({ x: 10, y: 4, z: 8 }, I.iron_pickaxe)
     expect(g.entities.all.filter((e) => e.kind === 'orb').length).toBe(0)
     g.collectXp(50)
     expect(g.data.xp).toEqual({ level: 0, points: 0 })
@@ -368,7 +369,7 @@ describe('Review 3: Dungeons', () => {
     const seed = 42
     const d = dungeonForCell(seed, 0, 0)!
     const rng = random(seed)
-    const farGame = new Game(
+    const farGame = solo(
       { id: 'dg-far', name: 'Far', seed, building: false, updated: 0, version: 2 },
       { x: d.cx + 0.5 + CAGE_RANGE, y: d.cy + 0.5, z: d.cz + 0.5 },
     )
@@ -403,17 +404,17 @@ describe('Review 3: Dungeons', () => {
     expect(spawns).toBe(0)
 
     // 4. Building mode never ticks cages
-    const buildGame = new Game(
+    const buildGame = solo(
       { id: 'dg-build', name: 'Build', seed, building: true, updated: 0, version: 2 },
       { x: d.cx + 2.5, y: d.cy, z: d.cz + 0.5 },
     )
     for (let cx = (d.cx >> 4) - 1; cx <= (d.cx >> 4) + 1; cx++) {
       for (let cz = (d.cz >> 4) - 1; cz <= (d.cz >> 4) + 1; cz++) buildGame.world.load(cx, cz)
     }
-    buildGame.creatures = wildlife(buildGame, 4, { v: 1, nextId: 1, creatures: [] })
+    buildGame.game.creatures = wildlife(buildGame.game, 4, { v: 1, nextId: 1, creatures: [] })
     for (let t = 0; t < 300; t++) buildGame.tick(neutral())
     const kind = cageKind(buildGame.world.meta(d.cx, d.cy, d.cz))
-    expect(buildGame.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)).toBe(0)
+    expect(buildGame.game.creatures.countNear!(kind, { x: d.cx + 0.5, y: d.cy + 0.5, z: d.cz + 0.5 }, 12)).toBe(0)
 
     const ch = d.chests[0]
     expect(buildGame.world.meta(ch.x, ch.y, ch.z) & DUNGEON_CHEST_FLAG).toBe(DUNGEON_CHEST_FLAG)
@@ -575,10 +576,10 @@ describe('Review 4: Villages', () => {
     for (const seed of TWENTY_FOUR_SEEDS) {
       const v = starterVillage(seed)!
       const info = { id: `day-${seed}`, name: 'V', seed, building: true, updated: 0, version: 2 }
-      const g = new Game(info, { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 })
+      const g = solo(info, { x: v.cx + 0.5, y: v.wellY + 1, z: v.cz + 3.5 })
       loadVillage(g.world, v, 1)
-      g.creatures = wildlife(g, 6, { v: 1, nextId: 1, creatures: [] })
-      const people = () => g.creatures!.views().filter((c) => c.kind === 'villager')
+      g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
+      const people = () => g.game.creatures!.views().filter((c) => c.kind === 'villager')
       const run = (ticks: number, time: number, look?: () => void) => {
         for (let i = 0; i < ticks; i++) {
           g.world.time = time + (i % 20)
@@ -619,7 +620,7 @@ describe('Review 4: Villages', () => {
 describe('Review 5: Swaps', () => {
   it('cannot gain items with full bag, two quick clicks, villager death/unload, or day change', () => {
     const { g } = flatGame(false)
-    g.creatures = wildlife(g, 6, {
+    g.game.creatures = wildlife(g.game, 6, {
       v: 1,
       nextId: 10,
       creatures: [
@@ -657,7 +658,7 @@ describe('Review 5: Swaps', () => {
     // 4. Villager unloads while swap window is open -> swap closes & trade fails
     g.world.time += 24000
     g.data.bag.pack[0] = stack(I.wheat, 64)
-    g.creatures = wildlife(g, 6, {
+    g.game.creatures = wildlife(g.game, 6, {
       v: 1,
       nextId: 20,
       creatures: [
@@ -674,7 +675,7 @@ describe('Review 5: Swaps', () => {
     expect(countInPack(g.data.bag.pack, I.wheat)).toBe(64)
 
     // 5. Villager dies while swap window is open -> swap closes & trade fails
-    g.creatures = wildlife(g, 6, {
+    g.game.creatures = wildlife(g.game, 6, {
       v: 1,
       nextId: 30,
       creatures: [
@@ -684,7 +685,7 @@ describe('Review 5: Swaps', () => {
     g.tick(neutral())
     g.openSwap(3)
     expect(g.view().swap?.entityId).toBe(3)
-    g.creatures.hit(3, 10, g.eye())
+    g.game.creatures.hit(3, 10, g.eye())
     expect(g.doSwap(0)).toBe(false)
     expect(g.view().swap).toBeUndefined()
     expect(countInPack(g.data.bag.pack, I.wheat)).toBe(64)
@@ -707,7 +708,7 @@ describe('Review 6: Speed', () => {
     expect(villages.length).toBe(3)
 
     const info = { id: 'perf-3v', name: 'Perf3V', seed, building: false, updated: 0, version: 2 }
-    const g = new Game(info, { x: villages[0].cx + 0.5, y: villages[0].wellY + 1, z: villages[0].cz + 3.5 })
+    const g = solo(info, { x: villages[0].cx + 0.5, y: villages[0].wellY + 1, z: villages[0].cz + 3.5 })
     for (const v of villages) loadVillage(g.world, v, 0)
     const savedVillagers = villages.flatMap((v, vi) =>
       v.villagers.map((s, si) => ({
@@ -734,7 +735,7 @@ describe('Review 6: Speed', () => {
         swapUses: [0, 0, 0],
       })),
     )
-    g.creatures = wildlife(g, 6, {
+    g.game.creatures = wildlife(g.game, 6, {
       v: 1,
       nextId: 100,
       populatedVillages: villages.map((v) => v.key),

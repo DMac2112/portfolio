@@ -15,10 +15,10 @@ export function nearby(cx:number,cz:number,r:number) {
   return tiles.sort((a,b)=>a.d-b.d)
 }
 
+export interface Focus { x:number; z:number; radius:number; local:boolean }
 export class Stream {
-  private x = NaN
-  private z = NaN
-  private radius = 0
+  private points:Focus[]=[]
+  private local:ReturnType<typeof nearby>=[]
   private order: ReturnType<typeof nearby> = []
   private wanted = new Set<string>()
   private waiting = new Set<string>()
@@ -45,18 +45,34 @@ export class Stream {
     }
   }
 
-  focus(x:number,z:number,r:number) {
-    const a = Math.floor(x/16), b = Math.floor(z/16)
-    if (this.x===a && this.z===b && this.radius===r) return
-    this.x=a; this.z=b; this.radius=r
-    this.order = nearby(a,b,r)
-    this.wanted = new Set(this.order.map(t=>key(t.cx,t.cz)))
+  focus(points:readonly Focus[]) {
+    if (points.length===this.points.length && points.every(({x,z,radius,local},i)=>{
+      const old=this.points[i]
+      return old.x===Math.floor(x/16) && old.z===Math.floor(z/16) && old.radius===radius && old.local===local
+    })) return
+    this.points=points.map(({x,z,radius,local})=>({x:Math.floor(x/16),z:Math.floor(z/16),radius,local}))
+    const tiles=new Map<string,ReturnType<typeof nearby>[number]>()
+    this.local=[]
+    for (const {x,z,radius,local} of this.points) {
+      const ring=nearby(x,z,radius)
+      if (local) this.local=ring
+      for (const tile of ring) {
+        const k=key(tile.cx,tile.cz),old=tiles.get(k)
+        if (!old || tile.d<old.d) tiles.set(k,tile)
+      }
+    }
+    this.order=[...tiles.values()].sort((a,b)=>a.d-b.d)
+    this.wanted=new Set(tiles.keys())
+    const visible=new Set(this.local.map(t=>key(t.cx,t.cz)))
+    for (const k of this.shown) if (!visible.has(k)) {
+      this.shown.delete(k)
+      const [cx,cz]=k.split(',').map(Number)
+      this.send({type:'remove',cx,cz})
+    }
     for (const k of this.incoming.keys()) if (!this.wanted.has(k)) this.incoming.delete(k)
     for (const [k,c] of this.w.chunks) if (!this.wanted.has(k)) {
       this.capture(k,c)
       this.w.unload(c.cx,c.cz)
-      this.shown.delete(k)
-      this.send({type:'remove',cx:c.cx,cz:c.cz})
     }
     this.schedule()
   }
@@ -151,9 +167,9 @@ export class Stream {
         this.idle.pop()!.postMessage([cx,cz])
       }
     }
-    for (const {cx,cz,d} of this.order) {
+    for (const {cx,cz,d} of this.local) {
       const k = key(cx,cz), c = this.w.chunks.get(k)
-      if (!c?.dirty || this.opening && !this.opening.has(k)) continue
+      if (!c || !c.dirty && this.shown.has(k) || this.opening && !this.opening.has(k)) continue
       // Coalesce seam changes until adjacent columns arrive.
       if (!this.opening && d>2 && this.incomplete(cx,cz)) continue
       const mesh = meshChunk(c,(a,b)=>this.w.chunks.get(key(a,b)))
@@ -163,7 +179,7 @@ export class Stream {
       if (!attached) this.opening?.delete(k)
       this.send({type:'mesh',cx,cz,mesh},[mesh.solid.buffer,mesh.cutout.buffer,mesh.transparent.buffer])
       this.shown.add(k)
-      if (d<=2 && this.order.slice(0,9).every(t=>this.shown.has(key(t.cx,t.cz)))) this.ready()
+      if (d<=2 && this.local.slice(0,9).every(t=>this.shown.has(key(t.cx,t.cz)))) this.ready()
       this.schedule()
       return
     }

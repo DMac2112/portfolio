@@ -16,7 +16,8 @@ import {
 } from './core/weather'
 import { World } from './core/world'
 import { Creatures, type CreatureHooks, type SavedCreature } from './creatures'
-import { Game, neutral } from './game'
+import { solo } from './solo.test-helper'
+import { neutral } from './game'
 import { ROOF_SPAN, WeatherRenderer, type WeatherFrame } from './render/weather'
 
 function makeHooks(): CreatureHooks {
@@ -91,7 +92,7 @@ describe('C. Weather schedule, biomes, gameplay effects, and renderer budget', (
     const cx = spot.x >> 4, cz = spot.z >> 4
     const info = { id: 'w-test', seed, name: 'Rain', building: false, updated: 0 }
     const spawn = { x: spot.x + 0.5, y: 60, z: spot.z + 0.5 }
-    const g = new Game(info, spawn)
+    const g = solo(info, spawn)
     const c = new Chunk(cx, cz)
     c.ids.fill(B.dirt, 0, 60 * 256)
     g.world.attach(c)
@@ -116,7 +117,7 @@ describe('C. Weather schedule, biomes, gameplay effects, and renderer budget', (
     expect(g.data.body.fire).toBe(0)
 
     // Weather state saves & restores with the world
-    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect(copy.weather.active).toBe(true)
     expect(copy.weather.strength).toBe(1)
 

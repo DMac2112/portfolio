@@ -1,3 +1,4 @@
+import { guest, type Who } from './people'
 import { createMusic } from './art/music'
 import type { Action as BagAction } from './core/inventory'
 import { BLOCKS } from './core/blocks'
@@ -42,13 +43,13 @@ export class Session {
   debug = false
   audible = false
   constructor(canvas:HTMLCanvasElement,private info:Info,resume:boolean,private options:Options,
-              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void,takeover=false) {
+              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void,takeover=false,who:Who=guest,from?:string) {
     this.renderer = new Renderer(canvas)
     this.input = new Input(canvas,event)
     this.input.invert = options.invert
     this.pool = new Pool(info,resume,this.radius,r=>{
       try { this.receive(r) } catch { event('error') }
-    },takeover)
+    },takeover,who,from)
     if (info.id) {
       this.autosave=window.setInterval(this.save,10000)
       window.addEventListener('pagehide',this.save)
