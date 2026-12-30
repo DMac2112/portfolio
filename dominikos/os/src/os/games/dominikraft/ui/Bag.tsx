@@ -132,7 +132,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
   const grid=(start:number,n:number,cols:number)=><div className="dk-cells" style={{gridTemplateColumns:'repeat('+cols+',var(--cell))'}}>
     {Array.from({length:n},(_,i)=>slot(i+start))}</div>
   const f=b.kiln
-  return <div ref={ref} className="dk-satchel" onPointerMove={e=>{
+  return <div ref={ref} className={'dk-satchel'+(b.chest || b.kiln?'':' dk-split')} onPointerMove={e=>{
     const i=position(e)
     if (!touch) setHover(i)
     if (drag.current && i!==undefined && !drag.current.indices.includes(i)) drag.current.indices.push(i)
@@ -141,6 +141,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
       {!f && !b.chest && <button aria-pressed={book} onClick={()=>setBook(!book)}>Recipes</button>}
       <button onClick={done}>Done</button>
     </header>
+    <div className="dk-bagleft">
     <section className="dk-bench">
       {b.chest?grid(BOX,27,9):f?<div className="dk-smelt">
         <div>{slot(BOX)}<div className="dk-flame"><i style={{height:100*f.burn/(f.duration||1)+'%'}}/></div>{slot(BOX+1)}</div>
@@ -150,6 +151,8 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
         {grid(GRID,b.grid.length,Math.sqrt(b.grid.length))}<span>➜</span>{slot(RESULT)}
       </>}
     </section>
+    </div>
+    <div className="dk-bagright">
     <div className="dk-pack">{grid(9,27,9)}</div>
     {grid(0,9,9)}
     {touch && <footer>
@@ -158,6 +161,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
       <button disabled={!b.cursor.id} onClick={()=>send({kind:'drop',index:CURSOR})}>Drop</button>
       <div className="dk-carry"><Contents s={b.cursor}/></div>
     </footer>}
+    </div>
     {!touch && !book && <div ref={ghost} className="dk-carry dk-ghost">
       {b.cursor.id?<Contents s={b.cursor}/>:selected?.id?<span>{ITEMS[selected.id].name}</span>:null}
     </div>}

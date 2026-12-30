@@ -1,9 +1,8 @@
-import { memo, useLayoutEffect, useRef, type PointerEvent } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
 import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
 import { paintHud, paintItem } from '../art/icons'
 import { ITEMS } from '../core/items'
 import { paintTile } from '../render/tiles'
-import type { Input } from '../input'
 import type { Hud } from '../session'
 
 const textures=new Map<number,HTMLCanvasElement>()
@@ -75,35 +74,6 @@ export function Bar({hud,select}:{hud:Hud;select:(i:number)=>void}) {
       <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
     </button>)}
   </div>
-}
-
-export function Touch({input,use}:{input:Input;use?:string}) {
-  const stick=useRef<number>()
-  const move=(e:PointerEvent<HTMLButtonElement>)=>{
-    if (stick.current!==e.pointerId) return
-    const el=e.currentTarget, r=el.getBoundingClientRect()
-    const dx=e.clientX-r.left-r.width/2, dy=e.clientY-r.top-r.height/2
-    const m=Math.max(r.width*.32,Math.hypot(dx,dy))
-    el.style.setProperty('--x',dx/m*28+'px')
-    el.style.setProperty('--y',dy/m*28+'px')
-    input.stick(dx/m,-dy/m)
-  }
-  return <>
-    <button className="dk-stick" aria-label="Move" onPointerDown={e=>{
-      stick.current=e.pointerId
-      e.currentTarget.setPointerCapture(e.pointerId)
-      move(e)
-    }} onPointerMove={move} onLostPointerCapture={e=>{
-      stick.current=undefined
-      e.currentTarget.style.cssText=''
-      input.stick(0,0)
-    }}/>
-    <div className="dk-touch">{(use?['Place','Space','ShiftLeft']:['Space','ShiftLeft']).map(code=>
-      <button key={code} onPointerDown={e=>{
-        e.currentTarget.setPointerCapture(e.pointerId)
-        input.press(code)
-      }} onLostPointerCapture={()=>input.release(code)}>{code==='Place'?use:code==='Space'?'Jump':'Sneak'}</button>)}</div>
-  </>
 }
 
 export function Wear({id,wear}:{id:number;wear:number}) {

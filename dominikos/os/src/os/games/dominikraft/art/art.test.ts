@@ -177,6 +177,7 @@ describe('Dominikraft items and HUD', () => {
     'food_full', 'food_half', 'food_empty',
     'armour_full', 'armour_half', 'armour_empty',
     'bubble', 'crosshair', 'slot', 'selected_slot',
+    'pad_up', 'pad_down', 'pad_left', 'pad_right', 'pad_upleft', 'pad_upright', 'pad_sneak', 'pad_more', 'pad_jump',
   ]
 
   it('paints every plan item with binary alpha and unique artwork', () => {

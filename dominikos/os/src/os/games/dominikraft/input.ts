@@ -1,4 +1,8 @@
 import { neutral, type Controls } from './game'
+import { pointThrough } from './lens'
+
+const SLOP=10, HOLD=250 // a finger past 10 px turns the view; held 250 ms digs
+interface Finger { id:number; x0:number; y0:number; x:number; y:number; start:number; moved:boolean; holding:boolean }
 
 export type Action = 'pause'|'inventory'|'debug'|'view'
 export class Input {
@@ -22,9 +26,37 @@ export class Input {
   private touchMode = false
   private refused = false
   private captured = false // the browser gave us the mouse once
+  private touch?:Finger
   lookHint = false
-  get priming() { return !!this.drag && this.drag.button===2 && !this.drag.moved && !this.down.has('Mine') }
+  /** The held item is food or a bow: a held finger then eats or draws instead of digging. Session sets it each frame. */
+  holdUse = false
+  /** Field of view in degrees, set by the session each frame, so a finger can be turned into a direction. */
+  fov = 70
+  /** Client pixels of the finger that holds (digs, eats, draws); null when none does. */
+  get finger():{x:number;y:number}|null {
+    const t=this.touch
+    return t && this.holding(t,performance.now()) ? {x:t.x,y:t.y} : null
+  }
+  private holding(t:Finger,now:number) {
+    if (!t.holding && !t.moved && now-t.start>=HOLD) t.holding=true
+    return t.holding
+  }
+  private rect() {
+    const c=this.canvas as Partial<HTMLCanvasElement>
+    if (typeof c.getBoundingClientRect==='function') return c.getBoundingClientRect()
+    return {left:0,top:0,width:c.clientWidth??0,height:c.clientHeight??0}
+  }
+  private through(t:{x:number;y:number}) {
+    const r=this.rect()
+    return pointThrough(t.x-r.left,t.y-r.top,r.width,r.height,this.yaw,this.pitch,this.fov)
+  }
+  get priming() {
+    const t=this.touch
+    if (t) return !t.moved && !this.holding(t,performance.now())
+    return !!this.drag && this.drag.button===2 && !this.drag.moved && !this.down.has('Mine')
+  }
   get intent():'dig'|'place'|null {
+    if (this.touch && !this.touch.moved) return this.holdUse?'place':'dig'
     if (this.down.has('Mine') || this.pulse.mine || this.priming) return 'dig'
     if (this.down.has('Place') || this.pulse.place) return 'place'
     return null
@@ -47,7 +79,8 @@ export class Input {
     }
     window.addEventListener('keydown',key,{signal,capture:true})
     window.addEventListener('keyup',key,{signal,capture:true})
-    window.addEventListener('blur',()=>{ if (this.playing) action('pause') },{signal})
+    window.addEventListener('blur',()=>{ this.letGo(); if (this.playing) action('pause') },{signal})
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden || document.visibilityState==='hidden') this.letGo() },{signal})
     document.addEventListener('pointerlockchange',()=>{
       const hadLock = this.locked
       this.locked = document.pointerLockElement===canvas
@@ -66,6 +99,14 @@ export class Input {
         // This click only catches the mouse, unless the browser never lets go of it: then it digs and drags.
         if (!this.refused) return
       }
+      if (e.pointerType==='touch') {
+        // One finger on the canvas at a time; fingers on buttons are other elements.
+        if (!this.touch) {
+          this.touch={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,start:performance.now(),moved:false,holding:false}
+          try { canvas.setPointerCapture(e.pointerId) } catch { /* the finger is already gone */ }
+        }
+        return
+      }
       if (e.button===1) { this.pulse.pick=true; return }
       if (this.locked) {
         this.press(e.button===0?'Mine':'Place')
@@ -76,6 +117,18 @@ export class Input {
       }
     },{signal})
     canvas.addEventListener('pointermove',e=>{
+      const t=this.touch
+      if (e.pointerType==='touch') {
+        if (!t || e.pointerId!==t.id) return
+        const holding=this.holding(t,performance.now())
+        if (!holding && !t.moved) {
+          if (Math.hypot(e.clientX-t.x0,e.clientY-t.y0)<=SLOP) { t.x=e.clientX; t.y=e.clientY; return }
+          t.moved=true
+          this.look(e.clientX-t.x0,e.clientY-t.y0,3.2/Math.max(320,canvas.clientHeight))
+        } else this.look(e.clientX-t.x,e.clientY-t.y,3.2/Math.max(320,canvas.clientHeight))
+        t.x=e.clientX; t.y=e.clientY
+        return
+      }
       const d = this.drag
       if (!d || e.pointerId!==d.id || this.locked || this.down.has('Mine')) return
       const x=e.clientX-d.x, y=e.clientY-d.y
@@ -85,6 +138,17 @@ export class Input {
       d.x=e.clientX; d.y=e.clientY
     },{signal})
     const lift = (e:PointerEvent)=>{
+      if (e.pointerType==='touch') {
+        const t=this.touch
+        if (t && t.id===e.pointerId) {
+          if (e.type==='pointerup' && !t.moved && !this.holding(t,performance.now())) {
+            this.pulse.place=true
+            this.pulse.point=this.through({x:e.clientX ?? t.x,y:e.clientY ?? t.y})
+          }
+          this.touch=undefined
+        }
+        return
+      }
       if (this.drag?.id===e.pointerId) {
         if (e.type==='pointerup' && !this.drag.moved && !this.down.has('Mine') && !this.down.has('Place')) {
           if (this.drag.button===0) this.pulse.mine=true
@@ -160,8 +224,16 @@ export class Input {
     }
   }
 
+  /** Nothing stays held: used when the page loses focus or goes to the background. */
+  private letGo() {
+    this.touch=undefined
+    this.drag=undefined
+    this.down.clear()
+    this.running=false
+  }
   stop() {
     this.playing=false
+    this.touch=undefined
     clearTimeout(this.captureTimer)
     this.lookHint=false
     this.down.clear()
@@ -205,15 +277,20 @@ export class Input {
   }
   sample(now=performance.now()):Controls {
     if (this.drag && !this.drag.moved && now-this.drag.start>=220) this.down.add(this.drag.use?'Place':'Mine')
+    const t=this.touch
+    const fingerHolds=!!t && this.holding(t,now)
     const held = (...codes:string[])=>codes.some(k=>this.down.has(k))
     const result = {...this.pulse,
       forward:this.forward + +held('KeyW','ArrowUp') - +held('KeyS','ArrowDown'),
       right:this.right + +held('KeyD','ArrowRight') - +held('KeyA','ArrowLeft'),
       jump:this.pulse.jump || held('Space'), sneak:held('ShiftLeft','ShiftRight'),
       sprint:this.running || held('ControlLeft','ControlRight'),
-      mine:this.pulse.mine || held('Mine'),place:this.pulse.place || held('Place'),
+      mine:this.pulse.mine || held('Mine') || fingerHolds && !this.holdUse,
+      place:this.pulse.place || held('Place') || fingerHolds && this.holdUse,
       selected:this.slot,yaw:this.yaw,pitch:this.pitch,
     }
+    if (fingerHolds) result.point=this.through(t)
+    else if (!result.point) delete result.point
     this.pulse=neutral()
     return result
   }

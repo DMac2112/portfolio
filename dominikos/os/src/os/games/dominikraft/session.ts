@@ -15,7 +15,7 @@ import { Renderer } from './render'
 export interface Options { distance:number; angle:number; sway:boolean; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
 export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'|'busy'|'moved'
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'> & {lookHint?:boolean}
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'> & {lookHint?:boolean; finger?:{x:number;y:number;progress:number}}
 
 export class Session {
   readonly input: Input
@@ -36,6 +36,8 @@ export class Session {
   private pending = 0
   private picking = false
   private lastHud = ''
+  private base?:Hud
+  private lastFinger = ''
   private lastDebug = 0
   private rainSound = 0
   private frames = 0
@@ -124,7 +126,22 @@ export class Session {
     const key=[...slots,...counts,selected,+lookHint,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')+(swap?JSON.stringify(swap):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.hud({lookHint,slots,counts,selected,flying,status,bag,swap,notice,camera,milestones})
+    this.base={lookHint,slots,counts,selected,flying,status,bag,swap,notice,camera,milestones}
+    this.hud(this.base)
+    this.lastFinger=''
+  }
+  // The holding finger moves and its ring fills every frame, so it is pushed by itself, only when it changed visibly.
+  private fingerHud(latest:View,held:number) {
+    const f=this.input.finger
+    let key='',finger:Hud['finger']
+    if (f) {
+      const progress=Math.max(0,Math.min(1,held===I.bow?(latest.charge??0)/20:this.input.holdUse?(latest.charge??0)/32:latest.cracks))
+      finger={x:f.x,y:f.y,progress}
+      key=Math.round(f.x)+','+Math.round(f.y)+','+Math.round(progress*50)
+    }
+    if (key===this.lastFinger || !this.base) return
+    this.lastFinger=key
+    this.hud({...this.base,finger})
   }
   command(action:BagAction) { this.pool.send({type:'bag',action}) }
   swapCommand(action:'trade'|'close',index?:number) { this.pool.send({type:'swap',action,index}) }
@@ -154,7 +171,11 @@ export class Session {
   private finished = false
   discard() { this.finished=true }
   finish() { this.pool.send({type:'finish'}) }
-  private visibility = () => { if (document.hidden) this.save() }
+  private visibility = () => {
+    if (!document.hidden) return
+    this.save()
+    if (this.input.playing) this.event('pause')
+  }
   save = () => this.pool.send({type:'save'})
   private tag=0
   private saving=new Map<number,(ok:boolean)=>void>()
@@ -200,6 +221,7 @@ export class Session {
     if ((title && !this.reduced) || input.playing || latest.bag || latest.swap) this.time+=dt
     if (input.playing || latest.bag || latest.swap) {
       const held=latest.slots[input.slot]
+      input.holdUse=!!(ITEMS[held]?.food || held===I.milk_bucket || held===I.bow)
       const intent=input.intent
       const eating=intent==='place' && (ITEMS[held]?.food || held===I.milk_bucket)
       this.stroke.press(eating?'eat':intent,input.priming,this.time*1000,dt*1000)
@@ -224,6 +246,8 @@ export class Session {
     const motion=this.cameraMotion
     const {eye,zoom}=motion.sample(old,v,t,dt,now,this.reduced,this.options.sway)
     if (title) eye.y+=10
+    input.fov=title ? 68 : this.options.angle*zoom
+    if (!title && input.playing) this.fingerHud(latest,latest.slots[input.slot])
     const held=title?-1:latest.slots[input.slot]
     if (!title) this.hand.update({now,held,action:this.stroke.action,actionAt:this.stroke.actionAt,
       walking:motion.walking,landingAt:motion.landingAt,reducedMotion:this.reduced})

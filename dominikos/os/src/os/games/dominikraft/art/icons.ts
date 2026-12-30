@@ -66,6 +66,116 @@ export const ITEM_NAMES: readonly string[] = [
   ...ARMOUR_MATS.flatMap((mat) => ARMOUR_PIECES.map((piece) => `${mat}_${piece}`)),
 ]
 
+
+// Touch pad pictures: pale pixel arrows with a dark rim, like the old pocket block games.
+const PAD_LEGEND: Legend = { W: [236, 246, 255], k: [25, 37, 60] }
+const PAD_UP = [
+  '................',
+  '.......kk.......',
+  '......kWWk......',
+  '.....kWWWWk.....',
+  '....kWWWWWWk....',
+  '...kWWWWWWWWk...',
+  '..kWWWWWWWWWWk..',
+  '..kkkkWWWWkkkk..',
+  '....kkWWWWkk....',
+  '......kWWk......',
+  '......kWWk......',
+  '......kWWk......',
+  '......kWWk......',
+  '......kkkk......',
+  '................',
+  '................',
+]
+const PAD_UPLEFT = [
+  '................',
+  '..kkkkkkkkk.....',
+  '..kWWWWWWWk.....',
+  '..kWWWWWWWk.....',
+  '..kWWWWWkkk.....',
+  '..kWWWWWk.......',
+  '..kWWkWWWk......',
+  '..kWWkkWWWk.....',
+  '..kWWk.kWWWk....',
+  '..kkkk..kWWWk...',
+  '.........kWWWk..',
+  '..........kWWk..',
+  '...........kk...',
+  '................',
+  '................',
+  '................',
+]
+const PAD_SNEAK = [
+  '................',
+  '................',
+  '................',
+  '..kkkkkkkkkkkk..',
+  '..kWWWWWWWWWWk..',
+  '..kWWWWWWWWWWk..',
+  '..kkkkkkkkkkkk..',
+  '................',
+  '..kk........kk..',
+  '..kWk......kWk..',
+  '...kWk....kWk...',
+  '....kWkkkkWk....',
+  '.....kWWWWk.....',
+  '......kkkk......',
+  '................',
+  '................',
+]
+const PAD_MORE = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '..kkk..kkk..kkk.',
+  '..kWk..kWk..kWk.',
+  '..kkk..kkk..kkk.',
+  '................',
+]
+const PAD_JUMP = [
+  '................',
+  '......kk........',
+  '.....kWWk.......',
+  '....kWWWWk......',
+  '...kWWkkWWk.....',
+  '..kWWk..kWWk....',
+  '..kkk....kkk....',
+  '................',
+  '......kk........',
+  '.....kWWk.......',
+  '....kWWWWk......',
+  '...kWWkkWWk.....',
+  '..kWWk..kWWk....',
+  '..kkk....kkk....',
+  '................',
+  '................',
+]
+function turn(rows: readonly string[]): string[] {
+  const g = Array.from({ length: 16 }, (_, y) => rows[y]?.padEnd(16, '.') ?? '.'.repeat(16))
+  return Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => g[15 - x][y]).join(''))
+}
+function flip(rows: readonly string[]): string[] {
+  return rows.map(r => r.padEnd(16, '.').split('').reverse().join(''))
+}
+// The up arrow is drawn once. Every other direction is a turn or a mirror of it.
+function padRows(name: string): readonly string[] {
+  switch (name) {
+    case 'pad_up': return PAD_UP
+    case 'pad_right': return turn(PAD_UP)
+    case 'pad_down': return turn(turn(PAD_UP))
+    case 'pad_left': return turn(turn(turn(PAD_UP)))
+    case 'pad_upleft': return PAD_UPLEFT
+    case 'pad_upright': return flip(PAD_UPLEFT)
+    case 'pad_sneak': return PAD_SNEAK
+    case 'pad_more': return PAD_MORE
+    default: return PAD_JUMP
+  }
+}
+
+export const PAD_NAMES = ['pad_up','pad_down','pad_left','pad_right','pad_upleft','pad_upright','pad_sneak','pad_more','pad_jump'] as const
 export const HUD_NAMES: readonly string[] = [
   'heart_full',
   'heart_half',
@@ -80,6 +190,7 @@ export const HUD_NAMES: readonly string[] = [
   'crosshair',
   'slot',
   'selected_slot',
+  ...PAD_NAMES,
 ]
 
 // Handle wood colours shared by all diagonal tools
@@ -1599,6 +1710,9 @@ export function paintHud(name: string): Uint8ClampedArray {
       return enforceBinaryAlpha(paintSlot(false).data)
     case 'selected_slot':
       return enforceBinaryAlpha(paintSlot(true).data)
+    case 'pad_up': case 'pad_down': case 'pad_left': case 'pad_right': case 'pad_upleft':
+    case 'pad_upright': case 'pad_sneak': case 'pad_more': case 'pad_jump':
+      return enforceBinaryAlpha(new Canvas16().blit(padRows(key), PAD_LEGEND).data)
     default:
       throw new Error(`Unknown HUD icon: ${name}`)
   }

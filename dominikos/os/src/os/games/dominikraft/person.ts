@@ -122,7 +122,10 @@ export class Person {
     this.state.camera = cycleCameraMode(this.state.camera ?? 0)
     this.notice('View: ' + cameraLabel(this.state.camera))
   }
+  private point?:{yaw:number;pitch:number}
   aim() { return direction(this.state.yaw,this.state.pitch) }
+  // Where the hand reaches: through the finger when there is one, else along the look direction.
+  reach() { return this.point ? direction(this.point.yaw,this.point.pitch) : this.aim() }
   eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
   hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
   collectXp(amount:number) {
@@ -168,7 +171,7 @@ export class Person {
     const {yaw,pitch,slots,counts,selected,flying} = this.state
     const camera:CameraMode = this.state.camera ?? 0
     const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
-    const ray = raycast(this.world,eye,direction(yaw,pitch),this.info.building ? 5 : 4.5)
+    const ray = raycast(this.world,eye,this.reach(),this.info.building ? 5 : 4.5)
     const hit=ray && this.world.loaded(ray.x,ray.z) ? ray : null
     const isSubmerged=(pt:Vec3)=>{
       const a=Math.floor(pt.x), b=Math.floor(pt.y), c=Math.floor(pt.z)
@@ -277,6 +280,7 @@ export class Person {
     if (!c) this.walkVelocity.x=this.walkVelocity.z=0
     if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
     if (this.timer) this.timer--
+    this.point = c.point
     s.yaw = c.yaw
     s.pitch = c.pitch
     s.selected = c.selected
@@ -371,10 +375,10 @@ export class Person {
     if (this.attack) this.attack--
     // Only solid blocks shield a creature: a torch or tall grass in front of it does not swallow the tap.
     const reach=building?5:4.5
-    const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.aim(),reach,false,true) : h
-    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),shield?.distance??reach):null
+    const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.reach(),reach,false,true) : h
+    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.reach(),shield?.distance??reach):null
     if (this.use.run(c,v,s,target?.id,predict)) { this.cracks=0; return }
-    if (target && c.mine) {
+    if (target && (c.mine || c.point && c.place)) {
       if (!this.attack) {
         this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
         if (!building) {

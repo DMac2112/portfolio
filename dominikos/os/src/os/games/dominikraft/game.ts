@@ -48,6 +48,7 @@ export interface Controls {
   sprint: boolean; sneak: boolean; jump: boolean; toggleFlight: boolean
   mine: boolean; place: boolean; pick: boolean; drop: boolean
   selected: number; equip?: number
+  point?: {yaw:number;pitch:number} // the direction through a finger: reach, dig, build and hit use it
 }
 export interface View {
   others:ReturnType<Person['other']>[]

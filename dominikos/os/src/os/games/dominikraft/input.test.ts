@@ -73,14 +73,14 @@ it('holds use with the right mouse button even without pointer lock',()=>{
   expect(input.sample()).toMatchObject({mine:false,place:false})
 })
 
-it('shows immediate intent and starts touch digging at 220ms',()=>{
+it('shows immediate intent and starts touch digging at 250ms',()=>{
   const point={pointerId:1,button:0,pointerType:'touch',clientX:200,clientY:100}
   const now=performance.now()
   dispatch(el,'pointerdown',point)
   expect(input.intent).toBe('dig')
   expect(input.priming).toBe(true)
-  expect(input.sample(now+219).mine).toBe(false)
-  expect(input.sample(now+221).mine).toBe(true)
+  expect(input.sample(now+249).mine).toBe(false)
+  expect(input.sample(now+251).mine).toBe(true)
   expect(input.priming).toBe(false)
   dispatch(window,'pointerup',point)
 })
