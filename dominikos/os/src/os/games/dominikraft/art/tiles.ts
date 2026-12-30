@@ -39,6 +39,16 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'torch',
   'ladder',
   'oak_door_upper',
+  'birch_door_upper',
+  'spruce_door_upper',
+  'oak_trapdoor',
+  'birch_trapdoor',
+  'spruce_trapdoor',
+  'iron_bars',
+  'lantern_side',
+  'lantern_top',
+  'flower_pot_side',
+  'flower_pot_top',
   'tall_grass',
   'fern',
   'dandelion',
@@ -1755,6 +1765,232 @@ function paintBreak(c: Canvas16, stage: number): void {
   }
 }
 
+const IRON = PAL.material.iron
+
+function paintBirchDoorLower(c: Canvas16): void {
+  const r = PAL.birch
+  const knot = PAL.birchBark[3]
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const g = tileNoise(x, y, 2, 8, 3301)
+      c.set(x, y, g > 0.6 ? r[3] : g > 0.3 ? r[2] : r[1])
+    }
+  }
+  c.bevel(0, 0, SIZE, SIZE, 12, -20)
+  // Stacked panels split by a mid rail
+  for (const [py, ph] of [[2, 5], [9, 5]] as const) {
+    c.rect(3, py, 9, ph, shiftRgb(r[0], -16))
+    c.rect(4, py + 1, 7, ph - 2, r[2])
+    c.bevel(4, py + 1, 7, ph - 2, 10, -14)
+  }
+  for (const [kx, ky] of [[6, 4], [9, 11], [2, 7], [13, 13]] as const) {
+    c.set(kx, ky, knot)
+    c.set(kx + 1, ky, shiftRgb(knot, 22))
+  }
+  c.rect(0, 3, 3, 2, IRON[1])
+  c.rect(0, 11, 3, 2, IRON[1])
+  c.set(0, 3, IRON[3])
+  c.set(0, 11, IRON[3])
+  c.rect(12, 7, 2, 2, IRON[0])
+  c.set(12, 7, IRON[4])
+}
+
+function paintBirchDoorUpper(c: Canvas16): void {
+  const r = PAL.birch
+  c.clear()
+  c.rect(0, 0, SIZE, SIZE, r[2], 255)
+  c.bevel(0, 0, SIZE, SIZE, 12, -20)
+  // Three slim window slits split by a cross rail
+  for (const px of [3, 7, 11]) {
+    c.rect(px, 2, 2, 10, [0, 0, 0], 0)
+    c.vline(px - 1, 2, 10, r[3], 255)
+    c.vline(px + 2, 2, 10, r[0], 255)
+  }
+  c.hline(2, 6, 12, r[1], 255)
+  c.hline(2, 7, 12, r[3], 255)
+  c.set(2, 13, PAL.birchBark[3], 255)
+  c.set(9, 14, PAL.birchBark[3], 255)
+  c.rect(0, 4, 2, 3, IRON[1], 255)
+  c.set(0, 4, IRON[3], 255)
+}
+
+function paintSpruceDoorLower(c: Canvas16): void {
+  const r = PAL.spruce
+  const seam = shiftRgb(r[0], -24)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const board = x >> 2
+      const g = tileNoise(x, y, 16, 3, 4410 + board * 7)
+      let col = g > 0.58 ? r[2] : g > 0.3 ? r[1] : r[0]
+      if (x % 4 === 0) col = seam
+      else if (x % 4 === 1) col = shiftRgb(col, 10)
+      c.set(x, y, col)
+    }
+  }
+  c.bevel(0, 0, SIZE, SIZE, 10, -18)
+  // Two iron straps crossing the boards
+  for (const sy of [3, 11]) {
+    c.rect(0, sy, SIZE, 2, IRON[0])
+    c.hline(0, sy, SIZE, IRON[1])
+    for (const nx of [2, 7, 13]) c.set(nx, sy, IRON[4])
+  }
+  c.rect(12, 7, 2, 2, IRON[2])
+  c.set(12, 7, IRON[4])
+  c.set(13, 8, IRON[0])
+}
+
+function paintSpruceDoorUpper(c: Canvas16): void {
+  const r = PAL.spruce
+  c.clear()
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const g = tileNoise(x, y, 16, 3, 4455 + (x >> 2) * 5)
+      let col = g > 0.55 ? r[2] : g > 0.3 ? r[1] : r[0]
+      if (x % 4 === 0) col = shiftRgb(r[0], -24)
+      c.set(x, y, col, 255)
+    }
+  }
+  c.bevel(0, 0, SIZE, SIZE, 10, -18)
+  // Round porthole with an iron rim
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5)
+      if (d <= 3.3) c.set(x, y, [0, 0, 0], 0)
+      else if (d <= 4.4) c.set(x, y, y + x < 15 ? IRON[2] : IRON[0], 255)
+    }
+  }
+  c.rect(0, 11, 2, 3, IRON[1], 255)
+  c.set(0, 11, IRON[3], 255)
+}
+
+type Hole = readonly [number, number, number, number]
+
+function paintTrapdoor(c: Canvas16, r: readonly RGB[], seed: number, vertical: boolean, holes: readonly Hole[], brace: boolean): void {
+  c.clear()
+  const seam = shiftRgb(r[0], -26)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const k = vertical ? x : y
+      const g = tileNoise(x, y, vertical ? 16 : 2, vertical ? 2 : 16, seed)
+      let col = g > 0.6 ? r[3] : g > 0.3 ? r[2] : r[1]
+      if (k % 5 === 4) col = seam
+      c.set(x, y, col, 255)
+    }
+  }
+  if (brace) {
+    for (let i = 2; i < 14; i++) {
+      c.set(i, i, r[0], 255)
+      c.set(i + 1, i, shiftRgb(r[3], 8), 255)
+    }
+  }
+  for (const [hx, hy, hw, hh] of holes) {
+    c.rect(hx, hy, hw, hh, [0, 0, 0], 0)
+    c.hline(hx, hy - 1, hw, seam, 255)
+    c.vline(hx - 1, hy, hh, seam, 255)
+    c.hline(hx, hy + hh, hw, r[3], 255)
+  }
+  // Frame and corner studs
+  c.rect(0, 0, SIZE, 2, r[0], 255)
+  c.rect(0, 14, SIZE, 2, r[0], 255)
+  c.rect(0, 0, 2, SIZE, r[0], 255)
+  c.rect(14, 0, 2, SIZE, r[0], 255)
+  c.hline(0, 0, SIZE, r[2], 255)
+  c.vline(0, 0, SIZE, r[2], 255)
+  c.hline(1, 15, 15, seam, 255)
+  c.vline(15, 1, 15, seam, 255)
+  for (const [sx, sy] of [[1, 1], [14, 1], [1, 14], [14, 14]] as const) c.set(sx, sy, IRON[2], 255)
+}
+
+function paintIronBars(c: Canvas16): void {
+  c.clear()
+  for (const bx of [1, 5, 9, 13]) {
+    c.vline(bx, 0, SIZE, IRON[3], 255)
+    c.vline(bx + 1, 0, SIZE, IRON[0], 255)
+  }
+  for (const by of [3, 11]) {
+    c.hline(0, by, SIZE, IRON[2], 255)
+    c.hline(0, by + 1, SIZE, IRON[0], 255)
+    for (const bx of [1, 5, 9, 13]) c.set(bx, by, IRON[4], 255)
+  }
+}
+
+const LANTERN_GLOW: readonly RGB[] = [[255, 246, 190], [252, 214, 96], [240, 160, 44], [196, 100, 28]]
+
+function paintLanternSide(c: Canvas16): void {
+  c.clear()
+  // Box art sits at x 5..10, y 7..15
+  c.hline(5, 7, 6, IRON[1], 255)
+  c.hline(5, 8, 6, IRON[0], 255)
+  c.set(5, 7, IRON[3], 255)
+  for (let y = 9; y <= 13; y++) {
+    c.set(5, y, IRON[0], 255)
+    c.set(10, y, IRON[0], 255)
+    const t = (y - 9) / 4
+    for (let x = 6; x <= 9; x++) {
+      const core = x === 7 || x === 8 ? 0 : 1
+      const idx = Math.min(3, Math.round(t * 2 + core))
+      c.set(x, y, LANTERN_GLOW[idx], 255)
+    }
+  }
+  c.set(7, 11, LANTERN_GLOW[0], 255)
+  c.vline(8, 9, 5, IRON[0], 255)
+  c.hline(5, 14, 6, IRON[1], 255)
+  c.hline(5, 15, 6, IRON[0], 255)
+  c.set(5, 14, IRON[3], 255)
+}
+
+function paintLanternTop(c: Canvas16): void {
+  c.clear()
+  // Lid at x 5..10, y 5..10 with a ring
+  c.rect(5, 5, 6, 6, IRON[1], 255)
+  c.hline(5, 5, 6, IRON[3], 255)
+  c.vline(5, 5, 6, IRON[3], 255)
+  c.hline(5, 10, 6, IRON[0], 255)
+  c.vline(10, 5, 6, IRON[0], 255)
+  c.rect(7, 7, 2, 2, [0, 0, 0], 0)
+  c.set(7, 7, IRON[4], 255)
+  c.set(8, 7, IRON[3], 255)
+  c.set(7, 8, IRON[3], 255)
+  c.set(8, 8, IRON[2], 255)
+  c.set(7, 7, [0, 0, 0], 0)
+  c.set(8, 8, [0, 0, 0], 0)
+}
+
+const CLAY: readonly RGB[] = [[122, 58, 38], [150, 76, 48], [176, 98, 62], [200, 124, 82]]
+
+function paintFlowerPotSide(c: Canvas16): void {
+  c.clear()
+  // Box art sits at x 5..10, y 10..15
+  for (let y = 10; y <= 15; y++) {
+    for (let x = 5; x <= 10; x++) {
+      let col: RGB
+      if (y <= 11) col = y === 10 ? CLAY[3] : CLAY[2]
+      else col = x <= 6 ? CLAY[2] : x <= 8 ? CLAY[1] : CLAY[0]
+      if (y === 12) col = CLAY[0]
+      if (x === 10 && y > 12) col = shiftRgb(CLAY[0], -14)
+      if (y === 15) col = shiftRgb(col, -16)
+      if ((x * 3 + y * 5) % 11 === 0 && y > 12) col = shiftRgb(col, 10)
+      c.set(x, y, col, 255)
+    }
+  }
+}
+
+function paintFlowerPotTop(c: Canvas16): void {
+  c.clear()
+  c.rect(5, 5, 6, 6, CLAY[2], 255)
+  c.hline(5, 5, 6, CLAY[3], 255)
+  c.vline(5, 5, 6, CLAY[3], 255)
+  c.hline(5, 10, 6, CLAY[0], 255)
+  c.vline(10, 5, 6, CLAY[0], 255)
+  const soil = PAL.dirt
+  for (let y = 6; y <= 9; y++) {
+    for (let x = 6; x <= 9; x++) {
+      const h = hash2(x, y, 5150)
+      c.set(x, y, h > 0.65 ? soil[1] : h > 0.25 ? soil[0] : shiftRgb(soil[0], -14), 255)
+    }
+  }
+}
+
 const PAINTERS: Record<string, Painter> = {
   stone: c => paintStoneBase(c, 101),
   cobblestone: c => paintCobble(c, false),
@@ -1826,6 +2062,18 @@ const PAINTERS: Record<string, Painter> = {
   ladder: paintLadder,
   oak_door_lower: paintDoorLower,
   oak_door_upper: paintDoorUpper,
+  birch_door_lower: paintBirchDoorLower,
+  birch_door_upper: paintBirchDoorUpper,
+  spruce_door_lower: paintSpruceDoorLower,
+  spruce_door_upper: paintSpruceDoorUpper,
+  oak_trapdoor: (c) => paintTrapdoor(c, PAL.oak, 5201, false, [[4, 4, 3, 3], [9, 4, 3, 3], [4, 9, 3, 3], [9, 9, 3, 3]], false),
+  birch_trapdoor: (c) => paintTrapdoor(c, PAL.birch, 5202, true, [[4, 6, 2, 4], [7, 6, 2, 4], [10, 6, 2, 4]], false),
+  spruce_trapdoor: (c) => paintTrapdoor(c, PAL.spruce, 5203, true, [[5, 3, 2, 2], [9, 6, 2, 2], [5, 10, 2, 2]], true),
+  iron_bars: paintIronBars,
+  lantern_side: paintLanternSide,
+  lantern_top: paintLanternTop,
+  flower_pot_side: paintFlowerPotSide,
+  flower_pot_top: paintFlowerPotTop,
 
   tall_grass: paintTallGrass,
   fern: paintFern,
