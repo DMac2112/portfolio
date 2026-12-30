@@ -59,6 +59,8 @@ for (const [out,n,m] of [['stone_bricks',4,'stone'],['sandstone',1,'sand'],['pac
 add('bed',1,'www/ppp',{w:wool})
 add('tnt',1,'gag/aga/gag',{a:'sand',g:'gunpowder'})
 add('bookshelf',1,'ppp/lll/ppp',{l:'leather'})
+add('glass_pane',16,'ggg/ggg',{g:'glass'})
+add('iron_bars',16,'iii/iii',{i:'iron_ingot'})
 add('lamp',1,' g /gtg/ g ',{g:'glass',t:'torch'})
 add('lit_pumpkin',1,'a/t',{a:'pumpkin',t:'torch'})
 for (const [color,flower] of Object.entries({red:'poppy',yellow:'dandelion',blue:'cornflower',green:'cactus',black:'coal'}))

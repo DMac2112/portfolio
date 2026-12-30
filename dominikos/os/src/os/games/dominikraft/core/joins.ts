@@ -1,15 +1,15 @@
-import { BLOCKS } from './blocks'
+import { B, BLOCKS } from './blocks'
 import type { Reader } from './chunk'
 
-// What a block is, for joining. Step 3 adds PANE and GLASS rows below, nothing else.
+// What a block is, for joining.
 export const FENCE = 1, GATE = 2, PANE = 4, GLASS = 8, CUBE = 16
 /** Join class of each id. */
 export const CLASS = Uint8Array.from(BLOCKS, b =>
-  b.shape === 'fence' ? FENCE : b.shape === 'gate' ? GATE :
+  b.shape === 'fence' ? FENCE : b.shape === 'gate' ? GATE : b.shape === 'pane' ? PANE : b.id === B.glass ? GLASS :
   b.shape === 'cube' && b.solid && b.opaque ? CUBE : 0)
 /** Which classes each joining id reaches out to. Zero means the id never joins. */
 export const JOINERS = Uint8Array.from(BLOCKS, b =>
-  b.shape === 'fence' ? FENCE | GATE | CUBE : 0)
+  b.shape === 'fence' ? FENCE | GATE | CUBE : b.shape === 'pane' ? PANE | GLASS | CUBE : 0)
 
 // North, east, south, west: bit 0..3, the same order as FACING and `step` in building.ts.
 const SX = [0, 1, 0, -1], SZ = [-1, 0, 1, 0]

@@ -1,5 +1,5 @@
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -149,6 +149,9 @@ for (const wood of WOODS)
   define(wood+'_fence', 2, 'wood','axe', { shape: 'fence', opaque: false, absorption: 0 }, wood+'_planks')
 for (const wood of WOODS)
   define(wood+'_fence_gate', 2, 'wood','axe', { shape: 'gate', opaque: false, absorption: 0 }, wood+'_planks')
+// Step 3: thin panes. Meta bits 0-3: joined sides, like fences.
+define('glass_pane', .3, 'glass','hand', { shape: 'pane', opaque: false, drop: null }, 'glass')
+define('iron_bars', 5, 'stone','pickaxe', { shape: 'pane', opaque: false, minLevel: 1 }, 'iron_bars')
 
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)

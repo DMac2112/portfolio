@@ -92,7 +92,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
-    } else if (shape === 'fence') {
+    } else if (shape === 'fence' || shape === 'pane') {
       meta = joins(w,x,y,z,id)
     } else if (shape === 'gate') {
       meta = facing

@@ -37,8 +37,10 @@ class Buffer {
 }
 const normal=[0,1,2,0,2,3], flipped=[0,1,3,1,2,3]
 const layers=[new Buffer(),new Buffer(),new Buffer()]
-const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.ice ?
-  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch','fence','gate'].includes(b.shape) ? 1 : 0)
+const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.glass_pane || b.id===B.ice ?
+  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch','fence','gate','pane'].includes(b.shape) ? 1 : 0)
+// Glass and panes share cell borders: no seam faces between them.
+const paney=Uint8Array.from(BLOCKS,b=>+(b.shape==='pane' || b.id===B.glass))
 const tint=Uint8Array.from(BLOCKS,b=>['none','grass','leaves','water'].indexOf(b.tint))
 
 // Reusable one-cell halo, including diagonal chunks for corner samples.
@@ -150,7 +152,7 @@ function block(p:number,origin:number) {
     if (plane===(f&1 ? 16 : 0)) {
       const q=p+offset[f], n=ids[q]
       if (OPAQUE[n]) continue
-      if (n && (n===id || !layer[n])) {
+      if (n && (n===id || !layer[n] || (paney[n] && paney[id]))) {
         mask=geometry(q)
         if (mask===FULL) continue
         touch=f&1 ? 0 : 16

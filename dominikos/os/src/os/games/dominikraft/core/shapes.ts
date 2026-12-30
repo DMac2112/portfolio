@@ -36,6 +36,15 @@ function build(id:number,m:number) {
       for (let d=0;d<4;d++) if (m>>d&1) for (const [y0,y1] of rails) a.push(...arm(d,y0,y1,7,9))
       return Uint8Array.from(a)
     }
+    case 'pane': {
+      // Thin post, an arm to each joined side. Alone: four 2px stubs, a plus. Parts do not overlap.
+      const a:number[]=[7,0,7,9,16,9], n=m&15
+      for (let d=0;d<4;d++) {
+        const l=n>>d&1 ? 7 : n ? 0 : 2
+        if (l) a.push(...(d===0 ? [7,0,7-l,9,16,7] : d===1 ? [9,0,7,9+l,16,9] : d===2 ? [7,0,9,9,16,9+l] : [7-l,0,7,7,16,9]))
+      }
+      return Uint8Array.from(a)
+    }
     case 'gate': {
       // Facing 0,2 spans east-west, 1,3 north-south. Open leaves swing toward the facing side.
       const z=!!(m&1), a:number[]=[]

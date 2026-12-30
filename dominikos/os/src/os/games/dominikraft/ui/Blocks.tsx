@@ -42,7 +42,7 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       return
     }
     const shape=BLOCKS[id].shape
-    if (shape==='fence' || shape==='gate') {
+    if (shape==='fence' || shape==='gate' || shape==='pane') {
       const icon=document.createElement('canvas')
       icon.width=icon.height=16
       const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
