@@ -69,7 +69,7 @@
 @container (max-height:480px) {
   .dk-touchui .dk-screen { padding:6px }
   .dk-touchui .dk-panel { display:grid; grid-template-columns:1fr 1fr; gap:6px 8px; width:min(100%,600px); padding:10px; align-items:stretch }
-  .dk-touchui .dk-panel>:is(h2,p,.dk-go,.dk-pair,.dk-goal-list,.dk-swap-list,.dk-grid,.dk-world,input,form,.dk-bar,:last-child:nth-child(odd)) { grid-column:1/-1 }
+  .dk-touchui .dk-panel>:is(h2,p,.dk-go,.dk-pair,.dk-goal-list,.dk-swap-list,.dk-grid,.dk-world,input,form,.dk-bar) { grid-column:1/-1 }
   .dk-touchui .dk-panel h2 { margin:0 }
   .dk-touchui .dk-panel p { margin:0 }
   .dk.dk-touchui .dk-panel button { min-height:40px; padding-top:4px; padding-bottom:6px }
@@ -84,12 +84,21 @@
   .dk-touchui .dk-home nav>button { min-height:42px; font-size:17px }
 }
 
+@container (max-height:330px) {
+  .dk.dk-touchui .dk-panel button { min-height:36px }
+  .dk-touchui .dk-panel { padding:8px; gap:4px 8px }
+  .dk-touchui .dk-panel h2 { font-size:20px }
+  .dk-touchui .dk-panel p { font-size:14px; line-height:1.25 }
+}
+.dk-touchui:has(.dk-screen) .dk-toast { display:none }
+
 /* Bag sideways: figure and crafting left, slots right. */
 .dk-bagleft,.dk-bagright { display:contents }
 @container (orientation:landscape) and (max-height:520px) {
   .dk-touchui .dk-split { --cell:clamp(36px,min(7cqw,11cqh),48px); grid-template-columns:auto auto; align-items:start; gap:8px; padding:5px }
-  .dk-touchui .dk-split .dk-bagleft { display:grid; gap:4px; align-content:start; width:calc(var(--cell)*5.3) }
-  .dk-touchui .dk-split .dk-bagright { display:grid; gap:5px; align-content:start }
+  .dk-touchui .dk-split>header { grid-column:2; grid-row:1 }
+  .dk-touchui .dk-split .dk-bagleft { display:grid; gap:4px; align-content:start; width:calc(var(--cell)*5.3); grid-column:1; grid-row:1 / span 2 }
+  .dk-touchui .dk-split .dk-bagright { display:grid; gap:5px; align-content:start; grid-column:2; grid-row:2 }
   .dk-touchui .dk-split .dk-bench { flex-wrap:wrap; min-height:0; justify-content:flex-start; row-gap:4px }
   .dk-touchui .dk-split .dk-pack { border:0; padding:0 }
   .dk-touchui .dk-split h2 { font-size:17px }

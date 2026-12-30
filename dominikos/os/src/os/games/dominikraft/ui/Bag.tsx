@@ -137,11 +137,11 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
     if (!touch) setHover(i)
     if (drag.current && i!==undefined && !drag.current.indices.includes(i)) drag.current.indices.push(i)
   }} onPointerUp={finish} onPointerCancel={()=>{drag.current=undefined}}>
-    <div className="dk-bagleft">
     <header><h2>{station}</h2>
       {!f && !b.chest && <button aria-pressed={book} onClick={()=>setBook(!book)}>Recipes</button>}
       <button onClick={done}>Done</button>
     </header>
+    <div className="dk-bagleft">
     <section className="dk-bench">
       {b.chest?grid(BOX,27,9):f?<div className="dk-smelt">
         <div>{slot(BOX)}<div className="dk-flame"><i style={{height:100*f.burn/(f.duration||1)+'%'}}/></div>{slot(BOX+1)}</div>
