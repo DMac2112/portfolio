@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { decodeChunks, encodeChunks } from './core/save'
@@ -6,7 +6,7 @@ import { World } from './core/world'
 import { Game } from './game'
 import { MemoryDB } from './memory-db.test-helper'
 import { v2Fixture } from './v2-fixture'
-import { areasFor, goBack, keepBefore, list, load, peopleIn, whole, write } from './saves'
+import { areasFor, goBack, keepBefore, list, load, PATIENCE, peopleIn, whole, write } from './saves'
 import { Stream } from './stream'
 
 const info={id:'a',name:'Home',seed:7,building:true,updated:1}
@@ -244,4 +244,29 @@ it('leaves the original and the old copy untouched when copying or going back fa
   db.abortNext=true
   await expect(goBack('a')).rejects.toThrow()
   expect(db.records).toEqual(all)
+})
+
+describe('a storage that does not answer',()=>{
+  beforeEach(()=>{ vi.useFakeTimers() })
+  afterEach(()=>{ vi.useRealTimers() })
+  const outcome=(p:Promise<unknown>)=>{ const seen={is:'waiting'}; p.then(()=>{ seen.is='saved' },()=>{ seen.is='failed' }); return seen }
+
+  it('fails the save after a while and starts the next one on a new connection',async()=>{
+    const open=vi.spyOn(indexedDB,'open')
+    await write('a',standIn); expect(open).toHaveBeenCalledTimes(1)
+    db.beforeCommit=()=>new Promise(()=>{})
+    const save=outcome(write('a',{...standIn,info:{...info,updated:2}}))
+    await vi.advanceTimersByTimeAsync(PATIENCE-1); expect(save.is).toBe('waiting')
+    await vi.advanceTimersByTimeAsync(1); expect(save.is).toBe('failed')
+    db.beforeCommit=undefined
+    await write('a',{...standIn,info:{...info,updated:3}})
+    expect(open).toHaveBeenCalledTimes(2); expect((await list())[0].updated).toBe(3); expect(vi.getTimerCount()).toBe(0)
+  })
+  it('gives a device that slept through the wait another chance',async()=>{
+    let commit=()=>{}
+    db.beforeCommit=()=>new Promise(done=>{ commit=done })
+    const save=outcome(write('a',standIn)); await vi.advanceTimersByTimeAsync(1000)
+    vi.setSystemTime(Date.now()+600_000); await vi.advanceTimersByTimeAsync(PATIENCE); expect(save.is).toBe('waiting')
+    commit(); await vi.advanceTimersByTimeAsync(1); expect(save.is).toBe('saved'); expect(vi.getTimerCount()).toBe(0)
+  })
 })

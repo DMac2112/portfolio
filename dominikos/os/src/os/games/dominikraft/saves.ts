@@ -144,11 +144,31 @@ export function load(id:string) {
   })
 }
 
+export const PATIENCE=20_000
+/** A browser that never answers must end as a failed save, or the world would quietly stay unsaved from then on. */
+async function answered<T>(work:(hold:(tx:IDBTransaction)=>void)=>Promise<T>) {
+  let tx:IDBTransaction|undefined, timer:ReturnType<typeof setTimeout>|undefined
+  const silence=new Promise<never>((_,reject)=>{
+    const wait=()=>{
+      const since=Date.now()
+      timer=setTimeout(()=>{
+        if (Date.now()-since>PATIENCE*1.5) return wait() // the device was asleep, not the storage
+        connection=undefined
+        reject(new Error('The storage does not answer'))
+        try { tx?.abort() } catch { /* it ended in this very moment */ }
+      },PATIENCE)
+    }
+    wait()
+  })
+  try { return await Promise.race([work(t=>{ tx=t }),silence]) } finally { clearTimeout(timer) }
+}
+
 export async function write(id:string,save?:Save) {
-  if (save) return transaction(stores,'readwrite',tx=>{
+  if (save) return answered(hold=>transaction(stores,'readwrite',tx=>{
+    hold(tx)
     put(tx,id,save)
     return ()=>{}
-  })
+  }))
   // Deleting an open world would strand its unloaded terrain in another tab.
   const lock=await lockWorld(id)
   if (!lock) throw OPEN_ELSEWHERE()
