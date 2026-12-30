@@ -32,7 +32,7 @@ export const WORDS: readonly string[] = `
   arch arena arrive arrow artist ash aspen aster atlas atom attic aunt autumn avid award away
   axis azure baby back bacon badge badger bagel bagpipe baker ball balloon bamboo banjo barley
   barn barrel basalt basil basin basket bath beach beacon bean beard beat beaver bee beet beetle
-  bell belt bench berry bike birch bird bison blank blanket blaze blend bliss block bloom blossom
+  bell belt bench berry bike birch bird bison blank blanket blaze blend block bloom blossom
   blue board boat bobbin bold bone bonfire bonus book boot border bottle bound bowl brave bread
   breeze brick bridge bright brisk bronze brook broom brown brush bubble bucket buddy build
   bundle bunny buoy burst butter button cabin cable cactus cairn cake calm camel camera camp
