@@ -84,9 +84,16 @@ async function transaction<T>(stores:string[],mode:IDBTransactionMode,run:(tx:ID
   })
 }
 
+const BEFORE='~before'
+export type Listed=Info & {before?:number}
+
 export const list = () => transaction(['worlds'],'readonly',tx=>{
   const req=tx.objectStore('worlds').getAll()
-  return ()=>req.result as Info[]
+  return ():Listed[]=>{
+    const all=req.result as Info[]
+    const copies=new Map(all.filter(w=>w.id.endsWith(BEFORE)).map(w=>[w.id.slice(0,-BEFORE.length),w.updated]))
+    return all.filter(w=>!w.id.endsWith(BEFORE)).map(w=>copies.has(w.id) ? {...w,before:copies.get(w.id)} : w)
+  }
 })
 
 const range = (id:string) => IDBKeyRange.bound([id],[id,[]])
@@ -109,6 +116,11 @@ export function areasFor(id:string):Areas {
 }
 
 const stores=['worlds','saves','chunks']
+function dropFrom(tx:IDBTransaction,id:string) {
+  tx.objectStore('chunks').delete(range(id))
+  tx.objectStore('saves').delete(id)
+  tx.objectStore('worlds').delete(id)
+}
 export function load(id:string) {
   return transaction(stores,'readwrite',tx=>{
     const req=tx.objectStore('saves').get(id)
@@ -142,9 +154,8 @@ export async function write(id:string,save?:Save) {
   if (!lock) throw OPEN_ELSEWHERE()
   try {
     await transaction(stores,'readwrite',tx=>{
-      tx.objectStore('chunks').delete(range(id))
-      tx.objectStore('saves').delete(id)
-      tx.objectStore('worlds').delete(id)
+      dropFrom(tx,id)
+      dropFrom(tx,id+BEFORE)
       return ()=>{}
     })
   } finally { lock.release() }
@@ -240,4 +251,73 @@ export async function bring(save:Save,how:'new'|'replace'|'both'):Promise<Info> 
     }
     return ()=>info
   })
+}
+
+/** Copies every stored part of one world to another id inside this transaction. */
+function copyWorld(tx:IDBTransaction,from:string,to:string,fail:(error:unknown)=>void,done:(found:boolean)=>void) {
+  const saves=tx.objectStore('saves')
+  const areas=tx.objectStore('chunks')
+  const here=saves.get(from)
+  here.onsuccess=()=>{
+    try {
+      const record=here.result as {info:Info} | undefined
+      if (!record) return done(false)
+      done(true)
+      // Whatever an older copy at the target had is replaced, not mixed.
+      dropFrom(tx,to)
+      saves.put(record,to)
+      tx.objectStore('worlds').put({...record.info,id:to},to)
+      const keys=areas.getAllKeys(range(from))
+      keys.onsuccess=()=>{
+        for (const key of keys.result as [string,string][]) {
+          const area=areas.get(key)
+          area.onsuccess=()=>{ try { areas.put(area.result,[to,key[1]]) } catch (error) { fail(error) } }
+        }
+      }
+    } catch (error) { fail(error) }
+  }
+}
+
+/** Keeps a full copy of the saved world as it is now, replacing an older copy. False when there is no such world. */
+export function keepBefore(id:string):Promise<boolean> {
+  return everything((tx,fail)=>{
+    let found=false
+    copyWorld(tx,id,id+BEFORE,fail,f=>{ found=f })
+    return ()=>found
+  })
+}
+
+/** Puts the copy back as the world and removes the copy, only while no tab has the world open. */
+export async function goBack(id:string):Promise<'done'|'open-elsewhere'|'none'> {
+  const lock=await lockWorld(id)
+  if (!lock) return 'open-elsewhere'
+  try {
+    return await everything((tx,fail)=>{
+      let result:'done'|'none'='none'
+      const from=id+BEFORE
+      const saves=tx.objectStore('saves')
+      const here=saves.get(from)
+      here.onsuccess=()=>{
+        try {
+          const record=here.result as {info:Info} | undefined
+          if (!record) return
+          result='done'
+          const areas=tx.objectStore('chunks')
+          const keys=areas.getAllKeys(range(from))
+          dropFrom(tx,id)
+          saves.put(record,id)
+          tx.objectStore('worlds').put(record.info,id)
+          keys.onsuccess=()=>{
+            for (const key of keys.result as [string,string][]) {
+              const area=areas.get(key)
+              area.onsuccess=()=>{ try { areas.put(area.result,[id,key[1]]) } catch (error) { fail(error) } }
+            }
+            // The copy goes only after its areas were read.
+            dropFrom(tx,from)
+          }
+        } catch (error) { fail(error) }
+      }
+      return ()=>result
+    })
+  } finally { await lock.release() }
 }

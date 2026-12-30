@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Info } from '../game'
 import type { Options } from '../session'
-import { list, peopleIn, StorageNotice, write } from '../saves'
+import { goBack, list, peopleIn, StorageNotice, write, type Listed } from '../saves'
 import { openFile, FileProblem } from '../files'
 import { LAND } from '../people'
 import { useFirstFocus } from './Keep'
@@ -40,9 +40,10 @@ export function Create({open,back}:WorldProps) {
 type Found = Awaited<ReturnType<typeof openFile>>
 
 export function Worlds({open,back}:WorldProps) {
-  const [entries,setEntries]=useState<Info[]>()
+  const [entries,setEntries]=useState<Listed[]>()
   const [names,setNames]=useState<Record<string,string>>({})
   const [remove,setRemove]=useState<Info>()
+  const [rewind,setRewind]=useState<Listed>()
   const [failure,setFailure]=useState('')
   const [reading,setReading]=useState(false)
   const [found,setFound]=useState<{file:File;opened:Found}>()
@@ -55,7 +56,7 @@ export function Worlds({open,back}:WorldProps) {
       .then(all=>setNames(Object.fromEntries(all)))
   },failed)
   useEffect(()=>{ void refresh() },[])
-  useEffect(()=>{ ref.current?.querySelector('button')?.focus({preventScroll:true}) },[remove,found])
+  useEffect(()=>{ ref.current?.querySelector('button')?.focus({preventScroll:true}) },[remove,rewind,found])
   const held=useRef(found)
   held.current=found
   useEffect(()=>()=>{ held.current?.opened.cancel() },[])
@@ -108,7 +109,17 @@ export function Worlds({open,back}:WorldProps) {
     </div>
   }
   return <div className="dk-panel" ref={ref}>
-    {remove ? <>
+    {rewind?.before ? <>
+      <h2>Go back to {dates(rewind.before,rewind.before)[0]}? Everything since then is lost.</h2>
+      <div className="dk-pair"><button onClick={()=>{setFailure(''); setRewind(undefined)}}>Keep it as it is</button>
+        <button onClick={async()=>{
+          try {
+            const r=await goBack(rewind.id)
+            if (r==='open-elsewhere') setFailure('This world is open in another tab.')
+            else { setFailure(''); setRewind(undefined); await refresh() }
+          } catch (e) { failed(e) }
+        }}>Go back</button></div>
+    </> : remove ? <>
       <h2>Delete {remove.name}?</h2>
       <p>This will erase the world and everything you built.</p>
       <div className="dk-pair"><button onClick={()=>{setFailure(''); setRemove(undefined)}}>Keep it</button>
@@ -130,6 +141,7 @@ export function Worlds({open,back}:WorldProps) {
             {names[w.id] && <small>{names[w.id]}</small>}
           </button>
           <button onClick={()=>setRemove(w)} aria-label={'Delete '+w.name}>Delete</button>
+          {w.before && <button onClick={()=>setRewind(w)}>Go back to before you played together</button>}
         </div>)}
       </div>
       {failure && <p role="alert">{failure}</p>}

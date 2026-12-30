@@ -6,7 +6,7 @@ import { World } from './core/world'
 import { Game } from './game'
 import { MemoryDB } from './memory-db.test-helper'
 import { v2Fixture } from './v2-fixture'
-import { areasFor, list, load, peopleIn, write } from './saves'
+import { areasFor, goBack, keepBefore, list, load, peopleIn, whole, write } from './saves'
 import { Stream } from './stream'
 
 const info={id:'a',name:'Home',seed:7,building:true,updated:1}
@@ -159,4 +159,89 @@ it.each([1,2])('opens v%i as Guest without losing shared or personal data',async
   expect(restored.things.chests).toEqual(chests)
   expect(p.player).toMatchObject(personal.position)
   expect(restored.world.time).toBe(time)
+})
+
+const other=new Uint8Array([9,9,9])
+const saved=async()=>{
+  await write('a',standIn)
+  await write('b',{...standIn,info:{...info,id:'b'}})
+}
+
+it('copies a whole world under its before id and replaces an older copy',async()=>{
+  await saved()
+  expect(await keepBefore('a')).toBe(true)
+  expect(db.records.get('saves:"a~before"')).toEqual(db.records.get('saves:"a"'))
+  expect(db.records.has('worlds:"a~before"')).toBe(true)
+  expect(await areasFor('a~before').read('0,0')).toEqual(bytes)
+  await write('a',{...standIn,info:{...info,updated:5},chunks:new Map([['0,0',other],['1,0',other]])})
+  expect(await keepBefore('a')).toBe(true)
+  expect(await areasFor('a~before').read('1,0')).toEqual(other)
+  await write('a',{...standIn,info:{...info,updated:6}})
+  await db.records.delete('chunks:["a","1,0"]')
+  expect(await keepBefore('a')).toBe(true)
+  expect(await areasFor('a~before').read('1,0')).toBeUndefined()
+  expect(await keepBefore('nope')).toBe(false)
+})
+
+it('hides copies from the list and shows their date',async()=>{
+  await saved()
+  await keepBefore('a')
+  await write('a',{...standIn,info:{...info,updated:9}})
+  const rows=await list()
+  expect(rows.map(w=>w.id).sort()).toEqual(['a','b'])
+  expect(rows.find(w=>w.id==='a')).toEqual({...info,updated:9,before:1})
+  expect(rows.find(w=>w.id==='b')).toEqual({...info,id:'b'})
+})
+
+it('deleting the world deletes its copy and leaves others',async()=>{
+  await saved()
+  await keepBefore('a')
+  await keepBefore('b')
+  await write('a')
+  expect([...db.records.keys()].filter(k=>k.includes('"a'))).toEqual([])
+  expect(await areasFor('b~before').read('0,0')).toEqual(bytes)
+})
+
+it('leaves the copy out of the world file data',async()=>{
+  await saved()
+  await keepBefore('a')
+  const all=await whole('a')
+  expect(all?.info.id).toBe('a')
+  expect([...all!.chunks.keys()]).toEqual(['0,0'])
+})
+
+it('goes back exactly and removes the copy',async()=>{
+  await saved()
+  await keepBefore('a')
+  const mine=()=>Object.fromEntries([...db.records].filter(([k])=>k.includes('"a"')||k.includes('["a",')))
+  const before=structuredClone(mine())
+  await write('a',{...standIn,info:{...info,updated:8},chunks:new Map([['5,5',other]])})
+  expect(await goBack('a')).toBe('done')
+  expect(mine()).toEqual(before)
+  expect([...db.records.keys()].some(k=>k.includes('~before'))).toBe(false)
+  expect(await areasFor('a').read('5,5')).toBeUndefined()
+  expect(await goBack('a')).toBe('none')
+})
+
+it('refuses to go back while the world is open elsewhere',async()=>{
+  await saved()
+  await keepBefore('a')
+  await write('a',{...standIn,info:{...info,updated:8}})
+  vi.stubGlobal('navigator',{locks:{request:async(_name:string,_options:unknown,grant:(lock:null)=>void)=>grant(null)}})
+  expect(await goBack('a')).toBe('open-elsewhere')
+  expect(db.records.has('saves:"a~before"')).toBe(true)
+  expect((await list()).find(w=>w.id==='a')?.updated).toBe(8)
+})
+
+it('leaves the original and the old copy untouched when copying or going back fails',async()=>{
+  await saved()
+  await keepBefore('a')
+  await write('a',{...standIn,info:{...info,updated:8}})
+  const all=new Map(db.records)
+  db.abortNext=true
+  await expect(keepBefore('a')).rejects.toThrow()
+  expect(db.records).toEqual(all)
+  db.abortNext=true
+  await expect(goBack('a')).rejects.toThrow()
+  expect(db.records).toEqual(all)
 })
