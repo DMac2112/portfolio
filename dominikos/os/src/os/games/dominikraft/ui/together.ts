@@ -1,0 +1,357 @@
+// Play together as two plain state machines (no React). Panels only draw `state` and call the methods;
+// every decision lives here so the tests can walk all of it. Same pattern as worldflow.ts.
+import type { Happening, Line, Meet, Meeting, Trouble } from '../net/line'
+
+export interface Keys { newKey(): string; keyIn(hash: string): string | undefined; linkFor(key: string): string; twoWords(): string }
+export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+export interface Clock { now(): number; setTimeout(f: () => void, ms: number): unknown; clearTimeout(t: unknown): void }
+export interface Lock { release(): Promise<void> | void }
+
+/** What both sides need. Loaders are lazy: nothing of net/ is touched until a click needs it. */
+export interface Base {
+  loadMeet(): Promise<Meet>
+  loadKeys(): Promise<Keys>
+  clock: Clock
+  toast(t: string): void
+  show(state: unknown): void
+  wakeLock?: { request(): Promise<Lock> }
+  onVisible?(f: () => void): () => void
+}
+export interface HostDeps extends Base {
+  worldId: string
+  storage: Store
+  saves: { saved(): Promise<boolean>; keepBefore(id: string): Promise<boolean> }
+  door: { together(send: (b: Uint8Array) => void, happen: (h: Happening) => void): Line }
+  clipboard?: { writeText(t: string): Promise<void> }
+  share?: (link: string) => Promise<void> // only given on touch devices that can share
+}
+export interface FriendDeps extends Base {
+  sessionStorage: Store
+  replaceHash(): void
+  door: { join(name: string, send: (b: Uint8Array) => void, happen: (h: Happening) => void): Line }
+}
+
+const S = {
+  noSave: 'Could not save the world, so your friend cannot come in.',
+  taken: 'Somebody else is trying your link. Make a new one.',
+  hostNetwork: 'Your friend found you, but your two networks do not let you connect directly. Try the same Wi-Fi or a phone\'s hotspot.',
+  relays: 'No way to find your friend right now. Check your internet and try again.',
+  removed: 'was removed. The old link no longer works. Make a new one.',
+  missing: 'Play together is not in this build yet.',
+  incomplete: 'This link is not complete. Ask your friend to send it again.',
+  looking: 'Looking for your friend\'s game…',
+  getting: 'Getting the land around you…',
+  gone: 'The connection is gone. Trying again…',
+  gaveUp: 'The connection is gone. Try joining again.',
+  password: 'Wrong password.',
+  nobody: 'Nobody is there yet. Ask your friend to open the world and press Play together.',
+  full: 'Two people are already playing.',
+  network: 'Your two networks do not let you connect directly. Try the same Wi-Fi or a phone\'s hotspot.',
+  version: 'Your two games are not the same version. Both reload the page.',
+  broken: 'Something went wrong between your two games.',
+  youRemoved: 'You were removed from this world.',
+} as const
+export type TextId = keyof typeof S | 'joined' | 'left' | 'waitingFor' | 'stopped' | 'nameTaken' | 'worldOf' | 'hostRemoved' | 'noSave'
+/** Every sentence the panels show, so panels and tests read the same words. */
+export function text(id: TextId, name = ''): string {
+  switch (id) {
+    case 'joined': return `${name} joined.`
+    case 'left': return `${name} left.`
+    case 'waitingFor': return `Waiting for ${name}…`
+    case 'stopped': return `${name} stopped playing.`
+    case 'nameTaken': return `${name} is already playing. Type another name.`
+    case 'noSave': return S.noSave
+    case 'worldOf': return `${name}'s world`
+    case 'hostRemoved': return `${name} ${S.removed}`
+    default: return S[id]
+  }
+}
+
+export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000 }
+const STORE = 'dominikraft.together'
+const JOIN = 'dominikraft.join'
+
+/** Holds a Screen Wake Lock while on; asks again when the page comes back; releases on off(). */
+function hold(d: Base) {
+  let want = false, lock: Lock | null = null, un: (() => void) | undefined
+  const ask = () => {
+    if (!want || lock || !d.wakeLock) return
+    d.wakeLock.request().then(l => { if (want && !lock) lock = l; else void l.release() }, () => {})
+  }
+  return {
+    on() { if (want) return; want = true; un = d.onVisible?.(() => { lock = null; ask() }); ask() },
+    off() { want = false; un?.(); un = undefined; const l = lock; lock = null; if (l) void l.release() },
+  }
+}
+
+// ---------------------------------------------------------------- first player
+export type HostState =
+  | { panel: 'closed' }
+  | { panel: 'offer'; password: string }
+  | { panel: 'waiting'; password: string; link: string; copied: boolean }
+  | { panel: 'here'; name: string }
+  | { panel: 'problem'; why: 'save' | 'taken' | 'network' | 'relays' | 'removed' | 'missing'; text: string; roomKept: boolean }
+
+export function host(d: HostDeps) {
+  const wake = hold(d)
+  let state: HostState = { panel: 'closed' }
+  let keys: Keys | null = null, meeting: Meeting | null = null, line: Line | null = null
+  let gen = 0, attempt = 0, building = -1, kept = false, opening = false
+  let roomPw = '', roomKey = '', link = '', copied = false, name = '', lastReady: boolean | undefined
+  let queue: Uint8Array[] = [], queued = 0, overflow = false, held: 'password' | 'full' | null = null
+  const set = (s: HostState) => { state = s; d.show(s) }
+  const mine = (): Record<string, { key: string; password: string }> => {
+    try { return JSON.parse(d.storage.getItem(STORE) ?? '{}') ?? {} } catch { return {} }
+  }
+  const remember = (key: string, password: string) => {
+    const m = mine(); m[d.worldId] = { key, password }; d.storage.setItem(STORE, JSON.stringify(m))
+  }
+  const forgetKey = () => { const m = mine(), p = m[d.worldId]?.password; if (keys && p !== undefined) remember(keys.newKey(), p) }
+  const waiting = () => set({ panel: 'waiting', password: roomPw, link, copied })
+
+  function endRoom(how: 'bye' | 'cut' | 'remove' | null) {
+    gen++; attempt++; building = -1
+    const l = line; line = null
+    if (l && how) l[how]()
+    meeting?.leave(); meeting = null
+    queue = []; queued = 0; overflow = false; held = null; roomPw = ''; roomKey = ''; lastReady = undefined
+    wake.off()
+  }
+  const taken = () => { held = null; endRoom(null); set({ panel: 'problem', why: 'taken', text: S.taken, roomKept: false }) }
+
+  async function open(g: number) {
+    if (g !== gen || line || building !== -1) return
+    const a = (building = ++attempt)
+    try {
+      if (!kept) {
+        if (!(await d.saves.saved())) throw new Error('save')
+        if (g !== gen || a !== attempt) return
+        if (!(await d.saves.keepBefore(d.worldId))) throw new Error('save')
+        kept = true
+      }
+    } catch {
+      if (a === attempt) { building = -1; set({ panel: 'problem', why: 'save', text: S.noSave, roomKept: true }) }
+      return
+    }
+    if (g !== gen || a !== attempt) return
+    let made: Line
+    try {
+      made = d.door.together(b => { if (a === attempt) meeting?.send(b) }, h => {
+        if (a === attempt) happen(h)
+      })
+    } catch { building = -1; set({ panel: 'problem', why: 'save', text: S.noSave, roomKept: true }); return }
+    building = -1
+    if (overflow) { made.cut(); queue = []; queued = 0; overflow = false; return }
+    line = made
+    wake.on()
+    if (lastReady !== undefined) made.ready(lastReady)
+    for (const b of queue) made.receive(b)
+    queue = []; queued = 0
+  }
+
+  function happen(h: Happening) {
+    if (h.type === 'joined') { name = h.name; set({ panel: 'here', name }); d.toast(text('joined', name)) }
+    else if (h.type === 'left') {
+      d.toast(text('left', h.name || name))
+      if (held) return taken()
+      if (state.panel === 'here') waiting()
+    } else if (h.type === 'quiet' && h.on) d.toast(text('waitingFor', name))
+  }
+
+  function onTrouble(t: Trouble, g: number) {
+    if (g !== gen) return
+    if (t === 'password' || t === 'full') { if (line) held = t; else taken() }
+    else if (t === 'network' || t === 'relays') {
+      if (state.panel === 'here') return
+      set({ panel: 'problem', why: t, text: t === 'network' ? S.hostNetwork : S.relays, roomKept: true })
+    }
+  }
+
+  function begin(key: string, password: string) {
+    endRoom(null)
+    const g = gen
+    roomPw = password; roomKey = key
+    d.loadMeet().then(meet => meet('host', key, password, {
+      open: () => { void open(g) },
+      bytes: b => {
+        if (g !== gen) return
+        if (line) return line.receive(b)
+        if (queue.length >= LIMITS.messages || queued + b.length > LIMITS.bytes) { overflow = true; queue = []; queued = 0; return }
+        queue.push(b); queued += b.length
+      },
+      lost: () => {
+        if (g !== gen) return
+        attempt++; building = -1
+        const l = line; line = null; l?.cut()
+        queue = []; queued = 0; overflow = false; wake.off()
+        if (held) return taken()
+        if (state.panel === 'here') waiting()
+      },
+      ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
+      trouble: t => onTrouble(t, g),
+    })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => {
+      if (g === gen) { endRoom(null); set({ panel: 'problem', why: 'missing', text: S.missing, roomKept: false }) }
+    })
+  }
+
+  return {
+    get state() { return state },
+    /** Opens the offer. Loads only the small pure key helpers (not the network part). */
+    async openPanel() {
+      if (state.panel !== 'closed' || opening) return
+      opening = true
+      try { keys ??= await d.loadKeys() } catch { opening = false; return set({ panel: 'problem', why: 'missing', text: S.missing, roomKept: false }) }
+      opening = false
+      if (state.panel === 'closed') set({ panel: 'offer', password: mine()[d.worldId]?.password ?? keys.twoWords() })
+    },
+    /** Must run inside the click: the link goes to the clipboard (or share sheet) before any await. */
+    copyLink(password: string) { return this.sendLink(password, false) },
+    sendLink(password: string, share = true) {
+      const s = state.panel
+      if (!keys || password.length < 4 || (s !== 'offer' && s !== 'waiting' && !(s === 'problem' && state.roomKept))) return
+      const old = mine()[d.worldId]
+      const key = old?.key ?? keys.newKey()
+      remember(key, password)
+      link = keys.linkFor(key)
+      copied = false
+      const done = (ok: boolean) => { copied = ok; if (state.panel === 'waiting') waiting() }
+      try {
+        const p = share && d.share ? d.share(link) : d.clipboard ? d.clipboard.writeText(link) : Promise.reject(new Error('none'))
+        p.then(() => done(true), () => done(false))
+      } catch { done(false) }
+      const fresh = roomPw !== password || roomKey !== key
+      if (fresh) begin(key, password)
+      waiting()
+    },
+    remove() {
+      if (!line) return
+      const n = name
+      endRoom('remove'); forgetKey()
+      set({ panel: 'problem', why: 'removed', text: text('hostRemoved', n), roomKept: false })
+    },
+    newLink() {
+      if (state.panel === 'closed') return
+      endRoom('cut'); forgetKey()
+      set({ panel: 'offer', password: mine()[d.worldId]?.password ?? '' })
+    },
+    stop() { endRoom('bye'); kept = false; set({ panel: 'closed' }) },
+  }
+}
+
+// ---------------------------------------------------------------- friend
+export type FriendState =
+  | { panel: 'form'; focus?: 'name' | 'password'; note?: string }
+  | { panel: 'looking'; note?: string }
+  | { panel: 'getting' }
+  | { panel: 'start'; title: string }
+  | { panel: 'playing' }
+  | { panel: 'gone'; text: string }
+  | { panel: 'quiet'; text: string; leave: boolean }
+  | { panel: 'problem'; text: string; reload?: boolean }
+
+export function friend(d: FriendDeps) {
+  const wake = hold(d)
+  let state: FriendState = { panel: 'form' }
+  let key = '', who = '', pw = '', host = '', started = false, meeting: Meeting | null = null, line: Line | null = null
+  let gen = 0, attempt = 0, lastReady: boolean | undefined
+  let giveUp: unknown = null, quietT: unknown = null
+  const set = (s: FriendState) => { state = s; d.show(s) }
+  const clear = () => { if (giveUp !== null) d.clock.clearTimeout(giveUp); if (quietT !== null) d.clock.clearTimeout(quietT); giveUp = quietT = null }
+
+  /** Ends everything. `how` says what to tell the line, if there is one. */
+  function endAll(how: 'bye' | 'cut' | null) {
+    gen++; attempt++; clear()
+    const l = line; line = null
+    if (l && how) l[how]()
+    meeting?.leave(); meeting = null
+    started = false; lastReady = undefined; wake.off()
+    d.sessionStorage.removeItem(JOIN)
+  }
+  const fail = (t: string, reload = false) => { endAll(null); set({ panel: 'problem', text: t, reload }) }
+  const back = (s: FriendState) => { endAll(null); if (key) d.sessionStorage.setItem(JOIN, key); set(s) }
+
+  function lose() {
+    attempt++
+    const l = line; line = null; l?.cut(); wake.off()
+    if (quietT !== null) { d.clock.clearTimeout(quietT); quietT = null }
+    set({ panel: 'gone', text: S.gone })
+    giveUp ??= d.clock.setTimeout(() => { giveUp = null; fail(S.gaveUp) }, LIMITS.giveUpMs)
+  }
+
+  function enter(g: number) {
+    if (g !== gen || line) return
+    if (giveUp !== null) { d.clock.clearTimeout(giveUp); giveUp = null }
+    const a = ++attempt
+    try {
+      line = d.door.join(who, b => { if (a === attempt) meeting?.send(b) }, h => { if (a === attempt) happen(h) })
+    } catch { fail(S.missing); return }
+    wake.on()
+    if (lastReady !== undefined) line.ready(lastReady)
+    if (state.panel !== 'gone' || !started) set({ panel: 'getting' })
+  }
+
+  function happen(h: Happening) {
+    if (h.type === 'joined') {
+      host = h.name
+      if (quietT !== null) { d.clock.clearTimeout(quietT); quietT = null }
+      set(started ? { panel: 'playing' } : { panel: 'start', title: text('worldOf', h.name) })
+      started = true
+    } else if (h.type === 'left') {
+      if (h.why === 'cut') lose()
+      else if (h.why === 'bye') fail(text('stopped', h.name || host))
+      else fail(h.why === 'removed' ? S.youRemoved : S.broken)
+    } else if (h.type === 'refused') {
+      if (h.why === 'version') fail(S.version, true)
+      else back({ panel: 'form', focus: 'name', note: text('nameTaken', who) })
+    } else if (h.on) {
+      set({ panel: 'quiet', text: text('waitingFor', host), leave: false })
+      quietT ??= d.clock.setTimeout(() => {
+        quietT = null
+        if (state.panel === 'quiet') set({ panel: 'quiet', text: state.text, leave: true })
+      }, LIMITS.quietMs)
+    } else {
+      if (quietT !== null) { d.clock.clearTimeout(quietT); quietT = null }
+      if (state.panel === 'quiet') set({ panel: 'playing' })
+    }
+  }
+
+  function onTrouble(t: Trouble, g: number) {
+    if (g !== gen) return
+    if (t === 'password') back({ panel: 'form', focus: 'password', note: S.password })
+    else if (t === 'full') fail(S.full)
+    else if (state.panel === 'looking') set({ panel: 'looking', note: S[t === 'nobody' ? 'nobody' : t === 'network' ? 'network' : 'relays'] })
+  }
+
+  return {
+    get state() { return state },
+    /** `hash` is location.hash. The key leaves the address bar at once and waits in sessionStorage. */
+    async start(hash: string) {
+      let k: Keys
+      try { k = await d.loadKeys() } catch { return set({ panel: 'problem', text: S.missing }) }
+      const got = k.keyIn(hash)
+      if (got) { d.sessionStorage.setItem(JOIN, got); d.replaceHash() }
+      const found = got ?? k.keyIn('#join=' + (d.sessionStorage.getItem(JOIN) ?? ''))
+      if (!found) return set({ panel: 'problem', text: S.incomplete })
+      key = found
+      set({ panel: 'form' })
+    },
+    join(name: string, password: string) {
+      if (!key || state.panel !== 'form' || !name.trim()) return
+      who = name.trim(); pw = password
+      endAll(null); d.sessionStorage.setItem(JOIN, key)
+      const g = gen
+      set({ panel: 'looking' })
+      d.loadMeet().then(meet => meet('friend', key, pw, {
+        open: () => enter(g),
+        bytes: b => { if (g === gen) line?.receive(b) },
+        lost: () => { if (g === gen && (line || started)) lose() },
+        ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
+        trouble: t => onTrouble(t, g),
+      })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => { if (g === gen) fail(S.missing) })
+    },
+    /** Cancel while looking or getting, or leave from the quiet offer. */
+    cancel() { if (state.panel === 'form' || state.panel === 'problem') return; endAll(line ? 'bye' : null); set({ panel: 'form' }) },
+    /** Leaving on purpose (menu, window closing, tab takeover). */
+    stop() { endAll(line ? 'bye' : null); set({ panel: 'form' }) },
+  }
+}
