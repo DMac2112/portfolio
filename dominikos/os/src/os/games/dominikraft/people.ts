@@ -1,0 +1,23 @@
+import type { CameraMode } from './camera'
+import type { Vec3 } from './core/chunk'
+import type { MilestoneState } from './core/milestones'
+import type { WeatherState } from './core/weather'
+import type { SavedCreatures } from './creatures'
+import type { Info } from './game'
+import type { Survival } from './survival'
+
+/** What belongs to one name in one world. */
+export interface Character {
+  name:string // as typed; the key in `people` is the same in lower case, 'guest' for Guest
+  seen:number // when it was last saved
+  position:Vec3; yaw:number; pitch:number; flying:boolean
+  selected:number; slots:number[]; counts:number[]
+  camera?:CameraMode; milestones?:MilestoneState
+  survival?:Pick<Survival,'bag'|'body'|'xp'|'spawn'>
+}
+/** What belongs to the world and is the same for everyone in it. */
+export interface Common {
+  time:number; weather?:WeatherState; creatures?:SavedCreatures
+  things?:Pick<Survival,'entities'|'chests'|'kilns'>
+}
+export interface Save { info:Info; world:Common; people:Record<string,Character>; chunks:Map<string,Uint8Array> }
