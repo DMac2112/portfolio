@@ -134,7 +134,7 @@ it('notices first contact once, blocks mining and stops flight above the wall',(
   g.world.attach(new Chunk(0,-1))
   let v=g.view()
   for (let i=0;i<3;i++) v=g.tick({...neutral(),forward:1,mine:true})
-  expect(v.notice).toBe('This wall keeps your world safe in this browser.')
+  expect(v.notice).toBe('The wall keeps this world safe in here. To go on, press Esc and keep the world as a file.')
   expect(v.cracks).toBe(0)
   expect(v.hit).toBeNull()
   g.game.breakBlock({x:8,y:65,z:-1},0)
