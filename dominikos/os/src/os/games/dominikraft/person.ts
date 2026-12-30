@@ -12,6 +12,7 @@ import { boxes } from './core/shapes'
 import { I, ITEMS, stack, take, wear } from './core/items'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
+import { destroy } from './building'
 import { ticks } from './core/mining'
 import { Life, status } from './survival'
 import { Use } from './use'
@@ -244,11 +245,34 @@ export class Person {
     return view
   }
 
-  step(c:Controls|undefined,thunder:boolean,raining:boolean) {
+  // Everything needed to restart movement and the two hand cooldowns at an ack.
+  motion() {
+    const {x,y,z,grounded,water,ladder,fall}=this.player
+    const {yaw,pitch,selected,flying}=this.state
+    return {x,y,z,grounded,water,ladder,fall,yaw,pitch,selected,flying,vy:this.velocity.y,
+      wx:this.walkVelocity.x,wz:this.walkVelocity.z,ix:this.life.impulse.x,iz:this.life.impulse.z,
+      sneak:this.sneak,sprint:this.sprint,cracks:this.cracks,cracking:this.cracking,delay:this.delay,
+      attack:this.attack,bob:this.bob,swing:this.swing,stride:this.stride,bodyYaw:this.bodyYaw,
+      walkDist:this.walkDist,walkSpeed:this.walkSpeed,...this.use.checkpoint()}
+  }
+  restore(m:ReturnType<Person['motion']>) {
+    const {x,y,z,grounded,water,ladder,fall,yaw,pitch,selected,flying}=m
+    Object.assign(this.player,{x,y,z,grounded,water,ladder,fall,height:m.sneak?1.5:1.8})
+    Object.assign(this.state,{position:{x,y,z},yaw,pitch,selected,flying})
+    this.velocity={x:m.wx,y:m.vy,z:m.wz}
+    this.walkVelocity={x:m.wx,z:m.wz}
+    this.life.impulse={x:m.ix,z:m.iz}
+    this.sneak=m.sneak; this.sprint=m.sprint; this.cracks=m.cracks; this.cracking=m.cracking
+    this.delay=m.delay; this.attack=m.attack; this.bob=m.bob; this.swing=m.swing
+    this.stride=m.stride; this.bodyYaw=m.bodyYaw; this.walkDist=m.walkDist; this.walkSpeed=m.walkSpeed
+    this.use.restore(m)
+  }
+
+  step(c:Controls|undefined,thunder:boolean,raining:boolean,predict=false) {
     const p = this.player, s = this.state, v = this.velocity, w = this.world
     const vital=this.data.body
     if (!this.awake) return
-    this.life.checkSpawn()
+    if (!predict) this.life.checkSpawn()
     if (this.swing) this.swing--
     if (!c) this.walkVelocity.x=this.walkVelocity.z=0
     if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
@@ -314,6 +338,11 @@ export class Person {
     } else this.bob = 0
     s.position = {x:p.x,y:p.y,z:p.z}
     const view=this.view(false)
+    if (predict) {
+      if (!this.life.open && !vital.sleep && !vital.death) this.interact(c,view,true)
+      else this.use.cancel()
+      return true
+    }
     const px = Math.floor(p.x), pz = Math.floor(p.z)
     const localPrecip = this.weather.strength > 0.01 ? precipitationAt(this.info.seed, px, pz, Math.floor(p.y)) : 'dry'
     const outdoors = p.y + p.height >= w.height(px, pz)
@@ -325,16 +354,16 @@ export class Person {
     return true
   }
 
-  private interact(c:Controls,v:View) {
+  private interact(c:Controls,v:View,predict=false) {
     const {slots,selected:i}=this.state,building=this.info.building,h=v.hit,id=v.target
     if (c.mine || c.place) this.swing=5
-    if (building && c.equip) slots[i]=c.equip
-    const s=building?stack(slots[i]):this.data.bag.pack[i]
-    if (c.drop && s.id) {
+    if (!predict && building && c.equip) slots[i]=c.equip
+    const s=building?stack(c.equip||slots[i]):this.data.bag.pack[i]
+    if (!predict && c.drop && s.id) {
       if (building) slots[i]=0
       else this.life.toss(take(s))
     }
-    if (c.pick && id) {
+    if (!predict && c.pick && id) {
       const j=slots.indexOf(id)
       if (j>=0) this.state.selected=j
       else if (building) slots[i]=id
@@ -344,7 +373,7 @@ export class Person {
     const reach=building?5:4.5
     const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.aim(),reach,false,true) : h
     const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.aim(),shield?.distance??reach):null
-    if (this.use.run(c,v,s,target?.id)) { this.cracks=0; return }
+    if (this.use.run(c,v,s,target?.id,predict)) { this.cracks=0; return }
     if (target && c.mine) {
       if (!this.attack) {
         this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
@@ -364,8 +393,9 @@ export class Person {
     if (!h || !id || this.delay || !c.mine) return
     this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
     if (this.cracks>=1-1e-8) {
-      this.game.breakBlock(h,s.id)
-      if (!building) {
+      if (predict) destroy(this.world,h)
+      else this.game.breakBlock(h,s.id)
+      if (!building && !predict) {
         this.data.body.exhaustion+=.005
         const tool=ITEMS[s.id].tool
         if (tool!=='hand' && (BLOCKS[id].hardness>0 || tool==='shears')) wear(s,tool==='sword'?2:1)
