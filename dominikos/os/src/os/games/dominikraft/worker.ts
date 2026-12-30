@@ -1,13 +1,17 @@
 import { wildlife } from './wildlife'
 import { findSpawn } from './core/gen'
 import type { Person } from './person'
-import { Game } from './game'
+import { Game, type Controls } from './game'
 import type { Job, Result } from './pool'
 import { areasFor, load, write } from './saves'
 import { Stream } from './stream'
 import { lockWorld, type WorldLock } from './world-lock'
 
-const send = (result:Result,buffers:Transferable[]=[]) => self.postMessage(result,{transfer:buffers})
+import type { Room } from './net/room'
+import type { Happening } from './net/line'
+
+const scope=self
+const send = (result:Result,buffers:Transferable[]=[]) => scope.postMessage(result,{transfer:buffers})
 let game:Game, local:Person, stream:Stream, radius:number
 function focus() {
   stream.focus(Array.from(game.people.values(),p=>({x:p.player.x,z:p.player.z,radius,local:p===local})))
@@ -36,6 +40,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
   }
   game=new Game(info,info.start,saved?.world,effect=>{
     if (effect.to===who.id) send({type:'effect',effect})
+    else if (__TOGETHER__) connection?.room?.host?.effect(effect)
   },saved?.areas.keys,people)
   local=game.join(who.id,who.name)
   if (info.id && (migrate || !saved || from || !Object.hasOwn(people,key)))
@@ -54,12 +59,14 @@ type End='finish'|'close'|'moved'
 let ending:End | undefined
 let writing=false, again=false, openers=0
 let tags:number[]=[]
+let admission:((ok:boolean)=>void)|undefined
 let retry:ReturnType<typeof setTimeout> | undefined
 const deferred:Job[]=[]
 
 function request(kind:'save'|End) {
   if (stopped || (kind==='save' && (!ready || ending))) return
   if (kind!=='save') {
+    if (__TOGETHER__ && connection) endLine('bye')
     clearTimeout(retry)
     if (!ending || kind==='close' || (kind==='moved' && ending==='finish')) ending=kind
     stream?.enable(false)
@@ -75,7 +82,8 @@ async function drain() {
   do {
     again=false
     // Whoever asks while this write runs is covered by the next round.
-    const asked=openers, mine=tags
+    const asked=openers, mine=tags, admit=admission
+    admission=undefined
     openers=0
     tags=[]
     try {
@@ -102,6 +110,7 @@ async function drain() {
       ok=false
       send({type:'failed',tags:mine})
     }
+    admit?.(ok)
   } while (again)
   writing=false
   if (!ending) { if (ok) send({type:'saved',tags:done}); return }
@@ -121,12 +130,171 @@ async function drain() {
   send({type:ending==='close'?'closed':ending==='finish'?'finished':'moved'})
 }
 
+// The serial belongs to this particular opening of the carrier. In particular,
+// a late save or import cannot admit somebody onto a replacement line.
+type Connection={
+  line:number; room?:Room; writable:boolean; admitted:boolean; waiting:Uint8Array[]
+  since:number; ticks:Controls[]
+}
+let connection:Connection|undefined
+let visiting=false
+
+function report(c:Connection,h:Happening) {
+  if (connection!==c) return
+  if (h.type==='left' || h.type==='refused') {
+    connection=undefined
+    stream?.enable(!visiting && active)
+    const answered=c.room?.unanswered??c.ticks.length
+    if (!visiting && answered) send({type:'view',view:local.view(),answered})
+  }
+  send({type:'happen',line:c.line,h})
+}
+function endLine(how:'bye'|'cut'|'broken'|'remove') {
+  const c=connection
+  if (!c || how==='remove' && visiting) return
+  if (c.room) {
+    try { c.room.close(how); return } catch { how='broken' }
+  }
+  report(c,{type:'left',name:'',why:how==='remove'?'removed':how})
+}
+function release(c:Connection) {
+  if (c!==connection || !c.room || !c.admitted) return
+  for (const b of c.waiting.splice(0)) {
+    if (c!==connection) break
+    c.room.receive(b)
+  }
+}
+function connect(line:number,name?:string) {
+  if (connection) endLine('cut')
+  const c:Connection={line,writable:true,admitted:visiting,waiting:[],since:performance.now(),ticks:[]}
+  connection=c
+  if (!visiting) {
+    if (!ready || !game.info.id) return endLine('broken')
+    stream.enable(true)
+    admission=ok=>{
+      if (connection!==c) return
+      if (!ok) return endLine('broken')
+      c.admitted=true
+      try { release(c) } catch { endLine('broken') }
+    }
+    request('save')
+  }
+  if (__TOGETHER__) void import('./net/room').then(({Room})=>{
+    if (connection!==c) return
+    c.room=new Room(visiting?{
+      host:false,name:name!,
+      start:(g,p)=>{
+        game=g; local=p
+        send({type:'generate',info:g.info})
+      },
+    }:{host:true,game,local,areas:stream.areas!,edits:stream.edits},{
+      send:bytes=>{
+        if (!c.writable || c!==connection) return false
+        send({type:'send',line,bytes})
+        return true
+      },
+      happen:h=>report(c,h),
+      effect:effect=>send({type:'effect',effect}),
+      frame:answered=>{
+        if (!ready || c!==connection) return
+        send({type:'view',view:c.room!.view(),answered})
+        focus()
+        stream.schedule()
+      },
+    },c.since)
+    for (const tick of c.ticks.splice(0)) c.room.input(tick)
+    if (!active) c.room.clear()
+    c.room.start()
+    release(c)
+  }).catch(()=>{ if (connection===c) endLine('broken') })
+}
+
+function network(data:Job) {
+  const c=connection
+  switch (data.type) {
+    case 'join':
+      if (game || visiting) return true
+      visiting=true
+      radius=data.distance
+      connect(data.line,data.who.name)
+      return true
+    case 'together':
+      if (!visiting) connect(data.line)
+      return true
+    case 'ports': {
+      const room=c?.room
+      if (!room?.friend || !game || stream) return true
+      stream=new Stream(game.world,data.ports,new Map(),(m,b)=>{
+        if (connection!==c) return
+        if (m.type==='error') endLine('broken')
+        else send(m,b)
+      },()=>{
+        if (ready || c!==connection) return
+        ready=true
+        send({type:'ready',view:room.view(),yaw:local.state.yaw,pitch:local.state.pitch})
+        room.entered()
+      },room.friend.areas)
+      focus()
+      return true
+    }
+    case 'carrier':
+      if (c && c.line===data.line) c.writable=data.ready
+      return true
+    case 'receive':
+      if (!c || c.line!==data.line) return true
+      if (c.room && c.admitted) c.room.receive(data.bytes)
+      else if (c.waiting.length<20 && data.bytes.length<=131072) c.waiting.push(data.bytes)
+      else endLine('broken')
+      return true
+    case 'bye': case 'cut': case 'remove':
+      if (c?.line===data.line) endLine(data.type)
+      return true
+    case 'active':
+      if (!c) break
+      active=data.active
+      if (!active) c.room?.clear()
+      return true
+    case 'tick':
+      if (!c) break
+      if (ready) {
+        if (!c.room) c.ticks.push(data.controls) // Session allows at most three outstanding
+        else {
+          c.room.input(data.controls)
+          if (!active) c.room.clear()
+        }
+      }
+      return true
+  }
+  if (!visiting) return false
+  // A visitor never falls through to start(), the lock, or the save queue.
+  if (data.type==='close') {
+    endLine('bye')
+    stopped=true
+    send({type:'closed'})
+  } else if (data.type==='radius') {
+    radius=data.distance
+    if (stream) focus()
+  } else if (ready && c?.room?.friend) {
+    const room=c.room
+    if (data.type==='bag') room.friend!.action(data.action)
+    if (data.type==='swap') room.friend!.swap(data.action,data.index)
+    if (data.type==='camera') {
+      local.cycleCamera()
+      send({type:'refresh',view:room.view()})
+    }
+  }
+  return true
+}
+
 function handle(data:Job) {
   if (stopped) return
   // If the handover fails, the session still needs replies to its outstanding ticks.
   if (ending && data.type!=='close') {
     if (ending!=='close' && data.type!=='save') deferred.push(data)
     return
+  }
+  if (__TOGETHER__ && (connection || visiting || data.type==='join' || data.type==='together' || 'line' in data)) {
+    try { if (network(data)) return } catch { endLine('broken'); return }
   }
   switch (data.type) {
     case 'start':
@@ -182,4 +350,4 @@ function handle(data:Job) {
   }
 }
 
-self.onmessage = ({data}:MessageEvent<Job>)=>handle(data)
+scope.onmessage = ({data}:MessageEvent<Job>)=>handle(data)

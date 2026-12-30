@@ -12,6 +12,12 @@ import type { Sprite } from './entities'
 import { CameraMotion, Playback, Stroke, pickupPosition } from './feel'
 import { Renderer } from './render'
 
+import type { Happening, Line } from './net/line'
+export type { Happening, Line } from './net/line'
+
+type Send=(bytes:Uint8Array)=>void
+type Happen=(h:Happening)=>void
+
 export interface Options { distance:number; angle:number; sway:boolean; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
 export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'|'busy'|'moved'
@@ -44,23 +50,69 @@ export class Session {
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   debug = false
   audible = false
-  constructor(canvas:HTMLCanvasElement,private info:Info,resume:boolean,private options:Options,
-              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void,takeover=false,who:Who=guest,from?:string) {
-    this.renderer = new Renderer(canvas)
-    this.input = new Input(canvas,event)
-    this.input.invert = options.invert
-    this.pool = new Pool(info,resume,this.radius,r=>{
-      try { this.receive(r) } catch { event('error') }
-    },takeover,who,from)
-    if (info.id) {
-      this.autosave=window.setInterval(this.save,10000)
-      window.addEventListener('pagehide',this.save)
-      document.addEventListener('visibilitychange',this.visibility)
+  private serial=0
+  private current?:{line:number;send:Send;happen:Happen;closing:boolean}
+  static join(canvas:HTMLCanvasElement,options:Options,who:Who|string,send:Send,happen:Happen,
+              event:(e:Event)=>void,hud:(h:Hud)=>void,stats:(s:string)=>void) {
+    if (!__TOGETHER__) throw new Error('Play together is disabled')
+    const visitor=typeof who==='string'?{id:'friend',name:who}:who
+    const session=new Session(canvas,preview,false,options,event,hud,stats,false,visitor,undefined,true)
+    return {session,line:session.bind(send,happen)}
+  }
+  together(send:Send,happen:Happen):Line {
+    if (!__TOGETHER__ || this.visiting || this.finished || !this.info.id || this.current && !this.current.closing)
+      throw new Error('Cannot open a line')
+    const line=this.bind(send,happen)
+    this.pool.send({type:'together',line:this.serial})
+    return line
+  }
+  private bind(send:Send,happen:Happen):Line {
+    const line=++this.serial
+    const current=this.current={line,send,happen,closing:false as boolean}
+    const live=()=>this.current===current && !current.closing
+    const close=(type:'cut'|'bye'|'remove')=>{
+      if (!live() || type==='remove' && this.visiting) return
+      current.closing=true
+      this.pool.send({type,line})
+    }
+    return {
+      receive:bytes=>{ if (live()) this.pool.send({type:'receive',line,bytes}) },
+      ready:ready=>{ if (live()) this.pool.send({type:'carrier',line,ready}) },
+      cut:()=>close('cut'),bye:()=>close('bye'),remove:()=>close('remove'),
     }
   }
 
-  private get radius() { return this.info.id ? this.options.distance : Math.min(5,this.options.distance) }
+  constructor(canvas:HTMLCanvasElement,private info:Info,resume:boolean,private options:Options,
+              private event:(e:Event)=>void,private hud:(h:Hud)=>void,private stats:(s:string)=>void,takeover=false,who:Who=guest,from?:string,private visiting=false) {
+    this.renderer = new Renderer(canvas)
+    this.input = new Input(canvas,event)
+    this.input.invert = options.invert
+    this.pool = new Pool(visiting?undefined:info,resume,this.radius,r=>{
+      try { this.receive(r) } catch { event('error') }
+    },takeover,who,from)
+    if (!visiting && info.id) {
+      this.autosave=window.setInterval(this.save,10000)
+      window.addEventListener('pagehide',this.save)
+      document.addEventListener('visibilitychange',this.visibility)
+    } else if (visiting) document.addEventListener('visibilitychange',this.visibility)
+  }
+
+  private get radius() { return this.visiting || this.info.id ? this.options.distance : Math.min(5,this.options.distance) }
   private receive(r:Result) {
+    if (__TOGETHER__) {
+      if (r.type==='generate') { this.info=r.info; return }
+      if (r.type==='send' || r.type==='happen') {
+        const c=this.current
+        if (!c || c.line!==r.line) return
+        if (r.type==='send') {
+          try { c.send(r.bytes) } catch { this.pool.send({type:'cut',line:c.line}) }
+        } else {
+          if (r.h.type==='left' || r.h.type==='refused') this.current=undefined
+          c.happen(r.h)
+        }
+        return
+      }
+    }
     switch (r.type) {
       case 'mesh': this.renderer.setChunk(r.cx,r.cz,r.mesh); break
       case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
@@ -98,7 +150,7 @@ export class Session {
         break
       case 'refresh':
       case 'view':
-        if (r.type==='view') this.pending--
+        if (r.type==='view') this.pending-=r.answered??1
         if (r.view.status?.death && !this.view?.status?.death) this.event('dead')
         else if (r.view.swap && !this.view?.swap) this.event('swap')
         else if (r.view.bag && !this.view?.bag) this.event('bag')
@@ -170,13 +222,13 @@ export class Session {
   }
   private finished = false
   discard() { this.finished=true }
-  finish() { this.pool.send({type:'finish'}) }
+  finish() { if (!this.visiting) this.pool.send({type:'finish'}) }
   private visibility = () => {
     if (!document.hidden) return
     this.save()
     if (this.input.playing) this.event('pause')
   }
-  save = () => this.pool.send({type:'save'})
+  save = () => { if (!this.visiting) this.pool.send({type:'save'}) }
   private tag=0
   private saving=new Map<number,(ok:boolean)=>void>()
   private making=new Set<(ok:boolean)=>void>()
@@ -194,11 +246,13 @@ export class Session {
   }
   /** Saves now; true only when this very save reached the disk, false after 15 s. */
   saved() {
+    if (this.visiting) return Promise.resolve(false)
     const tag=++this.tag
     return this.wait(done=>{ this.saving.set(tag,done); return ()=>{ this.saving.delete(tag) } },()=>this.pool.send({type:'save',tag}))
   }
   /** Tells the game a file has been made: it saves that, then takes the wall down. */
   fileMade() {
+    if (this.visiting) return Promise.resolve(false)
     return this.wait(done=>{ this.making.add(done); return ()=>{ this.making.delete(done) } },()=>this.pool.send({type:'open'}))
   }
   dispose() {
@@ -209,7 +263,7 @@ export class Session {
     document.removeEventListener('visibilitychange',this.visibility)
     this.music.stop(.1)
     this.input.dispose()
-    this.pool.dispose(!this.finished && !!this.info.id && !!this.view)
+    this.pool.dispose(this.visiting || !this.finished && !!this.info.id && !!this.view)
     this.renderer.dispose()
     stopAllSounds()
   }
@@ -219,7 +273,7 @@ export class Session {
     if (!latest || !this.playback) return
     const title=!this.info.id
     if ((title && !this.reduced) || input.playing || latest.bag || latest.swap) this.time+=dt
-    if (input.playing || latest.bag || latest.swap) {
+    if ((!this.current || input.playing && !document.hidden) && (input.playing || latest.bag || latest.swap)) {
       const held=latest.slots[input.slot]
       input.holdUse=!!(ITEMS[held]?.food || held===I.milk_bucket || held===I.bow)
       const intent=input.intent

@@ -23,7 +23,7 @@ export class Use {
   cancel() { this.last=-1; this.charge=0 }
   checkpoint() { return {useDelay:this.delay,last:this.last,charge:this.charge} }
   restore(m:ReturnType<Use['checkpoint']>) { this.delay=m.useDelay; this.last=m.last; this.charge=m.charge }
-  run(c:Controls,v:View,s:Stack,target?:number,predict=false) {
+  run(c:Controls,v:View,s:Stack,target?:number,predict=false,feedback=false) {
     const g=this.g,b=g.data.bag,life=g.life,creative=g.info.building
     const a=ITEMS[s.id],h=v.hit,id=v.target
     const key=c.selected*1024+s.id
@@ -35,7 +35,10 @@ export class Use {
     if (predict) {
       if (!c.place) { this.charge=0; return false }
       if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id))) {
-        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) this.delay=4
+        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) {
+          this.delay=4
+          if (feedback) g.sound({kind:'place',id:s.id})
+        }
       }
       return true
     }

@@ -3,7 +3,7 @@ import { cell, RESULT, type Action } from '../core/inventory'
 import { encodeChunks } from '../core/save'
 import { airBelow } from '../core/physics'
 import { recipes } from '../core/recipes'
-import type { Game, Controls } from '../game'
+import type { Game, Controls, Effect } from '../game'
 import type { Person } from '../person'
 import type { Areas } from '../saves'
 import { Link, name, type Send, type Closed, type Message, type Packet, type Input } from './wire'
@@ -16,6 +16,7 @@ export interface HostOptions {
   edits?:Map<string,Uint8Array>
   now?:()=>number
   onClosed?:Closed
+  onRefused?:(why:'name'|'version')=>void
   sight?:number
 }
 const buttons=['jump','mine','place'] as const
@@ -25,6 +26,7 @@ const inRange=(p:Vec3,q:Vec3,r:number)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=r
 export class Host extends Link {
   person?:Person
   private step=0
+  private effects:Effect[]=[]
   private ack=0
   private last=0
   private previous?:Input
@@ -60,9 +62,11 @@ export class Host extends Link {
   protected accept(m:Message) {
     const p=this.person
     if (!p) {
+      if (m.kind==='refused') { this.options.onRefused?.(m.why); this.finish('cut'); return true }
       if (m.kind!=='hello') return false
       const id=this.options.id??'friend',user=name(m.name),g=this.game
-      if (!user || g.people.has(id) || [...g.people.values()].some(q=>q.name.toLowerCase()===user.toLowerCase())) return false
+      if (m.build !== __GAME__) { this.refuse('version'); return true }
+      if (!user || g.people.has(id) || [...g.people.values()].some(q=>q.name.toLowerCase()===user.toLowerCase())) { this.refuse('name'); return true }
       this.person=g.join(id,user)
       // A newly constructed body has no contacts until its first physics step.
       // Sample support before the first ack so a delayed first input starts
@@ -72,12 +76,13 @@ export class Host extends Link {
       for (const k of this.options.areas?.keys??[]) this.keys.add(k)
       for (const k of this.options.edits?.keys()??[]) this.keys.add(k)
       for (const [k,c] of g.world.chunks) if (c.modified) this.keys.add(k)
-      this.write({kind:'start',info:g.info,spawn:g.spawn,id,character:this.person.character(),time:g.world.time,weather:g.weather})
+      this.write({kind:'start',build:__GAME__,hostName:[...g.people.values()].find(q=>q!==this.person)?.name??'',info:g.info,spawn:g.spawn,id,character:this.person.character(),time:g.world.time,weather:g.weather})
       this.sendKeys(this.keys)
       this.update()
       return true
     }
     switch (m.kind) {
+      case 'refused': this.options.onRefused?.(m.why); this.finish('cut'); return true
       case 'input': {
         const {n,c}=m
         if (n!==this.last+1 || n>this.ack+60 || (!p.info.building && c.equip)) return false
@@ -91,6 +96,9 @@ export class Host extends Link {
         }
         return true
       }
+      case 'swap':
+        if (m.action==='close') p.closeSwap(); else p.doSwap(m.index!)
+        return true
       case 'bag':
         if (this.actions.length>=60) return false
         this.actions.push({after:this.last,action:m.action})
@@ -108,6 +116,14 @@ export class Host extends Link {
         return true
       default:return false
     }
+  }
+  protected versionMismatch() { this.refuse('version') }
+  private refuse(why:'name'|'version') { this.write({kind:'refused',why}); this.options.onRefused?.(why); this.finish('cut') }
+  remove() { this.write({kind:'removed'}); this.finish('removed') }
+  effect(e:Effect) {
+    if (e.to!==this.person?.id || this.effects.length>=32 || (['step','dig','break','place'].includes(e.kind) && e.source===this.person?.id)) return
+    const {kind,id,volume,at,pickup}=e
+    this.effects.push({kind,id,volume,at,pickup})
   }
   private async area(k:string) {
     this.requests.add(k)
@@ -141,11 +157,13 @@ export class Host extends Link {
     }
     p.life.action(a)
   }
-  tick(local:Readonly<Record<string,Controls>>|Map<string,Controls>={}) {
+  tick(local:Readonly<Record<string,Controls>>|Map<string,Controls>={}, quiet=false) {
     this.flush()
     const inputs=local instanceof Map?new Map(local):new Map(Object.entries(local))
     const p=this.person
     if (p) {
+      p.quiet=quiet
+      if (quiet) { this.inputs=[]; this.edges=[]; this.actions=[]; this.ack=this.last }
       inputs.delete(p.id)
       const queue=this.edges.length?this.edges:this.inputs
       const next=queue[0]
@@ -157,8 +175,9 @@ export class Host extends Link {
         inputs.set(p.id,next.c)
       }
     }
-    this.game.tick(inputs)
+    try { this.game.tick(inputs) } catch { if (p) this.finish('broken'); else throw new Error('Host game step failed') }
     this.step++
+    if (this.effects.length) { try { this.write({kind:'effects',effects:this.effects}) } catch { this.finish('broken') } this.effects=[] }
     // Something the format cannot carry ends the connection, never the first player's game.
     if (this.person) try { this.update() } catch { this.finish('broken') }
   }
@@ -175,6 +194,8 @@ export class Host extends Link {
     this.blocks.clear()
     this.delta('bag',{kind:'bagState',bag,open:p.life.open,slots:p.state.slots,counts:p.state.counts})
     this.delta('health',{kind:'health',body,xp,spawn})
+    const v=p.view()
+    this.delta('swapState',{kind:'swapState',swap:v.swap,notice:v.notice?.replace(/[\x00-\x1f\x7f]/g,'').slice(0,120)})
     this.delta('goals',{kind:'goals',goals:p.milestones?.list()??[]})
     const r=this.options.sight??48
     const {chests,kilns}=g.things

@@ -1,4 +1,5 @@
-import type { Controls, Info, View } from '../game'
+import type { Controls, Effect, Info, View } from '../game'
+import type { SwapView } from '../core/swaps'
 import type { Character } from '../people'
 import type { Vec3 } from '../core/chunk'
 import type { WeatherState } from '../core/weather'
@@ -20,14 +21,21 @@ export type Motion = ReturnType<import('../person').Person['motion']>
 type Base = { seq: number }
 export type Message = Base &
   (
-    | { kind: 'hello'; name: string }
+    | { kind: 'hello'; name: string; build?: string }
     | { kind: 'input'; n: number; c: Input }
     | { kind: 'bag'; action: Action }
+    | { kind: 'swap'; action: 'trade' | 'close'; index?: number }
+    | { kind: 'swapState'; swap?: SwapView; notice?: string }
+    | { kind: 'effects'; effects: Effect[] }
+    | { kind: 'refused'; why: 'name' | 'version' }
+    | { kind: 'removed' }
     | { kind: 'ask'; key: string }
     | { kind: 'bye' }
     | {
         kind: 'start'
         info: Info
+        build?: string
+        hostName?: string
         spawn: Vec3
         id: string
         character: Character
@@ -451,12 +459,12 @@ const bytes: Schema = {
 }
 const keys = list(key, 512)
 const schemas: Record<string, Schema> = {
-  hello: obj({ name: text }),
+  hello: obj({ name: text, build: opt(short) }),
   input: obj({ n: u32, c: controls }),
   bag: obj({ action }),
   ask: obj({ key }),
   bye: obj({}),
-  start: obj({ info, spawn: vec, id: short, character, time: u32, weather }),
+  start: obj({ info, spawn: vec, id: short, character, time: u32, weather, build: opt(short), hostName: opt(text) }),
   keys: obj({ keys }),
   watch: obj({ keys }),
   unwatch: obj({ keys }),
@@ -467,6 +475,11 @@ const schemas: Record<string, Schema> = {
   storage: obj({ station: short, chest: opt(stacks(54)), kiln: opt(kiln) }),
   health: obj({ body: vitals, xp, spawn: vec }),
   goals: obj({ goals: list(short, 256) }),
+  swap: obj({action: short, index: opt(int(1,0,2))}),
+  swapState: obj({swap: opt(obj({entityId:u32,trade:short,uses:list(u8,3),have:opt(list(u16,3))})), notice:opt(str(480))}),
+  effects: obj({effects:list(obj({kind:short,id:u16,volume:opt(ratio),at:opt(vec),pickup:opt(sprite)}),32)}),
+  refused: obj({why:short}),
+  removed: obj({}),
   scene: obj({
     tick: u32,
     others: list(other, 128),
@@ -499,6 +512,19 @@ function validBag(b: Bag) {
 }
 function validate(m: Message) {
   switch (m.kind) {
+    case 'swap':
+      if ((m.action !== 'trade' && m.action !== 'close') || (m.action === 'trade' && m.index === undefined) || (m.action === 'close' && m.index !== undefined)) fail()
+      break
+    case 'swapState':
+      if (m.notice && (m.notice.length > 120 || /[\x00-\x1f\x7f]/.test(m.notice))) fail()
+      if (m.swap && (!['farmer','smith','librarian','shepherd'].includes(m.swap.trade) || m.swap.uses.length !== 3 || m.swap.uses.some(n=>n>6) || (m.swap.have && m.swap.have.length !== 3))) fail()
+      break
+    case 'effects':
+      if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager'].includes(e.kind))) fail()
+      break
+    case 'refused':
+      if (m.why !== 'name' && m.why !== 'version') fail()
+      break
     case 'ask':
       if (!canonical(m.key, 2)) fail()
       break
@@ -586,14 +612,14 @@ function validate(m: Message) {
   }
 }
 const kinds = Object.keys(schemas)
-const FORMAT = 1
+const FORMAT = 2
 export function encode(m: Message): Uint8Array {
   validate(m)
   const w = new Writer(),
     i = kinds.indexOf(m.kind)
   if (i < 0) fail()
   w.byte(i)
-  if (m.kind === 'hello' || m.kind === 'start') w.byte(FORMAT)
+  if (m.kind === 'hello' || m.kind === 'start') { w.byte(FORMAT); short.write(w, m.build ?? __GAME__) }
   u32.write(w, m.seq)
   const { kind, seq, ...rest } = m
   schemas[kind].write(w, rest)
@@ -605,6 +631,7 @@ export function decode(data: Uint8Array): Message | undefined {
     const r = new Reader(data),
       kind = kinds[r.byte()]
     if (!kind || ((kind === 'hello' || kind === 'start') && r.byte() !== FORMAT)) return undefined
+    if (kind === 'hello' || kind === 'start') short.read(r)
     const seq = u32.read(r),
       m = { kind, seq, ...schemas[kind].read(r) } as Message
     if (r.i !== data.length) return undefined
@@ -618,7 +645,7 @@ export function decode(data: Uint8Array): Message | undefined {
 // An ordered transport can return false when it would have to buffer the
 // packet. Retry on the next step. Never leave a gap in the sequence numbers.
 export type Send = (bytes: Uint8Array) => void | boolean
-export type Closed = (reason: 'broken' | 'bye' | 'cut') => void
+export type Closed = (reason: 'broken' | 'bye' | 'cut' | 'removed') => void
 type Unsequenced<T> = T extends Message ? Omit<T, 'seq'> : never
 export type Packet = Unsequenced<Message>
 export abstract class Link {
@@ -638,6 +665,7 @@ export abstract class Link {
   ) {}
   protected abstract accept(m: Message): boolean
   protected abstract cleanup(): void
+  protected versionMismatch() { this.finish('broken') }
   protected reject() {
     if (++this.wrong > 20) this.finish('broken')
     return false
@@ -656,8 +684,17 @@ export abstract class Link {
       this.reject()
       return
     }
-    const kind = kinds[bytes[0]],
-      offset = kind === 'hello' || kind === 'start' ? 2 : 1
+    const kind = kinds[bytes[0]]
+    let offset = 1
+    if (kind === 'hello' || kind === 'start') {
+      if (bytes[1] !== FORMAT) { this.versionMismatch(); return }
+      if (bytes.length < 4) { this.reject(); return }
+      const length = bytes[2] + bytes[3]*256
+      if (length > 64 || bytes.length < 4+length+4) { this.reject(); return }
+      const prefix = new TextEncoder().encode(__GAME__)
+      if (length !== prefix.length || prefix.some((b,i)=>bytes[4+i]!==b)) { this.versionMismatch(); return }
+      offset = 4+length
+    }
     if (
       !kind ||
       bytes.length < offset + 4 ||
@@ -702,9 +739,13 @@ export abstract class Link {
   }
   protected write(packet: Packet) {
     if (this.closed) return false
-    if (this.queue.length && (packet.kind === 'scene' || packet.kind === 'state')) return false
+    if (this.queue.length && (packet.kind === 'scene' || packet.kind === 'state' || packet.kind === 'effects')) return false
     const bytes = encode({ ...packet, seq: this.outgoing + 1 })
     this.outgoing++
+    if (packet.kind === 'effects' && !this.queue.length) {
+      if (!this.transmit(bytes)) { this.outgoing--; return false }
+      return true
+    }
     if (this.queue.length || !this.transmit(bytes)) {
       if (this.queuedBytes + bytes.length > 2 * 1024 * 1024) {
         this.finish('broken')
@@ -719,6 +760,7 @@ export abstract class Link {
     this.write({ kind: 'bye' })
     this.finish('bye')
   }
+  broken() { this.finish('broken') }
   cut() {
     this.finish('cut')
   }

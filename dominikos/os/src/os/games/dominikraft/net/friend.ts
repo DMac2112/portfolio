@@ -1,4 +1,4 @@
-import { Game, type View } from '../game'
+import { Game, type View, type Effect } from '../game'
 import type { Person } from '../person'
 import type { Areas } from '../saves'
 import type { Action } from '../core/inventory'
@@ -16,6 +16,8 @@ type Pose=Vec3 & {yaw:number}
 export interface FriendOptions {
   now?:()=>number
   onClosed?:Closed
+  onRefused?:(why:'name'|'version')=>void
+  onEffect?:(effect:Effect)=>void
   onReady?:(game:Game,areas:Areas)=>void
   onCorrection?:(distance:number)=>void
 }
@@ -28,6 +30,9 @@ function blend<T extends Pose>(a:T|undefined,b:T,t:number):T {
 
 /** Construct a fresh Friend for each ordered connection, then call join. */
 export class Friend extends Link {
+  hostName=''
+  private swapView?:View['swap']
+  private notice?:string
   game?:Game
   person?:Person
   readonly areas:Areas={keys:new Set(),read:k=>this.read(k)}
@@ -53,8 +58,10 @@ export class Friend extends Link {
   }
   get ready() { return !this.closed && !!this.motion }
   get unconfirmed() { return this.pending.length }
-  join(user:string) { this.write({kind:'hello',name:name(user)}) }
+  join(user:string) { const userName=name(user); if (!userName) { this.options.onRefused?.('name'); this.finish('cut'); return } this.write({kind:'hello',name:userName,build:__GAME__}) }
+  swap(action:'trade'|'close', index?:number) { return this.ready && this.write({kind:'swap',action,index}) }
   action(action:Action) { return this.ready && this.write({kind:'bag',action}) }
+  protected versionMismatch() { this.write({kind:'refused',why:'version'}); this.options.onRefused?.('version'); this.finish('cut') }
   protected cleanup() {
     this.rollback()
     this.pending=[]
@@ -128,8 +135,11 @@ export class Friend extends Link {
   }
   protected accept(m:Message) {
     if (!this.game) {
+      if (m.kind==='refused') { this.options.onRefused?.(m.why); this.finish('cut'); return true }
       if (m.kind!=='start') return false
-      const g=this.game=new Game(m.info,m.spawn,{time:m.time,weather:m.weather})
+      if (m.build!==__GAME__) { this.options.onRefused?.('version'); this.finish('cut'); return true }
+      this.hostName=name(m.hostName??'')
+      const g=this.game=new Game(m.info,m.spawn,{time:m.time,weather:m.weather},e=>this.options.onEffect?.(e))
       this.person=g.join(m.id,name(m.character.name),m.character)
       g.world.mirror={beforeAttach:c=>this.attach(c),focus:keys=>this.focus(keys)}
       g.world.dislodged=undefined
@@ -137,6 +147,9 @@ export class Friend extends Link {
     }
     const p=this.person!,g=this.game
     switch (m.kind) {
+      case 'removed': this.finish('removed'); return true
+      case 'effects': for (const effect of m.effects) this.options.onEffect?.(effect); return true
+      case 'swapState': this.swapView=m.swap; this.notice=m.notice; return true
       case 'keys':
         if (this.areas.keys.size+m.keys.filter(k=>!this.areas.keys.has(k)).length>65536) return false
         for (const k of m.keys) {
@@ -205,13 +218,13 @@ export class Friend extends Link {
     for (const b of this.undo.values()) this.game!.world.set(b.x,b.y,b.z,b.id,b.meta)
     this.undo.clear()
   }
-  private predict(c:Input) {
+  private predict(c:Input, audible=false) {
     const w=this.game!.world
     w.changed=(x,y,z,_id,_meta,id,meta)=>{
       const k=[x,y,z].join(',')
       if (!this.undo.has(k)) this.undo.set(k,{x,y,z,id,meta})
     }
-    try { this.person!.step(c,false,false,true) }
+    try { this.person!.step(c,false,false,true,audible) }
     finally { w.changed=undefined }
   }
   private fade() { return Math.max(0,1-(this.now()-this.corrected)/150) }
@@ -229,9 +242,9 @@ export class Friend extends Link {
     this.offset=distance>2?{x:0,y:0,z:0}:{x:o.x*k+dx,y:o.y*k+dy,z:o.z*k+dz}
     this.corrected=this.now()
   }
-  tick(c:Input) {
+  tick(c:Input, quiet=false) {
     this.flush()
-    if (!this.ready || this.pending.length>=60) return false
+    if (!this.ready || quiet || this.pending.length>=60) return false
     // Use the same quantised aim and axes as the authority, even on a ray
     // grazing a block edge. Never run malformed local samples through physics.
     let sample:Message|undefined
@@ -239,12 +252,13 @@ export class Friend extends Link {
     if (sample?.kind!=='input') return false
     const a={n:++this.n,c:sample.c}
     this.pending.push(a)
-    this.predict(a.c)
+    this.predict(a.c,true)
     return this.write({kind:'input',...a})
   }
   view():View {
     if (!this.person) throw new Error('Waiting for host')
     const v=this.person.view(),k=this.fade(),o=this.offset
+    v.swap=this.swapView; v.notice=this.notice
     v.eye.x+=o.x*k; v.eye.y+=o.y*k; v.eye.z+=o.z*k
     if (v.milestones) v.milestones=this.goals
     const a=this.previous,b=this.scene

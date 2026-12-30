@@ -59,7 +59,7 @@ export interface View {
   grounded:boolean; sneaking:boolean; glow:[number,number]
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
 }
-export type Effect = { to?:string; pickup?:Sprite; kind:string; volume?:number; id: number; at?: Vec3 }
+export type Effect = { source?:string; to?:string; pickup?:Sprite; kind:string; volume?:number; id: number; at?: Vec3 }
 export const starter = [B.grass,B.stone,B.oak_planks,B.bricks,B.glass,B.oak_stairs,B.oak_door,B.torch,B.water]
 export const neutral = ():Controls => ({
   forward:0,right:0,yaw:0,pitch:0,sprint:false,sneak:false,jump:false,toggleFlight:false,
@@ -138,10 +138,10 @@ export class Game {
   }
   view(id:string) { return this.require(id).view() }
   send(id:string,e:Effect) { this.emit({...e,to:id}) }
-  effect(e:Effect,at=e.at) {
+  effect(e:Effect,at=e.at,source?:string) {
     for (const p of this.people.values()) {
       const b=p.player
-      if (!at || Math.hypot(b.x-at.x,b.y-at.y,b.z-at.z)<24) this.send(p.id,e)
+      if (!at || Math.hypot(b.x-at.x,b.y-at.y,b.z-at.z)<24) this.send(p.id,source && this.people.size>1?{...e,source}:e)
     }
   }
   snapshot():Pick<Save,'world'|'people'> {
@@ -162,7 +162,7 @@ export class Game {
   }
   shoot(from:Vec3,velocity:Vec3,by=0,shooter?:string) { this.entities.shoot(from,velocity,by,shooter) }
   explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
-  breakBlock(at:Vec3,held:number,blast=false) {
+  breakBlock(at:Vec3,held:number,blast=false,source?:string) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
     if (!w.loaded(x,z)) return
     if (id===B.chest || id===B.furnace || id===B.crafting_table) spill(this,at)
@@ -175,7 +175,7 @@ export class Game {
       if (w.get(x,y+1,z)===B.oak_door && id!==B.oak_door) this.drop(B.oak_door,1,center(at))
     }
     destroy(w,at)
-    if (!blast) this.effect({kind:'break',id,at})
+    if (!blast) this.effect({kind:'break',id,at},at,source)
   }
 
   tick(controls:Inputs) {
