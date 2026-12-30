@@ -15,12 +15,13 @@ class Page {
   gone?: (c: { peerId: string }) => void
   fail?: (e: { code: string }) => void
   frozen = false // a page that was closed, and nobody has noticed yet
+  slow?: Promise<void> // game data on its way to this page takes until then
   room: Room
   constructor(public place: Set<Page>) {
     const others = (): Page[] => [...place].filter((p) => p !== this)
     this.room = {
       makeAction: () => ({
-        send: async (d, o) => { const to = others().find((p) => p.id === o.target); if (!to) throw new Error('gone'); const copy = d.slice(); await null; if (!to.frozen && !this.frozen && place.has(to)) to.heard?.(copy, { peerId: this.id }) },
+        send: async (d, o) => { const to = others().find((p) => p.id === o.target); if (!to) throw new Error('gone'); const copy = d.slice(); await null; if (d[0] === 1) await to.slow; if (!to.frozen && !this.frozen && place.has(to)) to.heard?.(copy, { peerId: this.id }) },
         onMessage: (f) => { this.heard = f; return () => { this.heard = undefined } },
       }),
       onPeerJoin: (f) => { this.join = f; return () => { this.join = undefined } },
@@ -117,6 +118,14 @@ describe('Dominikraft, who is let in', () => {
     const h = await side('host', k, 'red apple'); await until(() => f.log.length > 0 && h.log.length > 0); expect(f.got).toEqual([])
     s.say(f.page.id, 3, new Uint8Array(32)); s.say(f.page.id, 5, new Uint8Array(0)); s.say(f.page.id, 1, num(1)); await calm(); expect([f.log, f.got]).toEqual([['open'], []])
   })
+  it('somebody with only the link cannot tell a friend that the password is wrong or the place taken', async () => {
+    const k = newKey(); const h0 = await side('host', k, 'x y'); h0.m.leave()
+    const a = await stranger(k), b = await stranger(k), f = await side('friend', k, 'red apple'); await until(() => a.heard.length > 0 && b.heard.length > 0)
+    for (const x of [a, b]) { x.say(f.page.id, 0, role(0)); await until(() => x.heard.some((y) => y.tag === 2)) }
+    a.say(f.page.id, 5, new Uint8Array(0)); a.say(f.page.id, 5, new Uint8Array(32)); await calm(); expect(f.trouble).toEqual([])
+    const h = await side('host', k, 'red apple'); await until(() => h.page.place.has(h.page)); b.say(f.page.id, 4, new Uint8Array(0))
+    await until(() => f.log.length > 0 && h.log.length > 0); await vi.advanceTimersByTimeAsync(5000); expect([f.log, f.trouble]).toEqual([['open'], []])
+  })
   it('somebody in the middle cannot use one side’s proof for the other', async () => {
     const k = newKey(), h = await side('host', k, 'red apple'), s = await stranger(k); await until(() => s.heard.length > 0)
     const number = s.heard[0].body.slice(1)
@@ -135,6 +144,13 @@ describe('Dominikraft, who is let in', () => {
     const b = await side('friend', k, 'red apple'); await calm(); expect(h.log).toEqual(['open']); await vi.advanceTimersByTimeAsync(1600)
     await until(() => b.log.length > 0); expect(h.log).toEqual(['open', 'lost', 'open']); h.m.send(num(9)); await until(() => b.got.length > 0); expect(b.got).toEqual([9])
     a.page.frozen = false; a.m.send(num(5)); await calm(); expect(h.got).toEqual([])
+  })
+  it('a message to the old page that fails late does not disturb the new one', async () => {
+    const k = newKey(), h = await side('host', k, 'red apple'), a = await side('friend', k, 'red apple'); await until(() => h.log.length > 0 && a.log.length > 0)
+    let fail = (_: Error): void => {}, go = (): void => {}; a.page.slow = new Promise((_, no) => { fail = no }); h.m.send(num(1)); a.page.frozen = true
+    const b = await side('friend', k, 'red apple'); b.page.slow = new Promise((yes) => { go = yes }); await calm(); await vi.advanceTimersByTimeAsync(1600); await until(() => b.log.length > 0)
+    h.m.send(num(2)); h.m.send(num(3)); await calm(); fail(new Error('gone')); await calm(); h.m.send(num(4)); await calm(); go()
+    await until(() => b.got.length === 3); await calm(); h.m.send(num(5)); await until(() => b.got.length === 4); expect(b.got).toEqual([2, 3, 4, 5])
   })
   it('a friend alone hears it after 20 seconds and still gets in later', async () => {
     const k = newKey(), f = await side('friend', k, 'red apple'); await vi.advanceTimersByTimeAsync(20_100); expect(f.trouble).toEqual(['nobody'])

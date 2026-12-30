@@ -148,6 +148,23 @@ describe('first player', () => {
       expect(x.h.state).toMatchObject({ panel: 'problem', why: 'taken', text: 'Somebody else is trying your link. Make a new one.' }); ended(x)
     }
   })
+  it('a link that was tried too often is never used again, also after closing the panel', async () => {
+    const x = await hostUp(), next = 'b'.repeat(22); vi.mocked(keys.newKey).mockReturnValueOnce(next)
+    x.r.last().on.trouble('password'); x.h.stop(); await x.h.openPanel(); x.h.copyLink('fox1'); await tick()
+    expect(x.r.last()).toMatchObject({ key: next, pw: 'fox1' }); x.h.stop(); ended(x)
+  })
+  it('somebody who floods the door is put out, and an honest friend gets in afterwards', async () => {
+    const x = await hostUp(), first = x.r.last(); first.on.open(); first.on.bytes(new Uint8Array(LIMITS.bytes + 1)); await tick()
+    expect(first.m.leave).toHaveBeenCalled(); expect(x.r.rooms).toHaveLength(2); expect(x.h.state.panel).toBe('waiting')
+    x.r.last().on.open(); await tick(); x.haps[1]!({ type: 'joined', name: 'Ann' }); expect(x.h.state.panel).toBe('here'); x.h.stop(); ended(x)
+  })
+  it('whoever has left the game but stays on the line is put out', async () => {
+    const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.haps[0]!({ type: 'left', name: 'Ann', why: 'bye' })
+    x.r.c.advance(LIMITS.ghostMs - 1); expect(x.r.rooms).toHaveLength(1); x.r.c.advance(1); await tick()
+    expect(x.r.rooms).toHaveLength(2); expect(x.r.rooms[0]!.m.leave).toHaveBeenCalled(); expect(x.h.state.panel).toBe('waiting'); x.h.stop(); ended(x)
+    const y = await hostOpen(); y.haps[0]!({ type: 'joined', name: 'Ann' }); y.haps[0]!({ type: 'left', name: 'Ann', why: 'bye' }); y.r.last().on.lost()
+    y.r.c.advance(LIMITS.ghostMs); await tick(); expect(y.r.rooms).toHaveLength(1); y.h.stop(); ended(y)
+  })
   it('holds that trouble while a friend is inside, shows it after they leave', async () => {
     const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.r.last().on.trouble('password')
     expect(x.h.state.panel).toBe('here'); expect(x.r.last().m.leave).not.toHaveBeenCalled()
@@ -334,6 +351,14 @@ describe('friend', () => {
       [{ type: 'left', name: 'Ann', why: 'removed' }, 'You were removed from this world.'],
     ]
     for (const [h, t] of cases) { const x = await inside(); x.haps[0]!(h); expect(x.f.state).toMatchObject({ panel: 'problem', text: t }); fended(x) }
+  })
+  it('after any problem a reload leads back to the form; whoever was removed or left needs the link again', async () => {
+    type X = Awaited<ReturnType<typeof inside>>; const left = (why: 'bye' | 'removed') => (x: X) => x.haps[0]!({ type: 'left', name: 'Ann', why })
+    const cases: [(x: X) => void, string | null][] = [
+      [x => x.r.last().on.trouble('full'), KEY], [x => { x.r.last().on.lost(); x.r.c.advance(LIMITS.giveUpMs) }, KEY], [left('bye'), KEY],
+      [x => x.haps[0]!({ type: 'refused', why: 'version' }), KEY], [x => x.f.cancel(), KEY], [left('removed'), null], [x => x.f.stop(), null],
+    ]
+    for (const [end, stays] of cases) { const x = await inside(); end(x); expect(x.ss.getItem('dominikraft.join')).toBe(stays); fended(x) }
   })
   it('wrong password returns to the form on the password; ends the meeting', async () => {
     const x = await looking(); x.r.last().on.trouble('password')

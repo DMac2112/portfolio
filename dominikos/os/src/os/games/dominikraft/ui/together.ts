@@ -67,7 +67,7 @@ export function text(id: TextId, name = ''): string {
   }
 }
 
-export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000, mends: 3, mendMs: 60_000, lookMs: 6_000 }
+export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000, mends: 3, mendMs: 60_000, lookMs: 6_000, ghostMs: 3_000 }
 const STORE = 'dominikraft.together'
 const JOIN = 'dominikraft.join'
 
@@ -118,6 +118,8 @@ export function host(d: HostDeps) {
   const wake = hold(d), bye = parting(d), mend = mending(d)
   let away: unknown = null // runs from a lost connection until it is clear that nobody comes back
   const back = () => { if (away !== null) d.clock.clearTimeout(away); away = null }
+  let ghost: unknown = null // runs from the end of a visit until the friend is off the line as well
+  const offLine = () => { if (ghost !== null) d.clock.clearTimeout(ghost); ghost = null }
   let state: HostState = { panel: 'closed' }
   let keys: Keys | null = null, meeting: Meeting | null = null, line: Line | null = null
   let gen = 0, attempt = 0, building = -1, kept = false, opening = false
@@ -135,13 +137,14 @@ export function host(d: HostDeps) {
 
   function endRoom(how: 'bye' | 'cut' | 'remove' | null) {
     const a = attempt, l = line, m = meeting
-    gen++; attempt++; building = -1; line = null; meeting = null; back()
+    gen++; attempt++; building = -1; line = null; meeting = null; back(); offLine()
     if (l && m && (how === 'bye' || how === 'remove')) { bye.start(a, m); l[how]() }
     else { if (l && how) l[how](); m?.leave() }
     queue = []; queued = 0; overflow = false; held = null; roomPw = ''; roomKey = ''; lastReady = undefined
     wake.off()
   }
-  const taken = () => { held = null; endRoom(null); set({ panel: 'problem', why: 'taken', text: S.taken, roomKept: false }) }
+  /** Somebody tried this link too often: it is never used again, also not after closing the panel. */
+  const taken = () => { held = null; endRoom(null); forgetKey(); set({ panel: 'problem', why: 'taken', text: S.taken, roomKept: false }) }
 
   async function open(g: number) {
     if (g !== gen || line || building !== -1) return
@@ -165,7 +168,7 @@ export function host(d: HostDeps) {
       })
     } catch { building = -1; set({ panel: 'problem', why: 'save', text: S.noSave, roomKept: true }); return }
     building = -1
-    if (overflow) { made.cut(); queue = []; queued = 0; overflow = false; return }
+    if (overflow) { made.cut(); return broken() }
     line = made
     wake.on()
     if (lastReady !== undefined) made.ready(lastReady)
@@ -180,16 +183,22 @@ export function host(d: HostDeps) {
     if (was) away = d.clock.setTimeout(() => { away = null; d.toast(text('left', name)) }, LIMITS.awayMs)
   }
 
+  /** The two games cannot go on like this. A new meeting brings an honest friend back in and puts anybody else out. */
+  function broken() {
+    if (mend()) { begin(roomKey, roomPw); return gone() }
+    endRoom(null); set({ panel: 'problem', why: 'broken', text: S.broken, roomKept: false })
+  }
+
   function happen(h: Happening) {
-    if (h.type === 'left' && h.why === 'broken' && !held) {
-      if (mend()) { begin(roomKey, roomPw); return gone() }
-      endRoom(null); return set({ panel: 'problem', why: 'broken', text: S.broken, roomKept: false })
-    }
+    if (h.type === 'left' && h.why === 'broken' && !held) return broken()
     if (h.type === 'joined') { back(); name = h.name; set({ panel: 'here', name }); d.toast(text('joined', name)) }
     else if (h.type === 'left') {
       d.toast(text('left', h.name || name))
       if (held) return taken()
       if (state.panel === 'here') waiting()
+      // Out of the game but still on the line, they would keep everybody else out.
+      const g = gen
+      ghost ??= d.clock.setTimeout(() => { ghost = null; if (g === gen) begin(roomKey, roomPw) }, LIMITS.ghostMs)
     } else if (h.type === 'quiet' && h.on) d.toast(text('waitingFor', name))
   }
 
@@ -216,7 +225,7 @@ export function host(d: HostDeps) {
       },
       lost: () => {
         if (g !== gen) return
-        attempt++; building = -1
+        attempt++; building = -1; offLine()
         const l = line; line = null; l?.cut()
         queue = []; queued = 0; overflow = false; wake.off()
         if (held) return taken()
@@ -300,10 +309,11 @@ export function friend(d: FriendDeps) {
     if (l && m && how === 'bye') { bye.start(a, m); l.bye() }
     else { if (l && how) l[how](); m?.leave() }
     started = false; lastReady = undefined; wake.off()
-    d.sessionStorage.removeItem(JOIN)
   }
+  // The key stays in this tab, so that after any problem a reload leads back to the form.
+  const forget = () => d.sessionStorage.removeItem(JOIN)
   const fail = (t: string, reload = false) => { endAll(null); set({ panel: 'problem', text: t, reload }) }
-  const back = (s: FriendState) => { endAll(null); if (key) d.sessionStorage.setItem(JOIN, key); set(s) }
+  const back = (s: FriendState) => { endAll(null); set(s) }
 
   function lose() {
     attempt++
@@ -353,7 +363,8 @@ export function friend(d: FriendDeps) {
       if (h.why === 'cut') lose()
       else if (h.why === 'bye') fail(text('stopped', h.name || host))
       else if (h.why === 'broken' && mend()) { lose(); look() }
-      else fail(h.why === 'removed' ? S.youRemoved : S.broken)
+      else if (h.why === 'removed') { forget(); fail(S.youRemoved) }
+      else fail(S.broken)
     } else if (h.type === 'refused') {
       if (h.why === 'version') fail(S.version, true)
       else back({ panel: 'form', focus: 'name', note: text('nameTaken', who) })
@@ -399,6 +410,6 @@ export function friend(d: FriendDeps) {
     /** Cancel while looking or getting, or leave from the quiet offer. */
     cancel() { if (state.panel === 'form' || state.panel === 'problem') return; endAll(line ? 'bye' : null); set({ panel: 'form' }) },
     /** Leaving on purpose (menu, window closing, tab takeover). */
-    stop() { endAll(line ? 'bye' : null); set({ panel: 'form' }) },
+    stop() { endAll(line ? 'bye' : null); forget(); set({ panel: 'form' }) },
   }
 }

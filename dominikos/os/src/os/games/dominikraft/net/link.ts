@@ -33,6 +33,7 @@ const WAIT_MS = 20_000
 const FULL_MS = 25_000 // longer than a browser needs to notice that a page is gone (about 10 s)
 const BLOCKED_MS = 8_000 // a first try may fail and the second one work
 const PROVE_MS = 10_000 // how long somebody at the door has to prove the password
+const DENY_MS = 2_000 // how long a friend who was told "wrong password" waits for somebody at the door who knows better
 const ANSWER_MS = 1_500 // how long the friend who is in has to say "still here"
 const APP = 'dominikos/dominikraft'
 let met = 0 // meetings of this page so far
@@ -46,7 +47,7 @@ const DATA = 1
 const PROOF = 2 // friend to host: the friend's proof
 const ACCEPT = 3 // host to friend: the proof was right, and the host's own proof
 const DENY = 4 // host to friend: the proof was wrong
-const FULL = 5 // host to friend: somebody else is playing
+const FULL = 5 // host to friend: somebody else is playing, with a proof of its own
 const ASK = 6 // host to the friend who is in: still here?
 const HERE = 7 // the answer
 const HEAD = 5 // tag byte + 4 byte counter
@@ -60,13 +61,14 @@ interface Seat {
   next: number // the next counter we may hand on
   held: Map<number, Uint8Array> // frames that came too early
   bytes: number // in `held`
-  expect?: Uint8Array // friend: what the host has to prove
+  expect?: Uint8Array // friend: what the host has to prove to let us in, and
+  full?: Uint8Array // to be believed that the place is taken
 }
 
 const te = new TextEncoder()
 /** What a proof is made over. Both peer ids are in it, and Trystero ties those to the encrypted connection, so
  *  somebody in the middle cannot pass one side's proof on to the other. */
-const over = (who: 'host' | 'friend', host: string, friend: string, a: Uint8Array, b: Uint8Array): Uint8Array => {
+const over = (who: 'host' | 'friend' | 'full', host: string, friend: string, a: Uint8Array, b: Uint8Array): Uint8Array => {
   const head = te.encode(`dominikraft ${who} ${host} ${friend} `)
   const m = new Uint8Array(head.length + a.length + b.length)
   m.set(head)
@@ -115,6 +117,7 @@ export async function meet(
   let queue: Uint8Array[] = [] // payloads waiting
   let pending = 0 // bytes waiting or on their way
   let flying = false
+  let round = 0 // who is at the other end: what was still on its way to the one before must not touch the queue
   let retry: ReturnType<typeof setTimeout> | undefined
   let readyNow = true
   let told = new Set<Trouble>()
@@ -124,6 +127,7 @@ export async function meet(
   let fullTimer: ReturnType<typeof setTimeout> | undefined
   let blockedTimer: ReturnType<typeof setTimeout> | undefined
   let crowd: ReturnType<typeof setTimeout> | undefined
+  let denied: ReturnType<typeof setTimeout> | undefined
   const me = room.getSelf().then((x) => x.peerId)
 
   const guard = (f: () => void): void => {
@@ -188,11 +192,12 @@ export async function meet(
     if (flying || closed || !active || queue.length === 0) return
     flying = true
     const to = active
+    const mine = round
     const body = queue[0]
     const f = frame(DATA, sentCount, body)
     try {
       await action.send(f, { target: to })
-      if (closed || active !== to) return
+      if (closed || mine !== round) return
       queue.shift()
       sentCount++
       pending -= body.length
@@ -200,8 +205,8 @@ export async function meet(
       flying = false
       void pump()
     } catch {
+      if (closed || mine !== round) return
       flying = false
-      if (closed || active !== to) return
       retry = setTimeout(() => void pump(), 250) // same frame, same counter: a copy is dropped by the other side
     }
   }
@@ -220,12 +225,14 @@ export async function meet(
   }
   const activate = (id: string, x: Seat): void => {
     active = id
+    round++
     x.step = 'in'
     clearTimeout(x.timer)
     clearTimeout(wait)
     clearTimeout(fullTimer)
     clearTimeout(blockedTimer)
-    fullTimer = blockedTimer = undefined
+    clearTimeout(denied)
+    fullTimer = blockedTimer = denied = undefined
     sentCount = 0
     flying = false
     told = new Set()
@@ -239,6 +246,7 @@ export async function meet(
     seats.delete(id)
     if (active !== id) return
     active = undefined
+    round++
     flying = false
     clearTimeout(retry)
     queue = []
@@ -286,7 +294,9 @@ export async function meet(
       if (closed || seats.get(id) !== x) return
       if (active !== old) continue
       if (here) {
-        void say(id, FULL)
+        const full = await proof(s.password, over('full', my, id, x.mine, theirs))
+        if (closed || seats.get(id) !== x) return
+        void say(id, FULL, full)
         return out(id)
       }
       void say(old, FULL) // should that page wake up again, it learns that its place is taken
@@ -328,6 +338,7 @@ export async function meet(
           all.set(x.mine)
           all.set(p, FRESH)
           x.expect = over('host', id, my, theirs, x.mine)
+          x.full = over('full', id, my, theirs, x.mine)
           if (!closed) void say(id, PROOF, all)
         })
         .catch(() => out(id))
@@ -348,10 +359,24 @@ export async function meet(
         })
         .catch(() => out(id))
     } else if (tag === DENY) {
-      if (x.step === 'proving' && !active) end('password')
+      if (x.step !== 'proving' || active) return
+      out(id)
+      // Somebody who has only the link can say this too: whoever else is at the door gets a moment to answer.
+      if ([...seats.values()].every((y) => y.step === 'out')) end('password')
+      else denied ??= setTimeout(() => { if (!closed && !active) end('password') }, DENY_MS)
     } else if (tag === FULL) {
-      if (active === id) drop(id)
-      if (!closed && !active) end('full')
+      if (active === id) {
+        drop(id)
+        if (!closed) end('full')
+      } else if (x.step === 'proving' && !active && x.full) {
+        void proofOk(s.password, x.full, body.slice())
+          .then((right) => {
+            if (closed || active || seats.get(id) !== x) return
+            if (right) end('full')
+            else out(id)
+          })
+          .catch(() => out(id))
+      }
     }
   })
 
@@ -406,6 +431,7 @@ export async function meet(
     clearTimeout(fullTimer)
     clearTimeout(blockedTimer)
     clearTimeout(crowd)
+    clearTimeout(denied)
     clearTimeout(retry)
     for (const heard of [...asked]) heard()
     for (const x of seats.values()) clearTimeout(x.timer)
