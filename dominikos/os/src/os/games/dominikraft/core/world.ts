@@ -1,3 +1,4 @@
+import { rejoinAround } from './joins'
 import { ABSORB, B, BLOCKS, emission, SOLID } from './blocks'
 import { Chunk, index, key, VOLUME, type Reader } from './chunk'
 import { generateChunk } from './gen'
@@ -140,6 +141,7 @@ export class World implements Reader {
     if (ABSORB[oldId]!==ABSORB[id] || emission(oldId,oldMeta)!==emission(id,m) || SOLID[oldId]!==SOLID[id])
       updateLight(c,i)
     if (!(x&15) || (x&15)===15 || !(z&15) || (z&15)===15) this.invalidate(c.cx,c.cz)
+    if (id!==oldId) rejoinAround(this,x,y,z,id,oldId)
     if (this.mirror) return true
     this.schedule(c,i)
     for (let d=0;d<6;d++) {

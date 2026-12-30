@@ -4,6 +4,10 @@ import { B, BLOCKS, FACING } from './blocks'
 export const FULL=Uint8Array.of(0,0,0,16,16,16)
 const empty=new Uint8Array()
 const cache:Uint8Array[]=[]
+const rails=[[6,9],[12,15]]
+// One arm from the post toward side d (0 N, 1 E, 2 S, 3 W), w0..w1 wide.
+const arm=(d:number,y0:number,y1:number,w0:number,w1:number)=>
+  d===0 ? [w0,y0,0,w1,y1,6] : d===1 ? [10,y0,w0,16,y1,w1] : d===2 ? [w0,y0,10,w1,y1,16] : [0,y0,w0,6,y1,w1]
 const waterHeight=[14,12,10,8,6,4,3,2]
 const lavaHeight=[14,10,6,2]
 function build(id:number,m:number) {
@@ -26,6 +30,28 @@ function build(id:number,m:number) {
     case 'door': return side(FACING[((m&3)+(m&8 ? 1 : 0))&3],3)
     case 'trapdoor': return m&8 ? side(FACING[m&3]^1,3) :
       Uint8Array.of(0,m&4 ? 13 : 0,0,16,m&4 ? 16 : 3,16)
+    case 'fence': {
+      // Post, then two rails toward each joined side (north, east, south, west).
+      const a:number[]=[6,0,6,10,16,10]
+      for (let d=0;d<4;d++) if (m>>d&1) for (const [y0,y1] of rails) a.push(...arm(d,y0,y1,7,9))
+      return Uint8Array.from(a)
+    }
+    case 'gate': {
+      // Facing 0,2 spans east-west, 1,3 north-south. Open leaves swing toward the facing side.
+      const z=!!(m&1), a:number[]=[]
+      const put=(u0:number,y0:number,v0:number,u1:number,y1:number,v1:number)=>
+        a.push(...(z ? [v0,y0,u0,v1,y1,u1] : [u0,y0,v0,u1,y1,v1]))
+      put(0,5,6,2,16,10)
+      put(14,5,6,16,16,10)
+      if (m&8) {
+        const f=m&3, [v0,v1]=f===1 || f===2 ? [10,16] : [0,6]
+        for (const [y0,y1] of rails) {
+          put(0,y0,v0,2,y1,v1)
+          put(14,y0,v0,16,y1,v1)
+        }
+      } else for (const [y0,y1] of rails) put(2,y0,7,14,y1,9)
+      return Uint8Array.from(a)
+    }
     case 'ladder': return side(FACING[m&3]^1,1)
     case 'bed': return Uint8Array.of(0,0,0,16,9,16)
     case 'farmland': return Uint8Array.of(0,0,0,16,15,16)
@@ -51,4 +77,20 @@ function build(id:number,m:number) {
 }
 export function boxes(id:number,meta:number) {
   return cache[id*256+meta] ??= build(id,meta)
+}
+
+const tall:Uint8Array[]=[]
+function buildTall(id:number,m:number) {
+  const shape=BLOCKS[id].shape
+  if (shape==='fence') {
+    const a:number[]=[6,0,6,10,24,10]
+    for (let d=0;d<4;d++) if (m>>d&1) a.push(...arm(d,0,24,7,9))
+    return Uint8Array.from(a)
+  }
+  if (shape==='gate') return m&8 ? empty : m&1 ? Uint8Array.of(6,0,0,10,24,16) : Uint8Array.of(0,0,6,16,24,10)
+  return boxes(id,m)
+}
+/** What bodies bump into. Fences and closed gates stand 1.5 blocks high (values 0..24). */
+export function hitBoxes(id:number,meta:number) {
+  return tall[id*256+meta] ??= buildTall(id,meta)
 }

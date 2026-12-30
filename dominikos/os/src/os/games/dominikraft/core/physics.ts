@@ -1,6 +1,6 @@
-import { B, BLOCKS, SOLID } from './blocks'
+import { B, BLOCKS, SOLID, TALL } from './blocks'
 import type { Reader, Vec3 } from './chunk'
-import { boxes } from './shapes'
+import { boxes, hitBoxes } from './shapes'
 
 export interface Body extends Vec3 {
   width:number
@@ -26,12 +26,15 @@ function sweep(w:Reader,b:Body,a:number,d:number) {
   const u=(a+1)%3, v=(a+2)%3
   const min=Math.floor(Math.min(start,start+d)-epsilon)
   const max=Math.floor(Math.max(start,start+d)+epsilon)
-  for (cell[a]=min;cell[a]<=max;cell[a]++)
-    for (cell[u]=Math.floor(bounds[u]);cell[u]<bounds[u+3]-epsilon;cell[u]++)
-      for (cell[v]=Math.floor(bounds[v]);cell[v]<bounds[v+3]-epsilon;cell[v]++) {
+  // A tall block (fence) one cell below the lowest cell still reaches into it.
+  const low=a===1 ? min : Math.floor(bounds[1])
+  const lift=(k:number)=>k===1 ? 1 : 0
+  for (cell[a]=min-lift(a);cell[a]<=max;cell[a]++)
+    for (cell[u]=Math.floor(bounds[u])-lift(u);cell[u]<bounds[u+3]-epsilon;cell[u]++)
+      for (cell[v]=Math.floor(bounds[v])-lift(v);cell[v]<bounds[v+3]-epsilon;cell[v]++) {
         const id=w.get(cell[0],cell[1],cell[2])
-        if (!SOLID[id]) continue
-        const parts=boxes(id,w.meta(cell[0],cell[1],cell[2]))
+        if (!SOLID[id] || cell[1]<low && !TALL[id]) continue
+        const parts=hitBoxes(id,w.meta(cell[0],cell[1],cell[2]))
         for (let j=0;j<parts.length;j+=6) {
           if (cell[u]+parts[j+u]/16>=bounds[u+3]-epsilon ||
               cell[u]+parts[j+u+3]/16<=bounds[u]+epsilon ||
@@ -44,6 +47,18 @@ function sweep(w:Reader,b:Body,a:number,d:number) {
         }
       }
   return d
+}
+
+// Would the body stand on a fence or a gate after moving by d along axis a?
+function perched(w:Reader,b:Body,a:0|2,d:number,from:number) {
+  const r=b.width/2, cy=Math.floor(b.y-epsilon)-1
+  const x0=Math.floor(b.x-r+(a===0 ? d : 0)), x1=Math.floor(b.x+r-epsilon+(a===0 ? d : 0))
+  const z0=Math.floor(b.z-r+(a===2 ? d : 0)), z1=Math.floor(b.z+r-epsilon+(a===2 ? d : 0))
+  for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) {
+    const id=w.get(x,cy,z)
+    if (TALL[id] && hitBoxes(id,w.meta(x,cy,z)).length && cy+1.5<=b.y+epsilon && cy+1.5>from+epsilon) return true
+  }
+  return false
 }
 
 function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean) {
@@ -63,7 +78,8 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
   if (canStep && d!==delta) {
     b.y+=sweep(w,b,1,.6)
     const high=sweep(w,b,a,delta)
-    if (Math.abs(high)>Math.abs(d)) d=high
+    // Never step up onto the top of a fence.
+    if (Math.abs(high)>Math.abs(d) && !perched(w,b,a,high,y)) d=high
     else b.y=y
   }
   b[prop]+=d

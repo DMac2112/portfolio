@@ -1,4 +1,4 @@
-import { B, BLOCKS, SOLID, isDoor } from '../core/blocks'
+import { B, BLOCKS, SOLID, TALL, isDoor } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
@@ -6,7 +6,7 @@ import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
 import { hash, random } from '../core/noise'
 import { airBelow, body, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
-import { boxes } from '../core/shapes'
+import { boxes, hitBoxes } from '../core/shapes'
 import { precipitationAt } from '../core/weather'
 import { confine, inside } from '../core/wall'
 import type { World } from '../core/world'
@@ -199,15 +199,15 @@ function hasLineOfSight(world: World, a: Vec3, b: Vec3): boolean {
 function pushOutOfSolid(world: World, b: Body): void {
   const r = b.width * 0.5
   const minX = Math.floor(b.x - r), maxX = Math.floor(b.x + r)
-  const minY = Math.floor(b.y), maxY = Math.floor(b.y + b.height - 1e-4)
+  const minY = Math.floor(b.y) - 1, maxY = Math.floor(b.y + b.height - 1e-4)
   const minZ = Math.floor(b.z - r), maxZ = Math.floor(b.z + r)
   for (let x = minX; x <= maxX; x++) {
     for (let z = minZ; z <= maxZ; z++) {
       if (!world.loaded(x, z)) continue
       for (let y = minY; y <= maxY; y++) {
         const id = world.get(x, y, z)
-        if (!SOLID[id]) continue
-        const parts = boxes(id, world.meta(x, y, z))
+        if (!SOLID[id] || y < minY + 1 && !TALL[id]) continue
+        const parts = hitBoxes(id, world.meta(x, y, z))
         for (let j = 0; j < parts.length; j += 6) {
           const x0 = x + parts[j] / 16, y0 = y + parts[j + 1] / 16, z0 = z + parts[j + 2] / 16
           const x1 = x + parts[j + 3] / 16, y1 = y + parts[j + 4] / 16, z1 = z + parts[j + 5] / 16

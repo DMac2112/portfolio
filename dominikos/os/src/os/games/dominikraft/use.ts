@@ -7,7 +7,7 @@ import { center } from './entities'
 import type { Person } from './person'
 import type { Controls, View } from './game'
 
-const toggles=(id:number)=>isDoor(id) || BLOCKS[id]?.shape==='trapdoor'
+const toggles=(id:number)=>isDoor(id) || BLOCKS[id]?.shape==='trapdoor' || BLOCKS[id]?.shape==='gate'
 export function label(id:number) {
   if (ITEMS[id].food) return 'Eat'
   if (id===I.milk_bucket) return 'Drink'

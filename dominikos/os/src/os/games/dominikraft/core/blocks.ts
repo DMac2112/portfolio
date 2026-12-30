@@ -1,5 +1,5 @@
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -143,11 +143,19 @@ for (const wood of ['birch','spruce']) {
 }
 for (const wood of WOODS)
   define(wood+'_trapdoor', 3, 'wood','axe', { shape: 'trapdoor' }, wood+'_trapdoor')
+// Step 2: fences and gates take the tile of their planks. Meta bits 0-3: joined sides (fence),
+// facing and open (gate, bit 3).
+for (const wood of WOODS)
+  define(wood+'_fence', 2, 'wood','axe', { shape: 'fence', opaque: false, absorption: 0 }, wood+'_planks')
+for (const wood of WOODS)
+  define(wood+'_fence_gate', 2, 'wood','axe', { shape: 'gate', opaque: false, absorption: 0 }, wood+'_planks')
 
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)
 export const ABSORB = Uint8Array.from(BLOCKS, b => b.absorption)
 export const EMIT = Uint8Array.from(BLOCKS, b => b.emission)
+/** Blocks whose walking box rises past their cell (fence, closed gate): 1.5 blocks. */
+export const TALL = Uint8Array.from(BLOCKS, b => +(b.shape==='fence' || b.shape==='gate'))
 export const FACING = [4,1,5,0]
 export function emission(id: number, meta: number) {
   return meta & 4 && (id === B.furnace || id === B.pumpkin) ? 13 : EMIT[id]

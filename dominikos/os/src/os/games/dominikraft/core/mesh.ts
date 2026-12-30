@@ -38,7 +38,7 @@ class Buffer {
 const normal=[0,1,2,0,2,3], flipped=[0,1,3,1,2,3]
 const layers=[new Buffer(),new Buffer(),new Buffer()]
 const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.ice ?
-  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch'].includes(b.shape) ? 1 : 0)
+  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','torch','fence','gate'].includes(b.shape) ? 1 : 0)
 const tint=Uint8Array.from(BLOCKS,b=>['none','grass','leaves','water'].indexOf(b.tint))
 
 // Reusable one-cell halo, including diagonal chunks for corner samples.

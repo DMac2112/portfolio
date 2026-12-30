@@ -1,5 +1,6 @@
-import { B, SOLID, isDoor } from '../core/blocks'
+import { B, SOLID, TALL, isDoor } from '../core/blocks'
 import type { Vec3 } from '../core/chunk'
+import { hitBoxes } from '../core/shapes'
 import type { World } from '../core/world'
 
 export interface PathOptions {
@@ -69,6 +70,11 @@ function tableSet(k: number, v: number): void {
   }
 }
 
+// A fence or a closed gate is a wall. An open gate is not.
+function wall(w: World, x: number, y: number, z: number, id = w.get(x, y, z)): boolean {
+  return !!SOLID[id] && !(TALL[id] && !hitBoxes(id, w.meta(x, y, z)).length)
+}
+
 function isHazard(id: number): boolean {
   return id === B.lava || id === B.cactus
 }
@@ -92,9 +98,11 @@ export function isCellSafe(
   const floor = w.get(x, y - 1, z)
   if (isHazard(floor)) return false
   if (!SOLID[floor] && !(allowWater && floor === B.water)) return false
+  // Nobody stands on a fence or a closed gate.
+  if (TALL[floor]) return false
   for (let dy = 0; dy < heightCells; dy++) {
     const id = w.get(x, y + dy, z)
-    if ((SOLID[id] && !(doors && isDoor(id))) || isHazard(id)) return false
+    if ((wall(w, x, y + dy, z, id) && !(doors && isDoor(id))) || isHazard(id)) return false
     if (id === B.water && !allowWater && isDeepWater(w, x, y + dy, z)) return false
   }
   // Avoid walking right next to cactus damage on same level
@@ -136,7 +144,7 @@ export function findStepY(
     let headClear = true
     for (let dy = 0; dy < up; dy++) {
       const above = w.get(x, y + h + dy, z)
-      if (SOLID[above] || isHazard(above)) {
+      if (wall(w, x, y + h + dy, z, above) || isHazard(above)) {
         headClear = false
         break
       }
@@ -148,16 +156,16 @@ export function findStepY(
   // Step down (1..maxDrop, never walk off a drop > maxDrop), if the whole body fits over the edge first
   for (let dy = 0; dy < h; dy++) {
     const id = w.get(nx, y + dy, nz)
-    if ((SOLID[id] && !(opts.doors && isDoor(id))) || isHazard(id)) return -1
+    if ((wall(w, nx, y + dy, nz, id) && !(opts.doors && isDoor(id))) || isHazard(id)) return -1
   }
   for (let down = 1; down <= opts.maxDrop; down++) {
     const ty = y - down
     // Target column must be clear from y down to ty
     const passId = w.get(nx, ty + h - 1, nz)
-    if (SOLID[passId] || isHazard(passId)) break
+    if (wall(w, nx, ty + h - 1, nz, passId) || isHazard(passId)) break
     if (isCellSafe(w, nx, ty, nz, h, opts.allowWater, opts.doors)) {
       // Ensure we didn't pass through solid at original y
-      if (SOLID[w.get(nx, y, nz)]) break
+      if (wall(w, nx, y, nz)) break
       return ty
     }
   }

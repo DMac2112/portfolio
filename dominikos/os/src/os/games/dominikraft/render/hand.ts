@@ -1,6 +1,7 @@
 import { Canvas16, shiftRgb, type RGB } from '../art/pixel'
 import { paintSkin } from '../art/skins'
-import { B, BLOCKS } from '../core/blocks'
+import { B, BLOCKS, faceTile, TILES } from '../core/blocks'
+import { paintTile } from './tiles'
 import { I, ITEMS } from '../core/items'
 
 /** One box of the picture: its middle, how it is turned (columns), its size and what is painted on it. */
@@ -45,7 +46,25 @@ export function paintHand(): Uint8ClampedArray[] {
   const hem = new Canvas16().fill(shiftRgb(shirt, -6, false)).hline(0, 3, 16, shiftRgb(shirt, -34, false)).hline(0, 11, 16, shiftRgb(shirt, -34, false))
   return [fingers, new Canvas16().fill(skin), nail, sleeve, hem].map((c, i) => c.softNoise(77+i, 5).data)
 }
-export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door', 'trapdoor'].includes(BLOCKS[id]?.shape)
+export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate'].includes(BLOCKS[id]?.shape)
+
+// A fence or gate in the hand, in the bag and on the ground is its planks cut to the shape of the thing.
+export const FENCE_ICONS = BLOCKS.filter(b => b.shape === 'fence' || b.shape === 'gate').map(b => b.id)
+const rects = {
+  fence: [[2,2,3,14],[11,2,3,14],[5,5,6,3],[5,10,6,3]],
+  gate: [[0,3,3,13],[13,3,3,13],[3,5,10,3],[3,10,10,3],[6,5,4,8]],
+}
+export function paintFenceIcon(id: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(1024), src = paintTile(TILES[faceTile(id, 0, 4)])
+  for (const [x0, y0, w, h] of rects[BLOCKS[id].shape as 'fence' | 'gate'])
+    for (let y = y0; y < y0+h; y++) for (let x = x0; x < x0+w; x++) {
+      // Darker on the right and bottom edge, so the parts read as separate boards.
+      const k = (y*16+x)*4, shade = x === x0+w-1 || y === y0+h-1 ? .72 : 1
+      for (let c = 0; c < 3; c++) out[k+c] = src[k+c]*shade
+      out[k+3] = 255
+    }
+  return out
+}
 export { B, I, ITEMS }
 export type Grip = 'tool' | 'palm' | 'pinch' | 'torch' | 'bow' | 'empty'
 export function gripFor(id: number): Grip {

@@ -35,6 +35,8 @@ for (const [k,m] of [...WOODS.map(w=>[w,w+'_planks']),['cobblestone','cobbleston
 for (const w of WOODS) {
   add(w+'_door',3,'pp/pp/pp',{p:w+'_planks'})
   add(w+'_trapdoor',2,'ppp/ppp',{p:w+'_planks'})
+  add(w+'_fence',3,'psp/psp',{p:w+'_planks'})
+  add(w+'_fence_gate',1,'sps/sps',{p:w+'_planks'})
 }
 const tools={sword:'m/m/s',pickaxe:'mmm/ s / s ',axe:'mm/ms/ s',shovel:'m/s/s',hoe:'mm/ s/ s'}
 const armour={helmet:'mmm/m m',chestplate:'m m/mmm/mmm',leggings:'mmm/m m/m m',boots:'m m/m m'}

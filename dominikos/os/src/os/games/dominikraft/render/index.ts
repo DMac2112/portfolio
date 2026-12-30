@@ -13,7 +13,7 @@ import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { HAND_TILES, LENS, paintHand, type Hand } from './hand'
+import { FENCE_ICONS, HAND_TILES, LENS, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
 
@@ -64,7 +64,7 @@ interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number;
 const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
 const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
-const flat = (id: number) => id>=256 || ['torch','cross','ladder','door','trapdoor'].includes(BLOCKS[id]?.shape)
+const flat = (id: number) => id>=256 || ['torch','cross','ladder','door','trapdoor','fence','gate'].includes(BLOCKS[id]?.shape)
 const { sin, cos, PI } = Math
 
 function program(gl: GL) {
@@ -184,7 +184,7 @@ export class Renderer {
     this.texture = gl.createTexture()!
     gl.bindTexture(target, this.texture)
     const hand = TILES.length+ITEM_NAMES.length+4
-    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, hand+HAND_TILES)
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, hand+HAND_TILES+FENCE_ICONS.length)
     TILES.forEach((name, i) => {
       const pixels = new Uint8Array(paintTile(name))
       gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -198,6 +198,9 @@ export class Renderer {
     gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+3,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFlame()))
     paintHand().forEach((pixels,i)=>{
       gl.texSubImage3D(target,0,0,0,hand+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels))
+    })
+    FENCE_ICONS.forEach((id,i)=>{
+      gl.texSubImage3D(target,0,0,0,hand+HAND_TILES+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFenceIcon(id)))
     })
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
@@ -269,7 +272,9 @@ export class Renderer {
   private material(id: number) {
     const { gl, u } = this
     const block = BLOCKS[id]
-    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => block ? faceTile(id,0,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
+    const icon = FENCE_ICONS.indexOf(id)
+    const iconTile = TILES.length+ITEM_NAMES.length+4+HAND_TILES+icon
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(id,0,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
     gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 

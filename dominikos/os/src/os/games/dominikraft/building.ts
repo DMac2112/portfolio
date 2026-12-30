@@ -2,11 +2,12 @@ import { B, BLOCKS, FACING, SOLID, isDoor } from './core/blocks'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import type { Body } from './core/physics'
 import type { Hit } from './core/ray'
-import { boxes } from './core/shapes'
+import { hitBoxes } from './core/shapes'
+import { joins } from './core/joins'
 import type { World } from './core/world'
 
 export function intersects(p: Body, at: Vec3, id: number, meta: number) {
-  const b = boxes(id, meta), r = p.width / 2
+  const b = hitBoxes(id, meta), r = p.width / 2
   for (let i = 0; i < b.length; i += 6) {
     if (p.x + r > at.x + b[i]/16 && p.x - r < at.x + b[i+3]/16 &&
         p.y + p.height > at.y + b[i+1]/16 && p.y < at.y + b[i+4]/16 &&
@@ -46,6 +47,16 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (intersects(p,hit,target,current^8)) return false
     return w.set(x,y,z,target,current^8)
   }
+  if (!sneak && BLOCKS[target]?.shape === 'gate') {
+    // Opening swings the leaves away from whoever opens it.
+    let next = current ^ 8
+    if (!(current & 8)) {
+      const east = current & 1, off = east ? p.x - (x+.5) : p.z - (z+.5)
+      next = (current & ~3) | (east ? (off < 0 ? 1 : 3) : (off < 0 ? 2 : 0)) | 8
+    }
+    if (intersects(p,hit,target,next)) return false
+    return w.set(x,y,z,target,next)
+  }
   if (!sneak && isDoor(target)) {
     const other = otherHalf(w,x,y,z,target)
     if (!other || intersects(p,hit,target,current^8) || intersects(p,other,target,current^12)) return false
@@ -81,6 +92,10 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'fence') {
+      meta = joins(w,x,y,z,id)
+    } else if (shape === 'gate') {
+      meta = facing
     } else if (shape === 'trapdoor') {
       meta = (n.y ? facing^2 : FACING.indexOf(face)) | (up ? 4 : 0)
     } else if (shape === 'slab' || shape === 'stairs') {

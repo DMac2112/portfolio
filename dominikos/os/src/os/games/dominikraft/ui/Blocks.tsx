@@ -3,6 +3,7 @@ import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
 import { paintHud, paintItem } from '../art/icons'
 import { ITEMS } from '../core/items'
 import { paintTile } from '../render/tiles'
+import { paintFenceIcon } from '../render/hand'
 import type { Hud } from '../session'
 
 const textures=new Map<number,HTMLCanvasElement>()
@@ -41,6 +42,15 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       return
     }
     const shape=BLOCKS[id].shape
+    if (shape==='fence' || shape==='gate') {
+      const icon=document.createElement('canvas')
+      icon.width=icon.height=16
+      const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
+      image.data.set(paintFenceIcon(id))
+      ctx.putImageData(image,0,0)
+      c.drawImage(icon,2,2,44,44)
+      return
+    }
     if (['door','trapdoor','torch','cross','ladder'].includes(shape)) {
       c.drawImage(tile(id,4),2,2,44,44)
       return
