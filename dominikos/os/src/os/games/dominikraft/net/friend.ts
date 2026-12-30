@@ -201,7 +201,7 @@ export class Friend extends Link {
         this.scene=m
         this.arrived=this.now()
         g.things.entities.length=0
-        for (const s of m.sprites) if (s.kind!=='flame') {
+        for (const s of m.sprites) if (s.kind!=='flame' && s.kind!=='float') {
           g.things.entities.push({kind:s.kind,s:s.stack??stack(s.id),p:body({x:s.x,y:s.y,z:s.z},.24,.24),
             age:s.age,v:{x:0,y:0,z:0},owner:0,delay:0,xp:s.xp})
         }

@@ -1,29 +1,120 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import { confine } from './core/wall'
 import { body, move, type Body } from './core/physics'
-import { stack, store, transfer, I, type Stack } from './core/items'
+import { stack, store, transfer, wear, I, ITEMS, type Stack } from './core/items'
 import { ORB_MAGNET_RANGE, ORB_MAX_AGE, ORB_MERGE_RANGE, ORB_PICKUP_RANGE, orbSize, splitOrbs } from './core/experience'
 import type { Vec3 } from './core/chunk'
 import { raycast } from './core/ray'
+import { boxes } from './core/shapes'
+import { precipitationAt } from './core/weather'
 import type { Game } from './game'
+import type { Person } from './person'
 
 export interface Entity {
   kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; shooter?:string; stuck?:Vec3; origin?:Vec3; xp?:number
 }
-export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'; yaw:number; pitch:number; age:number }
+export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'|'float'; yaw:number; pitch:number; age:number; of?:number }
+
+/** Fishing numbers, in ticks (20 a second) and blocks. */
+export const FLOAT={wait:[100,600],rain:.75,window:20,dip:.28,speed:.85,reach:32,xp:[1,3],substeps:2}
+const JUNK=[I.stick,I.bone,I.string,I.leather,I.bowl],GOOD=[I.iron_ingot,I.golden_apple,I.bow,I.diamond]
+/** What the line brings up: 55% silverfin, 25% mudgill, 15% junk, 5% good. */
+export function catchOf(r:()=>number):Stack {
+  const x=r()
+  if (x<.55) return stack(I.silverfin)
+  if (x<.8) return stack(I.mudgill)
+  if (x<.95) return stack(JUNK[Math.floor(r()*JUNK.length)])
+  const i=Math.floor(r()*GOOD.length)
+  return GOOD[i]===I.bow ? stack(I.bow,1,Math.floor(r()*ITEMS[I.bow].uses*.75)) : stack(GOOD[i])
+}
+/** A float is kept per person and never saved: it is gone when the world is. */
+export interface Float { p:Vec3; v:Vec3; slot:number; state:'fly'|'water'|'ground'; wait:number; bite:number; age:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 export const center=({x,y,z}:Vec3)=>({x:x+.5,y:y+.5,z:z+.5})
 const scatter=()=>({x:Math.random()*.22-.11,y:.2,z:Math.random()*.22-.11})
 export class Entities {
+  readonly floats=new Map<string,Float>()
   constructor(private g:Game,readonly all:Entity[]) {}
   private at(p:Vec3,width:number) {
     const b=body(p,width,width),w=this.g.world.wall
     if (w) confine(w,b,width/2)
     return b
   }
-  drop(s:Stack,at:Vec3,velocity?:Vec3) {
+  /** `for` names who it is thrown to: it flies to that person, not the nearest one. */
+  drop(s:Stack,at:Vec3,velocity?:Vec3,delay=velocity?40:10,to?:string) {
     if (!s.id) return
-    this.all.push({kind:'item',s:{...s},p:this.at(at,.24),v:velocity??scatter(),age:0,delay:velocity?40:10,owner:0})
+    this.all.push({kind:'item',s:{...s},p:this.at(at,.24),v:velocity??scatter(),age:0,delay,owner:0,shooter:to})
+  }
+  private wait() { return FLOAT.wait[0]+Math.floor(Math.random()*(FLOAT.wait[1]-FLOAT.wait[0]+1)) }
+  cast(who:Person) {
+    const d=who.reach(),e=who.eye(),v=FLOAT.speed
+    this.floats.set(who.id,{p:{x:e.x+d.x*.4,y:e.y+d.y*.4,z:e.z+d.z*.4},v:{x:d.x*v,y:d.y*v+.1,z:d.z*v},
+      slot:who.state.selected,state:'fly',wait:0,bite:0,age:0})
+  }
+  /** The person pulls the line in: a bite in time lands the catch, a float on the ground wears the rod. */
+  pull(who:Person,rod:Stack) {
+    const f=this.floats.get(who.id)
+    if (!f) return false
+    this.floats.delete(who.id)
+    const g=this.g,building=g.info.building
+    if (f.bite) {
+      // Ten ticks of flight: straight across at a tenth of the way a tick, up enough to cancel the fall.
+      const c=catchOf(Math.random),dy=who.player.y+.9-f.p.y
+      this.drop(c,f.p,{x:(who.player.x-f.p.x)/10,y:dy/10+.22,z:(who.player.z-f.p.z)/10},10,who.id)
+      g.spawnXp(FLOAT.xp[0]+Math.floor(Math.random()*(FLOAT.xp[1]-FLOAT.xp[0]+1)),f.p)
+      g.effect({kind:'splash',id:B.water,at:{x:f.p.x-.5,y:f.p.y-.5,z:f.p.z-.5}},f.p)
+      if (c.id===I.silverfin || c.id===I.mudgill) who.milestones?.onCatch()
+      if (!building) wear(rod,1)
+    } else if (f.state==='ground' && !building) wear(rod,1)
+    return true
+  }
+  private floatStep(f:Float,raining:boolean) {
+    const g=this.g,w=g.world,{p,v}=f
+    f.age++
+    if (f.state==='water') {
+      if (w.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))!==B.water) { f.state='fly'; v.x=v.y=v.z=0; return }
+      if (f.bite) { if (!--f.bite) f.wait=this.wait() }
+      else if ((f.wait-=raining?1/FLOAT.rain:1)<=0) {
+        f.bite=FLOAT.window
+        g.effect({kind:'splash',id:B.water,at:{x:p.x-.5,y:p.y-.5,z:p.z-.5}},p)
+      }
+    } else if (f.state==='fly') {
+      const n=FLOAT.substeps
+      for (let i=0;i<n && f.state==='fly';i++) {
+        const x=p.x+v.x/n,y=p.y+v.y/n,z=p.z+v.z/n,fx=Math.floor(x),fz=Math.floor(z)
+        let fy=Math.floor(y)
+        const id=w.get(fx,fy,fz)
+        if (id===B.water) {
+          while (w.get(fx,fy+1,fz)===B.water) fy++
+          p.x=x; p.z=z; p.y=fy+boxes(B.water,w.meta(fx,fy,fz))[4]/16
+          f.state='water'; f.wait=this.wait(); v.x=v.y=v.z=0
+          g.effect({kind:'splash',id:B.water,at:{x:p.x-.5,y:p.y-.5,z:p.z-.5}},p)
+        } else if (SOLID[id]) { f.state='ground'; v.x=v.y=v.z=0 }
+        else { p.x=x; p.y=y; p.z=z }
+      }
+      if (f.state==='fly') { v.x*=.99; v.z*=.99; v.y-=.04 }
+    }
+  }
+  private tickFloats() {
+    const g=this.g,w=g.world,rainy=g.weather.strength>.35
+    for (const [id,f] of this.floats) {
+      const who=g.people.get(id),p=f.p
+      const held=who && (g.info.building ? who.state.slots[who.state.selected] : who.data.bag.pack[who.state.selected]?.id)
+      if (!who || who.data.body.death || who.data.body.sleep || who.state.selected!==f.slot || held!==I.fishing_rod ||
+          distance(p,who.player)>FLOAT.reach || p.y<-5) { this.floats.delete(id); continue }
+      if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
+      const raining=rainy && f.state==='water' && w.height(Math.floor(p.x),Math.floor(p.z))<=p.y+1 &&
+        precipitationAt(g.info.seed,p.x,p.z,p.y)==='rain'
+      this.floatStep(f,raining)
+    }
+  }
+  /** Every float as a sprite: `of` is -1 for the viewer's own, else the owner's body id. */
+  floatSprites(viewer:Vec3,self:string,bodyOf:(id:string)=>number,net?:(f:object)=>number|undefined):(Sprite&{netId?:number})[] {
+    const out:(Sprite&{netId?:number})[]=[]
+    for (const [id,f] of this.floats) if (distance(f.p,viewer)<48)
+      out.push({kind:'float',id:I.fishing_rod,x:f.p.x,y:f.p.y-(f.bite?FLOAT.dip:0),z:f.p.z,yaw:0,pitch:0,age:f.age,
+        of:id===self?-1:bodyOf(id),...net&&{netId:net(f)}})
+    return out
   }
   orb(total:number,at:Vec3) {
     for (const value of splitOrbs(total)) {
@@ -123,12 +214,13 @@ export class Entities {
     return best
   }
   tick() {
+    if (this.floats.size) this.tickFloats()
     const g=this.g,w=g.world, list=this.all
     for (let i=list.length-1;i>=0;i--) {
       const e=list[i],{p,v,s}=e
       if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
       e.age++
-      const person=this.nearest(p)
+      const person=(e.kind==='item' && e.shooter && g.people.get(e.shooter)) || this.nearest(p)
       const near=person ? {...person.player,y:person.player.y+.75} : p
       if (e.kind==='arrow') {
         this.arrow(e)

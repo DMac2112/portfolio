@@ -41,6 +41,7 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'meet_villager', name: 'Hello Neighbour', line: 'Meet a villager.', icon: 'oak_door' },
   { id: 'first_swap', name: 'Fair Deal', line: 'Make your first swap with a villager.', icon: 'gold_ingot' },
   { id: 'root_cellar', name: 'Root Cellar', line: 'Harvest a ripe carrot, potato or beetroot.', icon: 'carrot' },
+  { id: 'bite', name: 'Bite on the Line', line: 'Catch a fish.', icon: 'silverfin' },
   { id: 'seven_slices', name: 'Seven Slices', line: 'Eat a slice of cake.', icon: 'cake' },
   { id: 'soft_landing', name: 'Soft Landing', line: 'Land on hay after a long fall.', icon: 'hay' },
 ] as const
@@ -166,6 +167,7 @@ export class MilestoneTracker {
   onMeetVillager(): void { this.unlock('meet_villager') }
   onSwap(): void { this.unlock('first_swap') }
   onHarvest(): void { this.unlock('root_cellar') }
+  onCatch(): void { this.unlock('bite') }
   onCake(): void { this.unlock('seven_slices') }
   onHay(fall: number): void { if (fall > 3) this.unlock('soft_landing') }
   onDeath(): void {

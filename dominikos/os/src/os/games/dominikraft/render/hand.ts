@@ -113,6 +113,7 @@ export function gripFor(id: number): Grip {
   if (!id) return 'empty'
   if (id === B.torch) return 'torch'
   if (id === I.bow) return 'bow'
+  if (id === I.fishing_rod) return 'tool'
   if (blockOf(id) && BLOCKS[blockOf(id)].shape !== 'cross') return 'palm'
   if (ITEMS[id]?.food || (flat(id) && ITEMS[id]?.tool === 'hand')) return 'pinch'
   return flat(id) ? 'tool' : 'palm'
@@ -121,6 +122,8 @@ export function gripFor(id: number): Grip {
 export const LENS = 1.5
 export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; elbow?: V }
 export const PX = .072
+/** From the middle of a held rod to its tip, in hand space. */
+export const ROD_TIP = .42
 export const DIG_IMPACT_MS = 110
 export type HandAction = 'dig' | 'hit' | 'place' | 'eat' | null
 export interface HandMotion {
@@ -190,7 +193,8 @@ export class Hand {
     this.pose = base
   }
   private fitCache = new Map<string, [number, number, number]>()
-  draw(aspect: number, put: Put, height = 900) {
+  /** How the fist is scaled and moved to sit in the corner of the screen. */
+  private fitFor(aspect: number, height: number): [number, number, number] {
     // One fit for the entire animation, calculated from an envelope of poses.
     // This leaves the stroke free to move instead of tracking a screen edge.
     const key = `${aspect}:${height}`
@@ -224,12 +228,22 @@ export class Hand {
       this.fitCache.clear()
       this.fitCache.set(key,fit)
     }
-    const [scale,ox,oy] = fit
+    return fit
+  }
+  draw(aspect: number, put: Put, height = 900) {
+    const [scale,ox,oy] = this.fitFor(aspect, height)
     const project = ([x,y,z]: V): V => [scale*x-ox*z*aspect/LENS, scale*y-oy*z/LENS, z]
     this.drawRaw((at, turn, size, skin, crop) => {
       const a = project(at), t = [...project([turn[0],turn[1],turn[2]]), ...project([turn[3],turn[4],turn[5]]), ...project([turn[6],turn[7],turn[8]])]
       put(a,t,size,skin,crop)
     })
+  }
+  /** Where the tip of a held rod shows on the screen, in clip space, or null when no rod is held. */
+  tip(aspect: number, height = 900): [number, number] | null {
+    if (this.held !== I.fishing_rod) return null
+    const [scale, ox, oy] = this.fitFor(aspect, height), { x, y, z, yaw, pitch, roll } = this.pose
+    const p = moved([x, y, z], turned(yaw, pitch, roll), [0, this.item.along/16*this.item.size + ROD_TIP, 0])
+    return [scale*p[0]*LENS/(aspect*-p[2]) + ox, scale*p[1]*LENS/-p[2] + oy]
   }
   private drawRaw(put: Put) {
     const { x, y, z, yaw, pitch, roll } = this.pose, at: V = [x, y, z], turn = turned(yaw, pitch, roll)

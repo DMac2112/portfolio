@@ -9,10 +9,11 @@ import {
   type CreatureName,
   type ModelBox,
 } from '../art/skins'
-import { HOLD_LIFT } from '../camera'
+import { HOLD_LIFT, playerHandPose } from '../camera'
 import { SHADOW_DROP } from '../core/physics'
 import type { Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
+import { lineFragment, lineVertex } from './shaders'
 import { ARMOUR_MATERIALS, ARMOUR_PIECES, paintArmourFace, parseArmour } from './armour'
 
 export interface CreatureCamera {
@@ -1198,5 +1199,85 @@ export class CreatureRenderer {
     }
 
     gl.bindVertexArray(null)
+  }
+}
+
+// The fishing line: a ribbon of small flat quads from the rod tip to the float.
+export const LINE = { segments: 8, width: .014, sag: .05, maxLines: 8 }
+/** A held tool points a little outwards, or it would be an edge from straight behind. */
+export const HELD_ASIDE = .7
+/** The tip of a rod in the hand of a body drawn in the world, the same way `holding` places it. */
+export function rodTip(pb: CreatureView): Vec3 {
+  const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
+  const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + HELD_ASIDE, reach = .35 + .62*.62, a = Math.PI/4 + lift
+  return { x: hand.pos.x + Math.sin(way)*Math.cos(a)*reach, y: hand.pos.y + Math.sin(a)*reach, z: hand.pos.z - Math.cos(way)*Math.cos(a)*reach }
+}
+export const LINE_FLOATS = LINE.maxLines*LINE.segments*6*3
+/** Writes the ribbon from `a` to `b` into `out` from `at` on, turned to face `eye`; returns the next free place. No allocation. */
+export function buildLine(out: Float32Array, at: number, a: Vec3, b: Vec3, eye: Vec3): number {
+  const n = LINE.segments, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, drop = LINE.sag*Math.hypot(dx, dy, dz)
+  if (at + n*18 > out.length) return at
+  let px = a.x, py = a.y, pz = a.z
+  for (let i = 1; i <= n; i++) {
+    const t = i/n, qx = a.x + dx*t, qy = a.y + dy*t - 4*drop*t*(1 - t), qz = a.z + dz*t
+    // Side of the ribbon: across the segment and the line of sight.
+    const sx = qx - px, sy = qy - py, sz = qz - pz, vx = eye.x - px, vy = eye.y - py, vz = eye.z - pz
+    let cx = sy*vz - sz*vy, cy = sz*vx - sx*vz, cz = sx*vy - sy*vx
+    const k = LINE.width/2/(Math.hypot(cx, cy, cz) || 1)
+    cx *= k; cy *= k; cz *= k
+    const quad = [px - cx, py - cy, pz - cz, px + cx, py + cy, pz + cz, qx + cx, qy + cy, qz + cz, qx - cx, qy - cy, qz - cz]
+    for (const v of [0, 1, 2, 0, 2, 3]) { out[at++] = quad[v*3]; out[at++] = quad[v*3+1]; out[at++] = quad[v*3+2] }
+    px = qx; py = qy; pz = qz
+  }
+  return at
+}
+export class LineRenderer {
+  private prog: WebGLProgram
+  private vao: WebGLVertexArrayObject
+  private buffer: WebGLBuffer
+  private u: Record<'camera' | 'lens' | 'eye', WebGLUniformLocation | null>
+  readonly data = new Float32Array(LINE_FLOATS)
+
+  constructor(private gl: WebGL2RenderingContext) {
+    const prog = gl.createProgram()!
+    for (const [type, source] of [[gl.VERTEX_SHADER, lineVertex], [gl.FRAGMENT_SHADER, lineFragment]] as const) {
+      const sh = gl.createShader(type)!
+      gl.shaderSource(sh, source)
+      gl.compileShader(sh)
+      gl.attachShader(prog, sh)
+      gl.deleteShader(sh)
+    }
+    gl.linkProgram(prog)
+    this.prog = prog
+    const l = (n: string) => gl.getUniformLocation(prog, n)
+    this.u = { camera: l('camera'), lens: l('lens'), eye: l('eye') }
+    this.vao = gl.createVertexArray()!
+    this.buffer = gl.createBuffer()!
+    gl.bindVertexArray(this.vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
+    gl.bindVertexArray(null)
+  }
+  /** Draws the first `floats` numbers of `data`. The caller restores its own program and state. */
+  draw(floats: number, eye: Vec3, camera: Float32Array, lensX: number, lensY: number) {
+    const gl = this.gl
+    gl.useProgram(this.prog)
+    gl.uniformMatrix3fv(this.u.camera, false, camera)
+    gl.uniform2f(this.u.lens, lensX, lensY)
+    gl.uniform3f(this.u.eye, eye.x, eye.y, eye.z)
+    gl.bindVertexArray(this.vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, floats)
+    gl.disable(gl.CULL_FACE)
+    gl.drawArrays(gl.TRIANGLES, 0, floats/3)
+    gl.enable(gl.CULL_FACE)
+    gl.bindVertexArray(null)
+  }
+  dispose() {
+    this.gl.deleteBuffer(this.buffer)
+    this.gl.deleteVertexArray(this.vao)
+    this.gl.deleteProgram(this.prog)
   }
 }

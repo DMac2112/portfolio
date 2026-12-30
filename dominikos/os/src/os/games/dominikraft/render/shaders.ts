@@ -202,3 +202,21 @@ void main() {
   color=vec4(mix(texel.rgb*light,skyColor(normalize(relative)),fog),texel.a);
 }
 `
+
+/** The fishing line: world positions through the same camera as the landscape, one flat dark colour. */
+export const lineVertex = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 at;
+uniform mat3 camera;
+uniform vec2 lens;
+uniform vec3 eye;
+void main() {
+  vec3 view=transpose(camera)*(at-eye);
+  gl_Position=vec4(view.xy*lens,-view.z-.08,-view.z);
+}
+`
+export const lineFragment = `#version 300 es
+precision highp float;
+out vec4 color;
+void main() { color=vec4(.07,.07,.09,1.); }
+`

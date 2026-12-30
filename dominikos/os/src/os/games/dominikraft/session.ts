@@ -120,7 +120,7 @@ export class Session {
       case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
       case 'effect': {
         const {id,kind,at} = r.effect
-        if (at) this.renderer.burst(at,id,kind==='eat')
+        if (at) this.renderer.burst(at,id,kind==='eat' || kind==='splash')
         const now=this.time*1000
         // Hidden or paused nothing is drawn, so nothing would ever be taken off these two lists.
         if (r.effect.pickup && !this.reduced && this.pickups.length<64) this.pickups.push({at:now,item:r.effect.pickup})
@@ -278,7 +278,7 @@ export class Session {
     if ((title && !this.reduced) || input.playing || latest.bag || latest.swap) this.time+=dt
     if ((!this.current || input.playing && !document.hidden) && (input.playing || latest.bag || latest.swap)) {
       const held=latest.slots[input.slot]
-      input.holdUse=!!(ITEMS[held]?.food || held===I.milk_bucket || held===I.bow)
+      input.holdUse=!!(ITEMS[held]?.food || held===I.milk_bucket || held===I.bow || held===I.fishing_rod)
       const intent=input.intent
       const eating=intent==='place' && (ITEMS[held]?.food || held===I.milk_bucket)
       this.stroke.press(eating?'eat':intent,input.priming,this.time*1000,dt*1000)

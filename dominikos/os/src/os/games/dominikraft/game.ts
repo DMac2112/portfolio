@@ -135,6 +135,7 @@ export class Game {
     if (p.visitor) p.life.open=false // character() saves private stacks and omits shared stations
     else p.life.action({kind:'close'})
     this.people.delete(id)
+    this.entities.floats.delete(id)
     const character=p.character()
     this.characters={...this.characters,[p.name.toLowerCase()]:character}
     return character
@@ -203,7 +204,7 @@ export class Game {
       this.sleep()
       tickKilns(this)
     }
-    if (this.entities.all.length) this.entities.tick()
+    if (this.entities.all.length || this.entities.floats.size) this.entities.tick()
     this.creatures?.tick(false,raining)
     this.frames=undefined
     if (!this.info.building && (this.info.version??1)>=2 && this.creatures?.countNear && this.creatures.spawn) {

@@ -233,6 +233,7 @@ export class Person {
       this.tradePanel(view)
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites(this.player)
+      if (this.entities.floats.size) view.sprites=[...view.sprites??[],...this.entities.floatSprites(this.player,this.id,bodyId)]
       if (this.creatures) view.creatures=this.game.creatureViews()
       if ((this.info.version ?? 1) >= 2) {
         const nearCages = dungeonsNear(this.info.seed, x, z, 24)

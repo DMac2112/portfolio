@@ -6,7 +6,7 @@ import { arrival } from './arrival'
 import { B } from '../core/blocks'
 import { recipes } from '../core/recipes'
 import type { Game, Controls, Effect } from '../game'
-import type { Person } from '../person'
+import { bodyId, type Person } from '../person'
 import type { Areas } from '../saves'
 import { Link, name, type Send, type Closed, type Message, type Packet, type Input } from './wire'
 
@@ -287,11 +287,15 @@ export class Host extends Link {
       const others=[...g.people.values()].filter(q=>q!==p && inRange(p.player,q.player,r)).map(q=>q.other())
       const creatures=g.creatureViews().filter(c=>inRange(p.player,c,r)).slice(0,128)
       const visibleEntities=g.entities.all.filter(({p:q})=>Math.hypot(p.player.x-q.x,p.player.y-q.y,p.player.z-q.z)<48)
-      const sprites=g.entities.sprites(p.player).map((s,i)=>{
+      const sprites:Extract<Message,{kind:'scene'}>['sprites']=g.entities.sprites(p.player).map((s,i)=>{
         const e=visibleEntities[i]
         if (!this.ids.has(e)) this.ids.set(e,++this.serial)
         return {...s,netId:this.ids.get(e),stack:e.s,xp:e.xp}
       }).filter(s=>inRange(p.player,s,r)).slice(0,256)
+      sprites.push(...g.entities.floatSprites(p.player,p.id,bodyId,f=>{
+        if (!this.ids.has(f)) this.ids.set(f,++this.serial)
+        return this.ids.get(f)
+      }).filter(s=>inRange(p.player,s,r)))
       const stamp=JSON.stringify([others,creatures,sprites])
       if (this.sent.get('scene')!==stamp && this.write({kind:'scene',tick:this.step,others,creatures,sprites}))
         this.sent.set('scene',stamp)

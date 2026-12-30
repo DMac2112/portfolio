@@ -442,6 +442,7 @@ const sprite = obj({
   netId: opt(u32),
   stack: opt(stack),
   xp: opt(u32),
+  of: opt(i32),
 })
 const other = obj({ id: short, name: text, body: creature, held: item, swing: small })
 const block = obj({ x: i32, y: int(2, 0, 127), z: i32, id: int(2, 0, BLOCKS.length - 1), meta: u8 })
@@ -593,7 +594,7 @@ function validate(m: Message) {
     case 'scene':
       if (
         m.others.some((o) => !name(o.name) || o.body.kind !== 'player') ||
-        m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame'].includes(s.kind) || !ITEMS[s.id])
+        m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame', 'float'].includes(s.kind) || !ITEMS[s.id])
       )
         fail()
       break

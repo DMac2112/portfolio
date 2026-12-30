@@ -1,5 +1,5 @@
 import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
-import { CreatureRenderer, interpolateView } from './creatures'
+import { CreatureRenderer, LineRenderer, buildLine, interpolateView, rodTip, HELD_ASIDE } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
 import { paintFlame, paintOrb } from '../art/effects'
@@ -14,7 +14,7 @@ import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
 import { ICON, ORBS, FLAME, HAND0, FENCE0, extraIcons, iconFace, iconLayers } from './stacks'
-import { FENCE_ICONS, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
+import { FENCE_ICONS, I, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
 
@@ -62,7 +62,6 @@ interface Section {
   batches: (Batch | null)[]
 }
 interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number; id: number; size: number }
-const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
 const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
 const flat = (id: number) => id>=256 && !blockOf(id) || ['torch','cross','ladder','picture','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[blockOf(id)]?.shape)
@@ -139,6 +138,7 @@ export class Renderer {
   private animals?:CreatureRenderer
   private names?:NameRenderer
   private weather?:WeatherRenderer
+  private lines?:LineRenderer
   private gl: GL
   private shader!: WebGLProgram
   private texture!: WebGLTexture
@@ -173,6 +173,7 @@ export class Renderer {
     this.init()
     this.animals?.restore(this.gl)
     this.weather?.restore(this.gl)
+    this.lines=undefined
     for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
     this.lost = false
   }
@@ -240,6 +241,7 @@ export class Renderer {
     this.animals?.dispose()
     this.names?.dispose()
     this.weather?.dispose()
+    this.lines?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
@@ -312,6 +314,54 @@ export class Renderer {
     gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
     gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
     this.item(held,r,isFlat ? .04 : r)
+  }
+
+  /** A small red and white float, sitting on the water. */
+  private bobber(e: Sprite) {
+    const gl = this.gl, u = this.u
+    gl.uniform2f(u.angles, 0, 0)
+    for (const [id, up, r] of [[B.bricks, 0, .13], [B.snow, .09, .09]] as const) {
+      this.material(id)
+      gl.uniform3f(u.origin, e.x, e.y+up+.04*sin(this.time*3+e.x), e.z)
+      this.item(id, r, r)
+    }
+  }
+
+  /** The line from every held rod to its float: nothing is built or drawn when there is no float. */
+  private line(frame: Frame, eye: Vec3, camMat: Float32Array, lens: number, aspect: number) {
+    const gl = this.gl, mix = frame.mix ?? 1
+    this.lines ??= new LineRenderer(gl)
+    const data = this.lines.data
+    let n = 0
+    for (const e of frame.sprites!) {
+      if (e.kind !== 'float') continue
+      let from: Vec3 | undefined
+      if (e.of === -1) {
+        if (frame.held !== I.fishing_rod) continue
+        if (frame.playerBody) from = rodTip(interpolateView(frame.playerBody, frame.previousPlayerBody, mix))
+        else {
+          const t = frame.hand?.tip(aspect, ('clientHeight' in gl.canvas ? gl.canvas.clientHeight : gl.drawingBufferHeight) || gl.drawingBufferHeight)
+          if (t) {
+            // The tip is on the hand's own screen position: put it a little in front of the eye on that same ray.
+            const d = .9, vx = t[0]*d/(lens/aspect), vy = t[1]*d/lens, vz = -d
+            from = { x: eye.x + camMat[0]*vx + camMat[3]*vy + camMat[6]*vz,
+              y: eye.y + camMat[1]*vx + camMat[4]*vy + camMat[7]*vz, z: eye.z + camMat[2]*vx + camMat[5]*vy + camMat[8]*vz }
+          }
+        }
+      } else {
+        const q = frame.people?.find(p => p.body.id === e.of)
+        if (q && q.held === I.fishing_rod) {
+          const before = frame.previousPeople?.find(b => b.id === q.body.id)
+          from = rodTip(interpolateView(q.body, before, mix))
+        }
+      }
+      if (from) n = buildLine(data, n, from, e, eye)
+    }
+    if (!n) return
+    this.lines.draw(n, eye, camMat, lens/aspect, lens)
+    gl.useProgram(this.shader)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
   }
 
   draw(frame: Frame) {
@@ -435,6 +485,7 @@ export class Renderer {
       gl.uniform1i(u.pass,7)
       for (const e of frame.sprites) {
         if (e.kind==='orb' || e.kind==='flame') { hasBillboards=true; continue }
+        if (e.kind==='float') { this.bobber(e); continue }
         this.material(e.id)
         const fuse=e.kind==='fuse',arrow=e.kind==='arrow'
         const r=fuse?.95+.025*sin(e.age*1.6):arrow?.72:flat(e.id)?.37:.25
@@ -473,6 +524,7 @@ export class Renderer {
         gl.depthMask(true)
       }
     }
+    if (frame.sprites?.some(e => e.kind==='float')) this.line(frame, eye, camMat, lens, aspect)
     if (frame.playerBody && held > 0) {
       this.holding(held, interpolateView(frame.playerBody, frame.previousPlayerBody, frame.mix ?? 1))
     }

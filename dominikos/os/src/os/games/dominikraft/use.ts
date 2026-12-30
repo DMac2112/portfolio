@@ -15,12 +15,13 @@ export function label(id:number) {
   if (id===I.bow) return 'Shoot'
   if (ITEMS[id].slot>=0) return 'Wear'
   if (id===I.bucket || id===I.water_bucket || id===I.lava_bucket || id===I.bone_meal ||
-      id===I.flint_and_steel || id===I.seeds || id in CROP_OF || ITEMS[id].tool==='hoe' || id===I.shears) return 'Use'
+      id===I.flint_and_steel || id===I.fishing_rod || id===I.seeds || id in CROP_OF || ITEMS[id].tool==='hoe' || id===I.shears) return 'Use'
 }
 export class Use {
   private last=-1
   charge=0
   private delay=0
+  private cast=false
   constructor(private g:Person) {}
   cancel() { this.last=-1; this.charge=0 }
   checkpoint() { return {useDelay:this.delay,last:this.last,charge:this.charge} }
@@ -46,6 +47,7 @@ export class Use {
       return true
     }
     if (!c.place) {
+      this.cast=false
       if (s.id===I.bow && this.charge>=3) {
         const arrow=b.pack.find(t=>t.id===I.arrow)
         if (creative || arrow) {
@@ -59,6 +61,15 @@ export class Use {
       return false
     }
     if (this.delay) return true
+    if (s.id===I.fishing_rod) {
+      // One press, one action: holding the button does not throw and pull in again.
+      if (!this.cast) {
+        this.cast=true
+        if (!g.entities.pull(g,s)) g.entities.cast(g)
+        this.delay=6
+      }
+      return true
+    }
     const result=!this.charge && target!==undefined?g.creatures?.use(target,a.id?a.key:''):undefined
     if (result?.used) {
       if (result.villager) {
