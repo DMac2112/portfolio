@@ -5,7 +5,7 @@ import { I, ITEMS, type Stack } from '../core/items'
 import { recipes } from '../core/recipes'
 import type { Hud } from '../session'
 import { Bar, BlockIcon, Wear } from './Blocks'
-import { blockList } from './catalogue'
+import { findPieces } from './catalogue'
 import './bag.css'
 
 function Portrait({bag}:{bag:Bag}) {
@@ -44,7 +44,7 @@ export function Catalogue({hud,select,equip,done}:{hud:Hud;select:(i:number)=>vo
       <button onClick={done}>Done</button>
     </div>
     <input type="search" value={query} aria-label="Search" placeholder="Search" onChange={e=>search(e.target.value)}/>
-    <div className="dk-grid">{(items?ITEMS.filter(t=>t.id>=256 && !t.block):blockList()).filter(t=> t.name.toLowerCase().includes(query.trim().toLowerCase())).map(t=>
+    <div className="dk-grid">{findPieces(query,items).map(t=>
       <button key={t.id} title={t.name} aria-label={t.name} onClick={()=>equip(t.id)}><BlockIcon id={t.id}/></button>)}</div>
     <Bar hud={hud} select={select}/>
   </div>

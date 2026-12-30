@@ -6,12 +6,21 @@ import { ITEMS, itemFor, type Item } from '../core/items'
 function anchor(key: string) {
   if (key === 'coloured_glass' || key === 'glass_pane' || key === 'iron_bars') return 'glass'
   if (key === 'coloured_pane') return 'glass_pane'
-  if (key === 'wool' || key === 'carpet') return 'white_wool'
+  if (key === 'wool' || key === 'carpet') return 'black_wool'
   if (key === 'wall_picture') return 'ladder'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'
   return m === 'stone_brick' ? 'stone_bricks' : m === 'brick' ? 'bricks' : m
+}
+
+/** Name filter for the creative list. A search looks through blocks and items together, so "dye" finds the dyes. */
+export function findPieces(query: string, items: boolean): Item[] {
+  const q = query.trim().toLowerCase()
+  const pool = items ? ITEMS.filter(t => t.id >= 256 && !t.block) : blockList()
+  if (!q) return pool
+  const all = [...blockList(), ...ITEMS.filter(t => t.id >= 256 && !t.block)]
+  return all.filter(t => t.name.toLowerCase().includes(q))
 }
 
 /** Blocks for the creative list: ids stay saved bytes, so the new ones are slotted in by material. */
