@@ -4,6 +4,7 @@ export const COLOURS = ['white','light_grey','grey','black','brown','red','orang
   'cyan','sky','blue','purple','magenta','pink'] as const
 export const COLOUR_NAMES = ['White','Light grey','Grey','Black','Brown','Red','Orange','Yellow','Lime','Green',
   'Cyan','Sky','Blue','Purple','Magenta','Pink'] as const
+export const NEW_WOOL = ['light_grey','grey','brown','lime','cyan','sky','magenta','pink'] as const
 export const PICTURES = ['sunset_hill','ship','fruit_bowl','night_sky','goat','mountain','flower','rain_window'] as const
 export const PICTURE_NAMES = ['Sunset hill picture','Ship picture','Fruit bowl picture','Night sky picture',
   'Goat picture','Mountain picture','Flower picture','Rainy window picture'] as const
@@ -24,6 +25,9 @@ export interface Family {
 export const FAMILIES: readonly Family[] = [
   { key: 'coloured_glass', first: 335, tiles: COLOURS.map(c => c + '_glass'),
     names: COLOUR_NAMES.map(n => n + ' glass'), items: COLOURS.map(c => c + '_glass') },
+  // Block 101. The 8 colours the old wool blocks lack; the old 8 keep their own block ids.
+  { key: 'wool', first: 367, tiles: NEW_WOOL.map(c => c + '_wool'),
+    names: NEW_WOOL.map(c => COLOUR_NAMES[COLOURS.indexOf(c)] + ' wool'), items: NEW_WOOL.map(c => c + '_wool') },
 ]
 /** Kind of a block's meta. Any byte is a valid kind; a kind past the family's list draws as kind 0. */
 export const kind = (meta: number) => (meta >> 4) & 15

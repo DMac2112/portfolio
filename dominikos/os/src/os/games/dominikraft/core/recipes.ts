@@ -1,5 +1,6 @@
 import { I, ITEMS, slots, stack, take, type Stack } from './items'
 import { WOODS } from './blocks'
+import { COLOURS } from './families'
 
 export interface Recipe {
   result:Stack; width:number; height:number; cells:number[][]; loose:boolean
@@ -65,6 +66,18 @@ add('lantern',1,' i /iti/ i ',{i:'iron_ingot',t:'torch'})
 add('flower_pot',1,'b b/ b ',{b:'bricks'})
 add('lamp',1,' g /gtg/ g ',{g:'glass',t:'torch'})
 add('lit_pumpkin',1,'a/t',{a:'pumpkin',t:'torch'})
+// Dyes: one plant or mineral each, then mixes (shapeless, 2 out).
+const DYES:[string,string][]=[['red','poppy'],['yellow','dandelion'],['blue','cornflower'],['green','cactus'],
+  ['black','coal'],['white','bone_meal'],['brown','brown_mushroom']]
+for (const [c,src] of DYES) mix(c+'_dye',1,src)
+for (const [out,a,b] of [['orange','red','yellow'],['pink','red','white'],['sky','blue','white'],['grey','black','white'],
+  ['light_grey','grey','white'],['lime','green','white'],['cyan','blue','green'],['purple','red','blue'],
+  ['magenta','purple','pink']] as const) mix(out+'_dye',2,a+'_dye',b+'_dye')
+// White wool plus a dye gives that colour; the old shortcuts with flowers keep working.
+for (const c of COLOURS) {
+  if (c!=='white') mix(c+'_wool',1,'white_wool',c+'_dye')
+  if (c!=='white') add(c+'_glass',8,'ggg/gdg/ggg',{g:'glass',d:c+'_dye'})
+}
 for (const [color,flower] of Object.entries({red:'poppy',yellow:'dandelion',blue:'cornflower',green:'cactus',black:'coal'}))
   mix(color+'_wool',1,'white_wool',flower)
 mix('orange_wool',1,'white_wool','poppy','dandelion')

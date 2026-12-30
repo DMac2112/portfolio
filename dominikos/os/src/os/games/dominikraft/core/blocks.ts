@@ -163,6 +163,7 @@ export const POT_PLANTS = ['dandelion','poppy','cornflower','red_mushroom','brow
 
 // Step 1b: families. One block id per shape, the kind in meta bits 4-7 (see families.ts).
 define('coloured_glass', .3, 'glass','hand', { opaque: false, drop: null }, FAMILIES[0].tiles[0])
+define('wool', .8, 'cloth','shears', {}, FAMILIES[1].tiles[0])
 for (const f of FAMILIES) for (const t of f.tiles) tile(t)
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */

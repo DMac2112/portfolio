@@ -1,6 +1,6 @@
-import { ITEM_NAMES } from '../art/icons'
+import { ITEM_NAMES, DYE_NAMES } from '../art/icons'
 import { B, BLOCKS, type Tool } from './blocks'
-import { FAMILIES, kind } from './families'
+import { COLOUR_NAMES, FAMILIES, kind } from './families'
 
 export interface Item {
   id:number; key:string; name:string; stack:number; tool:Tool|'sword'
@@ -22,7 +22,7 @@ ITEM_NAMES.forEach((key,i)=>register(256+i,key))
 // Family kinds: fixed ids from 335 (families.ts), saved in bags and chests, never derived from list lengths.
 const FAMILY_ITEM:(number[]|undefined)[]=[]
 for (const f of FAMILIES) {
-  if (ITEMS.length>f.first) throw new Error('item ids overlap the family range')
+  if (ITEMS[f.first]) throw new Error('item ids overlap the family range')
   const block=B[f.key]
   FAMILY_ITEM[block]=f.items.map((key,k)=>{
     register(f.first+k,key,f.names[k])
@@ -30,6 +30,11 @@ for (const f of FAMILIES) {
     return f.first+k
   })
 }
+// Dyes: ids 351-366, one per colour, not placeable.
+DYE_NAMES.forEach((key,k)=>{
+  if (ITEMS[351+k]) throw new Error('item ids overlap the dye range')
+  register(351+k,key,COLOUR_NAMES[k]+' dye')
+})
 /** Item that gives this block back: the kind's item for a family block, else the block's own id. */
 export function itemFor(blockId:number,meta=0) {
   const list=FAMILY_ITEM[blockId]

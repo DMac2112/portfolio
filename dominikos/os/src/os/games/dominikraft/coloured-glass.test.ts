@@ -144,7 +144,7 @@ describe('coloured glass: kinds stay apart', () => {
   })
   it('trusts and sends items 335 and up', () => {
     expect(cleanStack({ id: I.pink_glass, count: 64, wear: 0 })).toEqual({ id: I.pink_glass, count: 64, wear: 0 })
-    expect(cleanStack({ id: 351, count: 1, wear: 0 }).id).toBe(0)
+    expect(cleanStack({ id: 500, count: 1, wear: 0 }).id).toBe(0)
     const msg = { kind: 'effects', seq: 1, effects: [{ kind: 'break', id: I.pink_glass, at: { x: 1, y: 2, z: 3 } }] } as never
     expect(decode(encode(msg))).toEqual(msg)
   })

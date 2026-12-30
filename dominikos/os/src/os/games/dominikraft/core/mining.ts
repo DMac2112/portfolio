@@ -1,5 +1,5 @@
-import { B, BLOCKS, POT_PLANTS } from './blocks'
-import { I, ITEMS, stack } from './items'
+import { B, BLOCKS, FAMILY, POT_PLANTS } from './blocks'
+import { I, ITEMS, itemFor, stack } from './items'
 
 export function harvest(id:number,held:number) {
   const b=BLOCKS[id],t=ITEMS[held]
@@ -8,12 +8,13 @@ export function harvest(id:number,held:number) {
 export function ticks(id:number,held:number,air=false,water=false) {
   const b=BLOCKS[id],t=ITEMS[held]
   if (b.hardness<0) return Infinity
-  const speed=t.tool!==b.tool?1:t.tool==='shears' && b.key.endsWith('_wool')?5:t.speed
+  const speed=t.tool!==b.tool?1:t.tool==='shears' && (b.key==='wool'||b.key.endsWith('_wool'))?5:t.speed
   return Math.max(1,Math.ceil(b.hardness*(harvest(id,held)?30:100)/speed*(air?5:1)*(water?5:1)))
 }
 export function loot(id:number,meta:number,held:number,rng=Math.random,blast=false) {
   const b=BLOCKS[id]
   if (!blast && !harvest(id,held)) return []
+  if (FAMILY[id]) return b.drop?[stack(itemFor(id,meta))]:[]
   if (b.key.endsWith('_leaves')) {
     if (held===I.shears) return [stack(id)]
     const out=[]

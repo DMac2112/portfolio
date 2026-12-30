@@ -11,7 +11,7 @@ it('preserves every block id and registers all icons once above byte range',()=>
   BLOCKS.forEach(({id,key})=>expect(ITEMS[id].key).toBe(key))
   ITEM_NAMES.forEach((key,i)=>expect(I[key]).toBe(256+i))
   expect(ITEMS[I.wheat].id).not.toBe(B.wheat)
-  expect(new Set(recipes.map(r=>r.result.id)).size).toBe(recipes.length)
+  expect(new Set(recipes.map(r=>r.result.id+':'+r.cells.map(c=>c.join('.')).join(',')+r.width)).size).toBe(recipes.length)
 })
 for (const [recipe,r] of recipes.entries()) it('makes '+ITEMS[r.result.id].name+' by hand and from the book',()=>{
   expect(r.result.id).toBeGreaterThan(0)
