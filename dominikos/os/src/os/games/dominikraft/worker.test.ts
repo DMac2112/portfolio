@@ -39,10 +39,13 @@ afterEach(()=>{
 async function worker(who={id:'guest',name:'Guest'},from?:string) {
   vi.resetModules()
   const events:Result['type'][]=[]
+  const messages:Result[]=[]
   const listeners=new Map<string,()=>void>()
   const scope={
     onmessage:undefined as unknown as (e:{data:Job})=>void,
-    postMessage:({type}:Result)=>{
+    postMessage:(message:Result)=>{
+      const {type}=message
+      messages.push(message)
       events.push(type)
       listeners.get(type)?.()
     },
@@ -58,7 +61,7 @@ async function worker(who={id:'guest',name:'Guest'},from?:string) {
   const send=(data:Job)=>scope.onmessage({data})
   const next=(type:Result['type'])=>new Promise<void>(resolve=>listeners.set(type,resolve))
   send({type:'start',who,from,resume:true,info,ports:[port1],distance:0,takeover:false})
-  return {send,next,events}
+  return {send,next,events,messages}
 }
 
 it('reports busy before opening storage',async()=>{
@@ -146,4 +149,85 @@ it('only reports opened after a successful write, even while paused',async()=>{
   expect(db.records.get('saves:"worker-test"')).toMatchObject({info:{open:true}})
   w.send({type:'close'})
   await w.next('closed')
+})
+
+const record=()=>db.records.get('saves:"worker-test"') as {info:{open?:boolean;copied?:number}}
+
+it('stamps copied and takes the wall down, also when a file is made twice',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  w.send({type:'open'})
+  await w.next('opened')
+  const first=record().info.copied
+  expect(first).toBeGreaterThan(0)
+  expect(record().info.open).toBe(true)
+  await new Promise(resolve=>setTimeout(resolve,5))
+  w.events.length=0
+  w.send({type:'open'})
+  await w.next('opened')
+  expect(record().info.copied).toBeGreaterThan(first!)
+  expect(record().info.open).toBe(true)
+  expect(w.events.filter(type=>type==='opened')).toHaveLength(1)
+  w.send({type:'close'})
+  await w.next('closed')
+  expect(record().info.copied).toBeGreaterThan(first!)
+})
+
+it('stamps copied when a file is made while an ordinary save is under way',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  let commits=0
+  db.beforeCommit=async()=>{ if (++commits===1) w.send({type:'open'}) }
+  w.send({type:'save'})
+  await w.next('opened')
+  expect(commits).toBe(2)
+  expect(record().info).toMatchObject({open:true,copied:expect.any(Number)})
+})
+
+it('keeps the wall and the old copied mark when the save for a file fails',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  w.send({type:'open'})
+  await w.next('opened')
+  const first=record().info.copied
+  w.events.length=0
+  db.abortNext=true
+  w.send({type:'open'})
+  await w.next('failed')
+  expect(w.events).not.toContain('opened')
+  expect(record().info.copied).toBe(first)
+  w.send({type:'close'})
+  await w.next('closed')
+  expect(record().info.copied).toBe(first)
+})
+
+it('does not mark a world as copied when the first file save fails',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  db.abortNext=true
+  w.send({type:'open'})
+  await w.next('failed')
+  expect(record().info.copied).toBeUndefined()
+  expect(record().info.open).not.toBe(true)
+  w.send({type:'save'})
+  w.send({type:'close'})
+  await w.next('closed')
+  expect(record().info.copied).toBeUndefined()
+  expect(record().info.open).not.toBe(true)
+})
+
+it('answers a numbered save only after a write that started after it was asked for',async()=>{
+  const w=await worker()
+  await w.next('ready')
+  let commits=0
+  db.beforeCommit=async()=>{ if (++commits===1) w.send({type:'save',tag:7}) }
+  w.send({type:'save',tag:6})
+  await w.next('saved')
+  expect(commits).toBe(2)
+  expect(w.messages.filter(m=>m.type==='saved')).toEqual([{type:'saved',tags:[6,7]}])
+  db.beforeCommit=undefined
+  db.abortNext=true
+  w.send({type:'save',tag:8})
+  await w.next('failed')
+  expect(w.messages.filter(m=>m.type==='failed')).toEqual([{type:'failed',tags:[8]}])
 })
