@@ -67,6 +67,12 @@
 
 /* Menus: two columns when the screen is low. */
 @container (max-height:480px) {
+  .dk-touchui .dk-home { flex-direction:row; flex-wrap:wrap; gap:6px 4cqw; padding:6px }
+  .dk-touchui .dk-home .dk-title { width:min(50cqw,125cqh) }
+  .dk-touchui .dk-home nav { width:min(40cqw,300px) }
+  .dk-touchui .dk-home nav>button { min-height:42px; font-size:17px }
+}
+@container (max-height:480px) or ((max-width:360px) and (max-height:600px)) {
   .dk-touchui .dk-screen { padding:6px }
   .dk-touchui .dk-panel { display:grid; grid-template-columns:1fr 1fr; gap:6px 8px; width:min(100%,600px); padding:10px; align-items:stretch }
   .dk-touchui .dk-panel>:is(h2,p,.dk-go,.dk-pair,.dk-goal-list,.dk-swap-list,.dk-grid,.dk-world,input,form,.dk-bar) { grid-column:1/-1 }
@@ -78,10 +84,6 @@
   .dk-touchui .dk-goal-list { max-height:calc(100cqh - 120px); grid-template-columns:1fr 1fr }
   .dk-touchui .dk-swap-list { grid-template-columns:1fr 1fr; max-height:calc(100cqh - 100px); overflow:auto }
   .dk-touchui .dk-panel label { gap:2px }
-  .dk-touchui .dk-home { flex-direction:row; flex-wrap:wrap; gap:6px 4cqw; padding:6px }
-  .dk-touchui .dk-home .dk-title { width:min(50cqw,125cqh) }
-  .dk-touchui .dk-home nav { width:min(40cqw,300px) }
-  .dk-touchui .dk-home nav>button { min-height:42px; font-size:17px }
 }
 
 @container (max-height:330px) {
@@ -102,4 +104,8 @@
   .dk-touchui .dk-split .dk-bench { flex-wrap:wrap; min-height:0; justify-content:flex-start; row-gap:4px }
   .dk-touchui .dk-split .dk-pack { border:0; padding:0 }
   .dk-touchui .dk-split h2 { font-size:17px }
+}
+@container (max-width:480px) {
+  .dk-touchui .dk-goal-list,.dk-touchui .dk-swap-list { grid-template-columns:1fr }
+  .dk-touchui .dk-goal-list { max-height:calc(100cqh - 150px) }
 }
