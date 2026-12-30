@@ -26,7 +26,6 @@ async function start(job:Extract<Job,{type:'start'}>) {
   const info=saved?.info ?? job.info
   const migrate=!!saved && !info.open && !info.wall
   const {who,from}=job,key=who.name.toLowerCase()
-  const known=!!info.start
   info.start??=findSpawn(info.seed)
   const people=saved?.people??{}
   if (from && from!==key) {
@@ -39,7 +38,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
     if (effect.to===who.id) send({type:'effect',effect})
   },saved?.areas.keys,people)
   local=game.join(who.id,who.name)
-  if (info.id && (migrate || !saved || from || !known || !Object.hasOwn(people,key)))
+  if (info.id && (migrate || !saved || from || !Object.hasOwn(people,key)))
     await write(info.id,{info,...game.snapshot(),chunks:new Map()})
   if (info.id && !info.building) game.creatures=wildlife(game,radius)
   stream = new Stream(game.world,job.ports,new Map(),send,()=>{
