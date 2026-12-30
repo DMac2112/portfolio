@@ -8,7 +8,7 @@ interface Grid extends Reader {
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   seed: number
   set(x:number,y:number,z:number,id:number,meta?:number): boolean
-  brightness(x:number,y:number,z:number): number
+  brightness(x:number,y:number,z:number,daylight?:boolean): number
   height(x:number,z:number): number
   loaded(x:number,z:number): boolean
 }
@@ -138,6 +138,7 @@ function vine(w:Grid,x:number,y:number,z:number,rng:()=>number) {
   const d=horizontal[Math.floor(rng()*4)], a=x+DX[d], c=z+DZ[d]
   if (!w.loaded(a,c) || w.get(a,y,c) || !fruitable(w.get(a,y-1,c))) return
   for (const e of horizontal) {
+    if (!w.loaded(x+DX[e],z+DZ[e])) return
     const n=w.get(x+DX[e],y,z+DZ[e])
     if (n===B.pumpkin || n===B.melon) return
   }
@@ -165,12 +166,13 @@ export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number,rain
       if (w.get(a,b,c)===B.dirt && !OPAQUE[w.get(a,b+1,c)] && w.brightness(a,b+1,c)>=4)
         w.set(a,b,c,B.grass)
     }
-  } else if (id===B.wheat && m<7 && w.get(x,y-1,z)===B.farmland && w.brightness(x,y,z)>=9) {
+  } else if (id===B.wheat && m<7 && w.get(x,y-1,z)===B.farmland && w.brightness(x,y,z,true)>=9) {
     if (rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
   } else if (id===B.crops) {
     if (w.get(x,y-1,z)!==B.farmland) { if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m) }
+    else if (w.brightness(x,y,z,true)<9) return
     else if ((m&7)===7) { if (kind(m)>2) vine(w,x,y,z,rng) }
-    else if ( w.brightness(x,y,z)>=9 && rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
+    else if (rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
   } else if (leaves.includes(id) && !(m&1) && !attached(w,x,y,z)) {
     if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
   }

@@ -113,3 +113,10 @@ describe('bytes nobody has seen yet', () => {
     expect(() => meshChunk(c)).not.toThrow()
   })
 })
+
+it.each([[B.crops,8],[B.crops,80],[B.hay,1],[B.cake,7]])('rejects invalid farm state %i/%i', (id,m)=>{
+  const {c}=everything()
+  c.ids[0]=id
+  c.meta[0]=m
+  expect(()=>decodeChunks(encodeChunks([c]))).toThrow()
+})

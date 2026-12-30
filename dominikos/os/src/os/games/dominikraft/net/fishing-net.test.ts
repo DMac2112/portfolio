@@ -120,3 +120,19 @@ it('carries a float as a sprite with its owner and nothing else new',()=>{
   expect(decode(encode(m))).toEqual(m)
   expect(()=>encode({...m,sprites:[{...sprite,kind:'boat' as never}]} as Message)).toThrow()
 })
+
+it('rejects invalid crop stages in live edits',()=>{
+  expect(()=>encode({kind:'blocks',seq:1,blocks:[{x:0,y:5,z:0,id:B.crops,meta:8}]})).toThrow()
+})
+it.each([[I.stick,-1],[I.fishing_rod,0],[I.fishing_rod,undefined]])('rejects impossible float item or owner %i/%s',(id,of)=>{
+  expect(()=>encode({kind:'scene',seq:1,tick:1,others:[],creatures:[],sprites:[
+    {kind:'float',id:id!,of,x:1,y:2,z:3,yaw:0,pitch:0,age:4}
+  ]})).toThrow()
+})
+
+it.each([stack(I.fishing_rod,2), stack(I.fishing_rod,1,64), stack(I.milk_bucket,2), stack(I.melon_slice,0)])(
+  'rejects impossible stacks in shared storage %o', value=>{
+    const chest=Array.from({length:27},()=>stack())
+    chest[0]=value
+    expect(()=>encode({kind:'storage',seq:1,station:'1,2,3',chest})).toThrow()
+  })

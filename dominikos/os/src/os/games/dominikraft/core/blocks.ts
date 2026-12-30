@@ -195,6 +195,12 @@ export const CROP_TILE = Uint8Array.from({ length: 256 }, (_, m) => {
   const k = kind(m) < CROPS.length ? kind(m) : 0, g = m & 7
   return k < 3 ? TILE[CROPS[k] + '_' + [0,0,1,1,2,2,2,3][g]] : g === 7 ? TILE[CROPS[k] + '_stem_ripe'] : TILE['stem_' + Math.min(3, g >> 1)]
 })
+export function validFarmMeta(id:number,m:number) {
+  if (id===B.crops) return kind(m)<CROPS.length && !(m&8)
+  if (id===B.cake) return m<=6
+  return id!==B.hay || m===0
+}
+
 /** Name of a block with this meta (the kind's name for a family block). */
 export const blockName = (id: number, meta = 0) => FAMILY_NAMES[id]?.[kind(meta)] ?? FAMILY_NAMES[id]?.[0] ?? BLOCKS[id]?.name ?? ''
 

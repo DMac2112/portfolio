@@ -125,9 +125,10 @@ export class World implements Reader {
   }
   meta(x:number,y:number,z:number) { return this.chunkAt(x,z)?.meta[index(x,y,z)] ?? 0 }
   height(x:number,z:number) { return this.chunkAt(x,z)?.height[index(x,0,z)] ?? 0 }
-  brightness(x:number,y:number,z:number) {
+  brightness(x:number,y:number,z:number,daylight=false) {
     const c=this.chunkAt(x,z), i=index(x,y,z)
-    return y>=128 ? 15 : y<0 || !c ? 0 : Math.max(c.sky[i],c.light[i])
+    const sun=daylight ? Math.max(0,Math.min(1,.45+Math.sin(((.18+this.time/24000)%1)*Math.PI*2)*2.7)) : 1
+    return y>=128 ? 15 : y<0 || !c ? 0 : Math.max(c.sky[i]*sun,c.light[i])
   }
 
   /** Integer coordinates. Simulation never generates terrain beyond the loaded area. */

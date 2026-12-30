@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { B, kindMeta } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { CROPS } from './core/families'
-import { I, ITEMS, stack, slots } from './core/items'
+import { I, ITEMS, itemFor, stack, slots } from './core/items'
 import { loot } from './core/mining'
 import { match, recipes } from './core/recipes'
 import { act, bag, GRID, RESULT } from './core/inventory'
@@ -522,4 +522,72 @@ describe('breeding and growing up, every kind that can breed', () => {
     for (let t = 0; t < 5400; t++) c.tick(w, makePlayer(20, 60, 20), .25)
     expect(c.view()[0].baby).toBe(false)
   })
+})
+
+it.each([I.seeds, I.carrot, I.melon_seeds])('keeps seed %i when planting above the world fails', id => {
+  const g = fresh(), s = stack(id, 2)
+  g.world.set(3, 127, 3, B.farmland)
+  use(g, hitOf(3, 127, 3, 3), s)
+  expect(s.count).toBe(2)
+})
+
+it('requires light at night for both growth and fruit, but accepts torchlight', () => {
+  const g = fresh(), w = g.world
+  w.time = 13500
+  field(g)
+  w.set(3, 4, 3, B.crops, kindMeta(3, 6))
+  randomTick(w, 3, 4, 3, rngOf(0))
+  expect(w.meta(3, 4, 3)).toBe(kindMeta(3, 6))
+  w.set(3, 4, 3, B.crops, kindMeta(3, 7))
+  randomTick(w, 3, 4, 3, rngOf(0))
+  expect(w.get(2, 4, 3)).toBe(0)
+  w.set(4, 4, 3, B.torch)
+  randomTick(w, 3, 4, 3, rngOf(0))
+  expect(w.get(2, 4, 3)).toBe(B.pumpkin)
+})
+
+it('does not feed a baby twice when the first bite finishes growth', () => {
+  const c = new Creatures(7, makeHooks(), 0, savedOf([{ kind: 'pig', baby: true, babyTicks: 1 }]))
+  expect(c.use(1, 'carrot').consume).toBe(true)
+  expect(c.use(1, 'carrot').used).toBe(false)
+})
+
+it('does not breed animals on separate floors', () => {
+  const w = flat()
+  w.set(8, 63, 8, B.stone)
+  const c = new Creatures(7, makeHooks(), 0, savedOf([{kind:'pig'}, {kind:'pig', y:64}]))
+  for (const id of [1,2]) c.use(id, 'carrot')
+  for (let t=0;t<6;t++) c.tick(w, makePlayer(), .25)
+  expect(c.view().some(v => v.baby)).toBe(false)
+})
+
+it('bounds imported farmer counters to the daily limit', () => {
+  const saved = savedOf([{kind:'villager', coat:'farmer'}])
+  Object.assign(saved.creatures[0], {swapDay:0, swapUses:[0,1,2,3,4,999]})
+  expect(new Creatures(7,makeHooks(),0,saved).swapView(1,0)!.uses[5]).toBe(6)
+})
+
+it('pick block returns the planting item and raw crops cannot be placed', () => {
+  const g = fresh()
+  for (const [k,id] of SEED_OF.entries()) expect(itemFor(B.crops,kindMeta(k,7))).toBe(id)
+  expect(place(g.world,g.player,hitOf(3,3,3,3),B.crops,0,false)).toBe(false)
+})
+
+it('waits for the neighbouring area before a vine sets a second fruit', () => {
+  const g=fresh(), w=g.world
+  field(g,0,3)
+  w.set(0,4,3,B.crops,kindMeta(4,7))
+  randomTick(w,0,4,3,rngOf(.3))
+  expect(w.get(1,4,3)).toBe(0)
+  w.attach(new Chunk(-1,0))
+  randomTick(w,0,4,3,rngOf(.3))
+  expect(w.get(1,4,3)).toBe(B.melon)
+})
+
+it('the friend does not eat cake while predicting a rod cast', () => {
+  const g=fresh()
+  g.world.set(3,4,3,B.cake)
+  g.data.body.food=10
+  g.use.run({...neutral(),place:true},{hit:hitOf(3,4,3,3),target:B.cake} as never,stack(I.fishing_rod),undefined,true)
+  expect(g.world.meta(3,4,3)).toBe(0)
 })

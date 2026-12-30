@@ -7,7 +7,7 @@ export const MAX_SWAP_USES = 6
 /** Length of a villager's use counters. Older saves hold 3; the missing ones count as 0. */
 export const SWAP_SLOTS = 6
 export const swapUses = (saved?: readonly number[]) =>
-  Array.from({ length: SWAP_SLOTS }, (_, i) => Math.max(0, Math.floor(Number(saved?.[i])) || 0))
+  Array.from({ length: SWAP_SLOTS }, (_, i) => Math.min(MAX_SWAP_USES, Math.max(0, Math.floor(Number(saved?.[i])) || 0)))
 
 export interface SwapOffer {
   give: string

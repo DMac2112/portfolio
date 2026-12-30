@@ -51,13 +51,21 @@ export class Entities {
     this.floats.set(who.id,{p:{x:e.x+d.x*.4,y:e.y+d.y*.4,z:e.z+d.z*.4},v:{x:d.x*v,y:d.y*v+.1,z:d.z*v},
       slot:who.state.selected,state:'fly',wait:0,bite:0,age:0})
   }
+  private afloat(p:Vec3) {
+    const w=this.g.world,x=Math.floor(p.x),y=Math.floor(p.y-.05),z=Math.floor(p.z)
+    if (!w.loaded(x,z) || w.get(x,y,z)!==B.water || w.meta(x,y,z)&8) return false
+    const above=w.get(x,y+1,z)
+    if (SOLID[above] || above===B.water || above===B.lava) return false
+    p.y=y+boxes(B.water,w.meta(x,y,z))[4]/16
+    return true
+  }
   /** The person pulls the line in: a bite in time lands the catch, a float on the ground wears the rod. */
   pull(who:Person,rod:Stack) {
     const f=this.floats.get(who.id)
     if (!f) return false
     this.floats.delete(who.id)
     const g=this.g,building=g.info.building
-    if (f.bite) {
+    if (f.bite && f.state==='water' && this.afloat(f.p) && distance(f.p,who.player)<=FLOAT.reach) {
       // Ten ticks of flight: straight across at a tenth of the way a tick, up enough to cancel the fall.
       const c=catchOf(Math.random),dy=who.player.y+.9-f.p.y
       this.drop(c,f.p,{x:(who.player.x-f.p.x)/10,y:dy/10+.22,z:(who.player.z-f.p.z)/10},10,who.id)
@@ -72,7 +80,7 @@ export class Entities {
     const g=this.g,w=g.world,{p,v}=f
     f.age++
     if (f.state==='water') {
-      if (w.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z))!==B.water) { f.state='fly'; v.x=v.y=v.z=0; return }
+      if (!this.afloat(p)) { f.state='fly'; f.bite=0; v.x=v.y=v.z=0; return }
       if (f.bite) { if (!--f.bite) f.wait=this.wait() }
       else if ((f.wait-=raining?1/FLOAT.rain:1)<=0) {
         f.bite=FLOAT.window
@@ -82,11 +90,12 @@ export class Entities {
       const n=FLOAT.substeps
       for (let i=0;i<n && f.state==='fly';i++) {
         const x=p.x+v.x/n,y=p.y+v.y/n,z=p.z+v.z/n,fx=Math.floor(x),fz=Math.floor(z)
-        let fy=Math.floor(y)
-        const id=w.get(fx,fy,fz)
+        if (!w.loaded(fx,fz)) return false
+        const fy=Math.floor(y),id=w.get(fx,fy,fz)
+        if (id===B.lava) return false
         if (id===B.water) {
-          while (w.get(fx,fy+1,fz)===B.water) fy++
-          p.x=x; p.z=z; p.y=fy+boxes(B.water,w.meta(fx,fy,fz))[4]/16
+          p.x=x; p.z=z; p.y=fy+.5
+          if (!this.afloat(p)) return false
           f.state='water'; f.wait=this.wait(); v.x=v.y=v.z=0
           g.effect({kind:'splash',id:B.water,at:{x:p.x-.5,y:p.y-.5,z:p.z-.5}},p)
         } else if (SOLID[id]) { f.state='ground'; v.x=v.y=v.z=0 }
@@ -102,10 +111,10 @@ export class Entities {
       const held=who && (g.info.building ? who.state.slots[who.state.selected] : who.data.bag.pack[who.state.selected]?.id)
       if (!who || who.data.body.death || who.data.body.sleep || who.state.selected!==f.slot || held!==I.fishing_rod ||
           distance(p,who.player)>FLOAT.reach || p.y<-5) { this.floats.delete(id); continue }
-      if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
+      if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) { this.floats.delete(id); continue }
       const raining=rainy && f.state==='water' && w.height(Math.floor(p.x),Math.floor(p.z))<=p.y+1 &&
         precipitationAt(g.info.seed,p.x,p.z,p.y)==='rain'
-      this.floatStep(f,raining)
+      if (this.floatStep(f,raining)===false) this.floats.delete(id)
     }
   }
   /** Every float as a sprite: `of` is -1 for the viewer's own, else the owner's body id. */
@@ -220,7 +229,8 @@ export class Entities {
       const e=list[i],{p,v,s}=e
       if (!w.loaded(Math.floor(p.x),Math.floor(p.z))) continue
       e.age++
-      const person=(e.kind==='item' && e.shooter && g.people.get(e.shooter)) || this.nearest(p)
+      const angler=e.kind==='item' && e.shooter && g.people.get(e.shooter)
+      const person=angler && !angler.data.body.death && !g.info.building ? angler : this.nearest(p)
       const near=person ? {...person.player,y:person.player.y+.75} : p
       if (e.kind==='arrow') {
         this.arrow(e)
@@ -270,7 +280,7 @@ export class Entities {
         }
         if (e.age%10===0) for (let j=0;j<i && s.id;j++) {
           const t=list[j]
-          if (t.kind==='item' && t.s.id===s.id && distance(p,t.p)<1.1 && transfer(s,t.s))
+          if (t.kind==='item' && t.shooter===e.shooter && t.s.id===s.id && distance(p,t.p)<1.1 && transfer(s,t.s))
             t.age=Math.min(t.age,e.age)
         }
         if (e.age>=e.delay && s.id && person) {

@@ -738,6 +738,7 @@ export class Creatures {
     // Feeding favorite food (heal tame pet, speed baby growth, or enter love mode for breeding)
     if (e.spec.foods.includes(item)) {
       if (e.baby) {
+        if (e.babyTicks <= 0) return { used: false }
         e.babyTicks = Math.max(0, e.babyTicks - 600)
         this.hooks.sound('eat', pos, 0.6)
         return { used: true, consume: true }
@@ -1467,7 +1468,7 @@ export class Creatures {
       let bestD = 12
       for (const other of lovers) {
         if (other.id === e.id || other.kind !== e.kind || other.loveTicks <= 0 || other.dying) continue
-        const d = distXZ(e.body, other.body)
+        const d = Math.hypot(e.body.x - other.body.x, e.body.y - other.body.y, e.body.z - other.body.z)
         if (d < bestD) {
           bestD = d
           mate = other

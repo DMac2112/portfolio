@@ -299,3 +299,61 @@ describe('the line',()=>{
     expect(t.game.entities.floatSprites(t.g.player,'other',()=>-1234)[0].of).toBe(-1234)
   })
 })
+
+it.each(['drained','covered','unloaded','lava'])('cannot reel a bite from a %s pool', change=>{
+  const t=lake()
+  t.cast()
+  const f=t.float()!, x=Math.floor(f.p.x), z=Math.floor(f.p.z)
+  f.bite=10
+  if (change==='unloaded') t.g.world.unload(x>>4,z>>4)
+  else if (change==='covered') t.g.world.set(x,5,z,B.stone)
+  else t.g.world.set(x,4,z,change==='lava'?B.lava:0)
+  t.game.entities.pull(t.g,t.g.data.bag.pack[0])
+  expect(t.drops()).toHaveLength(0)
+  expect(t.g.data.bag.pack[0].wear).toBe(0)
+})
+
+it('clears a bite when its water drains and the float falls',()=>{
+  const t=lake()
+  t.cast()
+  const f=t.float()!
+  f.bite=10
+  t.g.world.set(Math.floor(f.p.x),4,Math.floor(f.p.z),0)
+  t.game.entities.tick()
+  expect(f.bite).toBe(0)
+})
+
+it.each(['lava','waterfall','unloaded'])('ends the cast on entering %s', hazard=>{
+  const t=lake()
+  t.game.entities.cast(t.g)
+  const f=t.float()!
+  Object.assign(f.p,{x:10.5,y:5.1,z:8.5})
+  Object.assign(f.v,{x:0,y:-.4,z:0})
+  if (hazard==='unloaded') t.g.world.unload(0,0)
+  else if (hazard==='lava') t.g.world.set(10,4,8,B.lava)
+  else {
+    t.g.world.set(10,4,8,B.water,8)
+    t.g.world.set(10,5,8,B.water,8)
+  }
+  t.game.entities.tick()
+  expect(t.float()).toBeUndefined()
+})
+
+it('keeps simultaneous catches separate until both anglers can collect them',()=>{
+  const t=lake(), other=t.game.join('other','Other')
+  for (const p of [t.g,other]) {
+    t.game.entities.drop(stack(I.silverfin),{x:4.5,y:5.7,z:8.5},{x:0,y:0,z:0},10,p.id)
+    const drops=t.drops()
+    drops[drops.length-1].age=9
+  }
+  t.game.entities.tick()
+  for (const p of [t.g,other]) expect(p.data.bag.pack.find(s=>s.id===I.silverfin)?.count).toBe(1)
+})
+
+it('a dead angler cannot collect an incoming catch',()=>{
+  const t=lake()
+  t.g.data.body.death='You fell.'
+  t.game.entities.drop(stack(I.silverfin),t.g.player,undefined,0,t.g.id)
+  t.game.entities.tick()
+  expect(t.drops()).toHaveLength(1)
+})

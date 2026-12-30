@@ -9,8 +9,8 @@ import type { ExperienceState } from '../core/experience'
 import type { CreatureView } from '../creatures/types'
 import type { Sprite } from '../entities'
 import { decodeChunks } from '../core/save'
-import { BLOCKS } from '../core/blocks'
-import { ITEMS, type Stack } from '../core/items'
+import { BLOCKS, validFarmMeta } from '../core/blocks'
+import { I, ITEMS, type Stack } from '../core/items'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/skins'
@@ -233,8 +233,17 @@ const item: Schema = {
     return id
   },
 }
-const stack = obj({ id: item, count: int(1, 0, 64), wear: u16 }),
-  stacks = (n: number) => list(stack, n)
+const stackFields = obj({ id: item, count: int(1, 0, 64), wear: u16 })
+function checkedStack(s: Stack) {
+  const item = ITEMS[s.id]
+  if (!item || !!s.id !== !!s.count || s.count > item.stack || s.wear >= (item.uses || 1)) fail()
+  return s
+}
+const stack: Schema = {
+  write: (w, s) => stackFields.write(w, checkedStack(s)),
+  read: r => checkedStack(stackFields.read(r)),
+}
+const stacks = (n: number) => list(stack, n)
 const kiln = obj({ slots: stacks(3), burn: u32, duration: u32, cook: u32, recipe: item })
 const bag = obj({
   pack: stacks(36),
@@ -513,6 +522,9 @@ function validBag(b: Bag) {
 }
 function validate(m: Message) {
   switch (m.kind) {
+    case 'blocks':
+      if (m.blocks.some(b=>!validFarmMeta(b.id,b.meta))) fail()
+      break
     case 'swap':
       if ((m.action !== 'trade' && m.action !== 'close') || (m.action === 'trade' && m.index === undefined) || (m.action === 'close' && m.index !== undefined)) fail()
       break
@@ -594,7 +606,8 @@ function validate(m: Message) {
     case 'scene':
       if (
         m.others.some((o) => !name(o.name) || o.body.kind !== 'player') ||
-        m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame', 'float'].includes(s.kind) || !ITEMS[s.id])
+        m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame', 'float'].includes(s.kind) || !ITEMS[s.id] ||
+          (s.kind==='float' ? s.id!==I.fishing_rod || s.of===undefined || (s.of!==-1 && s.of>-1000) : s.of!==undefined))
       )
         fail()
       break

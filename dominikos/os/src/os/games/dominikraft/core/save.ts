@@ -1,4 +1,4 @@
-import { BLOCKS } from './blocks'
+import { BLOCKS, validFarmMeta } from './blocks'
 import { Chunk, key, VOLUME } from './chunk'
 
 // DK, version, reserved, count. Per chunk: signed cx/cz, payload length (0 = raw).
@@ -57,14 +57,14 @@ export function decodeChunks(data:Uint8Array):Chunk[] {
     if (!len) {
       c.ids.set(data.subarray(pos,pos+VOLUME))
       c.meta.set(data.subarray(pos+VOLUME,end))
-      check(c.ids.every(id=>id<BLOCKS.length))
+      check(c.ids.every((id,i)=>id<BLOCKS.length && validFarmMeta(id,c.meta[i])))
       pos=end
     } else {
       let i=0
       while (pos<end) {
         const id=data[pos++], m=data[pos++], lo=data[pos++]
         const next=i+1+(lo&127)+(lo&128 ? data[pos++]*128 : 0)
-        check(pos<=end && id<BLOCKS.length && next<=VOLUME)
+        check(pos<=end && id<BLOCKS.length && validFarmMeta(id,m) && next<=VOLUME)
         c.ids.fill(id,i,next)
         c.meta.fill(m,i,next)
         i=next

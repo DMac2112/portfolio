@@ -93,7 +93,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     kindBits=held.kind<<4
     id=held.block
   }
-  if (!id || !BLOCKS[id]) return false
+  if (!id || id===B.crops || !BLOCKS[id]) return false
   const {face,normal:n} = hit
   const shape = BLOCKS[id].shape
   const up = face === 2 || (!n.y && hit.point.y-y > .5)

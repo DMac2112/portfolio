@@ -44,9 +44,11 @@ FARM_ITEMS.forEach(([key,name],k)=>{
   register(415+k,key,name)
 })
 /** Crop kind (meta bits 4-7 of block 105) each plantable item grows into. */
-export const CROP_OF:Record<number,number>={[I.carrot]:0,[I.potato]:1,[I.beetroot_seeds]:2,[I.pumpkin_seeds]:3,[I.melon_seeds]:4}
+const seeds=[I.carrot,I.potato,I.beetroot_seeds,I.pumpkin_seeds,I.melon_seeds]
+export const CROP_OF:Record<number,number>=Object.fromEntries(seeds.map((id,k)=>[id,k]))
 /** Item that gives this block back: the kind's item for a family block, else the block's own id. */
 export function itemFor(blockId:number,meta=0) {
+  if (blockId===B.crops) return seeds[kind(meta)] ?? blockId
   const list=FAMILY_ITEM[blockId]
   return list ? list[kind(meta)] ?? list[0] : blockId
 }

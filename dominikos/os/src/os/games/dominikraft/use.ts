@@ -1,6 +1,5 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
 import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
-import { kindMeta } from './core/blocks'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { otherHalf, place } from './building'
@@ -37,6 +36,7 @@ export class Use {
     // have real inventory or simulation effects and must wait for the host.
     if (predict) {
       if (!c.place) { this.charge=0; return false }
+      if (s.id===I.fishing_rod) return true
       if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id)) &&
           (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
         if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) {
@@ -181,10 +181,9 @@ export class Use {
         if (w.get(i,y,j)===B.water || w.get(i,y+1,j)===B.water) wet=7
       w.set(x,y,z,B.farmland,wet)
     } else if (held===I.seeds && id===B.farmland && !w.get(x,y+1,z)) {
-      w.set(x,y+1,z,B.wheat)
+      if (!w.set(x,y+1,z,B.wheat)) return false
     } else if (held in CROP_OF) {
-      if (id!==B.farmland || w.get(x,y+1,z)) return false
-      w.set(x,y+1,z,B.crops,kindMeta(CROP_OF[held]))
+      if (!place(w,g.player,h,held,c.yaw,c.sneak)) return false
     } else if (held===I.bone_meal && (id===B.wheat || id===B.crops) && (w.meta(x,y,z)&7)<7) {
       const m=w.meta(x,y,z)
       w.set(x,y,z,id,m&~7|Math.min(7,(m&7)+2+Math.floor(Math.random()*4)))
