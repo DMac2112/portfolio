@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Info } from '../game'
 import type { Options } from '../session'
-import { list, StorageNotice, write } from '../saves'
+import { list, peopleIn, StorageNotice, write } from '../saves'
+import { openFile, FileProblem } from '../files'
+import { LAND } from '../people'
+import { useFirstFocus } from './Keep'
+import { dates, playersLine, whyText } from './worldflow'
 import { enter, isFullscreen, leave } from '../fullscreen'
 
 export function seedNumber(seed:string) {
@@ -15,12 +19,13 @@ type WorldProps = {open:(world:Info)=>void; back:()=>void}
 
 export function Create({open,back}:WorldProps) {
   const [building,setBuilding]=useState(false)
-  return <form className="dk-panel" onSubmit={e=>{
+  const ref=useFirstFocus<HTMLFormElement>()
+  return <form className="dk-panel" ref={ref} onSubmit={e=>{
     e.preventDefault()
     const data=new FormData(e.currentTarget)
     try { void navigator.storage?.persist?.().catch(()=>{}) } catch { /* Optional browser permission. */ }
     open({id:crypto.randomUUID(),name:String(data.get('name')).trim() || 'My world',
-      seed:seedNumber(String(data.get('seed'))),building,updated:Date.now(),version:2})
+      seed:seedNumber(String(data.get('seed'))),building,updated:Date.now(),version:LAND})
   }}>
     <h2>New world</h2>
     <label>World name<input name="name" placeholder="My world" maxLength={54} autoFocus/></label>
@@ -32,13 +37,77 @@ export function Create({open,back}:WorldProps) {
   </form>
 }
 
+type Found = Awaited<ReturnType<typeof openFile>>
+
 export function Worlds({open,back}:WorldProps) {
   const [entries,setEntries]=useState<Info[]>()
+  const [names,setNames]=useState<Record<string,string>>({})
   const [remove,setRemove]=useState<Info>()
   const [failure,setFailure]=useState('')
+  const [reading,setReading]=useState(false)
+  const [found,setFound]=useState<{file:File;opened:Found}>()
+  const input=useRef<HTMLInputElement>(null)
+  const ref=useFirstFocus<HTMLDivElement>()
   const failed=(e:unknown)=>setFailure(e instanceof StorageNotice?e.message:'Couldn’t open storage. Allow site data and try again.')
-  useEffect(()=>{ void list().then(rows=>setEntries(rows.sort((a,b)=>b.updated-a.updated)),failed) },[])
-  return <div className="dk-panel">
+  const refresh=()=>list().then(rows=>{
+    setEntries(rows.sort((a,b)=>b.updated-a.updated))
+    void Promise.all(rows.map(async w=>[w.id,playersLine(await peopleIn(w.id).catch(()=>[]))] as const))
+      .then(all=>setNames(Object.fromEntries(all)))
+  },failed)
+  useEffect(()=>{ void refresh() },[])
+  useEffect(()=>{ ref.current?.querySelector('button')?.focus({preventScroll:true}) },[remove,found])
+  const held=useRef(found)
+  held.current=found
+  useEffect(()=>()=>{ held.current?.opened.cancel() },[])
+  const problem=(e:unknown)=>setFailure(whyText(e instanceof FileProblem?e.why:'unknown'))
+  const pick=async(file?:File)=>{
+    if (!file) return
+    setFailure(''); setReading(true)
+    try {
+      const opened=await openFile(file)
+      if (opened.here) setFound({file,opened})
+      else {
+        const w=await opened.bring('new')
+        await refresh()
+        open(w)
+      }
+    } catch (e) { problem(e) }
+    setReading(false)
+  }
+  const choose=async(how:'new'|'replace'|'both'|'keep')=>{
+    if (!found) return
+    const {file,opened}=found
+    held.current=undefined
+    setFound(undefined)
+    if (how==='keep') { opened.cancel(); return }
+    setReading(true)
+    try {
+      const w=await opened.bring(how)
+      await refresh()
+      if (how!=='both') open(w)
+    } catch (e) {
+      problem(e)
+      // A failed bring ends that attempt; read the file again before anyone retries.
+      try {
+        const again=await openFile(file)
+        if (again.here) setFound({file,opened:again}); else again.cancel()
+      } catch { /* the message above stays */ }
+    }
+    setReading(false)
+  }
+  if (found) {
+    const [here,file]=dates(found.opened.here!.updated,found.opened.info.updated)
+    return <div className="dk-panel" ref={ref} onKeyDown={e=>{
+      if (e.code==='Escape') { e.stopPropagation(); void choose('keep') }
+    }}>
+      <h2>You already have this world.</h2>
+      <p>The one in this browser is from {here}. The file is from {file}.</p>
+      <button onClick={()=>{ void choose('keep') }}>Keep the one here</button>
+      <button className="dk-go" onClick={()=>{ void choose('replace') }}>Use the file</button>
+      <button onClick={()=>{ void choose('both') }}>Keep both</button>
+    </div>
+  }
+  return <div className="dk-panel" ref={ref}>
     {remove ? <>
       <h2>Delete {remove.name}?</h2>
       <p>This will erase the world and everything you built.</p>
@@ -53,16 +122,28 @@ export function Worlds({open,back}:WorldProps) {
         }}>Delete</button></div>
     </> : <>
       <h2>Saved worlds</h2>
-      {!failure && !entries?.length && <p>{entries?'No saved worlds yet.':'Looking for worlds…'}</p>}
-      {entries?.map(w=><div key={w.id} className="dk-world">
-        <button onClick={()=>open(w)}>{w.name}
-          <small>{w.building?'Building':'Survival'} · {new Date(w.updated).toLocaleDateString()}</small>
-        </button>
-        <button onClick={()=>setRemove(w)} aria-label={'Delete '+w.name}>Delete</button>
-      </div>)}
-      <button onClick={back}>Back</button>
+      <div className="dk-scroll">
+        {!failure && !entries?.length && <p>{entries?'No saved worlds yet.':'Looking for worlds…'}</p>}
+        {entries?.map(w=><div key={w.id} className="dk-world">
+          <button onClick={()=>open(w)}>{w.name}
+            <small>{w.building?'Building':'Survival'} · {new Date(w.updated).toLocaleDateString()}</small>
+            {names[w.id] && <small>{names[w.id]}</small>}
+          </button>
+          <button onClick={()=>setRemove(w)} aria-label={'Delete '+w.name}>Delete</button>
+        </div>)}
+      </div>
+      {failure && <p role="alert">{failure}</p>}
+      <div className="dk-foot">
+        <input ref={input} type="file" hidden tabIndex={-1} onChange={e=>{
+          const file=e.currentTarget.files?.[0]
+          e.currentTarget.value=''
+          void pick(file)
+        }}/>
+        <button disabled={reading} onClick={()=>input.current?.click()}>{reading?'Opening…':'Open a world file'}</button>
+        <button onClick={back}>Back</button>
+      </div>
     </>}
-    {failure && <p role="alert">{failure}</p>}
+    {remove && failure && <p role="alert">{failure}</p>}
   </div>
 }
 

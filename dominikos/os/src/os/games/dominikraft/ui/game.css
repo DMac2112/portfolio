@@ -74,6 +74,7 @@
   left:50%; transform:translateX(-50%); gap:4px; pointer-events:none;
 }
 .dk-hot span { color:white; text-shadow:0 2px 1px #122237,1px 0 3px black; white-space:nowrap }
+.dk-hot span { max-width:min(92cqw,420px); white-space:normal; text-align:center }
 .dk-bar,.dk-grid { display:grid; grid-template-columns:repeat(9,44px); justify-content:center; pointer-events:auto }
 .dk-bar { background:#162135da; outline:3px solid var(--ink) }
 .dk .dk-bar button,.dk .dk-grid button {
@@ -165,3 +166,8 @@
   .dk-toast { animation:none }
 }
 .dk-who { margin:-14px 0 0; text-align:center; font-size:15px }
+
+.dk-panel .dk-scroll { display:flex; flex-direction:column; gap:8px; max-height:min(52cqh,360px); overflow-y:auto; overscroll-behavior:contain }
+.dk-panel .dk-foot { position:sticky; bottom:0; display:flex; flex-direction:column; gap:8px }
+.dk-panel small.dk-note { display:block; color:#ffeec5; font-size:13px; margin-top:-4px }
+.dk-world small+small { margin-top:2px }
