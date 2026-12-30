@@ -18,7 +18,7 @@ export function intersects(p: Body, at: Vec3, id: number, meta: number) {
 const step = [[0,-1],[1,0],[0,1],[-1,0]]
 const fullSlab = new Map([[B.oak_slab,B.oak_planks],[B.cobblestone_slab,B.cobblestone],[B.stone_slab,B.stone]])
 
-function otherHalf(w: World, x: number, y: number, z: number, id: number) {
+export function otherHalf(w: World, x: number, y: number, z: number, id: number) {
   const m = w.meta(x,y,z), sign = m & 4 ? -1 : 1
   const [dx,dz] = step[m & 3]
   if (id === B.oak_door) y += sign

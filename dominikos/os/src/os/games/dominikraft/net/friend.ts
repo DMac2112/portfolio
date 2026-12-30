@@ -140,7 +140,7 @@ export class Friend extends Link {
       if (m.build!==__GAME__) { this.options.onRefused?.('version'); this.finish('cut'); return true }
       this.hostName=name(m.hostName??'')
       const g=this.game=new Game(m.info,m.spawn,{time:m.time,weather:m.weather},e=>this.options.onEffect?.(e))
-      this.person=g.join(m.id,name(m.character.name),m.character)
+      this.person=g.join(m.id,name(m.character.name),m.character,true)
       g.world.mirror={beforeAttach:c=>this.attach(c),focus:keys=>this.focus(keys)}
       g.world.dislodged=undefined
       return true

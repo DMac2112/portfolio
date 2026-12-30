@@ -115,17 +115,18 @@ export class Game {
     }
   }
 
-  join(id:string,name:string,saved?:Character) {
+  join(id:string,name:string,saved?:Character,visitor=false) {
     const key=name.toLowerCase()
     if (this.people.has(id)) throw new Error('Already joined')
     for (const p of this.people.values()) if (p.name.toLowerCase()===key) throw new Error('Name in use')
-    const person=new Person(this,id,name,saved??(Object.hasOwn(this.characters,key)?this.characters[key]:undefined))
+    const person=new Person(this,id,name,saved??(Object.hasOwn(this.characters,key)?this.characters[key]:undefined),visitor)
     this.people.set(id,person)
     return person
   }
   leave(id:string) {
     const p=this.require(id)
-    p.life.action({kind:'close'})
+    if (p.visitor) p.life.open=false // character() saves private stacks and omits shared stations
+    else p.life.action({kind:'close'})
     this.people.delete(id)
     const character=p.character()
     this.characters={...this.characters,[p.name.toLowerCase()]:character}
@@ -178,7 +179,10 @@ export class Game {
     if (!blast) this.effect({kind:'break',id,at},at,source)
   }
 
+  // A later click must not target a block just placed or toggled by another player.
+  usedCells?:Set<string>
   tick(controls:Inputs) {
+    this.usedCells?.clear()
     const w=this.world
     // With nobody alive the world waits, so what they dropped does not vanish behind the death screen.
     if (![...this.people.values()].some(p=>p.awake)) return

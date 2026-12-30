@@ -1,7 +1,9 @@
 import { key, type Vec3 } from '../core/chunk'
-import { cell, RESULT, type Action } from '../core/inventory'
+import { cell, RESULT } from '../core/inventory'
 import { encodeChunks } from '../core/save'
 import { airBelow } from '../core/physics'
+import { B } from '../core/blocks'
+import { raycast } from '../core/ray'
 import { recipes } from '../core/recipes'
 import type { Game, Controls, Effect } from '../game'
 import type { Person } from '../person'
@@ -9,6 +11,7 @@ import type { Areas } from '../saves'
 import { Link, name, type Send, type Closed, type Message, type Packet, type Input } from './wire'
 
 type Block=Extract<Message,{kind:'blocks'}>['blocks'][number]
+type Job=Extract<Message,{kind:'bag'|'swap'}>
 type Command={n:number;c:Input;click:boolean}
 export interface HostOptions {
   id?:string
@@ -34,7 +37,7 @@ export class Host extends Link {
   // When all six slots are occupied by clicks, retain just the skipped edge
   // (and its aim), never an extra movement step. Bounded by the 60-input window.
   private edges:Command[]=[]
-  private actions:{after:number;action:Action}[]=[]
+  private actions:{after:number;job:Job}[]=[]
   private watching=new Set<string>()
   private requests=new Set<string>()
   private keys=new Set<string>()
@@ -49,12 +52,16 @@ export class Host extends Link {
   }
   private changed=(x:number,y:number,z:number,id:number,meta:number)=>{
     const k=key(x>>4,z>>4)
+    this.game.usedCells?.add([x,y,z].join(','))
     this.keys.add(k)
     if (this.watching.has(k)) this.blocks.set([x,y,z].join(','),{x,y,z,id,meta})
     else this.notes.add(k)
   }
   protected cleanup() {
-    if (this.game.world.changed===this.changed) this.game.world.changed=undefined
+    if (this.game.world.changed===this.changed) {
+      this.game.world.changed=undefined
+      this.game.usedCells=undefined
+    }
     if (this.person && this.game.people.has(this.person.id)) this.game.leave(this.person.id)
     this.person=undefined
     this.inputs=[]; this.edges=[]; this.actions=[]; this.requests.clear()
@@ -67,12 +74,13 @@ export class Host extends Link {
       const id=this.options.id??'friend',user=name(m.name),g=this.game
       if (m.build !== __GAME__) { this.refuse('version'); return true }
       if (!user || g.people.has(id) || [...g.people.values()].some(q=>q.name.toLowerCase()===user.toLowerCase())) { this.refuse('name'); return true }
-      this.person=g.join(id,user)
+      this.person=g.join(id,user,undefined,true)
       // A newly constructed body has no contacts until its first physics step.
       // Sample support before the first ack so a delayed first input starts
       // with the same acceleration on both sides.
       if (this.person.awake) this.person.player.grounded=airBelow(g.world,this.person.player)===0
       g.world.changed=this.changed
+      g.usedCells=new Set()
       for (const k of this.options.areas?.keys??[]) this.keys.add(k)
       for (const k of this.options.edits?.keys()??[]) this.keys.add(k)
       for (const [k,c] of g.world.chunks) if (c.modified) this.keys.add(k)
@@ -97,11 +105,10 @@ export class Host extends Link {
         return true
       }
       case 'swap':
-        if (m.action==='close') p.closeSwap(); else p.doSwap(m.index!)
-        return true
       case 'bag':
+        if (m.kind==='bag' && m.action.kind==='respawn' && !p.data.body.death) return true
         if (this.actions.length>=60) return false
-        this.actions.push({after:this.last,action:m.action})
+        this.actions.push({after:this.last,job:m})
         return true
       case 'watch':
         if (this.watching.size+m.keys.length>4096) return false
@@ -149,8 +156,33 @@ export class Host extends Link {
     const list=[...keys]
     for (let i=0;i<list.length;i+=512) this.write({kind:'keys',keys:list.slice(i,i+512)})
   }
-  private bag(p:Person,a:Action) {
+  private job(p:Person,m:Job) {
+    if (!p.awake || p.data.body.sleep || p.info.building) return
+    const eye=p.eye()
+    const visible=(x:number,y:number,z:number,station=false)=>{
+      const dir={x:x-eye.x,y:y-eye.y,z:z-eye.z}
+      const distance=Math.hypot(dir.x,dir.y,dir.z)
+      const hit=raycast(p.world,eye,dir,Math.min(distance,4.5),false,true)
+      return station ? hit && hit.x===Math.floor(x) && hit.y===Math.floor(y) && hit.z===Math.floor(z)
+                     : distance<=4.5 && !hit
+    }
+    if (m.kind==='swap') {
+      if (m.action==='close') return p.closeSwap()
+      const v=this.game.creatureViews().find(c=>c.id===p.trading && c.kind==='villager')
+      if (!v || !visible(v.x,v.y+1,v.z)) return p.closeSwap()
+      p.doSwap(m.index!)
+      return
+    }
+    if (p.trading!==null) return
+    const a=m.action
     const b=p.data.bag
+    if (b.station && a.kind!=='close') {
+      const [x,y,z]=b.station.split(',').map(Number)
+      const id=b.chest?B.chest:b.kiln?B.furnace:B.crafting_table
+      if (p.world.get(x,y,z)!==id || !visible(x+.5,y+.5,z+.5,true)) return p.life.action({kind:'close'})
+    }
+    // A disconnected guest may still have excess ingredients from a full table.
+    if (!b.station && b.grid.length===9 && (a.kind==='fill' || 'index' in a && a.index===RESULT)) return
     if (a.kind==='fill' && !recipes[a.recipe] ||
         a.kind==='spread' && a.indices.some(i=>i<0 || i===RESULT || !cell(b,i)) ||
         'index' in a && (a.index!==RESULT && !cell(b,a.index) || a.kind==='swap' && a.hot===undefined)) {
@@ -164,13 +196,30 @@ export class Host extends Link {
     const p=this.person
     if (p) {
       p.quiet=quiet
-      if (quiet) { this.inputs=[]; this.edges=[]; this.actions=[]; this.ack=this.last }
+      if (quiet || p.data.body.sleep || p.data.body.death) {
+        // Acknowledge the entire inactive window. No stale edges on wake or respawn.
+        const respawn=!quiet && p.data.body.death && this.actions.some(({job})=>
+          job.kind==='bag' && job.action.kind==='respawn')
+        this.inputs=[]; this.edges=[]; this.actions=[]; this.ack=this.last
+        this.previous=undefined
+        if (respawn) p.life.action({kind:'respawn'})
+      }
       inputs.delete(p.id)
       const queue=this.edges.length?this.edges:this.inputs
       const next=queue[0]
-      while (this.actions.length && this.actions[0].after<(next?.n??Infinity) && !this.closed)
-        this.bag(p,this.actions.shift()!.action)
-      if (!this.closed && next && (p.awake || p.data.body.death)) {
+      const due=()=>this.actions.length && this.actions[0].after<(next?.n??Infinity)
+      let spent=false
+      while (due() && !this.closed) {
+        const {job}=this.actions[0]
+        // Opening and closing a menu may surround one transaction per tick.
+        const transaction=job.kind==='swap'?job.action==='trade':
+          job.action.kind!=='open' && job.action.kind!=='close'
+        if (transaction && spent) break
+        if (transaction) spent=true
+        this.actions.shift()
+        this.job(p,job)
+      }
+      if (!due() && !this.closed && next && (p.awake || p.data.body.death)) {
         queue.shift()
         this.ack=next.n
         inputs.set(p.id,next.c)
@@ -196,7 +245,7 @@ export class Host extends Link {
     this.blocks.clear()
     this.delta('bag',{kind:'bagState',bag,open:p.life.open,slots:p.state.slots,counts:p.state.counts})
     this.delta('health',{kind:'health',body,xp,spawn})
-    const v=p.view()
+    const v=p.tradePanel()
     this.delta('swapState',{kind:'swapState',swap:v.swap,notice:v.notice?.replace(/[\x00-\x1f\x7f]/g,'').slice(0,120)})
     this.delta('goals',{kind:'goals',goals:p.milestones?.list()??[]})
     const r=this.options.sight??48

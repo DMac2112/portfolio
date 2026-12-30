@@ -2,7 +2,7 @@ import { B } from './core/blocks'
 import { I, ITEMS, take, type Stack } from './core/items'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
-import { place } from './building'
+import { otherHalf, place } from './building'
 import { center } from './entities'
 import type { Person } from './person'
 import type { Controls, View } from './game'
@@ -82,6 +82,11 @@ export class Use {
         return true
       }
       if (!creative && id===B.bed) {
+        if (g.game.usedCells) {
+          const other=otherHalf(g.world,h.x,h.y,h.z,id)
+          g.game.usedCells.add([h.x,h.y,h.z].join(','))
+          if (other) g.game.usedCells.add([other.x,other.y,other.z].join(','))
+        }
         g.data.spawn={...g.state.position}
         if (v.day>=.5) g.data.body.sleep=40
         else g.notice('You can sleep at night.')

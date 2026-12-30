@@ -9,7 +9,7 @@ import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
 import { boxes } from './core/shapes'
-import { I, ITEMS, stack, take, wear } from './core/items'
+import { I, ITEMS, stack, store, take, wear } from './core/items'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
 import { destroy } from './building'
@@ -65,7 +65,7 @@ export class Person {
   /** Alive and on land that is there: only then does time pass for them. */
   get awake() { return !this.quiet && !this.data.body.death && this.world.loaded(Math.floor(this.player.x),Math.floor(this.player.z)) }
 
-  constructor(readonly game:Game,readonly id:string,readonly name:string,saved?:Character) {
+  constructor(readonly game:Game,readonly id:string,readonly name:string,saved?:Character,readonly visitor=false) {
     const {info,spawn}=game
     this.state = saved ? {...saved,name} : {
       name,seen:0,position:{...spawn},yaw:0,pitch:0,flying:false,selected:0,
@@ -94,7 +94,14 @@ export class Person {
     if (!info.building) {
       this.milestones = new MilestoneTracker(this.state.milestones, () => this.effect({ kind: 'levelup', id: 0 }))
       this.state.survival=this.data
-      this.life.action({kind:'close'})
+      if (visitor) {
+        // Put away as much as fits. Keep excess with the returning guest.
+        const b=this.data.bag
+        for (const s of [b.cursor,...b.grid]) store(s,b.pack)
+        if (!b.grid.some(s=>s.id)) b.grid.length=4
+        this.life.open=!!b.cursor.id || b.grid.some(s=>s.id)
+        this.life.sync()
+      } else this.life.action({kind:'close'})
     }
   }
 
@@ -110,6 +117,7 @@ export class Person {
     this.swapTarget=entityId
     this.milestones?.onMeetVillager()
   }
+  get trading() { return this.swapTarget }
   closeSwap() { this.swapTarget=null }
   doSwap(index:number):boolean {
     if (this.swapTarget===null || !this.creatures?.swapView || !this.creatures?.recordSwap) return false
@@ -177,6 +185,18 @@ export class Person {
       armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
     }
   }
+  // The host needs only this panel for the guest, not a second camera and scene.
+  tradePanel(view:Pick<View,'swap'|'notice'>={}) {
+    if (this.swapTarget!==null && this.creatures?.swapView) {
+      const sv=this.creatures.swapView(this.swapTarget,this.dayNumber())
+      if (sv) {
+        sv.have=TRADE_OFFERS[sv.trade].map(o=>countInPack(this.data.bag.pack,I[o.give]))
+        view.swap=sv
+      } else this.swapTarget=null
+    }
+    if (this.timer) view.notice=this.text
+    return view
+  }
   view(full=true):View {
     const {x,y,z} = this.player
     const {yaw,pitch,slots,counts,selected,flying} = this.state
@@ -204,14 +224,7 @@ export class Person {
         if (this.milestones) view.milestones=this.milestones.list()
       }
       if (this.life.open) view.bag=this.data.bag
-      if (this.swapTarget!==null && this.creatures?.swapView) {
-        const sv=this.creatures.swapView(this.swapTarget,this.dayNumber())
-        if (sv) {
-          sv.have=TRADE_OFFERS[sv.trade].map(o=>countInPack(this.data.bag.pack,I[o.give]))
-          view.swap=sv
-        } else this.swapTarget=null
-      }
-      if (this.timer) view.notice=this.text
+      this.tradePanel(view)
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites(this.player)
       if (this.creatures) view.creatures=this.game.creatureViews()
@@ -388,6 +401,7 @@ export class Person {
     const reach=building?5:4.5
     const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.reach(),reach,false,true) : h
     const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.reach(),shield?.distance??reach):null
+    if (!predict && h && c.place && this.game.usedCells?.has([h.x,h.y,h.z].join(','))) return
     if (this.use.run(c,v,s,target?.id,predict,feedback)) { this.cracks=0; return }
     if (target && (c.mine || c.point && c.place)) {
       if (!this.attack) {
