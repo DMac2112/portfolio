@@ -273,6 +273,9 @@ export class Session {
     const holding=held>0
     const playerBody=!title && !tight && v.playerBody?{...v.playerBody,swing:this.swing,holding}:undefined
     const previousPlayerBody=!title && old.playerBody?{...old.playerBody,swing:this.swing,holding}:undefined
+    const people=!title && v.others.length ? v.others.map(q=>({
+      body:{...q.body,swing:q.body.swing,holding:q.held>0},name:q.name,held:q.held})) : undefined
+    const previousPeople=people ? old.others.map(q=>q.body) : undefined
     const weather=!title && v.weather ? {...v.weather, flash: this.reduced ? 0 : v.weather.flash} : undefined
     if (weather && weather.kind==='rain' && weather.strength>.05 && (input.playing || v.bag) && this.audible && this.options.sound) {
       this.rainSound-=dt
@@ -282,7 +285,7 @@ export class Session {
       }
     } else this.rainSound=0
     this.renderer.draw({
-      eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,weather,
+      eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,people,previousPeople,weather,
       creatures:v.creatures,previousCreatures:old.creatures,mix:t,
       sprites,reduced:this.reduced,charge:this.reduced?0:v.charge,
       fov:title ? 68 : this.options.angle*zoom,distance:this.radius,

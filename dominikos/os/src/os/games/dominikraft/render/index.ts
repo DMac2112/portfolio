@@ -12,11 +12,16 @@ import type { Hit } from '../core/ray'
 import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
+import { NameRenderer, signAnchor } from './names'
 import { HAND_TILES, LENS, paintHand, type Hand } from './hand'
+
+export interface Figure { body:CreatureView; name:string; held:number }
 
 export interface Frame {
   creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
   playerBody?:CreatureView; previousPlayerBody?:CreatureView
+  /** Everybody else in the world: the body as the last two views saw it, the name above it and what is in the hand. */
+  people?:Figure[]; previousPeople?:CreatureView[]
   camera?:CameraMode; cameraPos?:Vec3; cameraYaw?:number; cameraPitch?:number
   weather?:WeatherFrame
   charge?:number
@@ -131,6 +136,7 @@ function sortFaces(gl: GL, section: Section, batch: Batch, eye: Vec3, cell: stri
 
 export class Renderer {
   private animals?:CreatureRenderer
+  private names?:NameRenderer
   private weather?:WeatherRenderer
   private gl: GL
   private shader!: WebGLProgram
@@ -220,6 +226,7 @@ export class Renderer {
   }
   dispose() {
     this.animals?.dispose()
+    this.names?.dispose()
     this.weather?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
@@ -264,6 +271,23 @@ export class Renderer {
     const block = BLOCKS[id]
     gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => block ? faceTile(id,0,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
     gl.uniform1i(u.pigment, id===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
+  }
+
+  /** The thing in the hand of a body drawn in the world, turning with its arm. */
+  private holding(held: number, pb: CreatureView) {
+    const { gl, u } = this
+    const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
+    gl.uniform1i(u.pass, 7)
+    this.material(held)
+    const isFlat = flat(held)
+    const r = isFlat ? .62 : .3
+    // A tool is held by the handle in its corner and turns with the arm; a block sits in front of the hand.
+    const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + (isFlat ? HELD_ASIDE : .5)
+    const out = isFlat ? cos(PI/4 + lift)*.35 : .17, up = isFlat ? sin(PI/4 + lift)*.35 : .04
+    gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
+    gl.uniform3f(u.size, r, r, isFlat ? .04 : r)
+    gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
   }
 
   draw(frame: Frame) {
@@ -316,11 +340,13 @@ export class Renderer {
     const cell = [eye.x, eye.y, eye.z].map(Math.floor).join(',')
     for (let layer = 0; layer < 3; layer++) {
       if (layer === 2) {
-        const list = frame.playerBody ? [...(frame.creatures ?? []), frame.playerBody] : frame.creatures
+        let list = frame.playerBody ? [...(frame.creatures ?? []), frame.playerBody] : frame.creatures
+        if (frame.people?.length) list = [...(list ?? []), ...frame.people.map(q => q.body)]
         if (list?.length) {
-          const prevList = frame.previousPlayerBody
+          let prevList = frame.previousPlayerBody
             ? [...(frame.previousCreatures ?? []), frame.previousPlayerBody]
             : frame.previousCreatures
+          if (frame.previousPeople?.length) prevList = [...(prevList ?? []), ...frame.previousPeople]
           gl.bindVertexArray(null)
           this.animals??=new CreatureRenderer(gl)
           this.animals.draw(list,prevList,frame.mix??1,
@@ -425,19 +451,27 @@ export class Renderer {
       }
     }
     if (frame.playerBody && held > 0) {
-      const pb = interpolateView(frame.playerBody, frame.previousPlayerBody, frame.mix ?? 1)
-      const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
-      gl.uniform1i(u.pass, 7)
-      this.material(held)
-      const isFlat = flat(held)
-      const r = isFlat ? .62 : .3
-      // A tool is held by the handle in its corner and turns with the arm; a block sits in front of the hand.
-      const lift = -hand.pitch - HOLD_LIFT, way = hand.yaw + (isFlat ? HELD_ASIDE : .5)
-      const out = isFlat ? cos(PI/4 + lift)*.35 : .17, up = isFlat ? sin(PI/4 + lift)*.35 : .04
-      gl.uniform3f(u.origin, hand.pos.x + sin(way)*out, hand.pos.y + up, hand.pos.z - cos(way)*out)
-      gl.uniform3f(u.size, r, r, isFlat ? .04 : r)
-      gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
+      this.holding(held, interpolateView(frame.playerBody, frame.previousPlayerBody, frame.mix ?? 1))
+    }
+    if (frame.people?.length) {
+      const before = new Map((frame.previousPeople ?? []).map(b => [b.id, b]))
+      const seen: { name: string; x: number; y: number; z: number; sneaking: boolean }[] = []
+      for (const q of frame.people) {
+        const pb = interpolateView(q.body, before.get(q.body.id), frame.mix ?? 1)
+        const dx = pb.x-eye.x, dy = pb.y-eye.y, dz = pb.z-eye.z
+        if (dx*dx+dy*dy+dz*dz > (reach+4)**2) continue
+        if (q.held > 0 && pb.pose < .01 && pb.death < .01) this.holding(q.held, pb)
+        const at = signAnchor(pb)
+        seen.push({ name: q.name, x: at.x, y: at.y, z: at.z, sneaking: !!pb.sneaking })
+      }
+      if (seen.length) {
+        this.names ??= new NameRenderer(gl)
+        this.names.draw(seen, eye, camMat, lens/aspect, lens)
+        gl.useProgram(this.shader)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
+        gl.bindVertexArray(null)
+      }
     }
     if (!frame.hand || held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)

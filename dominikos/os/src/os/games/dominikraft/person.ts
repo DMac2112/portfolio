@@ -22,6 +22,13 @@ import type { CreatureView } from './creatures/types'
 import type { Character } from './people'
 import { direction, neutral, starter, STEP, type Controls, type Effect, type Game, type View } from './game'
 
+/** A person's body id: below every animal's, the own figure's -1 and the cages' -200 and lower, so the drawing never mixes them up. */
+export function bodyId(id:string):number {
+  let h=2166136261
+  for (let i=0;i<id.length;i++) h=Math.imul(h^id.charCodeAt(i),16777619)
+  return -1000-((h>>>0)%0x3fffffff)
+}
+
 export class Person {
   readonly player:Body
   readonly state:Character
@@ -148,7 +155,10 @@ export class Person {
     return saved
   }
   other() {
-    return {id:this.id,name:this.name,body:this.playerBody(),held:this.state.slots[this.state.selected],swing:this.swing}
+    const held=this.state.slots[this.state.selected]
+    // Swing counts 5 to 0; the drawing wants 0 to 1 running forward, and rests at 0.
+    const body:CreatureView={...this.playerBody(),id:bodyId(this.id),holding:held>0,swing:this.swing>0?(5-this.swing)/5:0}
+    return {id:this.id,name:this.name,body,held,swing:this.swing}
   }
   private playerBody():CreatureView {
     const {x,y,z}=this.player,{yaw,pitch}=this.state
@@ -161,7 +171,7 @@ export class Person {
       id:-1,kind:'player',coat:'default',baby:false,tame:false,sitting:false,sheared:false,
       x,y,z,yaw:this.bodyYaw,headYaw:Math.max(-1,Math.min(1,headYaw)),headPitch:pitch,
       walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
-      death:this.data.body.death?1:0,fuse:0,pose:0,
+      death:this.data.body.death?1:0,fuse:0,pose:this.data.body.sleep&&!this.data.body.death?1:0,
       sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,above:airBelow(this.world,this.player),
       armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
     }

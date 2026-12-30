@@ -125,6 +125,10 @@ export function interpolateView(
     sky: lerp(before.sky, now.sky, t),
     block: lerp(before.block, now.block, t),
     above: lerp(before.above ?? 0, now.above ?? 0, t),
+    ...(now.swing === undefined && before.swing === undefined ? {} : {
+      // A swing that has ended (back at 0) ran on to its end, it does not wind back.
+      swing: lerp(before.swing ?? 0, now.swing ? now.swing : before.swing ? 1 : 0, t),
+    }),
   }
 }
 
@@ -215,6 +219,14 @@ function makePartLocalMatrix(
   out[15] = 1
 }
 
+const LYING_LIFT = 0.2 // blocks, so the thickness of the body rests on the bed
+
+/** 0 to 1 of `pose` into the angle a sleeping person lies at. */
+export function lyingAngle(pose: number): number {
+  const t = clamp(pose, 0, 1)
+  return (1 - (1 - t) * (1 - t)) * (PI * 0.5)
+}
+
 function makeCreatureWorldMatrix(
   view: CreatureView,
   originX: number,
@@ -255,24 +267,36 @@ function makeCreatureWorldMatrix(
   const c0x = ct * sx, c0y = st * sx
   const c1x = -st * sy, c1y = ct * sy
 
-  out[0] = -cy * c0x
-  out[1] = c0y
-  out[2] = -syw * c0x
+  // Asleep: a person tips onto the back, around the sideways axis, and the feet stay put.
+  const lay = view.kind === 'player' ? lyingAngle(view.pose) : 0
+  const cl = cos(lay)
+  const sl = sin(lay)
+  // Local columns after the tilt: y turns forward, z turns down.
+  const c0y2 = c0y * cl
+  const c0z2 = c0y * sl
+  const c1y2 = c1y * cl
+  const c1z2 = c1y * sl
+  const c2y2 = -sz * sl
+  const c2z2 = sz * cl
+
+  out[0] = -cy * c0x + syw * c0z2
+  out[1] = c0y2
+  out[2] = -syw * c0x - cy * c0z2
   out[3] = 0
 
-  out[4] = -cy * c1x
-  out[5] = c1y
-  out[6] = -syw * c1x
+  out[4] = -cy * c1x + syw * c1z2
+  out[5] = c1y2
+  out[6] = -syw * c1x - cy * c1z2
   out[7] = 0
 
-  out[8] = syw * sz
-  out[9] = 0
-  out[10] = -cy * sz
+  out[8] = syw * c2z2
+  out[9] = c2y2
+  out[10] = -cy * c2z2
   out[11] = 0
 
   // Slight lift when tipped so body rests on ground instead of clipping halfway down
   out[12] = originX
-  out[13] = originY + d * 0.16
+  out[13] = originY + d * 0.16 + (lay ? LYING_LIFT * sin(lay) : 0)
   out[14] = originZ
   out[15] = 1
 }
@@ -295,7 +319,8 @@ export function buildCreatureParts(
   const coat = view.coat || COAT_VARIANTS[kind]?.[0] || 'default'
 
   const walk = view.walk
-  const spd = clamp(view.speed, 0, 1)
+  const asleep = kind === 'player' && view.pose > 0.01
+  const spd = asleep ? 0 : clamp(view.speed, 0, 1)
   const phase = walk * 2.7
   const swing = sin(phase) * 0.68 * spd
   const sitting = view.sitting && (kind === 'dog' || kind === 'cat')
@@ -402,14 +427,14 @@ export function buildCreatureParts(
 
       // Biped arms
       if (kind === 'player') {
-        if (view.sneaking) {
+        if (view.sneaking && !asleep) {
           if (name === 'body') { rx = 0.35; oy -= 1.8 }
           else if (isHead) oy -= 2.4
           else if (name === 'arm_r' || name === 'arm_l') oy -= 1.8
         }
-        const hitSwing = view.swing ? sin(clamp(view.swing, 0, 1) * PI) : 0
+        const hitSwing = view.swing && !asleep ? sin(clamp(view.swing, 0, 1) * PI) : 0
         if (name === 'arm_r') {
-          rx = (view.holding ? -swing * 0.42 - HOLD_LIFT : -swing * 0.85) - hitSwing * 1.45
+          rx = (view.holding && !asleep ? -swing * 0.42 - HOLD_LIFT : -swing * 0.85) - hitSwing * 1.45
           ry = -hitSwing * 0.32
         } else if (name === 'arm_l') {
           rx = swing * 0.85
