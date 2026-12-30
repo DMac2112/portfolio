@@ -475,8 +475,8 @@ const schemas: Record<string, Schema> = {
   storage: obj({ station: short, chest: opt(stacks(54)), kiln: opt(kiln) }),
   health: obj({ body: vitals, xp, spawn: vec }),
   goals: obj({ goals: list(short, 256) }),
-  swap: obj({action: short, index: opt(int(1,0,2))}),
-  swapState: obj({swap: opt(obj({entityId:u32,trade:short,uses:list(u8,3),have:opt(list(u16,3))})), notice:opt(str(480))}),
+  swap: obj({action: short, index: opt(int(1,0,5))}),
+  swapState: obj({swap: opt(obj({entityId:u32,trade:short,uses:list(u8,6),have:opt(list(u16,6))})), notice:opt(str(480))}),
   effects: obj({effects:list(obj({kind:short,id:u16,volume:opt(ratio),at:opt(vec),pickup:opt(sprite)}),32)}),
   refused: obj({why:short}),
   removed: obj({}),
@@ -517,7 +517,7 @@ function validate(m: Message) {
       break
     case 'swapState':
       if (m.notice && (m.notice.length > 120 || /[\x00-\x1f\x7f]/.test(m.notice))) fail()
-      if (m.swap && (!['farmer','smith','librarian','shepherd'].includes(m.swap.trade) || m.swap.uses.length !== 3 || m.swap.uses.some(n=>n>6) || (m.swap.have && m.swap.have.length !== 3))) fail()
+      if (m.swap && (!['farmer','smith','librarian','shepherd'].includes(m.swap.trade) || m.swap.uses.length < 3 || m.swap.uses.length > 6 || m.swap.uses.some(n=>n>6) || (m.swap.have && (m.swap.have.length < 3 || m.swap.have.length > 6)))) fail()
       break
     case 'effects':
       if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager'].includes(e.kind))) fail()

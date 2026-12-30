@@ -136,7 +136,7 @@ describe('C. Villages, villagers, swaps, and performance', () => {
     // All 12 villager swaps
     for (const trade of VILLAGER_TRADES) {
       const offers = TRADE_OFFERS[trade]
-      expect(offers.length).toBe(3)
+      expect(offers.length).toBe(trade === 'farmer' ? 6 : 3)
       for (const o of offers) {
         const from = I[o.give]
         const to = I[o.get]

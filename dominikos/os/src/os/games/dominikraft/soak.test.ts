@@ -271,8 +271,9 @@ it('crafts every recipe with exactly its ingredients', () => {
     for (const cell of r.cells) if (cell[0]) bag.pack[i++]=stack(cell[0])
     g.life.action({kind:'fill',recipe})
     g.life.action({kind:'shift',index:RESULT})
-    expect([...bag.pack,...bag.grid].filter(s=>s.id), ITEMS[r.result.id].key).toEqual([r.result])
+    expect([...bag.pack,...bag.grid].filter(s=>s.id).sort((a,b)=>b.id-a.id), ITEMS[r.result.id].key).toEqual(r.cells.some(c=>c.includes(I.milk_bucket))?[stack(I.bucket),r.result]:[r.result])
     bag.pack.forEach(s=>Object.assign(s,stack()))
+    bag.grid.forEach(s=>Object.assign(s,stack()))
   }
 })
 

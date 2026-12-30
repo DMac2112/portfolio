@@ -6,7 +6,7 @@ import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
 import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
-import { damage, defence, hazards, vitals } from './core/vitals'
+import { damage, defence, hazards, onHay, vitals } from './core/vitals'
 import { body } from './core/physics'
 import { center, type Entity } from './entities'
 import type { Person } from './person'
@@ -147,6 +147,7 @@ export class Life {
   tick(underwater:boolean,travel:number,fall:number,sprint:boolean,jumped:boolean) {
     const g=this.g,{body:v}=g.data,w=g.world
     v.exhaustion+=travel*(g.player.water?.01:sprint?.1:0)+(jumped?sprint?.2:.05:0)
+    if (fall>3 && onHay(w,g.player)) g.milestones?.onHay(fall)
     hazards(w,g.player,v,underwater,fall,(n,c)=>this.hurt(n,c,undefined,false))
     if (v.sleep && (v.sleep!==20 || (.18+w.time/24000)%1<.5)) v.sleep--
   }
@@ -157,8 +158,13 @@ export class Life {
     if (s.id===I.golden_apple) v.regen=100
     if (s.id===I.rotten_meat && Math.random()<.8 || s.id===I.chicken && Math.random()<.3) v.hunger=600
     if (s.id===I.milk_bucket) { v.regen=v.hunger=0; this.replace(s,I.bucket) }
-    else if (s.id===I.mushroom_stew) this.replace(s,I.bowl)
+    else if (s.id===I.mushroom_stew || s.id===I.beetroot_soup || s.id===I.vegetable_stew) this.replace(s,I.bowl)
     else if (!this.g.info.building) take(s)
+  }
+  food(n:number,saturation:number) {
+    const {body:v}=this.g.data
+    v.food=Math.min(20,v.food+n)
+    v.saturation=Math.min(v.food,v.saturation+saturation)
   }
   spend(s:Stack,n=1) {
     if (this.g.info.building) return

@@ -3,12 +3,14 @@ import { B, BLOCKS, SOLID, TALL, isDoor } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { COLOURS } from '../core/families'
 import { breedXp, creatureXp } from '../core/experience'
-import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
+import { isVillagerTrade, swapUses, type SwapView, type VillagerTrade } from '../core/swaps'
 import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
 import { hash, random } from '../core/noise'
 import { airBelow, body, ladderHatch, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes, hitBoxes } from '../core/shapes'
+import { trample } from '../core/simulation'
+import { onHay } from '../core/vitals'
 import { precipitationAt } from '../core/weather'
 import { confine, inside } from '../core/wall'
 import type { World } from '../core/world'
@@ -145,7 +147,7 @@ interface Entity {
   /** Ticks a villager still waits for a player who came close. */
   patience?: number
   swapDay: number
-  swapUses: [number, number, number]
+  swapUses: number[]
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -438,10 +440,7 @@ export class Creatures {
       villageKey: opts?.villageKey,
       villageCenter: opts?.villageCenter ? { ...opts.villageCenter } : undefined,
       swapDay: opts?.swapDay ?? 0,
-      swapUses:
-        opts?.swapUses && opts.swapUses.length === 3
-          ? [opts.swapUses[0], opts.swapUses[1], opts.swapUses[2]]
-          : [0, 0, 0],
+      swapUses: swapUses(opts?.swapUses),
     }
     this.entities.push(e)
     this.byId.set(e.id, e)
@@ -934,7 +933,7 @@ export class Creatures {
     const e = this.byId.get(id)
     if (!e || e.dying || !e.loaded || e.kind !== 'villager') return null
     if (dayNum > e.swapDay) {
-      e.swapUses = [0, 0, 0]
+      e.swapUses = swapUses()
       e.swapDay = dayNum
     }
     e.busy = 40
@@ -944,9 +943,9 @@ export class Creatures {
 
   recordSwap(id: number, offerIndex: number, dayNum: number): SwapView | null {
     const e = this.byId.get(id)
-    if (!e || e.dying || e.kind !== 'villager' || offerIndex < 0 || offerIndex > 2) return null
+    if (!e || e.dying || e.kind !== 'villager' || offerIndex < 0 || offerIndex >= e.swapUses.length) return null
     if (dayNum > e.swapDay) {
-      e.swapUses = [0, 0, 0]
+      e.swapUses = swapUses()
       e.swapDay = dayNum
     }
     e.swapUses[offerIndex]++
@@ -2034,10 +2033,11 @@ export class Creatures {
       e.pose = 0.5 + 0.5 * Math.sin(this.ticks * 1.15)
     }
 
+    if (travel.landed > 0.75) trample(world, e.body, travel.landed)
     // Fall damage (from 4 blocks; cats and chickens immune, goats resistant)
     if (travel.landed >= 4 && !e.spec.slowFall && e.kind !== 'cat') {
       const threshold = e.kind === 'goat' ? 7 : 3
-      const fallDmg = Math.floor(travel.landed - threshold)
+      const fallDmg = Math.floor((travel.landed - threshold) * (onHay(world, e.body) ? 0.2 : 1))
       if (fallDmg > 0) {
         this.damageEntity(e, fallDmg, e.body, 0, false)
       }
@@ -2149,5 +2149,6 @@ export class Creatures {
       else if (e.burned && rule.cooked) item = rule.cooked
       this.hooks.drop(item, count, pos)
     }
+    if (e.kind === 'shambler' && this.rng() < 0.025) this.hooks.drop(this.rng() < 0.5 ? 'carrot' : 'potato', 1, pos)
   }
 }

@@ -1,5 +1,6 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
-import { I, ITEMS, stack, take, type Stack } from './core/items'
+import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
+import { kindMeta } from './core/blocks'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { otherHalf, place } from './building'
@@ -14,7 +15,7 @@ export function label(id:number) {
   if (id===I.bow) return 'Shoot'
   if (ITEMS[id].slot>=0) return 'Wear'
   if (id===I.bucket || id===I.water_bucket || id===I.lava_bucket || id===I.bone_meal ||
-      id===I.flint_and_steel || id===I.seeds || ITEMS[id].tool==='hoe' || id===I.shears) return 'Use'
+      id===I.flint_and_steel || id===I.seeds || id in CROP_OF || ITEMS[id].tool==='hoe' || id===I.shears) return 'Use'
 }
 export class Use {
   private last=-1
@@ -35,7 +36,8 @@ export class Use {
     // have real inventory or simulation effects and must wait for the host.
     if (predict) {
       if (!c.place) { this.charge=0; return false }
-      if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id))) {
+      if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id)) &&
+          (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
         if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) {
           this.delay=4
           if (feedback) g.sound({kind:'place',id:s.id})
@@ -83,6 +85,18 @@ export class Use {
         this.delay=4
         return true
       }
+      if (id===B.cake) {
+        const o=g.data.body
+        if (o.food<20 || creative) {
+          if (place(g.world,g.player,h,0,c.yaw,false)) {
+            if (!creative) life.food(2,.4)
+            g.sound({kind:'eat',id:B.cake})
+            g.milestones?.onCake()
+          }
+        }
+        this.delay=4
+        return true
+      }
       if (id===B.wall_picture) {
         if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'place',id})
         this.delay=4
@@ -117,6 +131,7 @@ export class Use {
       else g.notice('You need arrows.')
       return true
     }
+    if (h && !this.charge && s.id in CROP_OF && this.block(h,id,s,c)) { this.delay=4; return true }
     if (a.food || s.id===I.milk_bucket) {
       if (g.data.body.food<20 || s.id===I.golden_apple || s.id===I.milk_bucket || creative) {
         if (++this.charge%5===0) {
@@ -156,8 +171,12 @@ export class Use {
       w.set(x,y,z,B.farmland,wet)
     } else if (held===I.seeds && id===B.farmland && !w.get(x,y+1,z)) {
       w.set(x,y+1,z,B.wheat)
-    } else if (held===I.bone_meal && id===B.wheat && w.meta(x,y,z)<7) {
-      w.set(x,y,z,id,Math.min(7,w.meta(x,y,z)+2+Math.floor(Math.random()*4)))
+    } else if (held in CROP_OF) {
+      if (id!==B.farmland || w.get(x,y+1,z)) return false
+      w.set(x,y+1,z,B.crops,kindMeta(CROP_OF[held]))
+    } else if (held===I.bone_meal && (id===B.wheat || id===B.crops) && (w.meta(x,y,z)&7)<7) {
+      const m=w.meta(x,y,z)
+      w.set(x,y,z,id,m&~7|Math.min(7,(m&7)+2+Math.floor(Math.random()*4)))
     } else if (held===I.bone_meal && ITEMS[id].key.endsWith('_sapling')) {
       randomTick(w,x,y,z,()=>0)
       if (w.get(x,y,z)===id) return false

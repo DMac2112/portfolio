@@ -35,6 +35,16 @@ DYE_NAMES.forEach((key,k)=>{
   if (ITEMS[351+k]) throw new Error('item ids overlap the dye range')
   register(351+k,key,COLOUR_NAMES[k]+' dye')
 })
+// Piece 2: farm, kitchen and fishing items, fixed ids from 415. Append only.
+const FARM_ITEMS:[string,string?][]=[['carrot'],['potato'],['beetroot'],['beetroot_seeds'],['pumpkin_seeds'],['melon_seeds'],
+  ['melon_slice'],['sugar'],['baked_potato'],['cookie'],['pumpkin_pie'],['beetroot_soup'],['vegetable_stew','Root stew'],
+  ['golden_carrot'],['fishing_rod'],['silverfin','Raw silverfin'],['cooked_silverfin'],['mudgill','Raw mudgill'],['cooked_mudgill']]
+FARM_ITEMS.forEach(([key,name],k)=>{
+  if (ITEMS[415+k]) throw new Error('item ids overlap the farm range')
+  register(415+k,key,name)
+})
+/** Crop kind (meta bits 4-7 of block 105) each plantable item grows into. */
+export const CROP_OF:Record<number,number>={[I.carrot]:0,[I.potato]:1,[I.beetroot_seeds]:2,[I.pumpkin_seeds]:3,[I.melon_seeds]:4}
 /** Item that gives this block back: the kind's item for a family block, else the block's own id. */
 export function itemFor(blockId:number,meta=0) {
   const list=FAMILY_ITEM[blockId]
@@ -46,6 +56,9 @@ const foods:Record<string,number[]> = {
   bread:[5,6],apple:[4,2.4],golden_apple:[4,9.6],pork:[3,1.8],beef:[3,1.8],
   cooked_pork:[8,12.8],cooked_beef:[8,12.8],mutton:[2,1.2],cooked_mutton:[6,9.6],
   chicken:[2,1.2],cooked_chicken:[6,7.2],rotten_meat:[4,.8],mushroom_stew:[6,7.2],
+  carrot:[3,3.6],potato:[1,.6],baked_potato:[5,6],beetroot:[1,1.2],beetroot_soup:[6,7.2],melon_slice:[2,1.2],
+  cookie:[2,.4],pumpkin_pie:[8,4.8],golden_carrot:[6,14.4],vegetable_stew:[10,12],silverfin:[2,.4],
+  cooked_silverfin:[5,6],mudgill:[2,.4],cooked_mudgill:[6,9.6],
 }
 for (const [k,[food,saturation]] of Object.entries(foods)) Object.assign(ITEMS[I[k]],{food,saturation})
 for (const [mat,level,speed,uses,bonus] of [
@@ -64,7 +77,8 @@ for (const [mat,mult,points] of [
 for (const [key,uses] of Object.entries({shears:238,flint_and_steel:64,bow:384}))
   Object.assign(ITEMS[I[key]],{stack:1,uses})
 Object.assign(ITEMS[I.shears],{tool:'shears',speed:15})
-for (const k of ['water_bucket','milk_bucket','lava_bucket','mushroom_stew','bed']) ITEMS[I[k]].stack=1
+Object.assign(ITEMS[I.fishing_rod],{stack:1,uses:64})
+for (const k of ['water_bucket','milk_bucket','lava_bucket','mushroom_stew','bed','beetroot_soup','vegetable_stew']) ITEMS[I[k]].stack=1
 ITEMS[I.egg].stack=ITEMS[I.bucket].stack=16
 for (const a of ITEMS) if (a) {
   const k=a.key

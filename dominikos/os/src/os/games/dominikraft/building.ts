@@ -76,6 +76,10 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (current) return w.set(x,y,z,target,0)
     if (plant >= 0) return w.set(x,y,z,target,plant+1)
   }
+  if (!sneak && target === B.cake) {
+    // One slice a use; the seventh takes the cake away.
+    return w.set(x,y,z,current >= 6 ? 0 : target,current + 1)
+  }
   if (!sneak && isDoor(target)) return toggleDoor(w,hit,target,current,p)
   // A held family item (coloured glass) places its block with the kind in meta bits 4-7.
   let kindBits=0
@@ -130,8 +134,8 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
       const hang = n.y > 0 ? false : n.y < 0 ? true : !rests(-1)
       if (!rests(hang ? 1 : -1)) return false
       meta = +hang
-    } else if (shape === 'pot' || shape === 'carpet') {
-      if (!rests(-1)) return false
+    } else if (shape === 'pot' || shape === 'carpet' || shape === 'cake') {
+      if (!rests(-1) || shape === 'cake' && n.y <= 0 && !soft(target,current)) return false
     } else if (shape === 'fence' || shape === 'pane') {
       meta = joins(w,x,y,z,id)
     } else if (shape === 'gate') {

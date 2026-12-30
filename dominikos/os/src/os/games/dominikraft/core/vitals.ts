@@ -43,6 +43,8 @@ export function digest(v:Vitals,hurt:(amount:number,cause:string)=>void) {
     if (++v.heal>=80) { hurt(1,'You starved.'); v.heal=0 }
   } else v.heal=0
 }
+/** Hay under the feet takes most of a fall. */
+export const onHay=(w:World,p:Body)=>w.get(Math.floor(p.x),Math.floor(p.y-.1),Math.floor(p.z))===B.hay
 export function hazards(w:World,p:Body,v:Vitals,underwater:boolean,fall:number,hurt:(amount:number,cause:string)=>void) {
   if (v.safe) v.safe--
   if (underwater) {
@@ -60,7 +62,7 @@ export function hazards(w:World,p:Body,v:Vitals,underwater:boolean,fall:number,h
   if (lava) { v.fire=300; hurt(4,'You fell into lava.') }
   else if (v.fire && --v.fire%20===0) hurt(1,'You burned up.')
   if (cactus) hurt(1,'You touched a cactus.')
-  if (fall>3 && !lava) hurt(Math.ceil(fall-3),'You fell too far.')
+  if (fall>3 && !lava) hurt(Math.ceil(fall-3)*(onHay(w,p)?.2:1),'You fell too far.')
   if (p.y < -10) hurt(100,'You fell out of the world.')
   if (!v.death) digest(v,hurt)
 }

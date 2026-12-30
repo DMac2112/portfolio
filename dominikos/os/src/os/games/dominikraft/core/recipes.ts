@@ -18,7 +18,7 @@ function add(key:string,count:number,pattern:string,keys:Record<string,string|nu
   recipes.push({result:stack(I[key],count),width:rows[0].length,height:rows.length,cells,loose})
 }
 function mix(out:string,n:number,...inputs:string[]) {
-  const rows=inputs.map((_,i)=>String(i)).join('').match(/.{1,2}/g)!
+  const rows=inputs.map((_,i)=>String(i)).join('').match(inputs.length>6?/.{1,3}/g:/.{1,2}/g)!
   add(out,n,rows.map(r=>r.padEnd(rows[0].length)).join('/'),Object.fromEntries(inputs.entries()),true)
 }
 for (const w of WOODS) mix(w+'_planks',4,w+'_log')
@@ -53,6 +53,19 @@ add('arrow',4,'f/s/t',{f:'flint',t:'feather'})
 add('bread',1,'www',{w:'wheat'})
 add('bowl',4,'p p/ p ')
 mix('mushroom_stew',1,'red_mushroom','brown_mushroom','bowl')
+mix('sugar',1,'sugar_cane')
+add('cookie',6,'wsw',{w:'wheat',s:'sugar'})
+mix('pumpkin_pie',1,'pumpkin','sugar','egg')
+mix('beetroot_soup',1,'beetroot','beetroot','beetroot','bowl')
+mix('vegetable_stew',1,'carrot','potato','beetroot','brown_mushroom','bowl')
+add('golden_carrot',1,' g /gcg/ g ',{g:'gold_ingot',c:'carrot'})
+add('cake',1,' m /ses/www',{m:'milk_bucket',s:'sugar',e:'egg',w:'wheat'})
+add('hay',1,'www/www/www',{w:'wheat'})
+mix('wheat',9,'hay')
+mix('melon',1,'melon_slice','melon_slice','melon_slice','melon_slice','melon_slice','melon_slice','melon_slice','melon_slice','melon_slice')
+mix('melon_seeds',1,'melon_slice')
+mix('pumpkin_seeds',4,'pumpkin')
+add('fishing_rod',1,'  s/ st/s t',{t:'string'})
 add('golden_apple',1,'ggg/gag/ggg',{g:'gold_ingot',a:'apple'})
 mix('bone_meal',3,'bone')
 for (const [out,n,m] of [['stone_bricks',4,'stone'],['sandstone',1,'sand'],['packed_snow',1,'snow'],['white_wool',1,'string']] as const)

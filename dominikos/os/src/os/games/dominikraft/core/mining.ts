@@ -1,4 +1,4 @@
-import { B, BLOCKS, FAMILY, POT_PLANTS } from './blocks'
+import { B, BLOCKS, FAMILY, POT_PLANTS, kind } from './blocks'
 import { I, ITEMS, itemFor, stack } from './items'
 
 export function harvest(id:number,held:number) {
@@ -24,8 +24,18 @@ export function loot(id:number,meta:number,held:number,rng=Math.random,blast=fal
     return out
   }
   if (id===B.flower_pot) return [stack(id),...(POT_PLANTS[meta-1]?[stack(POT_PLANTS[meta-1])]:[])]
-  if (id===B.tall_grass || id===B.fern)
-    return held===I.shears?[stack(id)]:rng()<.125?[stack(I.seeds)]:[]
+  if (id===B.tall_grass || id===B.fern) {
+    if (held===I.shears) return [stack(id)]
+    if (rng()<.125) return [stack(I.seeds)]
+    return rng()<.02?[stack([I.carrot,I.potato,I.beetroot][Math.floor(rng()*3)])]:[]
+  }
+  if (id===B.crops) {
+    const k=kind(meta),g=meta&7
+    if (k===1 || k===0 || k>4) return g<7?[stack(k===1?I.potato:I.carrot)]:[stack(k===1?I.potato:I.carrot,2+Math.floor(rng()*3))]
+    if (k===2) return g<7?[stack(I.beetroot_seeds)]:[stack(I.beetroot),stack(I.beetroot_seeds,1+Math.floor(rng()*3))]
+    return [stack(k===3?I.pumpkin_seeds:I.melon_seeds)]
+  }
+  if (id===B.melon) return [stack(I.melon_slice,3+Math.floor(rng()*5))]
   if (id===B.gravel && rng()<.1) return [stack(I.flint)]
   if (id===B.wheat) return meta<7?[stack(I.seeds)]:[stack(I.wheat),stack(I.seeds,1+Math.floor(rng()*3))]
   if (id===B.snow && ITEMS[held].tool!=='shovel') return []

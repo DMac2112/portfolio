@@ -1,4 +1,4 @@
-import { ITEMS, slots, stack, store, take, transfer, type Stack } from './items'
+import { I, ITEMS, slots, stack, store, take, transfer, type Stack } from './items'
 import { match, plan, recipes, type Recipe } from './recipes'
 import { smelt, type Furnace } from './furnace'
 
@@ -61,7 +61,11 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
       if (space<out.count) break
       store(out,into)
     }
-    for (const t of b.grid) take(t)
+    for (const t of b.grid) {
+      const milk=t.id===I.milk_bucket
+      take(t)
+      if (milk) Object.assign(t,stack(I.bucket))
+    }
   } while (a.kind==='shift' && initial===match(b.grid))
 }
 

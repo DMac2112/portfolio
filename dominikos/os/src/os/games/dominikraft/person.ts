@@ -1,4 +1,5 @@
-import { B, BLOCKS, SOLID } from './core/blocks'
+import { B, BLOCKS, SOLID, kind } from './core/blocks'
+import { trample } from './core/simulation'
 import { index, type Vec3 } from './core/chunk'
 import { precipitationAt } from './core/weather'
 import { MilestoneTracker } from './core/milestones'
@@ -385,7 +386,10 @@ export class Person {
     const localPrecip = this.weather.strength > 0.01 ? precipitationAt(this.info.seed, px, pz, Math.floor(p.y)) : 'dry'
     const outdoors = p.y + p.height >= w.height(px, pz)
     if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
-    if (!this.info.building) this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    if (!this.info.building) {
+      if (!s.flying) trample(w,p,travel.landed)
+      this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+    }
     if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
     if (!this.life.open && this.swapTarget===null && !vital.sleep && !vital.death) this.interact(c,view)
     else this.use.cancel()
@@ -437,7 +441,11 @@ export class Person {
         destroy(this.world,h)
         if (feedback) this.sound({kind:'break',id:item,at:h})
       }
-      else this.game.breakBlock(h,s.id,false,this.id)
+      else {
+        const m=this.world.meta(h.x,h.y,h.z)
+        this.game.breakBlock(h,s.id,false,this.id)
+        if (id===B.crops && (m&7)===7 && kind(m)<3) this.milestones?.onHarvest()
+      }
       if (!building && !predict) {
         this.data.body.exhaustion+=.005
         const tool=ITEMS[s.id].tool

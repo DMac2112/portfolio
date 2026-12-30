@@ -4,6 +4,10 @@ export const VILLAGER_TRADES = ['farmer', 'smith', 'librarian', 'shepherd'] as c
 export type VillagerTrade = (typeof VILLAGER_TRADES)[number]
 
 export const MAX_SWAP_USES = 6
+/** Length of a villager's use counters. Older saves hold 3; the missing ones count as 0. */
+export const SWAP_SLOTS = 6
+export const swapUses = (saved?: readonly number[]) =>
+  Array.from({ length: SWAP_SLOTS }, (_, i) => Math.max(0, Math.floor(Number(saved?.[i])) || 0))
 
 export interface SwapOffer {
   give: string
@@ -27,14 +31,17 @@ export const TRADE_LABELS: Record<VillagerTrade, string> = {
 }
 
 /**
- * Three swaps per trade, built only from existing items/blocks.
+ * Three swaps per trade (the farmer has six), built only from existing items/blocks.
  * Designed as a strict DAG with no swap+craft+smelt cycle that creates value out of nothing.
  */
-export const TRADE_OFFERS: Record<VillagerTrade, readonly [SwapOffer, SwapOffer, SwapOffer]> = {
+export const TRADE_OFFERS: Record<VillagerTrade, readonly SwapOffer[]> = {
   farmer: [
     { give: 'wheat', giveCount: 4, get: 'bread', getCount: 2 },
     { give: 'seeds', giveCount: 8, get: 'apple', getCount: 1 },
     { give: 'pumpkin', giveCount: 2, get: 'bread', getCount: 2 },
+    { give: 'bread', giveCount: 2, get: 'carrot', getCount: 3 },
+    { give: 'wheat', giveCount: 6, get: 'melon_seeds', getCount: 2 },
+    { give: 'seeds', giveCount: 6, get: 'potato', getCount: 3 },
   ],
   smith: [
     { give: 'coal', giveCount: 6, get: 'iron_ingot', getCount: 1 },

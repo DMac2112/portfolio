@@ -4,6 +4,7 @@ const outputs:Record<string,string>={
   iron_ore:'iron_ingot',gold_ore:'gold_ingot',coal_ore:'coal',diamond_ore:'diamond',
   sand:'glass',cobblestone:'stone',clay:'bricks',oak_log:'charcoal',birch_log:'charcoal',spruce_log:'charcoal',
   pork:'cooked_pork',beef:'cooked_beef',chicken:'cooked_chicken',mutton:'cooked_mutton',
+  potato:'baked_potato',silverfin:'cooked_silverfin',mudgill:'cooked_mudgill',
 }
 export const smelt=(id:number)=>I[outputs[ITEMS[id].key]] || 0
 export const furnace=()=>({slots:slots(3),burn:0,duration:0,cook:0,recipe:0})

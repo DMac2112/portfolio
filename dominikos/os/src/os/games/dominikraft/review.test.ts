@@ -689,7 +689,7 @@ describe('Review 5: Swaps', () => {
     expect(g.doSwap(0)).toBe(false)
     expect(g.view().swap).toBeUndefined()
     expect(countInPack(g.data.bag.pack, I.wheat)).toBe(64)
-    expect(TRADE_OFFERS.farmer.length).toBe(3)
+    expect(TRADE_OFFERS.farmer.length).toBe(6)
   })
 })
 

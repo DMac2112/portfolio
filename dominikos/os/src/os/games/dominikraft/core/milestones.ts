@@ -40,6 +40,9 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'dungeon_chest', name: 'Dungeon Raider', line: 'Open a chest inside a dungeon.', icon: 'mossy_cobblestone' },
   { id: 'meet_villager', name: 'Hello Neighbour', line: 'Meet a villager.', icon: 'oak_door' },
   { id: 'first_swap', name: 'Fair Deal', line: 'Make your first swap with a villager.', icon: 'gold_ingot' },
+  { id: 'root_cellar', name: 'Root Cellar', line: 'Harvest a ripe carrot, potato or beetroot.', icon: 'carrot' },
+  { id: 'seven_slices', name: 'Seven Slices', line: 'Eat a slice of cake.', icon: 'cake' },
+  { id: 'soft_landing', name: 'Soft Landing', line: 'Land on hay after a long fall.', icon: 'hay' },
 ] as const
 
 const VALID = new Set(MILESTONES.map((m) => m.id))
@@ -162,6 +165,9 @@ export class MilestoneTracker {
   onDungeonChest(): void { this.unlock('dungeon_chest') }
   onMeetVillager(): void { this.unlock('meet_villager') }
   onSwap(): void { this.unlock('first_swap') }
+  onHarvest(): void { this.unlock('root_cellar') }
+  onCake(): void { this.unlock('seven_slices') }
+  onHay(fall: number): void { if (fall > 3) this.unlock('soft_landing') }
   onDeath(): void {
     this.sawNight = false
     this.ladderTop = NaN

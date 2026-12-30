@@ -35,7 +35,8 @@ for (const [recipe,r] of recipes.entries()) it('makes '+ITEMS[r.result.id].name+
     expect(match(b.grid)).toBe(r)
     act(b,{kind:'click',index:RESULT},noDrop)
     expect(b.cursor).toEqual(r.result)
-    expect([...b.pack,...b.grid].every(s=>!s.id)).toBe(true)
+    // a milk bucket in the recipe comes back as an empty bucket
+    expect([...b.pack,...b.grid].filter(s=>s.id).map(s=>s.id)).toEqual(r.cells.some(c=>c.includes(I.milk_bucket))?[I.bucket]:[])
   }
 })
 it('rejects stray ingredients, wrong shapes and partial fills without taking anything',()=>{

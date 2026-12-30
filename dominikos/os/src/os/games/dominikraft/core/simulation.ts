@@ -1,4 +1,4 @@
-import { B, BLOCKS, FACING, OPAQUE, SOLID, WOODS } from './blocks'
+import { B, BLOCKS, FACING, OPAQUE, SOLID, WOODS, kind } from './blocks'
 import { index, type Reader } from './chunk'
 import { carries } from './shapes'
 import { tree } from './trees'
@@ -24,7 +24,7 @@ export function delay(id:number) {
   if (id===B.lava) return 20
   if (id===B.sand || id===B.gravel) return 2
   const shape=BLOCKS[id].shape
-  return shape==='torch' || shape==='ladder' || shape==='picture' || shape==='lantern' || shape==='pot' || shape==='cross' || id===B.cactus || id===B.snow || id===B.carpet ? 1 : 0
+  return shape==='torch' || shape==='ladder' || shape==='picture' || shape==='lantern' || shape==='pot' || shape==='cross' || shape==='cake' || id===B.cactus || id===B.snow || id===B.carpet ? 1 : 0
 }
 
 // Liquid meta: 0 source, 1..7 (lava 1..3) distance, 8 falling column.
@@ -81,10 +81,10 @@ function supported(w:Grid,x:number,y:number,z:number,id:number,m:number,under:nu
     return !w.loaded(x+DX[d],z+DZ[d]) || !!SOLID[w.get(x+DX[d],y,z+DZ[d])]
   }
   if (id===B.lantern && m&1) return carries(w.get(x,y+1,z),w.meta(x,y+1,z),2)
-  if (id===B.lantern || id===B.flower_pot || id===B.carpet) return carries(under,w.meta(x,y-1,z),3)
+  if (id===B.lantern || id===B.flower_pot || id===B.carpet || id===B.cake) return carries(under,w.meta(x,y-1,z),3)
   if (id===B.cactus) return (under===B.sand || under===id) &&
     horizontal.every(d=>!SOLID[w.get(x+DX[d],y,z+DZ[d])])
-  if (id===B.wheat) return under===B.farmland
+  if (id===B.wheat || id===B.crops) return under===B.farmland
   const soil=under===B.dirt || under===B.grass || under===B.farmland
   if (id===B.sugar_cane) return under===id || (soil || under===B.sand) &&
     horizontal.some(d=>!w.loaded(x+DX[d],z+DZ[d]) || w.get(x+DX[d],y-1,z+DZ[d])===B.water)
@@ -132,6 +132,27 @@ function attached(w:Grid,x:number,y:number,z:number) {
   return false
 }
 
+const fruitable=(b:number)=>b===B.dirt || b===B.grass || b===B.farmland
+/** A ripe pumpkin or melon vine sets a fruit on one random side, if the ground there is right and none touches it. */
+function vine(w:Grid,x:number,y:number,z:number,rng:()=>number) {
+  const d=horizontal[Math.floor(rng()*4)], a=x+DX[d], c=z+DZ[d]
+  if (!w.loaded(a,c) || w.get(a,y,c) || !fruitable(w.get(a,y-1,c))) return
+  for (const e of horizontal) {
+    const n=w.get(x+DX[e],y,z+DZ[e])
+    if (n===B.pumpkin || n===B.melon) return
+  }
+  w.set(a,y,c,kind(w.meta(x,y,z))===3?B.pumpkin:B.melon,Math.floor(rng()*4))
+}
+
+/** Farmland under a body that landed after a fall (a jump counts, walking does not) turns to dirt. */
+export function trample(w:Grid,p:{x:number,y:number,z:number,width:number},landed:number) {
+  if (landed<=.75) return
+  const r=p.width/2, y=Math.floor(p.y-.1)
+  for (let x=Math.floor(p.x-r);x<=Math.floor(p.x+r-1e-6);x++)
+    for (let z=Math.floor(p.z-r);z<=Math.floor(p.z+r-1e-6);z++)
+      if (w.get(x,y,z)===B.farmland) w.set(x,y,z,B.dirt)
+}
+
 export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number,raining=false) {
   const id=w.get(x,y,z), m=w.meta(x,y,z)
   if (id===B.farmland) {
@@ -146,6 +167,10 @@ export function randomTick(w:Grid,x:number,y:number,z:number,rng:()=>number,rain
     }
   } else if (id===B.wheat && m<7 && w.get(x,y-1,z)===B.farmland && w.brightness(x,y,z)>=9) {
     if (rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
+  } else if (id===B.crops) {
+    if (w.get(x,y-1,z)!==B.farmland) { if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m) }
+    else if ((m&7)===7) { if (kind(m)>2) vine(w,x,y,z,rng) }
+    else if ( w.brightness(x,y,z)>=9 && rng()<(w.meta(x,y-1,z) ? .65 : .25)) w.set(x,y,z,id,m+1)
   } else if (leaves.includes(id) && !(m&1) && !attached(w,x,y,z)) {
     if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
   }
