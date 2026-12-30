@@ -221,10 +221,10 @@ function makePartLocalMatrix(
 
 const LYING_LIFT = 0.2 // blocks, so the thickness of the body rests on the bed
 
-/** 0 to 1 of `pose` into the angle a sleeping person lies at. */
+/** 0 to 1 of `pose` into the angle a sleeping person lies at: onto the back, face up. */
 export function lyingAngle(pose: number): number {
   const t = clamp(pose, 0, 1)
-  return (1 - (1 - t) * (1 - t)) * (PI * 0.5)
+  return -(1 - (1 - t) * (1 - t)) * (PI * 0.5)
 }
 
 function makeCreatureWorldMatrix(
@@ -296,7 +296,7 @@ function makeCreatureWorldMatrix(
 
   // Slight lift when tipped so body rests on ground instead of clipping halfway down
   out[12] = originX
-  out[13] = originY + d * 0.16 + (lay ? LYING_LIFT * sin(lay) : 0)
+  out[13] = originY + d * 0.16 + (lay ? LYING_LIFT * -sin(lay) : 0)
   out[14] = originZ
   out[15] = 1
 }
