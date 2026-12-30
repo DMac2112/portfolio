@@ -18,6 +18,14 @@
   Cache-Control: no-cache
   Content-Security-Policy: frame-src 'self' https://dominikmachowiak.com; frame-ancestors 'self'
 
+# The game page (/os/play/): the page itself is always checked again, so a new release is picked up.
+/os/play/
+  Cache-Control: no-cache
+/os/play/index.html
+  Cache-Control: no-cache
+/os/play/manifest.webmanifest
+  Cache-Control: no-cache
+
 # No long cache on /os/assets/*: Netlify would put it on the 404 for a missing file too, and a browser
 # would keep that 404 for a year even after the file came back (rollback). Default: revalidate.
 

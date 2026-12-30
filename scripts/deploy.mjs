@@ -39,6 +39,14 @@ if (!fs.existsSync(path.join(DIST, 'index.html'))) {
   process.exit(1);
 }
 
+// The game page is a separate build inside the OS build: make sure it reached the site, with the manifest it needs.
+for (const file of ['os/index.html', 'os/play/index.html', 'os/play/manifest.webmanifest']) {
+  if (!fs.existsSync(path.join(DIST, file))) {
+    console.error(`x ${file} is missing from dist/ - aborting. Rebuild the OS (do not use --skip-os after a clean).`);
+    process.exit(1);
+  }
+}
+
 console.log('\n[3/5] Syncing the deploy repo...');
 let cloned = false;
 if (fs.existsSync(path.join(DEPLOY, '.git'))) {
