@@ -24,7 +24,7 @@ export function delay(id:number) {
   if (id===B.lava) return 20
   if (id===B.sand || id===B.gravel) return 2
   const shape=BLOCKS[id].shape
-  return shape==='torch' || shape==='ladder' || shape==='lantern' || shape==='pot' || shape==='cross' || id===B.cactus || id===B.snow || id===B.carpet ? 1 : 0
+  return shape==='torch' || shape==='ladder' || shape==='picture' || shape==='lantern' || shape==='pot' || shape==='cross' || id===B.cactus || id===B.snow || id===B.carpet ? 1 : 0
 }
 
 // Liquid meta: 0 source, 1..7 (lava 1..3) distance, 8 falling column.
@@ -76,8 +76,8 @@ function flow(w:Grid,x:number,y:number,z:number,id:number,m:number) {
 
 function supported(w:Grid,x:number,y:number,z:number,id:number,m:number,under:number) {
   // Torches: 0 floor, 1..4 attached to N,E,S,W. Ladder faces away from wall.
-  if (id===B.ladder || id===B.torch && m) {
-    const d=id===B.ladder ? FACING[m&3]^1 : FACING[(m-1)&3]
+  if (id===B.ladder || id===B.wall_picture || id===B.torch && m) {
+    const d=id===B.ladder || id===B.wall_picture ? FACING[m&3]^1 : FACING[(m-1)&3]
     return !w.loaded(x+DX[d],z+DZ[d]) || !!SOLID[w.get(x+DX[d],y,z+DZ[d])]
   }
   if (id===B.lantern && m&1) return carries(w.get(x,y+1,z),w.meta(x,y+1,z),2)

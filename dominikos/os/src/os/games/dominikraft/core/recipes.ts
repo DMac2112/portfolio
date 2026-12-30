@@ -81,6 +81,8 @@ for (const c of COLOURS) {
   if (c!=='white') mix(c+'_wool',1,'white_wool',c+'_dye')
   if (c!=='white') add(c+'_glass',8,'ggg/gdg/ggg',{g:'glass',d:c+'_dye'})
 }
+// Sticks around one wool of any colour make the first picture.
+add('sunset_hill_picture',1,'sss/sws/sss',{w:COLOURS.map(c=>I[c+'_wool'])})
 for (const [color,flower] of Object.entries({red:'poppy',yellow:'dandelion',blue:'cornflower',green:'cactus',black:'coal'}))
   mix(color+'_wool',1,'white_wool',flower)
 mix('orange_wool',1,'white_wool','poppy','dandelion')

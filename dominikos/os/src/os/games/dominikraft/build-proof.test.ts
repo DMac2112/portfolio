@@ -116,6 +116,11 @@ it.each([7, 5150, 31337])('the friend places and breaks carpets and coloured pan
   const seen = proof(seed, [...kinds, B.stone, B.glass_pane], .93)
   expect(seen.has(B.carpet) || seen.has(B.coloured_pane)).toBe(true)
 }, 60000)
+it.each([7, 5150, 31337])('the friend hangs, cycles and breaks wall pictures (seed %i) without a correction', seed => {
+  const kinds = FAMILIES[4].items.map(k => I[k])
+  const seen = proof(seed, [...kinds, ...Array(12).fill(B.stone), 0], .93)
+  expect(seen.has(B.wall_picture)).toBe(true)
+}, 60000)
 
 it('opens a world saved before the new blocks with the same blocks', () => {
   const [chunk] = decodeChunks(v2Fixture.changedChunk)
@@ -161,7 +166,7 @@ it('keeps both picture stacks inside the 256 layers', () => {
 it('lists every block once in the building list, new ones beside their material, with plain names', () => {
   const list = blockList()
   expect(new Set(list.map(t => t.id)).size).toBe(list.length)
-  expect(list.length).toBe(BLOCKS.length - 1 + 15 + 7 + 15 + 15) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, one block id each
+  expect(list.length).toBe(BLOCKS.length - 1 + 15 + 7 + 15 + 15 + 7) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, pictures 8, one block id each
   const at = (k: string) => list.findIndex(t => t.key === k)
   expect(at('birch_slab')).toBe(at('birch_planks') + 1)
   expect(at('oak_fence_gate')).toBeGreaterThan(at('oak_planks'))

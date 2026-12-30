@@ -65,7 +65,7 @@ interface Chip extends Vec3 { vx: number; vy: number; vz: number; birth: number;
 const HELD_ASIDE = .7 // a held tool points a little outwards, or it would be an edge from straight behind
 const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
-const flat = (id: number) => id>=256 && !blockOf(id) || ['torch','cross','ladder','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[blockOf(id)]?.shape)
+const flat = (id: number) => id>=256 && !blockOf(id) || ['torch','cross','ladder','picture','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[blockOf(id)]?.shape)
 const { sin, cos, PI } = Math
 
 function program(gl: GL) {

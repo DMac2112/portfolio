@@ -7,6 +7,7 @@ function anchor(key: string) {
   if (key === 'coloured_glass' || key === 'glass_pane' || key === 'iron_bars') return 'glass'
   if (key === 'coloured_pane') return 'glass_pane'
   if (key === 'wool' || key === 'carpet') return 'white_wool'
+  if (key === 'wall_picture') return 'ladder'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'

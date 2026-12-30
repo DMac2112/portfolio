@@ -1,4 +1,5 @@
 import { B, BLOCKS, FACING, FAMILY, POT_PLANTS, SOLID, isDoor } from './core/blocks'
+import { FAMILIES } from './core/families'
 import { ITEMS } from './core/items'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import { ladderHatch, type Body } from './core/physics'
@@ -64,6 +65,11 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
         (intersects(p,hit,target,next) || w.occupied?.(hit,target,next))) return false
     return w.set(x,y,z,target,next)
   }
+  if (!sneak && target === B.wall_picture) {
+    // Use turns the picture to the next kind, whatever is in the hand.
+    const next = ((current >> 4) + 1) % FAMILIES[4].items.length
+    return w.set(x,y,z,target,(current & 15) | next << 4)
+  }
   if (!sneak && target === B.flower_pot) {
     // A filled pot gives its plant back. An empty one takes the plant in the hand. Else the click places as usual.
     const plant = POT_PLANTS.indexOf(id)
@@ -115,6 +121,10 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (n.y ? face===2 || shape==='ladder' || !rests(-1) : !carries(target,current,face)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'picture') {
+      // Hung on a full side face only, never on top or bottom.
+      if (n.y || !carries(target,current,face)) return false
+      meta = FACING.indexOf(face)
     } else if (shape === 'lantern') {
       // Top face: stands. Bottom face: hangs. Side face: stands if it can, else hangs.
       const hang = n.y > 0 ? false : n.y < 0 ? true : !rests(-1)

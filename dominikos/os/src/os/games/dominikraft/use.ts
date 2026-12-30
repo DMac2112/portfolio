@@ -83,6 +83,11 @@ export class Use {
         this.delay=4
         return true
       }
+      if (id===B.wall_picture) {
+        if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'place',id})
+        this.delay=4
+        return true
+      }
       if (toggles(id)) {
         if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'door',id})
         this.delay=4

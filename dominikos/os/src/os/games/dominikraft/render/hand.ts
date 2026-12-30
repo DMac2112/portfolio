@@ -49,7 +49,7 @@ export function paintHand(): Uint8ClampedArray[] {
 }
 /** The block an item id stands for: itself below 256, the family block for a kind's item, else 0. */
 export const blockOf = (id: number) => id >= 256 ? ITEMS[id]?.block ?? 0 : id
-export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
+export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'picture', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
 
 // Block ids, then the item of each coloured pane kind: every kind gets its own picture.
 export const FENCE_ICONS = [

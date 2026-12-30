@@ -1,7 +1,7 @@
 import { FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -167,6 +167,8 @@ define('wool', .8, 'cloth','shears', {}, FAMILIES[1].tiles[0])
 define('coloured_pane', .3, 'glass','hand', { shape: 'pane', opaque: false, drop: null }, FAMILIES[2].tiles[0])
 // A carpet is a 1/16 mat: solid to walk on, light passes, drops its kind.
 define('carpet', .1, 'cloth','hand', { shape: 'carpet', opaque: false, absorption: 0 }, FAMILIES[3].tiles[0])
+// A picture hangs flat on a wall face: meta bits 0-1 facing (as a ladder), bits 4-7 kind. Walk-through.
+define('wall_picture', .5, 'wood','hand', { shape: 'picture', solid: false, opaque: false, absorption: 0 }, FAMILIES[4].tiles[0])
 for (const f of FAMILIES) for (const t of f.tiles) tile(t)
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
