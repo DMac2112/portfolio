@@ -43,8 +43,8 @@ ITEMS[I.egg].stack=ITEMS[I.bucket].stack=16
 for (const a of ITEMS) if (a) {
   const k=a.key
   a.fuel=k==='lava_bucket'?1000:k==='coal'||k==='charcoal'?80:
-    /(_log|_planks|oak_stairs|bookshelf|crafting_table|chest|ladder)$/.test(k)?15:
-    k==='oak_slab'?7.5:k.startsWith('wood_')||k==='oak_door'?10:
+    /(_log|_planks|(oak|birch|spruce)_stairs|(oak|birch|spruce)_trapdoor|bookshelf|crafting_table|chest|ladder)$/.test(k)?15:
+    /^(oak|birch|spruce)_slab$/.test(k)?7.5:k.startsWith('wood_')||/^(oak|birch|spruce)_door$/.test(k)?10:
     /(_sapling|stick|bowl)$/.test(k)?5:k.endsWith('_wool')?5:0
 }
 

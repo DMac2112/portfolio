@@ -1,4 +1,4 @@
-import { B } from './core/blocks'
+import { B, isDoor } from './core/blocks'
 import type { Vec3 } from './core/chunk'
 import { random } from './core/noise'
 import { initialWeather, tickWeather, type WeatherState } from './core/weather'
@@ -173,7 +173,8 @@ export class Game {
         const pts=id===B.cage?cageBreakXp():oreXp(id)
         if (pts>0) this.spawnXp(pts,center(at))
       }
-      if (w.get(x,y+1,z)===B.oak_door && id!==B.oak_door) this.drop(B.oak_door,1,center(at))
+      const above=w.get(x,y+1,z)
+      if (isDoor(above) && !isDoor(id)) this.drop(above,1,center(at))
     }
     destroy(w,at)
     if (!blast) this.effect({kind:'break',id,at},at,source)

@@ -1,5 +1,5 @@
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'farmland' | 'bed' | 'layer'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -129,6 +129,20 @@ for (let i=0;i<10;i++) tile('break_'+i)
 define('lit_pumpkin', 1, 'wood','axe', { emission: 15 }, 'pumpkin_side','pumpkin_top','pumpkin_top','pumpkin_face_lit')
 define('packed_snow', .2, 'snow','shovel', {}, 'snow')
 define('cage', 5, 'stone','pickaxe', { minLevel: 1, opaque: false, drop: null, absorption: 0 })
+// Step 1 of the building set. Ids are saved bytes: only ever append.
+for (const wood of ['birch','spruce'])
+  for (const shape of ['slab','stairs'] as const)
+    define(wood+'_'+shape, 2, 'wood','axe', { shape }, wood+'_planks')
+for (const [k,side,top,bottom] of [['stone_brick','stone_bricks'],['brick','bricks'],
+    ['sandstone','sandstone_side','sandstone_top','sandstone_bottom']] as const)
+  for (const shape of ['slab','stairs'] as const)
+    define(k+'_'+shape, 2, 'stone','pickaxe', { shape, minLevel: 1 }, side, top, bottom)
+for (const wood of ['birch','spruce']) {
+  define(wood+'_door', 3, 'wood','axe', { shape: 'door' }, wood+'_door_lower')
+  tile(wood+'_door_upper')
+}
+for (const wood of WOODS)
+  define(wood+'_trapdoor', 3, 'wood','axe', { shape: 'trapdoor' }, wood+'_trapdoor')
 
 export const OPAQUE = Uint8Array.from(BLOCKS, b => +b.opaque)
 export const SOLID = Uint8Array.from(BLOCKS, b => +b.solid)
@@ -140,11 +154,12 @@ export function emission(id: number, meta: number) {
 }
 
 // Bit 2: lit / bed head / upper door / upside-down stairs or slab. Door bit 3: open.
+export const isDoor = (id: number) => BLOCKS[id]?.shape === 'door'
 export function faceTile(id: number, meta: number, f: number, snowy = false) {
   const t = BLOCKS[id].tiles
   if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
   if (id === B.wheat) return TILE.wheat_0 + (meta & 7)
-  if (id === B.oak_door && meta & 4) return TILE.oak_door_upper
+  if (meta & 4 && BLOCKS[id].shape === 'door') return TILE[BLOCKS[id].key + '_upper']
   if (id === B.bed && meta & 4) return f === 3 ? TILE.bed_head_top : TILE.bed_head_side
   if (id === B.farmland && f === 3 && meta) return TILE.farmland_wet
   if (id === B.water && (meta || f !== 3)) return TILE.water_flow_0

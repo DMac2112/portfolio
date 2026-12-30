@@ -27,11 +27,14 @@ add('chest',1,'ppp/p p/ppp')
 add('furnace',1,'ccc/c c/ccc',{c:'cobblestone'})
 add('torch',4,'c/s',{c:[I.coal,I.charcoal]})
 add('ladder',3,'s s/sss/s s')
-add('oak_door',3,'pp/pp/pp')
-for (const k of ['oak','cobblestone','stone']) {
-  const m=k==='oak'?planks:k
+for (const [k,m] of [...WOODS.map(w=>[w,w+'_planks']),['cobblestone','cobblestone'],['stone','stone'],
+    ['stone_brick','stone_bricks'],['brick','bricks'],['sandstone','sandstone']]) {
   add(k+'_slab',6,'mmm',{m})
   add(k+'_stairs',4,'m  /mm /mmm',{m})
+}
+for (const w of WOODS) {
+  add(w+'_door',3,'pp/pp/pp',{p:w+'_planks'})
+  add(w+'_trapdoor',2,'ppp/ppp',{p:w+'_planks'})
 }
 const tools={sword:'m/m/s',pickaxe:'mmm/ s / s ',axe:'mm/ms/ s',shovel:'m/s/s',hoe:'mm/ s/ s'}
 const armour={helmet:'mmm/m m',chestplate:'m m/mmm/mmm',leggings:'mmm/m m/m m',boots:'m m/m m'}

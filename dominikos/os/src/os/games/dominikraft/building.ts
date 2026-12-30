@@ -1,4 +1,4 @@
-import { B, BLOCKS, FACING, SOLID } from './core/blocks'
+import { B, BLOCKS, FACING, SOLID, isDoor } from './core/blocks'
 import { HEIGHT, type Vec3 } from './core/chunk'
 import type { Body } from './core/physics'
 import type { Hit } from './core/ray'
@@ -16,30 +16,37 @@ export function intersects(p: Body, at: Vec3, id: number, meta: number) {
 }
 
 const step = [[0,-1],[1,0],[0,1],[-1,0]]
-const fullSlab = new Map([[B.oak_slab,B.oak_planks],[B.cobblestone_slab,B.cobblestone],[B.stone_slab,B.stone]])
+const fullSlab = new Map(Object.entries({
+  oak: 'oak_planks', birch: 'birch_planks', spruce: 'spruce_planks', cobblestone: 'cobblestone', stone: 'stone',
+  stone_brick: 'stone_bricks', brick: 'bricks', sandstone: 'sandstone',
+}).map(([k,v]) => [B[k+'_slab'],B[v]]))
 
 export function otherHalf(w: World, x: number, y: number, z: number, id: number) {
   const m = w.meta(x,y,z), sign = m & 4 ? -1 : 1
   const [dx,dz] = step[m & 3]
-  if (id === B.oak_door) y += sign
+  if (isDoor(id)) y += sign
   else { x += dx*sign; z += dz*sign }
   return w.get(x,y,z) === id && w.meta(x,y,z) === (m ^ 4) ? {x,y,z} : null
 }
 
 export function destroy(w: World, {x,y,z}: Vec3) {
   const id = w.get(x,y,z)
-  if (id === B.oak_door || id === B.bed) {
+  if (isDoor(id) || id === B.bed) {
     const other = otherHalf(w,x,y,z,id)
     if (other) w.set(other.x,other.y,other.z,0)
   }
-  if (w.get(x,y+1,z) === B.oak_door && id !== B.oak_door) destroy(w,{x,y:y+1,z})
+  if (isDoor(w.get(x,y+1,z)) && !isDoor(id)) destroy(w,{x,y:y+1,z})
   w.set(x,y,z,0)
 }
 
 export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, sneak: boolean) {
   let {x,y,z} = hit
   const target = w.get(x,y,z), current = w.meta(x,y,z)
-  if (!sneak && target === B.oak_door) {
+  if (!sneak && BLOCKS[target]?.shape === 'trapdoor') {
+    if (intersects(p,hit,target,current^8)) return false
+    return w.set(x,y,z,target,current^8)
+  }
+  if (!sneak && isDoor(target)) {
     const other = otherHalf(w,x,y,z,target)
     if (!other || intersects(p,hit,target,current^8) || intersects(p,other,target,current^12)) return false
     w.set(other.x,other.y,other.z,target,current^12)
@@ -74,6 +81,8 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (!SOLID[target] || face === 2 || (shape === 'ladder' && n.y)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'trapdoor') {
+      meta = (n.y ? facing^2 : FACING.indexOf(face)) | (up ? 4 : 0)
     } else if (shape === 'slab' || shape === 'stairs') {
       // The lower tread faces the builder. The raised half is farther away.
       meta = (shape === 'stairs' ? facing : 0) | (up ? 4 : 0)

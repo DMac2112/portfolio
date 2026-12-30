@@ -24,6 +24,8 @@ function build(id:number,m:number) {
       return a
     }
     case 'door': return side(FACING[((m&3)+(m&8 ? 1 : 0))&3],3)
+    case 'trapdoor': return m&8 ? side(FACING[m&3]^1,3) :
+      Uint8Array.of(0,m&4 ? 13 : 0,0,16,m&4 ? 16 : 3,16)
     case 'ladder': return side(FACING[m&3]^1,1)
     case 'bed': return Uint8Array.of(0,0,0,16,9,16)
     case 'farmland': return Uint8Array.of(0,0,0,16,15,16)

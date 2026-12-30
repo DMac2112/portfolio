@@ -1,4 +1,4 @@
-import { B, SOLID } from './blocks'
+import { B, BLOCKS, SOLID } from './blocks'
 import type { Reader, Vec3 } from './chunk'
 import { boxes } from './shapes'
 
@@ -98,7 +98,7 @@ function environment(w:Reader,b:Body) {
       for (let y=Math.floor(b.y);y<b.y+b.height;y++) {
         const id=w.get(x,y,z)
         if (id===B.water && y+boxes(id,w.meta(x,y,z))[4]/16>b.y) b.water=true
-        if (id===B.ladder) b.ladder=true
+        if (id===B.ladder || BLOCKS[id].shape==='trapdoor' && w.meta(x,y,z)&8 && w.get(x,y-1,z)===B.ladder) b.ladder=true
       }
 }
 

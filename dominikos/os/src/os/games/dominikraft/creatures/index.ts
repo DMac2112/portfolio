@@ -1,4 +1,4 @@
-import { B, BLOCKS, SOLID } from '../core/blocks'
+import { B, BLOCKS, SOLID, isDoor } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
 import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
@@ -275,13 +275,14 @@ function setDoorOpen(world: World, door: Vec3, open: boolean): boolean {
   const x = Math.floor(door.x)
   const y = Math.floor(door.y)
   const z = Math.floor(door.z)
-  if (!world.loaded(x, z) || world.get(x, y, z) !== B.oak_door) return false
+  const id = world.get(x, y, z)
+  if (!world.loaded(x, z) || !isDoor(id)) return false
   const lo = world.meta(x, y, z)
   if (((lo & 8) !== 0) === open) return false
-  world.set(x, y, z, B.oak_door, open ? lo | 8 : lo & ~8)
-  if (world.get(x, y + 1, z) === B.oak_door) {
+  world.set(x, y, z, id, open ? lo | 8 : lo & ~8)
+  if (world.get(x, y + 1, z) === id) {
     const hi = world.meta(x, y + 1, z)
-    world.set(x, y + 1, z, B.oak_door, open ? hi | 8 : hi & ~8)
+    world.set(x, y + 1, z, id, open ? hi | 8 : hi & ~8)
   }
   return true
 }
@@ -1343,7 +1344,7 @@ export class Creatures {
     const here = { x: Math.floor(e.body.x) + 0.5, y: Math.floor(e.body.y + 0.05), z: Math.floor(e.body.z) + 0.5 }
     for (let i = e.pathIdx - 1; i < e.path.length && i < e.pathIdx + 2; i++) {
       const at = i < e.pathIdx ? here : e.path[i]
-      if (distXZ(e.body, at) < 1.7 && world.get(Math.floor(at.x), at.y, Math.floor(at.z)) === B.oak_door) {
+      if (distXZ(e.body, at) < 1.7 && isDoor(world.get(Math.floor(at.x), at.y, Math.floor(at.z)))) {
         setDoorOpen(world, at, true)
         e.doorway = at
         return

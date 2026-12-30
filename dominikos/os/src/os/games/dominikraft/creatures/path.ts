@@ -1,4 +1,4 @@
-import { B, SOLID } from '../core/blocks'
+import { B, SOLID, isDoor } from '../core/blocks'
 import type { Vec3 } from '../core/chunk'
 import type { World } from '../core/world'
 
@@ -94,7 +94,7 @@ export function isCellSafe(
   if (!SOLID[floor] && !(allowWater && floor === B.water)) return false
   for (let dy = 0; dy < heightCells; dy++) {
     const id = w.get(x, y + dy, z)
-    if ((SOLID[id] && !(doors && id === B.oak_door)) || isHazard(id)) return false
+    if ((SOLID[id] && !(doors && isDoor(id))) || isHazard(id)) return false
     if (id === B.water && !allowWater && isDeepWater(w, x, y + dy, z)) return false
   }
   // Avoid walking right next to cactus damage on same level
@@ -148,7 +148,7 @@ export function findStepY(
   // Step down (1..maxDrop, never walk off a drop > maxDrop), if the whole body fits over the edge first
   for (let dy = 0; dy < h; dy++) {
     const id = w.get(nx, y + dy, nz)
-    if ((SOLID[id] && !(opts.doors && id === B.oak_door)) || isHazard(id)) return -1
+    if ((SOLID[id] && !(opts.doors && isDoor(id))) || isHazard(id)) return -1
   }
   for (let down = 1; down <= opts.maxDrop; down++) {
     const ty = y - down

@@ -45,7 +45,7 @@ export function paintHand(): Uint8ClampedArray[] {
   const hem = new Canvas16().fill(shiftRgb(shirt, -6, false)).hline(0, 3, 16, shiftRgb(shirt, -34, false)).hline(0, 11, 16, shiftRgb(shirt, -34, false))
   return [fingers, new Canvas16().fill(skin), nail, sleeve, hem].map((c, i) => c.softNoise(77+i, 5).data)
 }
-export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door'].includes(BLOCKS[id]?.shape)
+export const flat = (id: number) => id >= 256 || ['cross', 'ladder', 'door', 'trapdoor'].includes(BLOCKS[id]?.shape)
 export { B, I, ITEMS }
 export type Grip = 'tool' | 'palm' | 'pinch' | 'torch' | 'bow' | 'empty'
 export function gripFor(id: number): Grip {

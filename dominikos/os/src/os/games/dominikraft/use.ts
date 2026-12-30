@@ -1,4 +1,4 @@
-import { B } from './core/blocks'
+import { B, BLOCKS, isDoor } from './core/blocks'
 import { I, ITEMS, take, type Stack } from './core/items'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
@@ -7,6 +7,7 @@ import { center } from './entities'
 import type { Person } from './person'
 import type { Controls, View } from './game'
 
+const toggles=(id:number)=>isDoor(id) || BLOCKS[id]?.shape==='trapdoor'
 export function label(id:number) {
   if (ITEMS[id].food) return 'Eat'
   if (id===I.milk_bucket) return 'Drink'
@@ -71,7 +72,7 @@ export class Use {
       return true
     }
     if (!c.sneak && h && !this.charge) {
-      if (id===B.oak_door) {
+      if (toggles(id)) {
         if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'door',id})
         this.delay=4
         return true
