@@ -23,6 +23,9 @@ class Batch {
 export class World implements Reader {
   readonly chunks=new Map<string,Chunk>()
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
+  // A mirror receives edits but never schedules liquid, gravity or growth.
+  mirror?:{beforeAttach:(c:Chunk)=>void; focus:(keys:Set<string>)=>void}
+  changed?:(x:number,y:number,z:number,id:number,meta:number,old:number,oldMeta:number)=>void
   time=0
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()
@@ -42,6 +45,7 @@ export class World implements Reader {
       c.readOnly=true
       rampart(this.seed,this.wall,c)
     }
+    this.mirror?.beforeAttach(c)
     this.chunks.set(key(cx,cz),c)
     for (let d=0;d<4;d++) {
       const n=c.neighbors[d]=this.chunks.get(key(cx+sideX[d],cz+sideZ[d]))
@@ -52,7 +56,7 @@ export class World implements Reader {
       if (n) relightBorder(n,d^1)
     })
     this.invalidate(cx,cz)
-    if (c.readOnly) return c
+    if (c.readOnly || this.mirror) return c
     // Resume suspended updates, including liquid fronts on either side of a seam.
     for (let i=0;i<VOLUME;i++) {
       const id=c.ids[i]
@@ -130,10 +134,13 @@ export class World implements Reader {
     }
     c.ids[i]=id
     c.meta[i]=m
-    c.dirty=c.modified=true
+    c.dirty=true
+    if (!this.mirror) c.modified=true
+    this.changed?.(x,y,z,id,m,oldId,oldMeta)
     if (ABSORB[oldId]!==ABSORB[id] || emission(oldId,oldMeta)!==emission(id,m) || SOLID[oldId]!==SOLID[id])
       updateLight(c,i)
     if (!(x&15) || (x&15)===15 || !(z&15) || (z&15)===15) this.invalidate(c.cx,c.cz)
+    if (this.mirror) return true
     this.schedule(c,i)
     for (let d=0;d<6;d++) {
       const a=x+DX[d], b=y+DY[d], t=z+DZ[d], n=this.chunkAt(a,t)

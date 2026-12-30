@@ -21,13 +21,24 @@ export class Use {
   private delay=0
   constructor(private g:Person) {}
   cancel() { this.last=-1; this.charge=0 }
-  run(c:Controls,v:View,s:Stack,target?:number) {
+  checkpoint() { return {useDelay:this.delay,last:this.last,charge:this.charge} }
+  restore(m:ReturnType<Use['checkpoint']>) { this.delay=m.useDelay; this.last=m.last; this.charge=m.charge }
+  run(c:Controls,v:View,s:Stack,target?:number,predict=false) {
     const g=this.g,b=g.data.bag,life=g.life,creative=g.info.building
     const a=ITEMS[s.id],h=v.hit,id=v.target
     const key=c.selected*1024+s.id
     if (this.last!==key) this.cancel()
     this.last=key
     if (this.delay) this.delay--
+    // Only the geometry is speculative. Stations, tools, food and projectiles
+    // have real inventory or simulation effects and must wait for the host.
+    if (predict) {
+      if (!c.place) { this.charge=0; return false }
+      if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id))) {
+        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) this.delay=4
+      }
+      return true
+    }
     if (!c.place) {
       if (s.id===I.bow && this.charge>=3) {
         const arrow=b.pack.find(t=>t.id===I.arrow)

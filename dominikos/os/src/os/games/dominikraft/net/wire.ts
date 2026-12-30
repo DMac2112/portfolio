@@ -1,0 +1,724 @@
+import type { Controls, Info, View } from '../game'
+import type { Character } from '../people'
+import type { Vec3 } from '../core/chunk'
+import type { WeatherState } from '../core/weather'
+import type { Action, Bag } from '../core/inventory'
+import type { Vitals } from '../core/vitals'
+import type { ExperienceState } from '../core/experience'
+import type { CreatureView } from '../creatures/types'
+import type { Sprite } from '../entities'
+import { decodeChunks } from '../core/save'
+import { BLOCKS } from '../core/blocks'
+import { ITEMS, type Stack } from '../core/items'
+import { recipes } from '../core/recipes'
+import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
+import { CREATURE_NAMES } from '../art/skins'
+
+export type Input = Controls & { point?: { yaw: number; pitch: number } }
+export type Motion = ReturnType<import('../person').Person['motion']>
+type Base = { seq: number }
+export type Message = Base &
+  (
+    | { kind: 'hello'; name: string }
+    | { kind: 'input'; n: number; c: Input }
+    | { kind: 'bag'; action: Action }
+    | { kind: 'ask'; key: string }
+    | { kind: 'bye' }
+    | {
+        kind: 'start'
+        info: Info
+        spawn: Vec3
+        id: string
+        character: Character
+        time: number
+        weather: WeatherState
+      }
+    | { kind: 'keys' | 'watch' | 'unwatch'; keys: string[] }
+    | { kind: 'area'; key: string; data: Uint8Array }
+    | { kind: 'blocks'; blocks: { x: number; y: number; z: number; id: number; meta: number }[] }
+    | { kind: 'state'; ack: number; tick: number; time: number; motion?: Motion; weather?: WeatherState }
+    | { kind: 'bagState'; bag: Bag; open: boolean; slots: number[]; counts: number[] }
+    | { kind: 'storage'; station: string; chest?: Bag['chest']; kiln?: Bag['kiln'] }
+    | { kind: 'health'; body: Vitals; xp: ExperienceState; spawn: Vec3 }
+    | { kind: 'goals'; goals: string[] }
+    | {
+        kind: 'scene'
+        tick: number
+        others: View['others']
+        creatures: CreatureView[]
+        sprites: (Sprite & { netId?: number; stack?: Stack; xp?: number })[]
+      }
+  )
+
+export function name(s: string): string {
+  return s
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+    .trim()
+    .slice(0, 24)
+}
+const fail = (): never => {
+  throw new Error('Invalid wire message')
+}
+type Schema = { write: (w: Writer, v: any) => void; read: (r: Reader) => any }
+class Writer {
+  a: number[] = []
+  byte(n: number) {
+    this.a.push(n & 255)
+  }
+  bytes(b: Uint8Array) {
+    for (const x of b) this.byte(x)
+  }
+}
+class Reader {
+  i = 0
+  constructor(readonly b: Uint8Array) {}
+  byte() {
+    if (this.i >= this.b.length) return fail()
+    return this.b[this.i++]
+  }
+  bytes(n: number) {
+    if (n < 0 || this.i + n > this.b.length) return fail()
+    const b = this.b.slice(this.i, this.i + n)
+    this.i += n
+    return b
+  }
+}
+const int = (bytes: number, min: number, max: number, scale = 1): Schema => ({
+  write(w, v) {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) return fail()
+    let n = Math.round(v * scale)
+    if (scale === 1 && !Number.isInteger(v)) return fail()
+    if (n < 0) n += 2 ** (bytes * 8)
+    for (let i = 0; i < bytes; i++) {
+      w.byte(n % 256)
+      n = Math.floor(n / 256)
+    }
+  },
+  read(r) {
+    let n = 0
+    for (let i = 0; i < bytes; i++) n += r.byte() * 2 ** (8 * i)
+    if (min < 0 && n >= 2 ** (bytes * 8 - 1)) n -= 2 ** (bytes * 8)
+    n /= scale
+    if (n < min || n > max) return fail()
+    return n
+  },
+})
+const u8 = int(1, 0, 255),
+  u16 = int(2, 0, 65535),
+  u32 = int(4, 0, 4294967295),
+  i32 = int(4, -2147483648, 2147483647),
+  pos = int(4, -2097152, 2097151.999, 1024),
+  angle = int(4, -16384, 16384, 100000),
+  small = int(2, -32, 32, 1000)
+const f64: Schema = {
+  write(w, v) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fail()
+    const b = new Uint8Array(8)
+    new DataView(b.buffer).setFloat64(0, v, true)
+    w.bytes(b)
+  },
+  read(r) {
+    const b = r.bytes(8),
+      v = new DataView(b.buffer, b.byteOffset, 8).getFloat64(0, true)
+    if (!Number.isFinite(v)) return fail()
+    return v
+  },
+}
+const bool: Schema = {
+  write(w, v) {
+    if (typeof v !== 'boolean') return fail()
+    w.byte(v ? 1 : 0)
+  },
+  read(r) {
+    const n = r.byte()
+    if (n > 1) return fail()
+    return !!n
+  },
+}
+const str = (max: number): Schema => ({
+  write(w, v) {
+    if (typeof v !== 'string') return fail()
+    const b = new TextEncoder().encode(v)
+    if (b.length > max) return fail()
+    u16.write(w, b.length)
+    w.bytes(b)
+  },
+  read(r) {
+    const n = u16.read(r)
+    if (n > max) return fail()
+    return new TextDecoder('utf-8', { fatal: true }).decode(r.bytes(n))
+  },
+})
+const text = str(128),
+  short = str(64),
+  key = str(48)
+const opt = (s: Schema): Schema => ({
+  write(w, v) {
+    bool.write(w, v !== undefined)
+    if (v !== undefined) s.write(w, v)
+  },
+  read(r) {
+    return bool.read(r) ? s.read(r) : undefined
+  },
+})
+const list = (s: Schema, max: number): Schema => ({
+  write(w, v) {
+    if (!Array.isArray(v) || v.length > max) return fail()
+    u16.write(w, v.length)
+    for (const x of v) s.write(w, x)
+  },
+  read(r) {
+    const n = u16.read(r)
+    if (n > max) return fail()
+    const items = []
+    for (let i = 0; i < n; i++) items.push(s.read(r))
+    return items
+  },
+})
+const obj = (fields: Record<string, Schema>): Schema => ({
+  write(w, v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return fail()
+    for (const k of Object.keys(v)) if (!(k in fields)) return fail()
+    for (const [k, s] of Object.entries(fields)) s.write(w, v[k])
+  },
+  read(r) {
+    const o: Record<string, unknown> = {}
+    for (const [k, s] of Object.entries(fields)) {
+      const v = s.read(r)
+      if (v !== undefined) o[k] = v
+    }
+    return o
+  },
+})
+const choice = (variants: Record<string, Schema>): Schema => ({
+  write(w, v) {
+    if (!v || typeof v !== 'object') return fail()
+    const names = Object.keys(variants),
+      i = names.indexOf(v.kind)
+    if (i < 0) return fail()
+    u8.write(w, i)
+    const { kind, ...rest } = v
+    variants[kind].write(w, rest)
+  },
+  read(r) {
+    const k = Object.keys(variants)[u8.read(r)]
+    if (k === undefined) return fail()
+    return { kind: k, ...variants[k].read(r) }
+  },
+})
+const ratio = int(2, 0, 1, 10000)
+const vec = obj({ x: pos, y: pos, z: pos }),
+  weather = obj({ active: bool, timer: u32, strength: ratio, thunderTimer: u32, flash: ratio })
+// The item table has a hole between the terrain and inventory-only IDs.
+const itemId = int(2, 0, ITEMS.length - 1)
+const item: Schema = {
+  write(w, v) {
+    if (!ITEMS[v]) fail()
+    itemId.write(w, v)
+  },
+  read(r) {
+    const id = itemId.read(r)
+    if (!ITEMS[id]) fail()
+    return id
+  },
+}
+const stack = obj({ id: item, count: int(1, 0, 64), wear: u16 }),
+  stacks = (n: number) => list(stack, n)
+const kiln = obj({ slots: stacks(3), burn: u32, duration: u32, cook: u32, recipe: item })
+const bag = obj({
+  pack: stacks(36),
+  armour: stacks(4),
+  cursor: stack,
+  grid: stacks(9),
+  station: opt(short),
+  chest: opt(stacks(54)),
+  kiln: opt(kiln),
+})
+const vitals = obj({
+  health: int(2, 0, 20, 1000),
+  food: int(1, 0, 20),
+  saturation: int(2, 0, 20, 1000),
+  exhaustion: int(4, 0, 10000, 10000),
+  breath: int(2, -20, 300),
+  fire: u16,
+  safe: u16,
+  heal: u16,
+  hunger: u16,
+  regen: u16,
+  death: text,
+  sleep: int(1, 0, 40),
+})
+const xp = obj({ level: u32, points: u32 })
+const character = obj({
+  name: short,
+  seen: f64,
+  position: vec,
+  yaw: angle,
+  pitch: angle,
+  flying: bool,
+  selected: int(1, 0, 8),
+  slots: list(item, 9),
+  counts: list(u8, 9),
+  sneaking: opt(bool),
+  fall: opt(pos),
+  velocityY: opt(pos),
+  camera: opt(int(1, 0, 2)),
+  milestones: opt(obj({ done: list(short, 256), sawNight: opt(bool) })),
+  survival: opt(obj({ bag, body: vitals, xp, spawn: vec })),
+})
+const info = obj({
+  wall: opt(obj({ x0: i32, z0: i32, x1: i32, z1: i32 })),
+  open: opt(bool),
+  start: opt(vec),
+  id: short,
+  name: text,
+  seed: f64,
+  building: bool,
+  updated: f64,
+  version: opt(u32),
+})
+const action = choice({
+  open: obj({}),
+  close: obj({}),
+  respawn: obj({}),
+  fill: obj({ recipe: int(2, 0, recipes.length - 1) }),
+  spread: obj({ indices: list(int(2, -1, 76), 128), right: bool }),
+  ...Object.fromEntries(
+    ['click', 'shift', 'gather', 'drop', 'swap'].map((k) => [
+      k,
+      obj({ index: int(2, -1, 76), right: opt(bool), hot: opt(int(1, 0, 8)) }),
+    ]),
+  ),
+})
+const axis = int(2, -1, 1, 10000)
+const controls = obj({
+  forward: axis,
+  right: axis,
+  yaw: angle,
+  pitch: angle,
+  sprint: bool,
+  sneak: bool,
+  jump: bool,
+  toggleFlight: bool,
+  mine: bool,
+  place: bool,
+  pick: bool,
+  drop: bool,
+  selected: int(1, 0, 8),
+  equip: opt(item),
+  point: opt(obj({ yaw: angle, pitch: angle })),
+})
+const motion = obj(
+  Object.fromEntries([
+    ...['x', 'y', 'z'].map((k) => [k, int(6, -2097152, 2097151, 10000000)]),
+    ...['vy', 'wx', 'wz', 'ix', 'iz', 'cracks'].map((k) => [k, int(4, -128, 128, 10000000)]),
+    ...['fall', 'bob', 'walkDist', 'walkSpeed', 'stride'].map((k) => [k, pos]),
+    ['bodyYaw', angle],
+    ...['delay', 'attack', 'swing', 'useDelay'].map((k) => [k, u8]),
+    ['last', i32],
+    ['charge', u32],
+    ...['yaw', 'pitch'].map((k) => [k, angle]),
+    ['selected', int(1, 0, 8)],
+    ...['grounded', 'water', 'ladder', 'sneak', 'flying', 'sprint'].map((k) => [k, bool]),
+    ['cracking', short],
+  ]),
+)
+const unit = int(1, 0, 1, 255),
+  radians = int(2, -3.1416, 3.1416, 10000)
+const coats = (kind: string): readonly string[] =>
+  isLiveCreature(kind) ? CREATURE_SPECS[kind].coats : ['default']
+const creature: Schema = {
+  write(w, v) {
+    if (!v || typeof v !== 'object') return fail()
+    const allowed = [
+      'id',
+      'kind',
+      'coat',
+      'baby',
+      'tame',
+      'sitting',
+      'sheared',
+      'x',
+      'y',
+      'z',
+      'yaw',
+      'headYaw',
+      'headPitch',
+      'walk',
+      'speed',
+      'hurt',
+      'death',
+      'fuse',
+      'pose',
+      'sky',
+      'block',
+      'swing',
+      'armour',
+      'sneaking',
+      'above',
+      'holding',
+      'mini',
+    ]
+    if (Object.keys(v).some((k) => !allowed.includes(k))) return fail()
+    i32.write(w, v.id)
+    const kind = CREATURE_NAMES.indexOf(v.kind)
+    if (kind < 0) return fail()
+    u8.write(w, kind)
+    u8.write(w, coats(v.kind).indexOf(v.coat))
+    let flags = 0
+    for (const [i, k] of ['baby', 'tame', 'sitting', 'sheared'].entries()) {
+      if (typeof v[k] !== 'boolean') return fail()
+      if (v[k]) flags |= 1 << i
+    }
+    for (const [i, k] of ['sneaking', 'holding', 'mini'].entries()) {
+      if (v[k] !== undefined && typeof v[k] !== 'boolean') return fail()
+      if (v[k] !== undefined) flags |= 1 << (4 + i)
+      if (v[k]) flags |= 1 << (7 + i)
+    }
+    if (v.swing !== undefined) flags |= 1 << 10
+    if (v.armour !== undefined) flags |= 1 << 11
+    if (v.above !== undefined) flags |= 1 << 12
+    u16.write(w, flags)
+    for (const k of ['x', 'y', 'z']) pos.write(w, v[k])
+    for (const k of ['yaw', 'headYaw', 'headPitch']) {
+      if (typeof v[k] !== 'number' || !Number.isFinite(v[k])) return fail()
+      radians.write(w, ((((v[k] + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI)
+    }
+    pos.write(w, v.walk)
+    for (const k of ['speed', 'hurt', 'death', 'fuse', 'pose']) unit.write(w, v[k])
+    int(1, 0, 15).write(w, v.sky)
+    int(1, 0, 15).write(w, v.block)
+    if (v.swing !== undefined) unit.write(w, v.swing)
+    if (v.armour !== undefined) list(short, 4).write(w, v.armour)
+    if (v.above !== undefined) pos.write(w, v.above)
+  },
+  read(r) {
+    const id = i32.read(r),
+      kind = CREATURE_NAMES[u8.read(r)],
+      coat = coats(kind)[u8.read(r)]
+    if (!kind || !coat) return fail()
+    const flags = u16.read(r)
+    if (flags & 0xe000) return fail()
+    const v: Record<string, unknown> = { id, kind, coat }
+    for (const [i, k] of ['baby', 'tame', 'sitting', 'sheared'].entries()) v[k] = !!(flags & (1 << i))
+    for (const [i, k] of ['sneaking', 'holding', 'mini'].entries()) {
+      if (flags & (1 << (4 + i))) v[k] = !!(flags & (1 << (7 + i)))
+      else if (flags & (1 << (7 + i))) return fail()
+    }
+    for (const k of ['x', 'y', 'z']) v[k] = pos.read(r)
+    for (const k of ['yaw', 'headYaw', 'headPitch']) v[k] = radians.read(r)
+    v.walk = pos.read(r)
+    for (const k of ['speed', 'hurt', 'death', 'fuse', 'pose']) v[k] = unit.read(r)
+    v.sky = int(1, 0, 15).read(r)
+    v.block = int(1, 0, 15).read(r)
+    if (flags & (1 << 10)) v.swing = unit.read(r)
+    if (flags & (1 << 11)) v.armour = list(short, 4).read(r)
+    if (flags & (1 << 12)) v.above = pos.read(r)
+    return v
+  },
+}
+
+const sprite = obj({
+  id: i32,
+  kind: short,
+  x: pos,
+  y: pos,
+  z: pos,
+  yaw: angle,
+  pitch: angle,
+  age: u32,
+  netId: opt(u32),
+  stack: opt(stack),
+  xp: opt(u32),
+})
+const other = obj({ id: short, name: short, body: creature, held: item, swing: small })
+const block = obj({ x: i32, y: int(2, 0, 127), z: i32, id: int(2, 0, BLOCKS.length - 1), meta: u8 })
+const bytes: Schema = {
+  write(w, v) {
+    if (!(v instanceof Uint8Array) || v.length > 65554) return fail()
+    u32.write(w, v.length)
+    w.bytes(v)
+  },
+  read(r) {
+    const n = u32.read(r)
+    if (n > 65554) return fail()
+    return r.bytes(n)
+  },
+}
+const keys = list(key, 512)
+const schemas: Record<string, Schema> = {
+  hello: obj({ name: text }),
+  input: obj({ n: u32, c: controls }),
+  bag: obj({ action }),
+  ask: obj({ key }),
+  bye: obj({}),
+  start: obj({ info, spawn: vec, id: short, character, time: u32, weather }),
+  keys: obj({ keys }),
+  watch: obj({ keys }),
+  unwatch: obj({ keys }),
+  area: obj({ key, data: bytes }),
+  blocks: obj({ blocks: list(block, 512) }),
+  state: obj({ ack: u32, tick: u32, time: u32, motion: opt(motion), weather: opt(weather) }),
+  bagState: obj({ bag, open: bool, slots: list(item, 9), counts: list(u8, 9) }),
+  storage: obj({ station: short, chest: opt(stacks(54)), kiln: opt(kiln) }),
+  health: obj({ body: vitals, xp, spawn: vec }),
+  goals: obj({ goals: list(short, 256) }),
+  scene: obj({
+    tick: u32,
+    others: list(other, 128),
+    creatures: list(creature, 128),
+    sprites: list(sprite, 256),
+  }),
+}
+function canonical(s: string, n: number) {
+  const parts = s.split(',')
+  return (
+    parts.length === n &&
+    parts.every(
+      (p) =>
+        /^(0|-?[1-9]\d*)$/.test(p) &&
+        Number.isSafeInteger(Number(p)) &&
+        Number(p) >= -2147483648 &&
+        Number(p) <= 2147483647,
+    )
+  )
+}
+function validBag(b: Bag) {
+  return (
+    b.pack.length === 36 &&
+    b.armour.length === 4 &&
+    [4, 9].includes(b.grid.length) &&
+    (!b.station || canonical(b.station, 3)) &&
+    (!b.chest || b.chest.length === 27) &&
+    (!b.kiln || b.kiln.slots.length === 3)
+  )
+}
+function validate(m: Message) {
+  switch (m.kind) {
+    case 'ask':
+      if (!canonical(m.key, 2)) fail()
+      break
+    case 'keys':
+    case 'watch':
+    case 'unwatch':
+      if (m.keys.some((k) => !canonical(k, 2))) fail()
+      break
+    case 'storage':
+      if (
+        !canonical(m.station, 3) ||
+        (m.chest && m.chest.length !== 27) ||
+        (m.kiln && m.kiln.slots.length !== 3)
+      )
+        fail()
+      break
+    case 'bagState':
+      if (!validBag(m.bag) || m.slots.length !== 9 || m.counts.length !== 9) fail()
+      break
+    case 'bag':
+      if (m.action.kind === 'swap' && m.action.hot === undefined) fail()
+      break
+    case 'hello':
+      if (!m.name || name(m.name) !== m.name) fail()
+      break
+    case 'start': {
+      const c = m.character,
+        w = m.info.wall
+      if (
+        !m.id ||
+        !name(c.name) ||
+        (m.info.id && !m.info.open && !w) ||
+        c.slots.length !== 9 ||
+        c.counts.length !== 9 ||
+        (c.survival && !validBag(c.survival.bag)) ||
+        Math.abs(c.pitch) > 1.571 ||
+        !Number.isSafeInteger(m.info.seed) ||
+        Math.abs(m.info.seed) > 4294967295 ||
+        (w && (w.x0 >= w.x1 || w.z0 >= w.z1))
+      )
+        fail()
+      break
+    }
+    case 'input':
+      if (
+        Math.abs(m.c.pitch) > 1.571 ||
+        (m.c.point && Math.abs(m.c.point.pitch) > 1.571) ||
+        (m.c.equip && !ITEMS[m.c.equip])
+      )
+        fail()
+      break
+    case 'state':
+      if (
+        m.motion &&
+        (m.motion.delay > 4 ||
+          m.motion.attack > 10 ||
+          m.motion.swing > 5 ||
+          m.motion.useDelay > 10 ||
+          Math.abs(m.motion.pitch) > 1.571 ||
+          m.motion.cracks < 0 ||
+          m.motion.cracks > 1 ||
+          m.motion.fall < 0)
+      )
+        fail()
+      break
+    case 'scene':
+      if (
+        m.others.some((o) => !name(o.name) || o.body.kind !== 'player') ||
+        m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame'].includes(s.kind) || !ITEMS[s.id])
+      )
+        fail()
+      break
+    case 'area': {
+      const b = m.data
+      // Preflight count before the save decoder allocates even a single Chunk.
+      if (
+        b.length < 18 ||
+        b.length > 65554 ||
+        new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(4, true) !== 1
+      )
+        fail()
+      const [c] = decodeChunks(b)
+      if (!c || [c.cx, c.cz].join(',') !== m.key) fail()
+    }
+  }
+}
+const kinds = Object.keys(schemas)
+const FORMAT = 1
+export function encode(m: Message): Uint8Array {
+  validate(m)
+  const w = new Writer(),
+    i = kinds.indexOf(m.kind)
+  if (i < 0) fail()
+  w.byte(i)
+  if (m.kind === 'hello' || m.kind === 'start') w.byte(FORMAT)
+  u32.write(w, m.seq)
+  const { kind, seq, ...rest } = m
+  schemas[kind].write(w, rest)
+  return Uint8Array.from(w.a)
+}
+export function decode(data: Uint8Array): Message | undefined {
+  try {
+    if (!(data instanceof Uint8Array) || data.length > 131072) return undefined
+    const r = new Reader(data),
+      kind = kinds[r.byte()]
+    if (!kind || ((kind === 'hello' || kind === 'start') && r.byte() !== FORMAT)) return undefined
+    const seq = u32.read(r),
+      m = { kind, seq, ...schemas[kind].read(r) } as Message
+    if (r.i !== data.length) return undefined
+    validate(m)
+    return m
+  } catch {
+    return undefined
+  }
+}
+
+// An ordered transport can return false when it would have to buffer the
+// packet. Retry on the next step. Never leave a gap in the sequence numbers.
+export type Send = (bytes: Uint8Array) => void | boolean
+export type Closed = (reason: 'broken' | 'bye' | 'cut') => void
+type Unsequenced<T> = T extends Message ? Omit<T, 'seq'> : never
+export type Packet = Unsequenced<Message>
+export abstract class Link {
+  private incoming = 0
+  private outgoing = 0
+  private times: number[] = []
+  private queue: Uint8Array[] = []
+  private credit = 32
+  private refilled = 0
+  queuedBytes = 0
+  wrong = 0
+  closed = false
+  constructor(
+    private send: Send,
+    private onClosed: Closed = () => {},
+    protected now: () => number = Date.now,
+  ) {}
+  protected abstract accept(m: Message): boolean
+  protected abstract cleanup(): void
+  protected reject() {
+    if (++this.wrong > 20) this.finish('broken')
+    return false
+  }
+  receive(bytes: Uint8Array) {
+    if (this.closed) return
+    const t = this.now()
+    while (this.times.length && t - this.times[0] >= 1000) this.times.shift()
+    if (this.times.length >= 200) {
+      this.finish('broken')
+      return
+    }
+    this.times.push(t)
+    // Reject replays before touching nested objects or decompressing terrain.
+    if (!(bytes instanceof Uint8Array) || bytes.length < 5) {
+      this.reject()
+      return
+    }
+    const kind = kinds[bytes[0]],
+      offset = kind === 'hello' || kind === 'start' ? 2 : 1
+    if (
+      !kind ||
+      bytes.length < offset + 4 ||
+      new DataView(bytes.buffer, bytes.byteOffset, bytes.length).getUint32(offset, true) !== this.incoming + 1
+    ) {
+      this.reject()
+      return
+    }
+    const m = decode(bytes)
+    if (!m || m.seq !== this.incoming + 1) {
+      this.reject()
+      return
+    }
+    this.incoming++
+    if (m.kind === 'bye') this.finish('bye')
+    else if (!this.accept(m)) this.reject()
+  }
+  // A stalled transport may resume with hundreds of reliable edits. Allow a
+  // burst of 32 plus 120 frames/s, leaving room below the receiver's limit
+  // even when a 300 ms pause bunches deliveries together.
+  private transmit(bytes: Uint8Array) {
+    const t = this.now()
+    this.credit = Math.min(32, this.credit + Math.max(0, t - this.refilled) * 0.12)
+    this.refilled = t
+    if (this.credit < 1 || this.send(bytes) === false) return false
+    this.credit--
+    return true
+  }
+  protected flush() {
+    while (!this.closed && this.queue.length) {
+      const first = this.queue[0],
+        length = first.length
+      if (!this.transmit(first)) break
+      this.queue.shift()
+      this.queuedBytes -= length
+    }
+  }
+  protected write(packet: Packet) {
+    if (this.closed) return false
+    if (this.queue.length && (packet.kind === 'scene' || packet.kind === 'state')) return false
+    const bytes = encode({ ...packet, seq: this.outgoing + 1 })
+    this.outgoing++
+    if (this.queue.length || !this.transmit(bytes)) {
+      if (this.queuedBytes + bytes.length > 2 * 1024 * 1024) {
+        this.finish('broken')
+        return false
+      }
+      this.queue.push(bytes)
+      this.queuedBytes += bytes.length
+    }
+    return true
+  }
+  bye() {
+    this.write({ kind: 'bye' })
+    this.finish('bye')
+  }
+  cut() {
+    this.finish('cut')
+  }
+  protected finish(reason: Parameters<Closed>[0]) {
+    if (this.closed) return
+    this.closed = true
+    this.queue = []
+    this.queuedBytes = 0
+    this.cleanup()
+    this.onClosed(reason)
+  }
+}

@@ -1,0 +1,213 @@
+import { key, type Vec3 } from '../core/chunk'
+import { cell, RESULT, type Action } from '../core/inventory'
+import { encodeChunks } from '../core/save'
+import { airBelow } from '../core/physics'
+import { recipes } from '../core/recipes'
+import type { Game, Controls } from '../game'
+import type { Person } from '../person'
+import type { Areas } from '../saves'
+import { Link, name, type Send, type Closed, type Message, type Packet, type Input } from './wire'
+
+type Block=Extract<Message,{kind:'blocks'}>['blocks'][number]
+type Command={n:number;c:Input;click:boolean}
+export interface HostOptions {
+  id?:string
+  areas?:Areas
+  edits?:Map<string,Uint8Array>
+  now?:()=>number
+  onClosed?:Closed
+  sight?:number
+}
+const buttons=['jump','mine','place'] as const
+const inRange=(p:Vec3,q:Vec3,r:number)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=r
+
+/** One ordered line. The caller supplies only local inputs to tick, never ticks Game twice. */
+export class Host extends Link {
+  person?:Person
+  private step=0
+  private ack=0
+  private last=0
+  private previous?:Input
+  private inputs:Command[]=[]
+  // When all six slots are occupied by clicks, retain just the skipped edge
+  // (and its aim), never an extra movement step. Bounded by the 60-input window.
+  private edges:Command[]=[]
+  private actions:{after:number;action:Action}[]=[]
+  private watching=new Set<string>()
+  private requests=new Set<string>()
+  private keys=new Set<string>()
+  private notes=new Set<string>()
+  private blocks=new Map<string,Block>()
+  private sent=new Map<string,string>()
+  private stations=new Set<string>()
+  private serial=0
+  private ids=new WeakMap<object,number>()
+  constructor(readonly game:Game,send:Send,private options:HostOptions={}) {
+    super(send,options.onClosed,options.now)
+  }
+  private changed=(x:number,y:number,z:number,id:number,meta:number)=>{
+    const k=key(x>>4,z>>4)
+    this.keys.add(k)
+    if (this.watching.has(k)) this.blocks.set([x,y,z].join(','),{x,y,z,id,meta})
+    else this.notes.add(k)
+  }
+  protected cleanup() {
+    if (this.game.world.changed===this.changed) this.game.world.changed=undefined
+    if (this.person && this.game.people.has(this.person.id)) this.game.leave(this.person.id)
+    this.person=undefined
+    this.inputs=[]; this.edges=[]; this.actions=[]; this.requests.clear()
+  }
+  protected accept(m:Message) {
+    const p=this.person
+    if (!p) {
+      if (m.kind!=='hello') return false
+      const id=this.options.id??'friend',user=name(m.name),g=this.game
+      if (!user || g.people.has(id) || [...g.people.values()].some(q=>q.name.toLowerCase()===user.toLowerCase())) return false
+      this.person=g.join(id,user)
+      // A newly constructed body has no contacts until its first physics step.
+      // Sample support before the first ack so a delayed first input starts
+      // with the same acceleration on both sides.
+      if (this.person.awake) this.person.player.grounded=airBelow(g.world,this.person.player)===0
+      g.world.changed=this.changed
+      for (const k of this.options.areas?.keys??[]) this.keys.add(k)
+      for (const k of this.options.edits?.keys()??[]) this.keys.add(k)
+      for (const [k,c] of g.world.chunks) if (c.modified) this.keys.add(k)
+      this.write({kind:'start',info:g.info,spawn:g.spawn,id,character:this.person.character(),time:g.world.time,weather:g.weather})
+      this.sendKeys(this.keys)
+      this.update()
+      return true
+    }
+    switch (m.kind) {
+      case 'input': {
+        const {n,c}=m
+        if (n!==this.last+1 || n>this.ack+60 || (!p.info.building && c.equip)) return false
+        const click=!!(c.equip || c.toggleFlight || c.drop || c.pick) || buttons.some(b=>c[b] && !this.previous?.[b])
+        this.previous=c
+        this.last=n
+        this.inputs.push({n,c,click})
+        if (this.inputs.length>6) {
+          const old=this.inputs.shift()!
+          if (old.click) this.edges.push({...old,c:{...old.c,forward:0,right:0,sprint:false}})
+        }
+        return true
+      }
+      case 'bag':
+        if (this.actions.length>=60) return false
+        this.actions.push({after:this.last,action:m.action})
+        return true
+      case 'watch':
+        if (this.watching.size+m.keys.length>4096) return false
+        for (const k of m.keys) this.watching.add(k)
+        return true
+      case 'unwatch':
+        for (const k of m.keys) this.watching.delete(k)
+        return true
+      case 'ask':
+        if (!this.keys.has(m.key) || this.requests.size>=8 || this.requests.has(m.key)) return false
+        void this.area(m.key)
+        return true
+      default:return false
+    }
+  }
+  private async area(k:string) {
+    this.requests.add(k)
+    try {
+      const {world}=this.game
+      const saved=world.chunks.has(k) || this.options.edits?.has(k)?undefined:await this.options.areas?.read(k)
+      if (this.closed) return
+      // An asynchronous disk read can race a newer in-memory edit.
+      const chunk=world.chunks.get(k)
+      let data=this.options.edits?.get(k)??saved
+      if (chunk) {
+        const modified=chunk.modified
+        try { chunk.modified=true; data=encodeChunks([chunk]) }
+        finally { chunk.modified=modified }
+      }
+      this.requests.delete(k)
+      if (data) this.write({kind:'area',key:k,data})
+      else this.finish('broken')
+    } catch { this.finish('broken') }
+  }
+  private sendKeys(keys:Set<string>) {
+    const list=[...keys]
+    for (let i=0;i<list.length;i+=512) this.write({kind:'keys',keys:list.slice(i,i+512)})
+  }
+  private bag(p:Person,a:Action) {
+    const b=p.data.bag
+    if (a.kind==='fill' && !recipes[a.recipe] ||
+        a.kind==='spread' && a.indices.some(i=>i<0 || i===RESULT || !cell(b,i)) ||
+        'index' in a && (a.index!==RESULT && !cell(b,a.index) || a.kind==='swap' && a.hot===undefined)) {
+      this.reject(); return
+    }
+    p.life.action(a)
+  }
+  tick(local:Readonly<Record<string,Controls>>|Map<string,Controls>={}) {
+    this.flush()
+    const inputs=local instanceof Map?new Map(local):new Map(Object.entries(local))
+    const p=this.person
+    if (p) {
+      inputs.delete(p.id)
+      const queue=this.edges.length?this.edges:this.inputs
+      const next=queue[0]
+      while (this.actions.length && this.actions[0].after<(next?.n??Infinity) && !this.closed)
+        this.bag(p,this.actions.shift()!.action)
+      if (!this.closed && next && (p.awake || p.data.body.death)) {
+        queue.shift()
+        this.ack=next.n
+        inputs.set(p.id,next.c)
+      }
+    }
+    this.game.tick(inputs)
+    this.step++
+    if (this.person) this.update()
+  }
+  private delta(k:string,packet:Packet) {
+    const stamp=JSON.stringify(packet)
+    if (stamp!==this.sent.get(k) && this.write(packet)) this.sent.set(k,stamp)
+  }
+  private update() {
+    const p=this.person!,g=this.game,{body,xp,spawn,bag}=p.data
+    this.sendKeys(this.notes)
+    this.notes.clear()
+    const blocks=[...this.blocks.values()]
+    for (let i=0;i<blocks.length;i+=512) this.write({kind:'blocks',blocks:blocks.slice(i,i+512)})
+    this.blocks.clear()
+    this.delta('bag',{kind:'bagState',bag,open:p.life.open,slots:p.state.slots,counts:p.state.counts})
+    this.delta('health',{kind:'health',body,xp,spawn})
+    this.delta('goals',{kind:'goals',goals:p.milestones?.list()??[]})
+    const r=this.options.sight??48
+    const {chests,kilns}=g.things
+    const visible=new Set<string>()
+    for (const station of [...Object.keys(chests),...Object.keys(kilns)]) {
+      const [x,y,z]=station.split(',').map(Number)
+      if (!inRange(p.player,{x,y,z},r)) continue
+      visible.add(station)
+      this.delta(station,{kind:'storage',station,chest:chests[station],kiln:kilns[station]})
+    }
+    for (const station of this.stations) if (!visible.has(station)) {
+      this.write({kind:'storage',station})
+      this.sent.delete(station)
+    }
+    this.stations=visible
+    if (!(this.step%2)) {
+      const others=[...g.people.values()].filter(q=>q!==p && inRange(p.player,q.player,r)).map(q=>q.other())
+      const creatures=g.creatureViews().filter(c=>inRange(p.player,c,r)).slice(0,128)
+      const visibleEntities=g.entities.all.filter(({p:q})=>Math.hypot(p.player.x-q.x,p.player.y-q.y,p.player.z-q.z)<48)
+      const sprites=g.entities.sprites(p.player).map((s,i)=>{
+        const e=visibleEntities[i]
+        if (!this.ids.has(e)) this.ids.set(e,++this.serial)
+        return {...s,netId:this.ids.get(e),stack:e.s,xp:e.xp}
+      }).filter(s=>inRange(p.player,s,r)).slice(0,256)
+      const stamp=JSON.stringify([others,creatures,sprites])
+      if (this.sent.get('scene')!==stamp && this.write({kind:'scene',tick:this.step,others,creatures,sprites}))
+        this.sent.set('scene',stamp)
+    }
+    const m=p.motion()
+    // Friction can leave sub-pixel velocities for hundreds of idle ticks.
+    const stamp=JSON.stringify(m,(_,v)=>typeof v==='number'?Math.round(v*1e7):v)
+    const motion=this.sent.get('motion')===stamp?undefined:m
+    const weather=this.step%20 && !g.weather.flash?undefined:g.weather
+    if (this.write({kind:'state',tick:this.step,time:g.world.time,ack:this.ack,motion,weather}))
+      this.sent.set('motion',stamp)
+  }
+}

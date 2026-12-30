@@ -63,6 +63,7 @@ export class Stream {
     }
     this.order=[...tiles.values()].sort((a,b)=>a.d-b.d)
     this.wanted=new Set(tiles.keys())
+    this.w.mirror?.focus(this.wanted)
     const visible=new Set(this.local.map(t=>key(t.cx,t.cz)))
     for (const k of this.shown) if (!visible.has(k)) {
       this.shown.delete(k)
@@ -153,7 +154,11 @@ export class Stream {
       const k = key(cx,cz)
       if (this.w.chunks.has(k) || this.waiting.has(k)) continue
       const data = this.incoming.get(k), saved = this.edits.get(k)
-      if (data || saved) {
+      // A host edit can overtake a generator job for previously pristine land.
+      if (this.w.mirror && data && !(data instanceof Chunk) && this.areas?.keys.has(k)) {
+        this.incoming.delete(k)
+        void this.restore(k,this.areas)
+      } else if (data || saved) {
         if (attached) continue
         this.incoming.delete(k)
         const chunk=saved ? decodeChunks(saved)[0] : data instanceof Chunk ? data : Object.assign(new Chunk(cx,cz),data)
