@@ -13,7 +13,8 @@ import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { FENCE_ICONS, HAND_TILES, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
+import { ICON, ORBS, FLAME, HAND0, FENCE0, extraIcons, iconFace, iconLayers } from './stacks'
+import { FENCE_ICONS, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
 
@@ -148,6 +149,10 @@ export class Renderer {
   private lost = false
   private scale = Math.min(2, window.devicePixelRatio || 1) // device pixels per CSS pixel, 2 at most
   private last = 0
+  private icons!: WebGLTexture
+  private extras: ReturnType<typeof extraIcons> = []
+  /** Start-up painting time of both stacks, ms. */
+  paintMs = 0
   private slow = 0
   private fast = 0
 
@@ -172,7 +177,23 @@ export class Renderer {
     this.lost = false
   }
 
+  /** One stack of 16x16 pictures on its own texture unit; each layer is painted once. */
+  private stack(unit: number, layers: number, fill: (put: (layer: number, pixels: ArrayLike<number>) => void) => void) {
+    const gl = this.gl, target = gl.TEXTURE_2D_ARRAY, texture = gl.createTexture()!
+    gl.activeTexture(unit)
+    gl.bindTexture(target, texture)
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, layers)
+    fill((layer, pixels) => gl.texSubImage3D(target, 0, 0, 0, layer, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels as ArrayLike<number>)))
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.generateMipmap(target)
+    return texture
+  }
+
   private init() {
+    this.extras = extraIcons()
     const gl = this.gl
     this.shader = program(gl)
     gl.useProgram(this.shader)
@@ -180,34 +201,22 @@ export class Renderer {
       const name = gl.getActiveUniform(this.shader, i)!.name
       this.u[name.replace('[0]', '')] = gl.getUniformLocation(this.shader, name)
     }
-    const target = gl.TEXTURE_2D_ARRAY
-    this.texture = gl.createTexture()!
-    gl.bindTexture(target, this.texture)
-    const hand = TILES.length+ITEM_NAMES.length+4
-    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, hand+HAND_TILES+FENCE_ICONS.length)
-    TILES.forEach((name, i) => {
-      const pixels = new Uint8Array(paintTile(name))
-      gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    const t0 = performance.now()
+    this.texture = this.stack(gl.TEXTURE0, TILES.length, put => {
+      TILES.forEach((name, i) => put(i, paintTile(name)))
     })
-    ITEM_NAMES.forEach((name,i)=>{
-      gl.texSubImage3D(target,0,0,0,TILES.length+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintItem(name)))
+    this.icons = this.stack(gl.TEXTURE1, iconLayers(), put => {
+      ITEM_NAMES.forEach((name, i) => put(i, paintItem(name)))
+      for (let s = 0; s < 3; s++) put(ORBS+s, paintOrb(s as 0|1|2))
+      put(FLAME, paintFlame())
+      paintHand().forEach((pixels, i) => put(HAND0+i, pixels))
+      FENCE_ICONS.forEach((id, i) => put(FENCE0+i, paintFenceIcon(id)))
+      this.extras.forEach(e => put(e.layer, paintItem(e.key)))
     })
-    for (let s=0;s<3;s++) {
-      gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+s,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintOrb(s as 0|1|2)))
-    }
-    gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+3,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFlame()))
-    paintHand().forEach((pixels,i)=>{
-      gl.texSubImage3D(target,0,0,0,hand+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels))
-    })
-    FENCE_ICONS.forEach((id,i)=>{
-      gl.texSubImage3D(target,0,0,0,hand+HAND_TILES+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFenceIcon(id)))
-    })
-    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
-    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.generateMipmap(target)
+    this.paintMs = performance.now() - t0
+    gl.activeTexture(gl.TEXTURE0)
     gl.uniform1i(this.u.tiles, 0)
+    gl.uniform1i(this.u.icons, 1)
     gl.vertexAttribI4ui(0, 0, 0, 0, 0)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
   }
@@ -235,6 +244,7 @@ export class Renderer {
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
     this.gl.deleteTexture(this.texture)
+    this.gl.deleteTexture(this.icons)
     this.gl.useProgram(null)
     this.gl.deleteProgram(this.shader)
     this.chips.length = 0
@@ -274,8 +284,8 @@ export class Renderer {
     // A family item (coloured glass) is the block of its kind: same cube, the kind's tiles.
     const real = blockOf(id), block = id < 256 || real ? BLOCKS[real] : undefined, meta = id >= 256 ? (ITEMS[id]?.kind ?? 0) << 4 : 0
     const icon = FENCE_ICONS.indexOf(id)
-    const iconTile = TILES.length+ITEM_NAMES.length+4+HAND_TILES+icon
-    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(real,meta,flat(id) ? 4 : face) : id>=256 ? TILES.length+id-256 : -1))
+    const iconTile = ICON+FENCE0+icon
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(real,meta,flat(id) ? 4 : face) : iconFace(id, this.extras)))
     gl.uniform1i(u.pigment, real===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 
@@ -438,7 +448,7 @@ export class Renderer {
         gl.disable(gl.CULL_FACE)
         gl.uniform1i(u.pass,8)
         gl.uniform1i(u.pigment,0)
-        const baseLayer=TILES.length+ITEM_NAMES.length
+        const baseLayer=ICON+ORBS
         const sizes=[.22,.3,.4]
         for (const e of frame.sprites) {
           if (e.kind==='orb') {
@@ -494,7 +504,7 @@ export class Renderer {
     frame.hand.draw(aspect, (at, turn, size, skin, crop) => {
       if (skin < 0) this.material(frame.hand!.held)
       else {
-        gl.uniform1iv(u.faces, Array(6).fill(TILES.length+ITEM_NAMES.length+4+skin))
+        gl.uniform1iv(u.faces, Array(6).fill(ICON+HAND0+skin))
         gl.uniform1i(u.pigment, 0)
       }
       gl.uniform3fv(u.origin, at)

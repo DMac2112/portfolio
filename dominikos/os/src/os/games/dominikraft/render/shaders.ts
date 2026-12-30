@@ -108,6 +108,7 @@ void main() {
 
 export const fragment = header.replace(/\bout\b/g,'in') + `
 uniform highp sampler2DArray tiles;
+uniform highp sampler2DArray icons;
 uniform vec3 sunDir;
 uniform int fracture;
 out vec4 color;
@@ -172,9 +173,9 @@ void main() {
     return;
   }
   int layer=tile;
-  if(layer==${TILE.water_still_0} || layer==${TILE.water_flow_0} || layer==${TILE.lava_still_0})
+  if(layer<1024 && (layer==${TILE.water_still_0} || layer==${TILE.water_flow_0} || layer==${TILE.lava_still_0}))
     layer+=int(mod(time*5.,4.));
-  vec4 texel=texture(tiles,vec3(uv,float(layer)));
+  vec4 texel=layer>=1024 ? texture(icons,vec3(uv,float(layer-1024))) : texture(tiles,vec3(uv,float(layer)));
   vec3 grass=vec3(.55,.87,.31);
   if(tint==1) texel.rgb*=grass;
   if(tint==2) texel.rgb*=vec3(.36,.73,.265);
