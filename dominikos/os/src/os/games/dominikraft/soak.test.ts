@@ -276,7 +276,7 @@ it('crafts every recipe with exactly its ingredients', () => {
 })
 
 it('edits both height limits in distant positive and negative chunks', () => {
-  const w=flat(0).world
+  const w=new Game({ id: 'soak', name: 'Soak', seed: 91, building: false, updated: 0, open: true }, { x: 8.5, y: 4, z: 8.5 }).world // no wall
   for (const x of [-100000,100000]) {
     const z=-x
     w.load(x>>4,z>>4)
