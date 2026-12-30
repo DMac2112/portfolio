@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { keyIn, linkFor, newKey, normalise, secrets, twoWords, WORDS } from './key'
+import { keyIn, linkFor, newKey, normalise, proof, proofOk, secrets, twoWords, WORDS } from './key'
 
 describe('key', () => {
   it('newKey is 22 base64url characters and never repeats', () => {
@@ -67,7 +67,10 @@ describe('secrets', () => {
     expect(a.password).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const c = await secrets(k, 'red fox')
     expect(c.room).toBe(a.room)
+    expect(c.link).toBe(a.link)
     expect(c.password).not.toBe(a.password)
+    expect(a.link).toMatch(/^[0-9a-f]{64}$/)
+    expect(a.link).not.toBe(a.room)
   })
   it('typing differences do not matter: case, spaces, width forms', async () => {
     const a = await secrets(k, 'blue fox')
@@ -80,6 +83,16 @@ describe('secrets', () => {
     expect(b.room).not.toBe(a.room)
     expect(b.password).not.toBe(a.password)
     expect(JSON.stringify(a)).not.toContain(k)
+  })
+  it('a proof only holds for the right password and the right number', async () => {
+    const a = await secrets(k, 'blue fox'), b = await secrets(k, 'red fox')
+    const n = crypto.getRandomValues(new Uint8Array(16)), n2 = crypto.getRandomValues(new Uint8Array(16))
+    const p = await proof(a.password, n)
+    expect(p.length).toBe(32)
+    expect(await proofOk(a.password, n, p)).toBe(true)
+    expect(await proofOk(b.password, n, p)).toBe(false)
+    expect(await proofOk(a.password, n2, p)).toBe(false)
+    expect(await proofOk(a.password, n, p.slice(0, 31))).toBe(false)
   })
   it('normalise follows the rule', () => {
     expect(normalise('  Ａb   C d ')).toBe('ab c d')

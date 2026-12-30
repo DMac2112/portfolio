@@ -126,12 +126,26 @@ export const normalise = (p: string): string => p.normalize('NFKC').toLowerCase(
 /**
  * room: SHA-256 over a fixed word and KEY. It does not depend on the password, so a wrong password
  *       meets the right room and can be told apart from an empty one.
- * password: PBKDF2-SHA-256, 600,000 rounds, over the typed password with KEY as salt. This is what
- *       Trystero gets as its password. KEY itself is never handed on.
+ * link: SHA-256 over another fixed word and KEY. Trystero gets this as its password, so only someone who
+ *       holds the link can even connect (and the relays cannot read the offers).
+ * password: PBKDF2-SHA-256, 600,000 rounds, over the typed password with KEY as salt. It is never sent:
+ *       the two browsers prove to each other over the connection that they know it (see `proof`).
+ * KEY itself never leaves the browser.
  */
-export async function secrets(key: string, password: string): Promise<{ room: string; password: string }> {
+export async function secrets(key: string, password: string): Promise<{ room: string; link: string; password: string }> {
   const room = hex(await crypto.subtle.digest('SHA-256', te.encode('dominikraft-room ' + key)))
+  const link = hex(await crypto.subtle.digest('SHA-256', te.encode('dominikraft-link ' + key)))
   const base = await crypto.subtle.importKey('raw', te.encode(normalise(password)), 'PBKDF2', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode(key), iterations: 600_000 }, base, 256)
-  return { room, password: bytes64url(new Uint8Array(bits)) }
+  return { room, link, password: bytes64url(new Uint8Array(bits)) }
 }
+
+/** HMAC-SHA-256 of `nonce` under the password secret: what a friend sends to show it knows the password. */
+export async function proof(password: string, nonce: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(password), nonce as BufferSource))
+}
+export async function proofOk(password: string, nonce: Uint8Array, given: Uint8Array): Promise<boolean> {
+  return crypto.subtle.verify('HMAC', await hmacKey(password), given as BufferSource, nonce as BufferSource) // constant time
+}
+const hmacKey = (password: string): Promise<CryptoKey> =>
+  crypto.subtle.importKey('raw', te.encode(password), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
