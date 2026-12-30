@@ -1,5 +1,5 @@
-// The one place that reaches parts which may be missing from a build (net/link.ts, net/key.ts,
-// Session.together, Session.join). import.meta.glob gives {} for an absent file, so this compiles either way.
+// The one place that reaches the network parts (net/link.ts, net/key.ts, Session.together, Session.join).
+// Only the panels import this file, and only through import(), so a build without __TOGETHER__ has none of it.
 // Nothing here runs at import time except defining functions.
 import type { Happening, Line, Meet } from '../net/line'
 import { Session } from '../session'
@@ -17,17 +17,13 @@ const dev = (): Dev | undefined => (import.meta.env.DEV ? (window as unknown as 
 export async function loadMeet(): Promise<Meet> {
   const d = dev()?.__meet
   if (d) return d
-  const f = import.meta.glob('../net/link.ts')['../net/link.ts']
-  if (!f) throw new Error('Play together is not in this build yet: net/link.ts is missing')
-  return ((await f()) as { meet: Meet }).meet
+  return (await import('../net/link')).meet as Meet
 }
 
 export async function loadKeys(): Promise<Keys> {
   const d = dev()?.__keys
   if (d) return d
-  const f = import.meta.glob('../net/key.ts')['../net/key.ts']
-  if (!f) throw new Error('Play together is not in this build yet: net/key.ts is missing')
-  const m = (await f()) as Keys
+  const m = await import('../net/key')
   return { newKey: m.newKey, keyIn: m.keyIn, linkFor: m.linkFor, twoWords: m.twoWords }
 }
 
