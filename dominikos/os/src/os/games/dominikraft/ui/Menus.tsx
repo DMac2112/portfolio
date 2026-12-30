@@ -72,6 +72,7 @@ export function Settings({options:o,change,back,muted}:{options:Options;muted:bo
     <button aria-pressed={o.sound} onClick={()=>change({...o,sound:!o.sound})}>Sound {o.sound?'on':'off'}</button>
     <button aria-pressed={o.music} onClick={()=>change({...o,music:!o.music})}>Music {o.music?'on':'off'}</button>
     {muted && (o.sound || o.music) && <p>DominikOS is muted.</p>}
+    <button aria-pressed={o.sway} onClick={()=>change({...o,sway:!o.sway})}>Walking sway {o.sway?'on':'off'}</button>
     <button aria-pressed={o.invert} onClick={()=>change({...o,invert:!o.invert})}>Invert look {o.invert?'on':'off'}</button>
     <button className="dk-go" onClick={back}>Done</button>
   </div>

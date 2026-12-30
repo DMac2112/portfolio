@@ -18,7 +18,11 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.state.creatures):C
   let fresh=!saved
   return {
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
-    hit:(id,amount,from,fromPlayer=true)=>animals.hit(id,amount,from,0.45,fromPlayer),
+    hit:(id,amount,from,fromPlayer=true)=>{
+      const hit=animals.hit(id,amount,from,0.45,fromPlayer)
+      if (hit && fromPlayer) g.effect({kind:'slash',id:0})
+      return hit
+    },
     use:(id,key)=>animals.use(id,key),
     blast:(at,power)=>animals.blast(at,power),
     save:()=>animals.save(),

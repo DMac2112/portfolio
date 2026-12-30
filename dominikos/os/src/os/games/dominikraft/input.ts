@@ -11,6 +11,23 @@ export class Input {
   private pulse = neutral()
   private drag?: {id:number; x:number; y:number; moved:boolean; start:number; button:number; use:boolean}
   private controller = new AbortController()
+  private captureTimer?: ReturnType<typeof setTimeout>
+  private captureUntil = 0
+  private captureBusy = false
+  private wheelSum = 0
+  private wheelLast = -Infinity
+  private wheelEvent = -Infinity
+  private wheelPeak = 0
+  private wheelDecay = false
+  private touchMode = false
+  private refused = false
+  lookHint = false
+  get priming() { return !!this.drag && this.drag.button===2 && !this.drag.moved && !this.down.has('Mine') }
+  get intent():'dig'|'place'|null {
+    if (this.down.has('Mine') || this.pulse.mine || this.priming) return 'dig'
+    if (this.down.has('Place') || this.pulse.place) return 'place'
+    return null
+  }
   yaw = 0
   pitch = 0
   slot = 0
@@ -33,6 +50,7 @@ export class Input {
     document.addEventListener('pointerlockchange',()=>{
       const hadLock = this.locked
       this.locked = document.pointerLockElement===canvas
+      if (this.locked) { this.lookHint=this.refused=false; this.drag=undefined; clearTimeout(this.captureTimer) }
       if (hadLock && !this.locked && this.playing) action('pause')
       if (this.locked && !this.playing) document.exitPointerLock()
     },{signal})
@@ -42,13 +60,18 @@ export class Input {
     canvas.addEventListener('pointerdown',e=>{
       if (!this.playing) return
       e.preventDefault()
+      if (e.pointerType!=='touch' && !this.locked && !this.touchMode && typeof this.canvas.requestPointerLock==='function') {
+        this.captureUntil=performance.now()+2000; this.capture()
+        // This click only catches the mouse, unless the browser never lets go of it: then it digs and drags.
+        if (!this.refused) return
+      }
       if (e.button===1) { this.pulse.pick=true; return }
       if (this.locked) {
         this.press(e.button===0?'Mine':'Place')
       } else if (!this.drag) {
-        canvas.setPointerCapture(e.pointerId)
         this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,start:performance.now(),
           button:e.pointerType==='touch' ? 2 : e.button,use:e.pointerType!=='touch' && e.button===2}
+        try { canvas.setPointerCapture(e.pointerId) } catch { /* the browser is still deciding about the mouse */ }
       }
     },{signal})
     canvas.addEventListener('pointermove',e=>{
@@ -77,20 +100,68 @@ export class Input {
       if (!this.playing) return
       e.preventDefault()
       e.stopPropagation()
-      this.slot=(this.slot+9+Math.sign(e.deltaY))%9
+      const now=performance.now()
+      if ((e.deltaMode ?? 0)!==0) {
+        if (e.deltaY) this.slot=(this.slot+9+Math.sign(e.deltaY))%9
+        return
+      }
+      if (now-this.wheelEvent>180) { this.wheelSum=0; this.wheelPeak=0; this.wheelDecay=false }
+      this.wheelEvent=now
+      const magnitude=Math.abs(e.deltaY)
+      if (this.wheelPeak>=20 && magnitude<this.wheelPeak*.7) this.wheelDecay=true
+      this.wheelPeak=Math.max(this.wheelPeak,magnitude)
+      if (this.wheelDecay) return
+      this.wheelSum+=e.deltaY
+      if (Math.abs(this.wheelSum)>=50 && now-this.wheelLast>=70) {
+        this.slot=(this.slot+9+Math.sign(this.wheelSum))%9
+        this.wheelSum=0; this.wheelLast=now
+      }
     },{signal,passive:false})
   }
 
   play(touch:boolean) {
     this.canvas.focus({preventScroll:true})
     this.playing=true
-    // Drag-look remains available on touch screens and in restricted frames.
-    if (!touch && !this.locked && this.canvas.requestPointerLock) {
-      try { void Promise.resolve(this.canvas.requestPointerLock()).catch(()=>{}) } catch { /* drag */ }
+    this.touchMode=touch
+    this.lookHint=false
+    if (!touch && !this.locked && typeof this.canvas.requestPointerLock==='function') {
+      this.captureUntil=performance.now()+2000
+      this.capture()
     }
   }
+  private capture() {
+    if (!this.playing || this.locked || this.captureBusy) return
+    if (performance.now()>=this.captureUntil) { this.lookHint=!this.refused; this.refused=true; return }
+    this.captureBusy=true
+    const retry=()=>{
+      this.captureBusy=false
+      if (!this.playing || this.locked) return
+      this.captureTimer=setTimeout(()=>this.capture(),100)
+    }
+    const failed=(error:unknown)=>{
+      if (error instanceof Error && error.name==='SecurityError') {
+        this.captureBusy=false; this.touchMode=true; this.lookHint=false
+      } else retry()
+    }
+    const fallback=()=>{
+      try { Promise.resolve(this.canvas.requestPointerLock()).then(retry,failed) } catch (error) { failed(error) }
+    }
+    try {
+      const request=this.canvas.requestPointerLock({unadjustedMovement:true})
+      Promise.resolve(request).then(retry,(error:unknown)=>{
+        if (error instanceof Error && error.name==='SecurityError') failed(error)
+        else fallback()
+      })
+    } catch (error) {
+      if (error instanceof Error && error.name==='SecurityError') failed(error)
+      else fallback()
+    }
+  }
+
   stop() {
     this.playing=false
+    clearTimeout(this.captureTimer)
+    this.lookHint=false
     this.down.clear()
     this.pulse=neutral()
     this.drag=undefined
@@ -101,6 +172,7 @@ export class Input {
   }
   dispose() { this.stop(); this.controller.abort() }
   private look(x:number,y:number,speed:number) {
+    if (Math.abs(x)>500 || Math.abs(y)>500) return
     this.yaw+=x*speed
     this.pitch=Math.max(-1.569,Math.min(1.569,this.pitch+y*speed*(this.invert?1:-1)))
   }
@@ -130,7 +202,7 @@ export class Input {
     if (code==='KeyW') this.running=false
   }
   sample(now=performance.now()):Controls {
-    if (this.drag && !this.drag.moved && now-this.drag.start>=320) this.down.add(this.drag.use?'Place':'Mine')
+    if (this.drag && !this.drag.moved && now-this.drag.start>=220) this.down.add(this.drag.use?'Place':'Mine')
     const held = (...codes:string[])=>codes.some(k=>this.down.has(k))
     const result = {...this.pulse,
       forward:this.forward + +held('KeyW','ArrowUp') - +held('KeyS','ArrowDown'),

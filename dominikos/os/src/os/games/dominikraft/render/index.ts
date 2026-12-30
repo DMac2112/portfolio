@@ -12,6 +12,7 @@ import type { Hit } from '../core/ray'
 import { vertex, fragment } from './shaders'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
+import { HAND_TILES, LENS, paintHand, type Hand } from './hand'
 
 export interface Frame {
   creatures?:CreatureView[]; previousCreatures?:CreatureView[]; mix?:number
@@ -35,7 +36,9 @@ export interface Frame {
   cracks: number
   held: number
   swing: number
-  bob: number
+  hand?: Hand
+  /** Sky and lamp light where the player stands, 0 to 1. */
+  glow?: [number, number]
 }
 
 type GL = WebGL2RenderingContext
@@ -174,7 +177,8 @@ export class Renderer {
     const target = gl.TEXTURE_2D_ARRAY
     this.texture = gl.createTexture()!
     gl.bindTexture(target, this.texture)
-    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, TILES.length+ITEM_NAMES.length+4)
+    const hand = TILES.length+ITEM_NAMES.length+4
+    gl.texStorage3D(target, 5, gl.RGBA8, 16, 16, hand+HAND_TILES)
     TILES.forEach((name, i) => {
       const pixels = new Uint8Array(paintTile(name))
       gl.texSubImage3D(target, 0, 0, 0, i, 16, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -186,6 +190,9 @@ export class Renderer {
       gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+s,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintOrb(s as 0|1|2)))
     }
     gl.texSubImage3D(target,0,0,0,TILES.length+ITEM_NAMES.length+3,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(paintFlame()))
+    paintHand().forEach((pixels,i)=>{
+      gl.texSubImage3D(target,0,0,0,hand+i,16,16,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels))
+    })
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR)
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -260,7 +267,7 @@ export class Renderer {
   draw(frame: Frame) {
     if (this.lost) return
     const { gl, u } = this
-    const { hit, held, day, time, underwater, bob } = frame
+    const { hit, held, day, time, underwater } = frame
     const eye = frame.cameraPos ?? frame.eye
     const yaw = frame.cameraYaw ?? frame.yaw
     const pitch = frame.cameraPitch ?? frame.pitch
@@ -430,19 +437,22 @@ export class Renderer {
       gl.uniform2f(u.angles, isFlat ? way - PI/2 : hand.yaw, isFlat ? lift : -hand.pitch)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, isFlat ? LAYERS : 1)
     }
-    if (held < 0 || frame.camera) return
+    if (!frame.hand || held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.uniform1i(u.pass, 6)
-    this.material(held || -1)
-    const swing = sin(frame.swing*PI), scale = Math.min(1, aspect)
-    const draw=held>=256 && ITEM_NAMES[held-256]==='bow'?Math.min(1,(frame.charge??0)/20):0
-    const x = (.60-.28*swing+.024*sin(bob)-draw*.29)*aspect, y = -.71+.26*swing+.045*Math.abs(sin(bob))+draw*.42
-    gl.uniform2f(u.lens, 1/aspect, 1)
-    gl.uniform3f(u.origin, x, y, -1-.06*swing)
-    gl.uniform2f(u.angles, flat(held) ? .62+.5*swing : -.54-.64*swing, flat(held) ? .12-.7*swing : held ? .36-.45*swing : -.91-.64*swing)
-    if (flat(held)) gl.uniform3f(u.size,.73*scale,.73*scale,.045*scale)
-    else if (held) gl.uniform3f(u.size, .39*scale, .39*scale, .39*scale)
-    else gl.uniform3f(u.size, .27*scale, 1.05, .27*scale)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, flat(held) ? LAYERS : 1)
+    gl.uniform2f(u.lens, LENS/aspect, LENS)
+    gl.uniform2f(u.glow, ...(frame.glow ?? [1, 0]))
+    frame.hand.draw(aspect, (at, turn, size, skin, crop) => {
+      if (skin < 0) this.material(frame.hand!.held)
+      else {
+        gl.uniform1iv(u.faces, Array(6).fill(TILES.length+ITEM_NAMES.length+4+skin))
+        gl.uniform1i(u.pigment, 0)
+      }
+      gl.uniform3fv(u.origin, at)
+      gl.uniformMatrix3fv(u.turn, false, turn)
+      gl.uniform3fv(u.size, size)
+      gl.uniform3fv(u.crop, crop ?? [0, 0, 0])
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, size[2] < .05 ? LAYERS : 1)
+    }, ('clientHeight' in gl.canvas ? gl.canvas.clientHeight : gl.drawingBufferHeight) || gl.drawingBufferHeight)
   }
 }
