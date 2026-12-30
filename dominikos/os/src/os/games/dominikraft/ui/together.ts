@@ -67,7 +67,7 @@ export function text(id: TextId, name = ''): string {
   }
 }
 
-export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000, mends: 3, mendMs: 60_000 }
+export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000, mends: 3, mendMs: 60_000, lookMs: 6_000 }
 const STORE = 'dominikraft.together'
 const JOIN = 'dominikraft.join'
 
@@ -289,9 +289,9 @@ export function friend(d: FriendDeps) {
   let state: FriendState = { panel: 'form' }
   let key = '', who = '', pw = '', host = '', started = false, meeting: Meeting | null = null, line: Line | null = null
   let gen = 0, attempt = 0, lastReady: boolean | undefined
-  let giveUp: unknown = null, quietT: unknown = null
+  let giveUp: unknown = null, quietT: unknown = null, lookT: unknown = null
   const set = (s: FriendState) => { state = s; d.show(s) }
-  const clear = () => { if (giveUp !== null) d.clock.clearTimeout(giveUp); if (quietT !== null) d.clock.clearTimeout(quietT); giveUp = quietT = null }
+  const clear = () => { for (const t of [giveUp, quietT, lookT]) if (t !== null) d.clock.clearTimeout(t); giveUp = quietT = lookT = null }
 
   /** Ends everything. `how` says what to tell the line, if there is one. */
   function endAll(how: 'bye' | 'cut' | null) {
@@ -311,6 +311,11 @@ export function friend(d: FriendDeps) {
     if (quietT !== null) { d.clock.clearTimeout(quietT); quietT = null }
     set({ panel: 'gone', text: S.gone })
     giveUp ??= d.clock.setTimeout(() => { giveUp = null; fail(S.gaveUp) }, LIMITS.giveUpMs)
+    searchOn()
+  }
+  /** While the first player is out of reach, a new meeting every few seconds finds them sooner than waiting in the old one. */
+  function searchOn() {
+    lookT ??= d.clock.setTimeout(() => { lookT = null; if (state.panel === 'gone') { look(); searchOn() } }, LIMITS.lookMs)
   }
 
   /** Meets with the key and the password at hand. */
@@ -328,7 +333,7 @@ export function friend(d: FriendDeps) {
 
   function enter(g: number) {
     if (g !== gen || line) return
-    if (giveUp !== null) { d.clock.clearTimeout(giveUp); giveUp = null }
+    clear()
     const a = ++attempt
     try {
       line = d.door.join(who, b => { if (a === attempt) meeting?.send(b); else bye.send(a, b) }, h => { if (a === attempt) happen(h) })

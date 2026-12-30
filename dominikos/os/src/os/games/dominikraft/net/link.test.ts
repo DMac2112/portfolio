@@ -8,6 +8,7 @@ interface Room { makeAction(n: string): { send(d: Uint8Array, o: { target: strin
 class Page {
   static rooms = new Map<string, Set<Page>>()
   static count = 0
+  static names = 0 // how often a page took a new name
   id = 'peer' + ++Page.count
   heard?: Heard
   join?: (c: { peerId: string }) => void
@@ -33,7 +34,7 @@ class Page {
   }
 }
 let last: Page
-vi.mock('trystero', () => ({ joinRoom: (c: { password: string }, name: string) => { const n = name + c.password; if (!Page.rooms.has(n)) Page.rooms.set(n, new Set()); last = new Page(Page.rooms.get(n)!); return last.room } }))
+vi.mock('trystero', () => ({ clearUserIdentity: async () => { Page.names++ }, joinRoom: (c: { password: string }, name: string) => { const n = name + c.password; if (!Page.rooms.has(n)) Page.rooms.set(n, new Set()); last = new Page(Page.rooms.get(n)!); return last.room } }))
 
 const now = (): number => performance.now()
 async function until(ok: () => boolean, ms = 3000): Promise<void> { const t = now(); while (!ok()) { if (now() - t > ms) throw new Error('waited too long: ' + ok); await new Promise((r) => setImmediate(r)) } }

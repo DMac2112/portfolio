@@ -298,12 +298,16 @@ describe('friend', () => {
   it('two opens in a row make one session', async () => {
     const x = await looking(); x.r.last().on.open(); x.r.last().on.open(); expect(x.lines).toHaveLength(1)
   })
-  it('lost keeps the room, retries for 60 s, rejoins with the same name', async () => {
+  it('lost waits in the room, then looks again every few seconds, and rejoins with the same name', async () => {
     const x = await inside(); x.r.last().on.lost()
     expect(x.f.state).toEqual({ panel: 'gone', text: 'The connection is gone. Trying again…' }); expect(x.lines[0]!.cut).toHaveBeenCalled()
-    expect(x.r.last().m.leave).not.toHaveBeenCalled(); x.r.c.advance(30_000)
+    const first = x.r.last(); x.r.c.advance(LIMITS.lookMs - 1); expect(first.m.leave).not.toHaveBeenCalled()
+    x.r.c.advance(1); await tick(); expect(first.m.leave).toHaveBeenCalledTimes(1); expect(x.r.rooms).toHaveLength(2)
+    first.on.open(); expect(x.lines).toHaveLength(1)
+    x.r.c.advance(LIMITS.lookMs); await tick(); expect(x.r.rooms).toHaveLength(3); expect(x.f.state.panel).toBe('gone')
     x.r.last().on.open(); expect(x.names).toEqual(['Bea', 'Bea']); expect(x.r.c.pending()).toBe(0)
     x.haps[1]!({ type: 'joined', name: 'Ann' }); expect(x.f.state.panel).toBe('playing')
+    x.r.c.advance(LIMITS.giveUpMs); await tick(); expect(x.r.rooms).toHaveLength(3); expect(x.f.state.panel).toBe('playing')
   })
   it('a broken line is met again with the same name and password, three times a minute, then ends', async () => {
     const x = await inside()

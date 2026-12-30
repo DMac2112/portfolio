@@ -34,6 +34,8 @@ const FULL_MS = 25_000 // longer than a browser needs to notice that a page is g
 const BLOCKED_MS = 8_000 // a first try may fail and the second one work
 const PROVE_MS = 10_000 // how long somebody at the door has to prove the password
 const ANSWER_MS = 1_500 // how long the friend who is in has to say "still here"
+const APP = 'dominikos/dominikraft'
+let met = 0 // meetings of this page so far
 const PLACES = 4 // the two players and two more at the door, so a stranger with the link does not keep the friend out
 const WRONG = 10 // wrong passwords per link
 const HOLD = 64 // frames that may wait for their turn, and
@@ -86,10 +88,13 @@ export async function meet(
   },
   relays?: string[],
 ): Promise<Meeting> {
-  const [{ joinRoom }, s] = await Promise.all([import('trystero'), secrets(key, password)])
+  const [{ joinRoom, clearUserIdentity }, s] = await Promise.all([import('trystero'), secrets(key, password)])
+  // Trystero ignores a page it was connected to for up to 23 s when that page comes back under the same name
+  // (after a mistyped password, say), and a page keeps its name until it is reloaded. This gives it a new one.
+  if (met++) void clearUserIdentity(APP).catch(() => {})
   const room = joinRoom(
     {
-      appId: 'dominikos/dominikraft',
+      appId: APP,
       // Only the link (KEY) is needed to get this far. The typed password is proved afterwards, over the
       // connection, because Trystero's own password check only tells the side that happens to be the answerer:
       // a friend with a wrong password would be told in about half of the tries and left waiting in the rest.
