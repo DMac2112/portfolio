@@ -147,7 +147,7 @@ export function Worlds({open,back}:WorldProps) {
   </div>
 }
 
-export function Settings({options:o,change,back,muted,fullscreen}:{options:Options;muted:boolean;fullscreen?:boolean;change:(o:Options)=>void;back:()=>void}) {
+export function Settings({options:o,change,back,muted,fullscreen,line}:{options:Options;muted:boolean;fullscreen?:boolean;line?:string;change:(o:Options)=>void;back:()=>void}) {
   return <div className="dk-panel">
     <h2>Options</h2>
     <label>View distance · {o.distance} chunks
@@ -160,6 +160,7 @@ export function Settings({options:o,change,back,muted,fullscreen}:{options:Optio
     <button aria-pressed={o.sway} onClick={()=>change({...o,sway:!o.sway})}>Walking sway {o.sway?'on':'off'}</button>
     <button aria-pressed={o.invert} onClick={()=>change({...o,invert:!o.invert})}>Invert look {o.invert?'on':'off'}</button>
     {__PAGE__ && fullscreen && <FullScreen/>}
+    {line && <p>{line}</p>}
     <button className="dk-go" onClick={back}>Done</button>
   </div>
 }

@@ -109,7 +109,8 @@
   .dk-home nav { gap:6px }
   .dk-panel { gap:6px; padding:10px }
   .dk .dk-stick,.dk-touch { bottom:70px }
-  .dk-hot span { display:none }
+  .dk-hot span:not(.dk-notice) { display:none }
+  .dk-hot .dk-notice { max-width:min(92cqw,420px); font-size:15px; line-height:1.2; white-space:normal }
 }
 .dk-picker .dk-pair,.dk-picker .dk-bar { flex:none }
 @container (max-width:460px) and (max-height:400px) {
