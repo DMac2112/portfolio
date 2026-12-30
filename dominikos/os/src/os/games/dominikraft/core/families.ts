@@ -28,6 +28,11 @@ export const FAMILIES: readonly Family[] = [
   // Block 101. The 8 colours the old wool blocks lack; the old 8 keep their own block ids.
   { key: 'wool', first: 367, tiles: NEW_WOOL.map(c => c + '_wool'),
     names: NEW_WOOL.map(c => COLOUR_NAMES[COLOURS.indexOf(c)] + ' wool'), items: NEW_WOOL.map(c => c + '_wool') },
+  // Block 102: panes of coloured glass (items 375-390). Block 103: carpets in the wool tile of the colour (391-406).
+  { key: 'coloured_pane', first: 375, tiles: COLOURS.map(c => c + '_glass'),
+    names: COLOUR_NAMES.map(n => n + ' glass pane'), items: COLOURS.map(c => c + '_glass_pane') },
+  { key: 'carpet', first: 391, tiles: COLOURS.map(c => c + '_wool'),
+    names: COLOUR_NAMES.map(n => n + ' carpet'), items: COLOURS.map(c => c + '_carpet') },
 ]
 /** Kind of a block's meta. Any byte is a valid kind; a kind past the family's list draws as kind 0. */
 export const kind = (meta: number) => (meta >> 4) & 15

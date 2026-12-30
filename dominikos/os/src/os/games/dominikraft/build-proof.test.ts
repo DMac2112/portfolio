@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Game, neutral, type Controls } from './game'
 import { Chunk, index } from './core/chunk'
 import { random } from './core/noise'
-import { B, BLOCKS, POT_PLANTS, TILES } from './core/blocks'
+import { B, BLOCKS, POT_PLANTS } from './core/blocks'
 import { decodeChunks, encodeChunks } from './core/save'
-import { ITEM_NAMES } from './art/icons'
-import { FENCE_ICONS, HAND_TILES } from './render/hand'
+import { FENCE_ICONS } from './render/hand'
+import { blockLayers, iconLayers } from './render/stacks'
 import { Host } from './net/host'
 import { Friend } from './net/friend'
 import { Pipe } from './net/pipe'
@@ -111,6 +111,11 @@ it.each([7, 5150, 31337])('the friend places and breaks every kind of new wool (
   expect(seen.has(B.wool)).toBe(true)
   expect(seen.wool.size).toBeGreaterThan(3)
 }, 60000)
+it.each([7, 5150, 31337])('the friend places and breaks carpets and coloured panes (seed %i) without a correction', seed => {
+  const kinds = [...FAMILIES[2].items, ...FAMILIES[3].items].map(k => I[k])
+  const seen = proof(seed, [...kinds, B.stone, B.glass_pane], .93)
+  expect(seen.has(B.carpet) || seen.has(B.coloured_pane)).toBe(true)
+}, 60000)
 
 it('opens a world saved before the new blocks with the same blocks', () => {
   const [chunk] = decodeChunks(v2Fixture.changedChunk)
@@ -147,16 +152,16 @@ it('files out and in again with every new block at every meta', async () => {
   expect(Buffer.from(d.meta).equals(c.meta)).toBe(true)
 })
 
-it('keeps the pictures inside the 256 layers', () => {
-  const total = TILES.length + ITEM_NAMES.length + 4 + HAND_TILES + FENCE_ICONS.length
-  console.log('picture layers', total, { tiles: TILES.length, items: ITEM_NAMES.length, hand: HAND_TILES, fence: FENCE_ICONS.length })
-  expect(total).toBeLessThanOrEqual(256)
+it('keeps both picture stacks inside the 256 layers', () => {
+  console.log('layers', { blocks: blockLayers(), icons: iconLayers(), fence: FENCE_ICONS.length })
+  expect(blockLayers()).toBeLessThanOrEqual(256)
+  expect(iconLayers()).toBeLessThanOrEqual(256)
 })
 
 it('lists every block once in the building list, new ones beside their material, with plain names', () => {
   const list = blockList()
   expect(new Set(list.map(t => t.id)).size).toBe(list.length)
-  expect(list.length).toBe(BLOCKS.length - 1 + 15 + 7) // coloured glass 16 kinds, new wool 8, one block id each
+  expect(list.length).toBe(BLOCKS.length - 1 + 15 + 7 + 15 + 15) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, one block id each
   const at = (k: string) => list.findIndex(t => t.key === k)
   expect(at('birch_slab')).toBe(at('birch_planks') + 1)
   expect(at('oak_fence_gate')).toBeGreaterThan(at('oak_planks'))

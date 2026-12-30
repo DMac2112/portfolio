@@ -1,7 +1,7 @@
 import { boxes } from '../core/shapes'
 import { Canvas16, shiftRgb, type RGB } from '../art/pixel'
 import { paintSkin } from '../art/skins'
-import { B, BLOCKS, faceTile, TILES } from '../core/blocks'
+import { B, BLOCKS, FAMILY, faceTile, TILES } from '../core/blocks'
 import { paintTile } from './tiles'
 import { I, ITEMS } from '../core/items'
 
@@ -51,16 +51,30 @@ export function paintHand(): Uint8ClampedArray[] {
 export const blockOf = (id: number) => id >= 256 ? ITEMS[id]?.block ?? 0 : id
 export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
 
-export const FENCE_ICONS = BLOCKS.filter(b => ['fence','gate','pane','lantern','pot'].includes(b.shape)).map(b => b.id)
+// Block ids, then the item of each coloured pane kind: every kind gets its own picture.
+export const FENCE_ICONS = [
+  ...BLOCKS.filter(b => !FAMILY[b.id] && ['fence','gate','pane','lantern','pot'].includes(b.shape)).map(b => b.id),
+  ...ITEMS.filter(a => a?.block === B.coloured_pane).map(a => a.id),
+]
 const rects = {
   fence: [[2,2,3,14],[11,2,3,14],[5,5,6,3],[5,10,6,3]],
   pane: [[2,0,12,16]],
   gate: [[0,3,3,13],[13,3,3,13],[3,5,10,3],[3,10,10,3],[6,5,4,8]],
 }
 export function paintFenceIcon(id: number): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(1024), src = paintTile(TILES[faceTile(id, 0, 4)])
-  if (id===B.glass_pane) {
-    for (let k=0;k<src.length;k+=4) if (!src[k+3]) src.set([159,210,226,210],k)
+  // A coloured pane item is its block shown in the kind's tile.
+  const kindMeta = id >= 256 ? ITEMS[id].kind << 4 : 0
+  id = blockOf(id)
+  const out = new Uint8ClampedArray(1024), src = paintTile(TILES[faceTile(id, kindMeta, 4)])
+  if (id===B.glass_pane || id===B.coloured_pane) {
+    // Clear parts take a pale tint: blue for plain glass, the kind's own colour for coloured.
+    let fill=[159,210,226,210]
+    if (id===B.coloured_pane) {
+      const sum=[0,0,0]; let n=0
+      for (let k=0;k<src.length;k+=4) if (src[k+3]===255) { for (let c=0;c<3;c++) sum[c]+=src[k+c]; n++ }
+      fill=[...sum.map(v=>Math.round(v/Math.max(1,n))),150]
+    }
+    for (let k=0;k<src.length;k+=4) if (!src[k+3]) src.set(fill,k)
     return src
   }
   if (id===B.lantern || id===B.flower_pot) {
@@ -87,8 +101,8 @@ export function paintFenceIcon(id: number): Uint8ClampedArray {
 // Meta zero treads span X. Rotate their Y/Z offsets with the whole item in the shader.
 export function itemParts(id:number,r:number,depth:number,put:(size:V,crop:V)=>void) {
   const shape=BLOCKS[blockOf(id)]?.shape
-  if (shape!=='slab' && shape!=='stairs') return put([r,r,depth],[0,0,0])
-  const b=boxes(id,0)
+  if (shape!=='slab' && shape!=='stairs' && shape!=='carpet') return put([r,r,depth],[0,0,0])
+  const b=boxes(blockOf(id),0)
   for (let i=0;i<b.length;i+=6) {
     const center=(a:number)=>(b[i+a]+b[i+a+3]-16)*r/32
     put([r,(b[i+4]-b[i+1])*r/16,(b[i+5]-b[i+2])*r/16],[-1/r,center(1),center(2)])

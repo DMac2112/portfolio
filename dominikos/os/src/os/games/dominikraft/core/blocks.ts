@@ -1,7 +1,7 @@
 import { FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -164,6 +164,9 @@ export const POT_PLANTS = ['dandelion','poppy','cornflower','red_mushroom','brow
 // Step 1b: families. One block id per shape, the kind in meta bits 4-7 (see families.ts).
 define('coloured_glass', .3, 'glass','hand', { opaque: false, drop: null }, FAMILIES[0].tiles[0])
 define('wool', .8, 'cloth','shears', {}, FAMILIES[1].tiles[0])
+define('coloured_pane', .3, 'glass','hand', { shape: 'pane', opaque: false, drop: null }, FAMILIES[2].tiles[0])
+// A carpet is a 1/16 mat: solid to walk on, light passes, drops its kind.
+define('carpet', .1, 'cloth','hand', { shape: 'carpet', opaque: false, absorption: 0 }, FAMILIES[3].tiles[0])
 for (const f of FAMILIES) for (const t of f.tiles) tile(t)
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */

@@ -75,6 +75,9 @@ for (const [out,a,b] of [['orange','red','yellow'],['pink','red','white'],['sky'
   ['magenta','purple','pink']] as const) mix(out+'_dye',2,a+'_dye',b+'_dye')
 // White wool plus a dye gives that colour; the old shortcuts with flowers keep working.
 for (const c of COLOURS) {
+  add(c+'_carpet',3,'ww',{w:c+'_wool'})
+  add(c+'_glass_pane',16,'ggg/ggg',{g:c+'_glass'})
+  add(c+'_glass_pane',8,'ppp/pdp/ppp',{p:'glass_pane',d:c+'_dye'})
   if (c!=='white') mix(c+'_wool',1,'white_wool',c+'_dye')
   if (c!=='white') add(c+'_glass',8,'ggg/gdg/ggg',{g:'glass',d:c+'_dye'})
 }

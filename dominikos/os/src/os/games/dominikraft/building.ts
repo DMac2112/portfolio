@@ -120,7 +120,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
       const hang = n.y > 0 ? false : n.y < 0 ? true : !rests(-1)
       if (!rests(hang ? 1 : -1)) return false
       meta = +hang
-    } else if (shape === 'pot') {
+    } else if (shape === 'pot' || shape === 'carpet') {
       if (!rests(-1)) return false
     } else if (shape === 'fence' || shape === 'pane') {
       meta = joins(w,x,y,z,id)

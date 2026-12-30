@@ -39,9 +39,9 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       const icon=document.createElement('canvas')
       icon.width=icon.height=16
       const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
-      image.data.set(id>=256?paintItem(ITEMS[id].key):paintFenceIcon(id))
+      image.data.set(id>=256 && !bid?paintItem(ITEMS[id].key):paintFenceIcon(id))
       ctx.putImageData(image,0,0)
-      const pad=id>=256?0:2
+      const pad=id>=256 && !bid?0:2
       c.drawImage(icon,pad,pad,48-pad*2,48-pad*2)
       return
     }

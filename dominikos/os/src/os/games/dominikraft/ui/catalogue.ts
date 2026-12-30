@@ -5,6 +5,8 @@ import { ITEMS, itemFor, type Item } from '../core/items'
 /** The block each new block sits next to in the creative list. */
 function anchor(key: string) {
   if (key === 'coloured_glass' || key === 'glass_pane' || key === 'iron_bars') return 'glass'
+  if (key === 'coloured_pane') return 'glass_pane'
+  if (key === 'wool' || key === 'carpet') return 'white_wool'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'
