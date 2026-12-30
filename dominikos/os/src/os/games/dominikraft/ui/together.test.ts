@@ -49,6 +49,7 @@ async function hostOpen(x = hostRig()) {
   await hostUp(x); x.r.last().on.open(); await tick(); return x
 }
 const ended = (x: ReturnType<typeof hostRig>) => {
+  x.r.c.advance(LIMITS.byeMs)
   expect(x.r.rooms.every(o => o.m.leave.mock.calls.length >= 1)).toBe(true)
   expect(x.r.c.pending()).toBe(0); expect(released(x.r)).toBe(true)
 }
@@ -171,6 +172,27 @@ describe('first player', () => {
   it('stop says bye, leaves and releases everything', async () => {
     const x = await hostOpen(); x.h.stop(); expect(x.lines[0]!.bye).toHaveBeenCalled(); expect(x.h.state.panel).toBe('closed'); ended(x)
   })
+  it.each(['stop', 'remove'] as const)('%s keeps the meeting open until the goodbye is out', async how => {
+    const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.h[how]()
+    const m = x.r.last().m, last = new Uint8Array([9]); expect(m.leave).not.toHaveBeenCalled()
+    x.sends[0]!(last); expect(m.send).toHaveBeenCalledWith(last)
+    x.r.c.advance(LIMITS.byeMs); expect(m.leave).toHaveBeenCalledTimes(1)
+    m.send.mockClear(); x.sends[0]!(last); expect(m.send).not.toHaveBeenCalled(); ended(x)
+  })
+  it('starting again at once leaves the old meeting first', async () => {
+    const x = await hostOpen(); x.h.stop(); const old = x.r.last().m; await x.h.openPanel(); expect(old.leave).not.toHaveBeenCalled()
+    x.r.meet.mockClear(); x.h.copyLink('fox1'); expect(old.leave).toHaveBeenCalledTimes(1); expect(x.r.meet).not.toHaveBeenCalled()
+    await tick(); expect(x.r.rooms).toHaveLength(2); x.r.c.advance(LIMITS.byeMs)
+    expect(old.leave).toHaveBeenCalledTimes(1); expect(x.r.last().m.leave).not.toHaveBeenCalled()
+  })
+  it('a lost friend is said to have left only when they do not come back', async () => {
+    const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.d.toast = x.r.base.toast; x.r.base.toast.mockClear()
+    x.r.last().on.lost(); x.r.last().on.open(); await tick(); x.haps[1]!({ type: 'joined', name: 'Ann' }); x.r.c.advance(LIMITS.awayMs)
+    expect(x.r.base.toast.mock.calls.flat()).toEqual(['Ann joined.'])
+    x.r.last().on.lost(); x.r.c.advance(LIMITS.awayMs); expect(x.r.base.toast.mock.calls.flat()).toEqual(['Ann joined.', 'Ann left.'])
+    x.r.last().on.open(); await tick(); x.haps[2]!({ type: 'joined', name: 'Ann' }); x.r.last().on.lost(); x.h.stop(); ended(x)
+    expect(x.r.base.toast.mock.calls.flat()).toEqual(['Ann joined.', 'Ann left.', 'Ann joined.'])
+  })
   it('stop while saving: no line is built afterwards', async () => {
     const x = hostRig(); let go!: (b: boolean) => void
     x.saves.saved.mockReturnValue(new Promise<boolean>(r => { go = r }))
@@ -213,6 +235,7 @@ async function inside(x = friendRig()) {
   await looking(x); x.r.last().on.open(); x.haps[0]!({ type: "joined", name: "Ann" }); await tick(); return x
 }
 const fended = (x: ReturnType<typeof friendRig>) => {
+  x.r.c.advance(LIMITS.byeMs)
   expect(x.r.rooms.every(o => o.m.leave.mock.calls.length >= 1)).toBe(true)
   expect(x.r.c.pending()).toBe(0); expect(released(x.r)).toBe(true)
 }
@@ -243,6 +266,12 @@ describe('friend', () => {
   })
   it('cancel while getting says bye', async () => {
     const x = await looking(); x.r.last().on.open(); await tick(); x.f.cancel(); expect(x.lines[0]!.bye).toHaveBeenCalled(); fended(x)
+  })
+  it('leaving keeps the meeting open until the goodbye is out, and joining again closes it first', async () => {
+    const x = await inside(); x.f.stop(); const m = x.r.last().m, last = new Uint8Array([9])
+    x.sends[0]!(last); expect(m.send).toHaveBeenCalledWith(last); expect(m.leave).not.toHaveBeenCalled()
+    x.f.join('Bea', 'fox1'); expect(m.leave).toHaveBeenCalledTimes(1); await tick(); expect(x.r.rooms).toHaveLength(2)
+    m.send.mockClear(); x.sends[0]!(last); expect(m.send).not.toHaveBeenCalled(); expect(x.r.last().m.send).not.toHaveBeenCalled()
   })
   it('cancel before the meeting is ready still leaves it', async () => {
     const x = friendRig(); await x.f.start('#join=' + KEY); x.f.join('Bea', 'fox1'); x.f.cancel(); await tick(); fended(x)
