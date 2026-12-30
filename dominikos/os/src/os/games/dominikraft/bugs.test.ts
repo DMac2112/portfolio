@@ -393,3 +393,80 @@ describe('A. Creatures, arrows, shade, drowning, unloaded chunks, breeding cap, 
     expect(meanMs).toBeLessThan(8)
   })
 })
+
+describe('hunt regressions', () => {
+  it('keeps death, empty inventory and exactly one ground drop across reload', () => {
+    const g = flatGame()
+    g.data.bag.pack[0] = stack(B.stone, 12)
+    g.hurt(100, 'fell')
+    // The hunt refills the pack even after death. Never revive that stale kit.
+    g.data.bag.pack[0] = stack(B.stone, 12)
+    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    expect(copy.view().status?.death).toBe('fell')
+    expect(copy.data.entities.map(e => e.s)).toEqual([stack(B.stone, 12)])
+    expect(copy.data.bag.pack).toEqual(slots(36))
+    expect(copy.state.slots).toEqual(Array(9).fill(0))
+  })
+
+  it.each(['lava', 'water', 'cactus', 'shaft', 'walls'])('respawns clear of %s at the saved start', hazard => {
+    const g = flatGame(0, 30)
+    const w = g.world
+    if (hazard === 'shaft') {
+      for (let y = 5; y < 30; y++) w.set(7, y, 7, 0)
+    } else if (hazard === 'walls') {
+      for (const [x,z] of [[6,7],[8,7],[7,6],[7,8]])
+        for (let y = 30; y < 33; y++) w.set(x, y, z, B.stone)
+    } else w.set(7, 30, 7, B[hazard])
+    g.hurt(100, 'fell')
+    g.life.action({kind:'respawn'})
+    g.tick(neutral())
+    expect([g.player.x,g.player.z]).not.toEqual([7.5,7.5])
+    expect(g.player.y).toBe(30)
+    expect(g.data.body.health).toBe(20)
+  })
+
+  it('loads crouched beneath an upper slab', () => {
+    const g = flatGame()
+    g.tick({...neutral(), sneak:true})
+    g.world.set(7, 5, 7, B.oak_slab, 4)
+    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    copy.world.attach(g.world.chunks.get('0,0')!)
+    expect(copy.player.height).toBe(1.5)
+    copy.tick(neutral())
+    expect(copy.player.height).toBe(1.5)
+  })
+
+  it('checks headroom once the chunks of a pre-posture save arrive', () => {
+    const g = flatGame()
+    const saved = structuredClone(g.snapshot())
+    delete saved.sneaking
+    const copy = new Game(info, spawn, saved)
+    copy.world.attach(new Chunk(0,0))
+    copy.world.set(7,3,7,B.stone)
+    copy.world.set(7,5,7,B.oak_slab,4)
+    copy.tick(neutral())
+    expect(copy.player.height).toBe(1.5)
+    copy.world.set(7,5,7,0)
+    copy.tick(neutral())
+    expect(copy.player.height).toBe(1.8)
+  })
+
+  it('preserves falling distance and vertical velocity', () => {
+    const g = flatGame()
+    g.player.y += 15
+    for (let i = 0; i < 10; i++) g.tick(neutral())
+    const copy = new Game(info, spawn, structuredClone(g.snapshot()))
+    expect([copy.player.fall,copy.velocity.y]).toEqual([g.player.fall,g.velocity.y])
+  })
+
+  it.each([B.water, B.lava])('withdraws downstream liquid %i when its feeder loses the floor', id => {
+    const w = flatGame().world
+    for (let x = 0; x < 16; x++) for (const z of [6,8]) w.set(x,4,z,B.stone)
+    w.set(5,4,7,id)
+    for (let i = 0; i < 180; i++) w.tick(0)
+    expect(w.get(7,4,7)).toBe(id)
+    w.set(6,3,7,0)
+    for (let i = 0; i < 200; i++) w.tick(0)
+    expect(w.get(7,4,7)).toBe(0)
+  })
+})

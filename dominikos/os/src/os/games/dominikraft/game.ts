@@ -47,6 +47,7 @@ export interface Info {
 }
 export interface Progress {
   survival?:Survival; creatures?:unknown; camera?:CameraMode; weather?:WeatherState; milestones?:MilestoneState
+  sneaking?:boolean; fall?:number; velocityY?:number
   position: Vec3; yaw: number; pitch: number; time: number; flying: boolean
   slots: number[]; counts: number[]; selected: number
 }
@@ -132,12 +133,17 @@ export class Game {
     this.cageRng = random(info.seed ^ (this.state.time + 0x51a7))
     this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
+    // Older saves lack posture. Start low until the first loaded tick checks headroom.
+    this.sneak = saved?.sneaking ?? !!saved
+    if (this.sneak) this.player.height = 1.5
+    this.player.fall = saved?.fall ?? 0
+    this.velocity.y = saved?.velocityY ?? 0
     this.state.counts??=Array(9).fill(0)
     const base=survival(this.state,spawn)
     const old=this.state.survival
     this.data=old ? {
       ...base,...old,
-      bag:{...bag(this.state.slots,this.state.counts),...old.bag},
+      bag:old.body?.death ? bag() : {...bag(this.state.slots,this.state.counts),...old.bag},
       body:{...vitals(),...old.body},
       xp:initialExperience(old.xp),
       spawn:old.spawn??base.spawn,
@@ -207,6 +213,9 @@ export class Game {
   shoot(from:Vec3,velocity:Vec3,by=0) { this.entities.shoot(from,velocity,by) }
   explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
   snapshot() {
+    this.state.sneaking = this.player.height < 1.8
+    this.state.fall = this.player.fall
+    this.state.velocityY = this.velocity.y
     if (this.creatures) this.state.creatures=this.creatures.save()
     if (this.milestones) this.state.milestones=this.milestones.save()
     return this.state
