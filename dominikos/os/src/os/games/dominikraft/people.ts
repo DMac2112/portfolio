@@ -23,5 +23,8 @@ export interface Common {
 }
 export interface Save { info:Info; world:Common; people:Record<string,Character>; chunks:Map<string,Uint8Array> }
 
+/** The newest kind of land this build can make; a world with a higher `info.version` needs a newer build. */
+export const LAND=2
+
 export interface Who { id:string; name:string }
 export const guest:Who={id:'guest',name:'Guest'}
