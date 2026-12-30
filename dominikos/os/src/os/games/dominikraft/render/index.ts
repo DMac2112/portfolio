@@ -140,7 +140,7 @@ export class Renderer {
   private chips: Chip[] = []
   private time = 0
   private lost = false
-  private quality = 1
+  private scale = Math.min(2, window.devicePixelRatio || 1) // device pixels per CSS pixel, 2 at most
   private last = 0
   private slow = 0
   private fast = 0
@@ -243,12 +243,14 @@ export class Renderer {
     const now = performance.now(), ms = now - this.last
     this.last = now
     if (ms > 0 && ms < 150) {
-      this.slow = ms > 25 ? this.slow+1 : Math.max(0, this.slow-1)
-      this.fast = ms < 19 ? this.fast+1 : 0
-      if (this.slow >= 24) { this.quality = Math.max(.5, this.quality-.125); this.slow = 0 }
-      if (this.fast >= 240) { this.quality = Math.min(1, this.quality+.125); this.fast = 0 }
+      // Slow for two seconds: a quarter step down, never below one device pixel per CSS pixel.
+      // Fast for a full minute: a quarter step back up, never above 2 or the screen's own ratio.
+      const top = Math.min(2, window.devicePixelRatio || 1), floor = Math.min(1, top)
+      if (ms > 20) { this.slow += ms; this.fast = 0 } else { this.slow = Math.max(0, this.slow-ms); this.fast += ms }
+      if (this.slow >= 2000) { this.scale = Math.max(floor, this.scale-.25); this.slow = 0 }
+      if (this.fast >= 60000) { this.scale = Math.min(top, this.scale+.25); this.fast = 0 }
     }
-    const canvas = this.canvas, scale = Math.min(2, window.devicePixelRatio || 1)*this.quality
+    const canvas = this.canvas, scale = this.scale
     const w = Math.max(1, Math.round(canvas.clientWidth*scale))
     const h = Math.max(1, Math.round(canvas.clientHeight*scale))
     if (canvas.width !== w) canvas.width = w
