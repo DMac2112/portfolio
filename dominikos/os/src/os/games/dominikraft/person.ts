@@ -134,6 +134,9 @@ export class Person {
     this.milestones?.onSwap()
     return true
   }
+  /** Asleep at night and still waiting: somebody else in this world is up. */
+  get abed() { return this.data.body.sleep===20 && (.18+this.world.time/24000)%1>=.5 }
+  getUp() { if (this.abed) this.data.body.sleep=0 }
   cycleCamera() {
     this.state.camera = cycleCameraMode(this.state.camera ?? 0)
     this.notice('View: ' + cameraLabel(this.state.camera))
@@ -221,6 +224,8 @@ export class Person {
     if (full) {
       if (!this.info.building) {
         view.status=status(this.data,underwater)
+        // Waiting for somebody: the dark stays a little see-through.
+        if (this.abed) view.status.sleep=23
         if (this.milestones) view.milestones=this.milestones.list()
       }
       if (this.life.open) view.bag=this.data.bag
@@ -299,7 +304,12 @@ export class Person {
     const p = this.player, s = this.state, v = this.velocity, w = this.world
     const vital=this.data.body
     if (!this.awake) return
-    if (!predict) this.life.checkSpawn()
+    if (!predict) {
+      this.life.checkSpawn()
+      if (c?.jump) this.getUp()
+      const up=this.abed && [...this.game.people.values()].find(p=>!p.data.body.sleep && !p.data.body.death)
+      if (up) { this.text=`Waiting for ${up.name} to sleep too. Jump to get up.`; this.timer=2 }
+    }
     if (this.swing) this.swing--
     if (!c) this.walkVelocity.x=this.walkVelocity.z=0
     if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}

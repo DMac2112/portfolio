@@ -3,7 +3,6 @@ import { cell, RESULT } from '../core/inventory'
 import { encodeChunks } from '../core/save'
 import { airBelow } from '../core/physics'
 import { B } from '../core/blocks'
-import { raycast } from '../core/ray'
 import { recipes } from '../core/recipes'
 import type { Game, Controls, Effect } from '../game'
 import type { Person } from '../person'
@@ -46,6 +45,11 @@ export class Host extends Link {
   private sent=new Map<string,string>()
   private stations=new Set<string>()
   private serial=0
+  // Packing an area is the dearest thing a friend can ask for: eight per step.
+  private packed=0
+  private unpacked:string[]=[]
+  private spare=Infinity
+  private watched=0
   private ids=new WeakMap<object,number>()
   constructor(readonly game:Game,send:Send,private options:HostOptions={}) {
     super(send,options.onClosed,options.now)
@@ -64,7 +68,7 @@ export class Host extends Link {
     }
     if (this.person && this.game.people.has(this.person.id)) this.game.leave(this.person.id)
     this.person=undefined
-    this.inputs=[]; this.edges=[]; this.actions=[]; this.requests.clear()
+    this.inputs=[]; this.edges=[]; this.actions=[]; this.unpacked=[]; this.requests.clear()
   }
   protected accept(m:Message) {
     const p=this.person
@@ -119,7 +123,9 @@ export class Host extends Link {
         return true
       case 'ask':
         if (!this.keys.has(m.key) || this.requests.size>=8 || this.requests.has(m.key)) return false
-        void this.area(m.key)
+        this.requests.add(m.key)
+        if (this.packed<8) void this.area(m.key)
+        else this.unpacked.push(m.key)
         return true
       default:return false
     }
@@ -134,7 +140,7 @@ export class Host extends Link {
     this.effects.push({kind,id,volume,at:at && {x:at.x,y:at.y,z:at.z},pickup})
   }
   private async area(k:string) {
-    this.requests.add(k)
+    this.packed++
     try {
       const {world}=this.game
       const saved=world.chunks.has(k) || this.options.edits?.has(k)?undefined:await this.options.areas?.read(k)
@@ -158,18 +164,13 @@ export class Host extends Link {
   }
   private job(p:Person,m:Job) {
     if (!p.awake || p.data.body.sleep || p.info.building) return
-    const eye=p.eye()
-    const visible=(x:number,y:number,z:number,station=false)=>{
-      const dir={x:x-eye.x,y:y-eye.y,z:z-eye.z}
-      const distance=Math.hypot(dir.x,dir.y,dir.z)
-      const hit=raycast(p.world,eye,dir,Math.min(distance,4.5),false,true)
-      return station ? hit && hit.x===Math.floor(x) && hit.y===Math.floor(y) && hit.z===Math.floor(z)
-                     : distance<=4.5 && !hit
-    }
+    // Opening it took a clear look from 4.5 blocks at most. From then on only drifting away counts:
+    // the middle of a chest in the floor is hidden although its lid is in plain sight.
+    const eye=p.eye(),near=(x:number,y:number,z:number)=>inRange(eye,{x,y,z},6)
     if (m.kind==='swap') {
       if (m.action==='close') return p.closeSwap()
       const v=this.game.creatureViews().find(c=>c.id===p.trading && c.kind==='villager')
-      if (!v || !visible(v.x,v.y+1,v.z)) return p.closeSwap()
+      if (!v || !near(v.x,v.y+1,v.z)) return p.closeSwap()
       p.doSwap(m.index!)
       return
     }
@@ -179,7 +180,7 @@ export class Host extends Link {
     if (b.station && a.kind!=='close') {
       const [x,y,z]=b.station.split(',').map(Number)
       const id=b.chest?B.chest:b.kiln?B.furnace:B.crafting_table
-      if (p.world.get(x,y,z)!==id || !visible(x+.5,y+.5,z+.5,true)) return p.life.action({kind:'close'})
+      if (p.world.get(x,y,z)!==id || !near(x+.5,y+.5,z+.5)) return p.life.action({kind:'close'})
     }
     // A disconnected guest may still have excess ingredients from a full table.
     if (!b.station && b.grid.length===9 && (a.kind==='fill' || 'index' in a && a.index===RESULT)) return
@@ -190,8 +191,24 @@ export class Host extends Link {
     }
     p.life.action(a)
   }
+  /** A hiccup on the line leaves inputs standing in the queue for good, and everything the friend
+   * does comes later from then on. Let go of the extra ones: all at once while they stand still,
+   * otherwise one every two seconds. One stays as a margin for a late arrival. */
+  private ease(p:Person) {
+    this.spare=Math.min(this.spare,this.inputs.length)
+    if (++this.watched<40) return
+    for (let extra=this.spare-1;extra>0;extra--) {
+      const {c,click}=this.inputs[0]
+      if (click || c.mine || c.place || c.jump || !p.player.grounded) return
+      this.inputs.shift()
+      if (c.forward || c.right) break
+    }
+    this.spare=Infinity; this.watched=0
+  }
   tick(local:Readonly<Record<string,Controls>>|Map<string,Controls>={}, quiet=false) {
     this.flush()
+    this.packed=0
+    for (const k of this.unpacked.splice(0)) void this.area(k)
     const inputs=local instanceof Map?new Map(local):new Map(Object.entries(local))
     const p=this.person
     if (p) {
@@ -200,6 +217,7 @@ export class Host extends Link {
         // Acknowledge the entire inactive window. No stale edges on wake or respawn.
         const respawn=!quiet && p.data.body.death && this.actions.some(({job})=>
           job.kind==='bag' && job.action.kind==='respawn')
+        if (!quiet && this.inputs.some(({c})=>c.jump)) p.getUp()
         this.inputs=[]; this.edges=[]; this.actions=[]; this.ack=this.last
         this.previous=undefined
         if (respawn) p.life.action({kind:'respawn'})
@@ -223,6 +241,7 @@ export class Host extends Link {
         queue.shift()
         this.ack=next.n
         inputs.set(p.id,next.c)
+        this.ease(p)
       }
     }
     try { this.game.tick(inputs) } catch { if (p) this.finish('broken'); else throw new Error('Host game step failed') }

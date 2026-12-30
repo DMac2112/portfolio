@@ -120,7 +120,8 @@ export class Session {
         const {id,kind,at} = r.effect
         if (at) this.renderer.burst(at,id,kind==='eat')
         const now=this.time*1000
-        if (r.effect.pickup && !this.reduced) this.pickups.push({at:now,item:r.effect.pickup})
+        // Hidden or paused nothing is drawn, so nothing would ever be taken off these two lists.
+        if (r.effect.pickup && !this.reduced && this.pickups.length<64) this.pickups.push({at:now,item:r.effect.pickup})
         if (kind==='slash') {
           this.stroke.confirm('hit',now)
           this.swing=.001
@@ -134,7 +135,7 @@ export class Session {
         if (this.audible && this.options.sound) {
           const material=BLOCKS[id]?.sound
           const sound=()=>play(kind,material==='cloth'?'wool':material==='gravel'?'earth':material,r.effect.volume??(kind==='step'?.22:.5))
-          if (contact>now && !this.reduced) this.contacts.push({at:contact,sound})
+          if (contact>now && !this.reduced && this.contacts.length<64) this.contacts.push({at:contact,sound})
           else sound()
         }
         break

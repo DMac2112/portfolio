@@ -158,6 +158,9 @@ it.each([['building',true],['survival',false]])('two people playing wildly keep 
     await step()
   }
   for (const w of [host,friend]) { w.send({type:'bag',action:{kind:'close'}}); w.send({type:'tick',controls:neutral()}) }
+  // Random walks end anywhere, and a sound carries 24 blocks: break one right beside the friend.
+  const {x,y,z}=guest.player,hit={x:Math.floor(x)+1,y:Math.floor(y)+2,z:Math.floor(z),nx:0,ny:1,nz:0,distance:2}
+  g.world.set(hit.x,hit.y,hit.z,B.stone); g.breakBlock(hit,0,false,'host')
   await step(60)
   const bad=[...host.messages,...friend.messages].filter(m=>m.type==='error' || m.type==='happen' && !['joined'].includes(m.h.type))
   expect(bad).toEqual([])

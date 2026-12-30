@@ -11,6 +11,7 @@ import { wildlife } from '../wildlife'
 import { Host } from './host'
 import { Friend } from './friend'
 import { Pipe } from './pipe'
+import { decode, encode } from './wire'
 
 beforeEach(()=>{ vi.spyOn(Math,'random').mockImplementation(random(717)) })
 afterEach(()=>{ vi.restoreAllMocks() })
@@ -111,23 +112,53 @@ it('executes trades behind earlier controls and at most once per step',()=>{
     expect(b.data.bag.pack[0].count).toBe(n)
   }
 })
-it.each(['sleep','distance','wall'])('refuses a trade after %s',why=>{
+it.each(['sleep','distance'])('refuses a trade after %s',why=>{
   const {friend,b,step}=trade()
   if(why==='sleep') b.data.body.sleep=35
   if(why==='distance') b.player.x=1
-  if(why==='wall') b.world.set(8,6,7,B.stone)
   friend.swap('trade',0); step()
   expect(b.data.bag.pack[0].count).toBe(24)
 })
-it.each(['sleep','distance','wall','removed'])('refuses a chest transfer after %s',why=>{
+it.each(['sleep','distance','removed'])('refuses a chest transfer after %s',why=>{
   const {friend,b,step}=station(B.chest)
   b.data.bag.chest![0]=stack(B.glass)
   if(why==='sleep') b.data.body.sleep=35
   if(why==='distance') b.player.x=1
-  if(why==='wall') b.world.set(8,6,7,B.stone)
   if(why==='removed') b.world.set(8,5,6,0)
   friend.action({kind:'shift',index:BOX}); step()
   expect(b.data.bag.pack[0].count).toBe(0)
+})
+it('takes from a chest in the floor whose middle is out of sight',()=>{
+  const {g,friend,b,step}=visit()
+  g.world.set(8,4,5,B.chest)
+  step({place:true,pitch:-.48},{})
+  expect(b.life.open).toBe(true)
+  b.data.bag.chest![0]=stack(B.glass,5)
+  friend.action({kind:'shift',index:BOX}); step({},{})
+  expect([b.data.bag.pack[0].count,b.life.open]).toEqual([5,true])
+})
+it.each([2,4.4,4.7])('trades with a villager %d blocks away',d=>{
+  const {g,friend,b,step}=visit()
+  g.creatures=wildlife(g,2,{creatures:[{id:1,kind:'villager',coat:'farmer',x:8.5,y:5,z:8.5-d,swapDay:0,swapUses:[0,0,0]}]})
+  step({},{}); b.data.bag.pack[0]=stack(I.wheat,24)
+  step({place:true,pitch:-.1},{}); friend.swap('trade',0); step({},{})
+  expect([b.trading,b.data.bag.pack[0].count]).toEqual([1,20])
+})
+it('lets whoever waits in bed get up again, and says for whom they wait',()=>{
+  const {g,a,b,friend,step}=visit()
+  g.world.time=16000
+  for (const [p,name] of [[b,'Host'],[a,'Guest']] as const) {
+    p.data.body.sleep=40
+    for(let i=0;i<60;i++) step({forward:1},{forward:1})
+    expect(p.data.body.sleep).toBe(20)
+    const v=p===b?friend.view():a.view()
+    expect([v.notice,v.status!.sleep]).toEqual([`Waiting for ${name} to sleep too. Jump to get up.`,23])
+    step({jump:p===b},{jump:p===a}); step({},{})
+    expect(p.data.body.sleep).toBe(0)
+  }
+  a.data.body.sleep=b.data.body.sleep=40
+  for(let i=0;i<60;i++) step()
+  expect([(.18+g.world.time/24000)%1<.5,a.data.body.sleep,b.data.body.sleep]).toEqual([true,0,0])
 })
 it('cannot spend a dead or sleeping player’s input on waking',()=>{
   const {b,friend,step}=visit()
@@ -428,4 +459,18 @@ it('discards queued sleep inputs and menu jobs before waking',()=>{
   for(let i=0;i<6;i++) {host.tick(); line.advance()}
   expect(friend.unconfirmed).toBe(0)
   expect(b.data.bag.pack[0].count).toBe(5)
+})
+it('answers eight areas per step however often one is asked for',()=>{
+  const g=world(),sent:string[]=[],line=new Pipe()
+  const host=new Host(g,b=>{ sent.push(decode(b)?.kind??'?') },{now:line.now})
+  let seq=1
+  host.receive(encode({kind:'hello',seq,name:'Guest',build:__GAME__}))
+  g.world.set(3,5,3,B.dirt)
+  const areas=()=>sent.splice(0).filter(k=>k==='area').length
+  areas()
+  for(let i=0;i<8;i++) host.receive(encode({kind:'ask',seq:++seq,key:'0,0'}))
+  expect(areas()).toBe(8)
+  host.receive(encode({kind:'ask',seq:++seq,key:'0,0'})); expect(areas()).toBe(0)
+  host.receive(encode({kind:'ask',seq:++seq,key:'0,0'})); expect(host.wrong).toBe(1)
+  host.tick(); expect(areas()).toBe(1)
 })

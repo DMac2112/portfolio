@@ -30,6 +30,11 @@ function blend<T extends Pose>(a:T|undefined,b:T,t:number):T {
 
 /** Construct a fresh Friend for each ordered connection, then call join. */
 export class Friend extends Link {
+  // However much arrives at once, only so much work follows from it in a given time.
+  private replays=this.budget(4,50)
+  private refreshes=this.budget(2,50)
+  private edits=this.budget(20000,1000)
+  private late=false
   hostName=''
   private swapView?:View['swap']
   private notice?:string
@@ -86,6 +91,7 @@ export class Friend extends Link {
   private refreshLoaded() {
     for (const k of this.refresh) {
       if (this.requested.size>=8) break
+      if (this.wanted.has(k) && !this.requested.has(k) && !this.refreshes()) break
       this.refresh.delete(k)
       if (!this.wanted.has(k) || this.requested.has(k)) continue
       this.requested.set(k,bytes=>{
@@ -148,7 +154,7 @@ export class Friend extends Link {
     const p=this.person!,g=this.game
     switch (m.kind) {
       case 'removed': this.finish('removed'); return true
-      case 'effects': for (const effect of m.effects) this.options.onEffect?.(effect); return true
+      case 'effects': if (this.ready) for (const effect of m.effects) this.options.onEffect?.(effect); return true
       case 'swapState': this.swapView=m.swap; this.notice=m.notice; return true
       case 'keys':
         if (this.areas.keys.size+m.keys.filter(k=>!this.areas.keys.has(k)).length>65536) return false
@@ -168,6 +174,7 @@ export class Friend extends Link {
         return true
       }
       case 'blocks':
+        if (!this.edits(m.blocks.length)) { this.finish('broken'); return true }
         if (this.areas.keys.size>=65536 && m.blocks.some(b=>!this.areas.keys.has(key(b.x>>4,b.z>>4)))) return false
         for (const b of m.blocks) if (!this.closed) this.change(b)
         return true
@@ -207,11 +214,21 @@ export class Friend extends Link {
         this.motion=m.motion??this.motion
         g.world.time=m.time
         if (m.weather) Object.assign(g.weather,m.weather)
-        this.reconcile()
+        while (this.pending.length && this.pending[0].n<=m.ack) this.pending.shift()
+        this.late=!this.replays()
+        if (!this.late) this.reconcile()
         if (first) this.options.onReady?.(g,this.areas)
         return true
       }
       default:return false
+    }
+  }
+  private budget(limit:number,ms:number) {
+    let since=-Infinity,used=0
+    return (n=1)=>{
+      const t=this.now()
+      if (t-since>=ms) { since=t; used=0 }
+      return (used+=n)<=limit
     }
   }
   private rollback() {
@@ -232,7 +249,6 @@ export class Friend extends Link {
     const p=this.person!,{x,y,z}=p.player
     this.rollback()
     p.restore(this.motion!)
-    while (this.pending.length && this.pending[0].n<=this.ack) this.pending.shift()
     for (const a of this.pending) this.predict(a.c)
     const dx=x-p.player.x,dy=y-p.player.y,dz=z-p.player.z
     const distance=Math.hypot(dx,dy,dz)
@@ -244,6 +260,8 @@ export class Friend extends Link {
   }
   tick(c:Input, quiet=false) {
     this.flush()
+    if (this.late && !this.closed) { this.late=false; this.reconcile() }
+    if (this.game) this.refreshLoaded()
     if (!this.ready || quiet || this.pending.length>=60) return false
     // Use the same quantised aim and axes as the authority, even on a ray
     // grazing a block edge. Never run malformed local samples through physics.

@@ -462,6 +462,7 @@ it('bounds a blocked transport at 2 MiB and releases the character on overflow',
   let peak=0
   for(let seq=2;seq<=35;seq++){
     host.receive(encode({kind:'ask',seq,key:'0,0'}))
+    if (seq%8===1) host.tick()
     peak=Math.max(peak,host.queuedBytes)
   }
   expect(peak).toBeGreaterThan(1900000)
@@ -489,3 +490,44 @@ it('freezes a quiet guest and resumes after new input',()=>{
   expect(host.person!.player.x).not.toBe(before)
   expect(g.people.size).toBe(2)
 })
+it('is as quick as before a few seconds after the line got stuck, walking or standing',()=>{
+  for (const walking of [true,false]) {
+    const {step,friend,line,corrections}=pair(40,10)
+    const c=(i:number)=>walking?{forward:1,yaw:Math.floor(i/20)%2?Math.PI:0}:{}
+    const waiting=(n:number)=>{ let sum=0; for(let i=0;i<n;i++) { step(c(i)); sum+=friend.unconfirmed } return sum/n }
+    waiting(200)
+    for(let i=0;i<3;i++) { line.pause(300); waiting(40) }
+    waiting(walking?400:80)
+    corrections.length=0
+    expect(waiting(200)).toBeLessThan(3.2)
+    expect(Math.max(0,...corrections)).toBeLessThan(.05)
+  }
+})
+it('replays a flood of states a few times only, and still ends in the right place',()=>{
+  const {friend,host,line,step}=pair()
+  for(let i=0;i<30;i++) step({forward:1})
+  for(let i=0;i<30;i++) friend.tick({...neutral(),forward:1})
+  const replayed=vi.spyOn(friend.person!,'restore')
+  const h=host as unknown as {step:number;update():void}
+  for(let i=0;i<20;i++) { h.step++; h.update() }
+  line.advance(0)
+  expect(friend.wrong).toBe(0)
+  expect(replayed.mock.calls.length).toBeLessThanOrEqual(4)
+  for(let i=0;i<40;i++) { host.tick(); line.advance() }
+  friend.tick(neutral()); line.advance(0); host.tick(); line.advance()
+  expect(friend.unconfirmed).toBe(0)
+  expect(friend.person!.player.z).toBeCloseTo(host.person!.player.z,5)
+})
+it('shows no effects before the world is there, and ends a line that changes blocks without end',()=>{
+  const effects=vi.fn(),line=new Pipe(),g=table(),host=new Host(g,line.fromHost,{now:line.now})
+  const friend=new Friend(line.fromFriend,{now:line.now,onEffect:effects}); line.connect(host,friend)
+  let seq=0; const say=(m:object)=>friend.receive(encode({...m,seq:++seq} as Parameters<typeof encode>[0]))
+  friend.join('Guest'); const p=g.join('b','Guest')
+  say({kind:'start',build:__GAME__,hostName:'Host',info:g.info,spawn:g.spawn,id:'b',character:p.character(),time:0,weather:g.weather})
+  say({kind:'effects',effects:[{kind:'pickup',id:1}]}); expect(effects).not.toHaveBeenCalled()
+  say({kind:'state',tick:1,time:0,ack:0,motion:p.motion()}); say({kind:'effects',effects:[{kind:'pickup',id:1}]}); expect(effects).toHaveBeenCalledTimes(1)
+  const blocks=Array.from({length:512},(_,i)=>({x:i%16,y:20+(i>>8),z:(i>>4)%16,id:B.glass,meta:0}))
+  for(let i=0;i<39;i++) say({kind:'blocks',blocks}); expect(friend.closed).toBe(false)
+  say({kind:'blocks',blocks}); expect(friend.closed).toBe(true)
+})
+
