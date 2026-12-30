@@ -29,7 +29,12 @@ function table(building=true) {
   g.join('a','Host')
   return g
 }
+/** The guest has been in this world before, so both stand on the same spot. */
+function known(g:Game) {
+  if (!Object.hasOwn(g.characters,'guest')) { g.join('known','Guest'); g.leave('known') }
+}
 function pair(delay=0,jitter=0,g=table()) {
+  known(g)
   const line=new Pipe(delay,jitter,9),corrections:number[]=[]
   const host=new Host(g,line.fromHost,{now:line.now})
   const friend=new Friend(line.fromFriend,{now:line.now,onCorrection:n=>corrections.push(n)})

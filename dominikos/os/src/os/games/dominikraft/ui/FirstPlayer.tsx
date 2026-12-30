@@ -98,7 +98,7 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
 
   if (s.panel === 'offer') return form(<>
     <h2>Play together</h2>
-    <p>Send this link to a friend and tell them the password. They stand next to you a moment later.</p>
+    <p>Send this link to a friend and tell them the password. A new friend starts right next to you.</p>
     <label>Password
       <input data-dk="password" value={password} onChange={e => setTyped(e.target.value)} autoCapitalize="none" autoComplete="off"
         autoCorrect="off" spellCheck={false} minLength={SHORT} aria-describedby="dk-pw-hint"/></label>

@@ -87,7 +87,7 @@ export class Game {
 
   constructor(readonly info:Info,readonly spawn:Vec3,saved?:Common,
               private emit:(e:Effect)=>void=()=>{},areas:Iterable<string>=[],
-              private characters:Save['people']={}) {
+              public characters:Save['people']={}) {
     if (info.id && info.open!==true && !info.wall) {
       info.wall=wallFor(info.seed,spawn)
       if (saved) {

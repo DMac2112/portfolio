@@ -2,6 +2,7 @@ import { key, type Vec3 } from '../core/chunk'
 import { cell, RESULT } from '../core/inventory'
 import { encodeChunks } from '../core/save'
 import { airBelow } from '../core/physics'
+import { arrival } from './arrival'
 import { B } from '../core/blocks'
 import { recipes } from '../core/recipes'
 import type { Game, Controls, Effect } from '../game'
@@ -78,7 +79,8 @@ export class Host extends Link {
       const id=this.options.id??'friend',user=name(m.name),g=this.game
       if (m.build !== __GAME__) { this.refuse('version'); return true }
       if (!user || g.people.has(id) || [...g.people.values()].some(q=>q.name.toLowerCase()===user.toLowerCase())) { this.refuse('name'); return true }
-      this.person=g.join(id,user,undefined,true)
+      const first=[...g.people.values()][0],known=Object.hasOwn(g.characters,user.toLowerCase())
+      this.person=g.join(id,user,known || !first?undefined:arrival(g,user,first),true)
       // A newly constructed body has no contacts until its first physics step.
       // Sample support before the first ack so a delayed first input starts
       // with the same acceleration on both sides.

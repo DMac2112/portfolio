@@ -20,6 +20,8 @@ async function pair(options:{wide?:boolean;name?:string;failAdmission?:boolean;b
   const db=new MemoryDB(); db.install()
   const game=new Game(worldInfo,info.start)
   game.join('host','Host')
+  // The guest has been in this world before, so both stand on the same spot.
+  game.join('known','Guest'); game.leave('known')
   db.records.set('saves:"worker-pair"',{info:worldInfo,...game.snapshot()})
   vi.stubGlobal('navigator',{locks:{request:async (_:string,__:unknown,grant:(lock:unknown)=>Promise<void>)=>grant({})}})
   const line=new Pipe(80,40,9), intervals=new Map<number,()=>void>(); let timer=0

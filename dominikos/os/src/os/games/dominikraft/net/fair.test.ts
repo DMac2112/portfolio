@@ -25,6 +25,8 @@ function world() {
   return g
 }
 function visit(g=world()) {
+  // The guest has been in this world before, so both stand on the same spot.
+  if (!Object.hasOwn(g.characters,'guest')) { g.join('known','Guest'); g.leave('known') }
   const line=new Pipe(0,0,9),host=new Host(g,line.fromHost,{now:line.now})
   const friend=new Friend(line.fromFriend,{now:line.now})
   line.connect(host,friend)
