@@ -87,16 +87,18 @@ export async function openFile(file: Blob) {
   }
 }
 
-export async function giveFile(blob: Blob, name: string): Promise<'saved' | 'shared' | 'cancelled'> {
+export async function giveFile(blob: Blob, name: string): Promise<'saved' | 'shared' | 'cancelled' | 'again'> {
   const file = new File([blob], name, { type: 'application/octet-stream' })
-  const nav = typeof navigator === 'undefined' ? undefined : navigator
-  if (nav && nav.maxTouchPoints > 0 && nav.canShare?.({ files: [file] })) {
+  // A laptop with a touch screen has a downloads folder; a phone has "Save to Files".
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
-      await nav.share({ files: [file] })
+      await navigator.share({ files: [file] })
       return 'shared'
     } catch (error) {
-      if ((error as { name?: string })?.name === 'AbortError') return 'cancelled'
-      // A refused share (no recent tap, say) falls back to the download.
+      const why = (error as { name?: string })?.name
+      if (why === 'AbortError') return 'cancelled'
+      // Packing took too long after the tap. On an iPhone's home screen there are no downloads, only a fresh tap helps.
+      if (why === 'NotAllowedError' && (navigator as { standalone?: boolean }).standalone) return 'again'
     }
   }
   const link = document.createElement('a')
