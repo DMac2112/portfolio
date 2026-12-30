@@ -21,6 +21,7 @@ export class Input {
   private wheelDecay = false
   private touchMode = false
   private refused = false
+  private captured = false // the browser gave us the mouse once
   lookHint = false
   get priming() { return !!this.drag && this.drag.button===2 && !this.drag.moved && !this.down.has('Mine') }
   get intent():'dig'|'place'|null {
@@ -50,7 +51,7 @@ export class Input {
     document.addEventListener('pointerlockchange',()=>{
       const hadLock = this.locked
       this.locked = document.pointerLockElement===canvas
-      if (this.locked) { this.lookHint=this.refused=false; this.drag=undefined; clearTimeout(this.captureTimer) }
+      if (this.locked) { this.captured=true; this.lookHint=this.refused=false; this.drag=undefined; clearTimeout(this.captureTimer) }
       if (hadLock && !this.locked && this.playing) action('pause')
       if (this.locked && !this.playing) document.exitPointerLock()
     },{signal})
@@ -138,8 +139,9 @@ export class Input {
       if (!this.playing || this.locked) return
       this.captureTimer=setTimeout(()=>this.capture(),100)
     }
+    // A SecurityError means never, except after Esc: then Chrome only refuses for 1.25 seconds.
     const failed=(error:unknown)=>{
-      if (error instanceof Error && error.name==='SecurityError') {
+      if (!this.captured && error instanceof Error && error.name==='SecurityError') {
         this.captureBusy=false; this.touchMode=true; this.lookHint=false
       } else retry()
     }

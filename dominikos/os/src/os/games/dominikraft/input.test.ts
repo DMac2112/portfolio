@@ -116,6 +116,27 @@ it('falls back to drag when pointer lock is forbidden',()=>{
   dispatch(el,'pointermove',{...point,clientX:150})
   expect(input.yaw).toBeGreaterThan(0)
 })
+it('keeps asking when Chrome refuses the mouse right after Esc',async()=>{
+  vi.useFakeTimers()
+  let now=0, freeAt=0
+  const clock=vi.spyOn(performance,'now').mockImplementation(()=>now)
+  const lock=(on:boolean)=>{ Object.assign(document,{pointerLockElement:on ? el : null}); document.dispatchEvent(new Event('pointerlockchange')) }
+  Object.assign(el,{requestPointerLock:()=>{
+    if (now<freeAt) return Promise.reject(new DOMException('too soon','SecurityError'))
+    lock(true)
+    return Promise.resolve()
+  }})
+  input.stop(); input.play(false)
+  expect(input.locked).toBe(true)
+  freeAt=1250
+  lock(false)
+  input.stop(); input.play(false)
+  for (let i=0;i<14;i++) { await vi.advanceTimersByTimeAsync(100); now+=100 }
+  await vi.advanceTimersByTimeAsync(100)
+  expect(input.locked).toBe(true)
+  lock(false)
+  clock.mockRestore(); vi.useRealTimers()
+})
 it('retries capture and shows a hint after two seconds',async()=>{
   vi.useFakeTimers()
   let now=0
