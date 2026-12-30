@@ -96,8 +96,10 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     setScreen('loading')
     if (!resume || !info.id) { launch(info,resume,takeover,me); return }
     const turn=++arriving.current
-    void peopleIn(info.id).catch(()=>[]).then(people=>{
+    // Unknown who is here: play as Guest, who never takes anyone's place.
+    void peopleIn(info.id).then(people=>people,()=>undefined).then(people=>{
       if (turn!==arriving.current) return
+      if (!people) { launch(info,resume,takeover,guest); return }
       const how=arrival(people,who)
       if (how==='ask') { setAsk({info,takeover,me}); setScreen('arrive') }
       else launch(info,resume,takeover,me,undefined,how==='welcome'?'Welcome, '+me.name+'.':'')
