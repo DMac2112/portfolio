@@ -120,6 +120,7 @@ export class Session {
       case 'remove': this.renderer.removeChunk(r.cx,r.cz); break
       case 'effect': {
         const {id,kind,at} = r.effect
+        if (kind==='love') { if (at && !this.reduced) this.renderer.love(at); break }
         if (at) this.renderer.burst(at,id,kind==='eat' || kind==='splash')
         const now=this.time*1000
         // Hidden or paused nothing is drawn, so nothing would ever be taken off these two lists.

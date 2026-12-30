@@ -2,7 +2,7 @@ import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
 import { CreatureRenderer, LineRenderer, buildLine, interpolateView, rodTip, HELD_ASIDE } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { ITEM_NAMES, paintItem } from '../art/icons'
-import { paintFlame, paintOrb } from '../art/effects'
+import { paintFlame, paintHeart, paintOrb } from '../art/effects'
 import type { Sprite } from '../entities'
 import { boxes } from '../core/shapes'
 import { B, BLOCKS, TILE, TILES, faceTile } from '../core/blocks'
@@ -10,10 +10,11 @@ import { key, type Vec3 } from '../core/chunk'
 import type { Mesh } from '../core/mesh'
 import type { Hit } from '../core/ray'
 import { vertex, fragment } from './shaders'
+import { buildProgram } from './program'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { ICON, ORBS, FLAME, HAND0, FENCE0, extraIcons, iconFace, iconLayers } from './stacks'
+import { ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers } from './stacks'
 import { FENCE_ICONS, I, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
@@ -66,29 +67,6 @@ const LAYERS = 12 // of a flat thing, see the shader
 // Things without a body of their own are flat pictures in the hand and on the ground.
 const flat = (id: number) => id>=256 && !blockOf(id) || ['torch','cross','ladder','picture','door','trapdoor','fence','gate','pane','lantern','pot'].includes(BLOCKS[blockOf(id)]?.shape)
 const { sin, cos, PI } = Math
-
-function program(gl: GL) {
-  const result = gl.createProgram()!
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-    const shader = gl.createShader(type)!
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(result, shader)
-    gl.deleteShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      const error = gl.getShaderInfoLog(shader)
-      gl.deleteProgram(result)
-      throw new Error(error ?? 'Shader compilation failed')
-    }
-  }
-  gl.linkProgram(result)
-  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
-    const error = gl.getProgramInfoLog(result)
-    gl.deleteProgram(result)
-    throw new Error(error ?? 'Shader link failed')
-  }
-  return result
-}
 
 function upload(gl: GL, mesh: Mesh) {
   return [mesh.solid, mesh.cutout, mesh.transparent].map((words, layer): Batch | null => {
@@ -145,6 +123,7 @@ export class Renderer {
   private u: Record<string, WebGLUniformLocation | null> = {}
   private sections = new Map<string, Section>()
   private chips: Chip[] = []
+  private hearts: { x: number; y: number; z: number; birth: number }[] = []
   private time = 0
   private lost = false
   private scale = Math.min(2, window.devicePixelRatio || 1) // device pixels per CSS pixel, 2 at most
@@ -196,7 +175,7 @@ export class Renderer {
   private init() {
     this.extras = extraIcons()
     const gl = this.gl
-    this.shader = program(gl)
+    this.shader = buildProgram(gl, vertex, fragment)
     gl.useProgram(this.shader)
     for (let i = 0; i < gl.getProgramParameter(this.shader, gl.ACTIVE_UNIFORMS); i++) {
       const name = gl.getActiveUniform(this.shader, i)!.name
@@ -210,6 +189,7 @@ export class Renderer {
       ITEM_NAMES.forEach((name, i) => put(i, paintItem(name)))
       for (let s = 0; s < 3; s++) put(ORBS+s, paintOrb(s as 0|1|2))
       put(FLAME, paintFlame())
+      put(HEART, paintHeart())
       paintHand().forEach((pixels, i) => put(HAND0+i, pixels))
       FENCE_ICONS.forEach((id, i) => put(FENCE0+i, paintFenceIcon(id)))
       this.extras.forEach(e => put(e.layer, paintItem(e.key)))
@@ -259,6 +239,11 @@ export class Renderer {
         vx: jitter()*4, vy: (1+Math.random()*3)*(crumbs ? .35 : 1), vz: jitter()*4, birth: this.time, id, size: crumbs ? .022 : .1 })
     }
     if (this.chips.length > 78) this.chips.splice(0, this.chips.length-78)
+  }
+
+  love(at: Vec3) {
+    for (let i = 0; i < 3; i++) this.hearts.push({ x: at.x+(Math.random()-.5)*.6, y: at.y+Math.random()*.3, z: at.z+(Math.random()-.5)*.6, birth: this.time+i*.18 })
+    if (this.hearts.length > 12) this.hearts.splice(0, this.hearts.length-12)
   }
 
   private resize() {
@@ -468,6 +453,26 @@ export class Renderer {
       }
     }
     gl.depthMask(true)
+    if (this.hearts.length) {
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.disable(gl.CULL_FACE)
+      gl.uniform1i(u.pass, 8)
+      gl.uniform1i(u.pigment, 0)
+      gl.uniform1iv(u.faces, [ICON+HEART, 0, 0, 0, 0, 0])
+      this.hearts = this.hearts.filter(h => {
+        const t = time-h.birth
+        if (t >= 1.3) return false
+        if (t < 0) return true
+        gl.uniform3f(u.origin, h.x+.07*sin(t*7+h.x*9), h.y+t*.55, h.z)
+        const s = t < .15 ? t/.15 : 1
+        gl.uniform3f(u.size, .26*s, 1, 1)
+        gl.drawArrays(gl.TRIANGLES, 0, 6)
+        return true
+      })
+      gl.enable(gl.CULL_FACE)
+      gl.depthMask(true)
+    }
     gl.uniform1i(u.pass, 5)
     this.chips = this.chips.filter(chip => {
       const t = time-chip.birth

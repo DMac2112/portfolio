@@ -50,6 +50,19 @@ export function paintOrb(size: 0 | 1 | 2): Uint8ClampedArray {
   return c.data
 }
 
+const HEART = ['.kk..kk.', 'k22kk22k', 'k2w22222k', 'k2222222k', '.k22222k.', '..k222k..', '...k2k...', '....k....']
+const HEART_LEGEND = { k: [150, 24, 60], '2': [238, 54, 92], w: [255, 176, 196] } as const
+
+/** Tiny pixel heart for animals in love and new pets. */
+export function paintHeart(): Uint8ClampedArray {
+  const c = new Canvas16()
+  HEART.forEach((row, y) => [...row].forEach((ch, x) => {
+    const col = HEART_LEGEND[ch as keyof typeof HEART_LEGEND]
+    if (col) c.set(x + 4, y + 4, col as RGB)
+  }))
+  return c.data
+}
+
 let flameCache: Uint8ClampedArray | undefined
 
 /** Small warm flame puff for dungeon cages. */

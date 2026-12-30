@@ -14,6 +14,7 @@ import { SHADOW_DROP } from '../core/physics'
 import type { Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
 import { lineFragment, lineVertex } from './shaders'
+import { buildProgram } from './program'
 import { ARMOUR_MATERIALS, ARMOUR_PIECES, paintArmourFace, parseArmour } from './armour'
 
 export interface CreatureCamera {
@@ -879,32 +880,6 @@ void main() {
 }
 `
 
-function compileProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): WebGLProgram {
-  const prog = gl.createProgram()!
-  for (const [type, src] of [
-    [gl.VERTEX_SHADER, vsSrc],
-    [gl.FRAGMENT_SHADER, fsSrc],
-  ] as const) {
-    const sh = gl.createShader(type)!
-    gl.shaderSource(sh, src)
-    gl.compileShader(sh)
-    gl.attachShader(prog, sh)
-    gl.deleteShader(sh)
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      const err = gl.getShaderInfoLog(sh)
-      gl.deleteProgram(prog)
-      throw new Error(err ?? 'Creature shader compile failed')
-    }
-  }
-  gl.linkProgram(prog)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const err = gl.getProgramInfoLog(prog)
-    gl.deleteProgram(prog)
-    throw new Error(err ?? 'Creature shader link failed')
-  }
-  return prog
-}
-
 function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
   const base: Record<CreatureName, number> = {
     player: 0.45,
@@ -955,11 +930,11 @@ export class CreatureRenderer {
     this.disposed = false
 
     // 1. Programs & uniforms
-    this.boxProg = compileProgram(gl, CREATURE_VS, CREATURE_FS)
+    this.boxProg = buildProgram(gl, CREATURE_VS, CREATURE_FS)
     for (const name of ['camera', 'lens', 'sunDir', 'daylight', 'dusk', 'reach', 'rain', 'flash', 'submerged', 'skinAtlas']) {
       this.boxUniforms[name] = gl.getUniformLocation(this.boxProg, name)
     }
-    this.shadowProg = compileProgram(gl, SHADOW_VS, SHADOW_FS)
+    this.shadowProg = buildProgram(gl, SHADOW_VS, SHADOW_FS)
     for (const name of ['camera', 'lens', 'reach', 'submerged']) {
       this.shadowUniforms[name] = gl.getUniformLocation(this.shadowProg, name)
     }
@@ -1239,16 +1214,7 @@ export class LineRenderer {
   readonly data = new Float32Array(LINE_FLOATS)
 
   constructor(private gl: WebGL2RenderingContext) {
-    const prog = gl.createProgram()!
-    for (const [type, source] of [[gl.VERTEX_SHADER, lineVertex], [gl.FRAGMENT_SHADER, lineFragment]] as const) {
-      const sh = gl.createShader(type)!
-      gl.shaderSource(sh, source)
-      gl.compileShader(sh)
-      gl.attachShader(prog, sh)
-      gl.deleteShader(sh)
-    }
-    gl.linkProgram(prog)
-    this.prog = prog
+    const prog = this.prog = buildProgram(gl, lineVertex, lineFragment)
     const l = (n: string) => gl.getUniformLocation(prog, n)
     this.u = { camera: l('camera'), lens: l('lens'), eye: l('eye') }
     this.vao = gl.createVertexArray()!

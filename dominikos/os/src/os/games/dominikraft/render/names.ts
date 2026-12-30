@@ -1,6 +1,7 @@
 // The name sign above another person's head: a flat plate that always faces the camera.
 // The text is drawn once per name on a small 2D canvas and kept as a texture. Nothing here runs,
 // and no program or texture exists, until a second person is in view.
+import { buildProgram } from './program'
 import type { Vec3 } from '../core/chunk'
 
 /** Closer than this a sign shows through walls and keeps growing as you step up to it. */
@@ -66,30 +67,6 @@ void main() {
 }
 `
 
-function compile(gl: WebGL2RenderingContext): WebGLProgram {
-  const prog = gl.createProgram()!
-  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]] as const) {
-    const sh = gl.createShader(type)!
-    gl.shaderSource(sh, src)
-    gl.compileShader(sh)
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      const err = gl.getShaderInfoLog(sh)
-      gl.deleteShader(sh)
-      gl.deleteProgram(prog)
-      throw new Error(err ?? 'Name shader error')
-    }
-    gl.attachShader(prog, sh)
-    gl.deleteShader(sh)
-  }
-  gl.linkProgram(prog)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const err = gl.getProgramInfoLog(prog)
-    gl.deleteProgram(prog)
-    throw new Error(err ?? 'Name shader link error')
-  }
-  return prog
-}
-
 /** Draw a name on a canvas: white on a half see-through plate in the game's ink colour, never wider than the plate. */
 export function paintPlate(name: string): HTMLCanvasElement {
   const clean = name.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim() || '?'
@@ -122,7 +99,7 @@ export class NameRenderer {
   private disposed = false
 
   constructor(private gl: WebGL2RenderingContext) {
-    this.prog = compile(gl)
+    this.prog = buildProgram(gl, VS, FS)
     const l = (n: string) => gl.getUniformLocation(this.prog, n)
     this.u = { camera: l('camera'), lens: l('lens'), rel: l('rel'), size: l('size'), plate: l('plate') }
   }

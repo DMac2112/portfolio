@@ -396,7 +396,10 @@ const ARMOUR_OUTLINES: Record<ArmourMat, RGB> = {
   diamond: [16, 68, 76],
 }
 
-const BASE_SPRITES: Record<string, { rows: SpriteRows; legend: Legend }> = {
+type Sprites = Record<string, { rows: SpriteRows; legend: Legend }>
+// Built on first use: the workers only need the item names, so the pictures stay out of them.
+let baseSprites: Sprites | undefined
+const BASE_SPRITES = (): Sprites => baseSprites ??= {
   stick: {
     rows: [
       '................',
@@ -1535,7 +1538,7 @@ const FOOD_EMPTY_LEGEND: Legend = {
   b: [64, 58, 54],
 }
 
-const ARMOUR_FULL_LEGEND: Legend = matLegend(PAL.material.iron, [32, 36, 44])
+const armourFull = (): Legend => matLegend(PAL.material.iron, [32, 36, 44])
 
 const ARMOUR_EMPTY_LEGEND: Legend = {
   k: [22, 24, 30],
@@ -1691,7 +1694,7 @@ function extraSprites() {
     mudgill: { rows: FISH2, legend: { ...ramp([28, 38, 22], [56, 66, 36], [82, 98, 50], [112, 130, 66], [140, 158, 88]), g: [18, 22, 14], b: [170, 156, 104], e: [236, 226, 150] } },
     cooked_mudgill: { rows: FISH2, legend: { ...ramp([54, 28, 12], [102, 56, 24], [142, 88, 40], [180, 122, 60], [210, 156, 88]), g: [40, 20, 8], b: [214, 178, 112], e: [250, 232, 170] } },
   }
-  const STEW = BASE_SPRITES.mushroom_stew
+  const STEW = BASE_SPRITES().mushroom_stew
   Object.assign(EXTRA_SPRITES, {
     beetroot_soup: { rows: STEW.rows, legend: { ...STEW.legend, s: [150, 26, 64], c: [190, 50, 96], r: [112, 16, 50], b: [170, 38, 78] } },
     vegetable_stew: { rows: STEW.rows, legend: { ...STEW.legend, s: [226, 128, 40], c: [224, 204, 150], r: [74, 132, 52], b: [180, 44, 84] } },
@@ -1712,7 +1715,7 @@ export function paintItem(name: string): Uint8ClampedArray {
   if (name.endsWith('_dye') && (DYE_NAMES as readonly string[]).includes(name)) return paintDye(name.slice(0, -4))
   const key = name.startsWith('wooden_') ? `wood_${name.slice(7)}` : name
 
-  const base = BASE_SPRITES[key] ?? (extras ??= extraSprites())[key]
+  const base = BASE_SPRITES()[key] ?? (extras ??= extraSprites())[key]
   if (base) {
     return enforceBinaryAlpha(new Canvas16().blit(base.rows, base.legend).data)
   }
@@ -1768,9 +1771,9 @@ export function paintHud(name: string): Uint8ClampedArray {
       return enforceBinaryAlpha(new Canvas16().blit(FOOD_ROWS, FOOD_EMPTY_LEGEND).data)
 
     case 'armour_full':
-      return enforceBinaryAlpha(new Canvas16().blit(ARMOUR_HUD_ROWS, ARMOUR_FULL_LEGEND).data)
+      return enforceBinaryAlpha(new Canvas16().blit(ARMOUR_HUD_ROWS, armourFull()).data)
     case 'armour_half':
-      return enforceBinaryAlpha(splitHalf(ARMOUR_HUD_ROWS, ARMOUR_FULL_LEGEND, ARMOUR_EMPTY_LEGEND, 8).data)
+      return enforceBinaryAlpha(splitHalf(ARMOUR_HUD_ROWS, armourFull(), ARMOUR_EMPTY_LEGEND, 8).data)
     case 'armour_empty':
       return enforceBinaryAlpha(new Canvas16().blit(ARMOUR_HUD_ROWS, ARMOUR_EMPTY_LEGEND).data)
 

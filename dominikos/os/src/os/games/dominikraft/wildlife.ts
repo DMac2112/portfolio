@@ -14,6 +14,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
     xp:(amount,at)=>g.spawnXp(amount,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
     explode:(at,power)=>g.explode(at,power,true),
+    love:at=>g.effect({kind:'love',id:0,at}),
     sound:(kind,at,volume=1)=>{
       for (const p of g.people.values()) {
         const d=Math.hypot(p.player.x-at.x,p.player.y-at.y,p.player.z-at.z)

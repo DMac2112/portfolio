@@ -730,6 +730,7 @@ export class Creatures {
         e.hp = e.maxHp
       }
       e.panicTicks = 0
+      this.hooks.love?.(pos)
       this.hooks.sound(e.kind, pos, 0.85)
       return { used: true, consume: true }
     }
@@ -748,6 +749,7 @@ export class Creatures {
       }
       if (e.breedCd <= 0 && e.loveTicks <= 0 && !this.atBreedLimit(e.body)) {
         e.loveTicks = 600
+        this.hooks.love?.(pos)
         this.hooks.sound('eat', pos, 0.6)
         return { used: true, consume: true }
       }

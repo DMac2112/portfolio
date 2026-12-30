@@ -521,7 +521,7 @@ function validate(m: Message) {
       if (m.swap && (!['farmer','smith','librarian','shepherd'].includes(m.swap.trade) || m.swap.uses.length < 3 || m.swap.uses.length > 6 || m.swap.uses.some(n=>n>6) || (m.swap.have && (m.swap.have.length < 3 || m.swap.have.length > 6)))) fail()
       break
     case 'effects':
-      if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager'].includes(e.kind))) fail()
+      if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager','love'].includes(e.kind))) fail()
       break
     case 'refused':
       if (m.why !== 'name' && m.why !== 'version') fail()

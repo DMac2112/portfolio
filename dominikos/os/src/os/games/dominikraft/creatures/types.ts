@@ -39,4 +39,5 @@ export interface CreatureHooks {
   shoot(from:Vec3,velocity:Vec3,by:number):void
   explode(at:Vec3,power:number):void
   sound(kind:string,at:Vec3,volume?:number):void
+  love?(at:Vec3):void
 }

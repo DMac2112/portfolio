@@ -6,7 +6,7 @@ import { FENCE_ICONS, HAND_TILES } from './hand'
 /** Two picture stacks: block tiles (the mesh packs the tile in 8 bits) and everything else. */
 export const ICON = 1024 // a face value from this up is a layer of the second stack
 export const STACK_MAX = 256
-export const ORBS = ITEM_NAMES.length, FLAME = ORBS + 3, HAND0 = ORBS + 4, FENCE0 = HAND0 + HAND_TILES
+export const ORBS = ITEM_NAMES.length, FLAME = ORBS + 3, HEART = ORBS + 4, HAND0 = ORBS + 5, FENCE0 = HAND0 + HAND_TILES
 
 /** Items past the fixed list that are no block (dyes and the like): painted by their key, found by id. */
 export function extraIcons(): { id: number; key: string; layer: number }[] {

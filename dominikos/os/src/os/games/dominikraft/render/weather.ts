@@ -1,3 +1,4 @@
+import { buildProgram } from './program'
 import type { Vec3 } from '../core/chunk'
 import type { Precipitation } from '../core/weather'
 
@@ -138,29 +139,6 @@ void main() {
 }
 `
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const prog = gl.createProgram()!
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-    const sh = gl.createShader(type)!
-    gl.shaderSource(sh, src)
-    gl.compileShader(sh)
-    gl.attachShader(prog, sh)
-    gl.deleteShader(sh)
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      const err = gl.getShaderInfoLog(sh)
-      gl.deleteProgram(prog)
-      throw new Error(err ?? 'Weather shader error')
-    }
-  }
-  gl.linkProgram(prog)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const err = gl.getProgramInfoLog(prog)
-    gl.deleteProgram(prog)
-    throw new Error(err ?? 'Weather shader link error')
-  }
-  return prog
-}
-
 export class WeatherRenderer {
   private gl: WebGL2RenderingContext
   private stripProg!: WebGLProgram
@@ -185,11 +163,11 @@ export class WeatherRenderer {
   private init(gl: WebGL2RenderingContext): void {
     this.gl = gl
     this.disposed = false
-    this.stripProg = compile(gl, STRIP_VS, STRIP_FS)
+    this.stripProg = buildProgram(gl, STRIP_VS, STRIP_FS)
     for (const k of ['camera', 'lens', 'eye', 'time', 'weatherTex', 'daylight', 'flash']) {
       this.su[k] = gl.getUniformLocation(this.stripProg, k)
     }
-    this.splashProg = compile(gl, SPLASH_VS, SPLASH_FS)
+    this.splashProg = buildProgram(gl, SPLASH_VS, SPLASH_FS)
     for (const k of ['camera', 'lens', 'eye', 'daylight', 'strength']) {
       this.pu[k] = gl.getUniformLocation(this.splashProg, k)
     }
