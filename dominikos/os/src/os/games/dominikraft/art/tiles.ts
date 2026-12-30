@@ -2,6 +2,7 @@ import { TILES } from '../core/blocks'
 import {
   BYTES,
   Canvas16,
+  COLOUR_NAMES,
   PAL,
   RGB,
   SIZE,
@@ -16,6 +17,8 @@ import {
 } from './pixel'
 
 export const TILE_NAMES: readonly string[] = Object.freeze([...TILES])
+
+const OLD_WOOL: Record<string, true> = { white: true, red: true, orange: true, yellow: true, green: true, blue: true, purple: true, black: true }
 
 export const GREY_TILES: ReadonlySet<string> = new Set([
   'grass_top',
@@ -36,6 +39,7 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'birch_sapling',
   'spruce_sapling',
   'glass',
+  ...COLOUR_NAMES.map(c => `${c}_glass`),
   'torch',
   'ladder',
   'oak_door_upper',
@@ -2180,6 +2184,245 @@ const PAINTERS: Record<string, Painter> = {
     }
   },
 }
+
+// ---------------------------------------------------------------------------
+// Stained glass (one per colour), wool for the 8 newer colours, and framed pictures.
+// ---------------------------------------------------------------------------
+
+function paintStainedGlass(c: Canvas16, colour: string): void {
+  c.clear()
+  const ramp = PAL.wool[colour]
+  const clear: RGB = [214, 240, 246]
+  const hi = mixRgb(ramp[2], clear, 0.28)
+  const mid = mixRgb(ramp[1], clear, 0.12)
+  const lo = mixRgb(ramp[0], [20, 30, 40], 0.1)
+  for (let i = 0; i < SIZE; i++) {
+    c.set(i, 0, i < 12 ? hi : mid)
+    c.set(0, i, i < 12 ? hi : mid)
+    c.set(i, 15, i > 4 ? lo : mid)
+    c.set(15, i, i > 4 ? lo : mid)
+  }
+  // Sparse tinted pane so the colour reads, but most of the pane stays see-through.
+  for (let y = 1; y < 15; y++) {
+    for (let x = 1; x < 15; x++) {
+      if ((x * 3 + y * 5) % 7 === 0) c.set(x, y, ramp[1])
+      else if ((x * 5 + y * 3) % 11 === 0) c.set(x, y, ramp[0])
+    }
+  }
+  for (const [x, y] of [[2, 2], [3, 2], [2, 3], [5, 4], [11, 10]]) c.set(x, y, hi)
+  c.set(4, 5, mid)
+  c.set(10, 11, mid)
+}
+
+export const PICTURE_NAMES: readonly string[] = Object.freeze([
+  'sunset_hill', 'ship', 'fruit_bowl', 'night_sky', 'goat', 'mountain', 'flower', 'rain_window',
+])
+
+type PictureDef = { rows: readonly string[]; legend: Record<string, RGB> }
+
+// 12x12 scenes inside a 2px wooden frame.
+const PICTURES: Record<string, PictureDef> = {
+  sunset_hill: {
+    legend: {
+      a: [92, 82, 150], b: [210, 112, 140], c: [240, 150, 80], s: [255, 226, 130],
+      d: [60, 112, 56], e: [86, 150, 66], f: [38, 78, 48],
+    },
+    rows: [
+      'aaaaaaaaaaaa',
+      'aaaaaaaaaaaa',
+      'bbbbbbbbbbbb',
+      'bbbbbsssbbbb',
+      'ccccssssscce',
+      'cccdssssdeee',
+      'ddddddddeeee',
+      'deeeeeeeeeee',
+      'eeeeeefeeeee',
+      'eedeeeffeeee',
+      'ddddddddeddd',
+      'ffffffffffff',
+    ],
+  },
+  ship: {
+    legend: {
+      k: [150, 202, 238], w: [248, 244, 232], g: [206, 200, 184], m: [88, 60, 38],
+      h: [128, 78, 44], d: [86, 52, 32], s: [40, 102, 170], t: [64, 140, 204], r: [210, 60, 56],
+    },
+    rows: [
+      'kkkkkkkkkkkk',
+      'kkkkkmrkkkkk',
+      'kkkkmwwkkkkk',
+      'kkkkmwwwwkkk',
+      'kkkkmwwwwwkk',
+      'kkkkmgggggkk',
+      'kkkkmkkkkkkk',
+      'kkhhhhhhhhhk',
+      'ksdhhhhhhdsk',
+      'ssdddddddsss',
+      'sttsstsstsst',
+      'ssssssssssss',
+    ],
+  },
+  fruit_bowl: {
+    legend: {
+      g: [86, 134, 126], R: [238, 96, 82], r: [188, 44, 44], o: [244, 160, 52], O: [204, 108, 30],
+      y: [248, 220, 84], e: [124, 190, 72], E: [70, 130, 50], b: [140, 86, 48], B: [92, 56, 32], t: [176, 120, 70],
+    },
+    rows: [
+      'gggggggggggg',
+      'gggggggEgggg',
+      'ggggggeeEggg',
+      'gRrgggeeeyyg',
+      'rRrrgooeeyyy',
+      'rrrroooOeeyy',
+      'gbbrrooObbby',
+      'gtbbbbbbbbbg',
+      'gBtttttttBBg',
+      'gBBBBBBBBBgg',
+      'ggBBBBBBBBgg',
+      'tttttttttttt',
+    ],
+  },
+  night_sky: {
+    legend: {
+      a: [16, 22, 58], b: [26, 36, 84], c: [42, 56, 112], m: [250, 244, 204], n: [214, 206, 160],
+      w: [255, 255, 255], y: [255, 230, 120], h: [12, 14, 34],
+    },
+    rows: [
+      'aaaaaywaaaaa',
+      'aaaaaaaaaaww',
+      'abaaammaaaaa',
+      'aaaaammnaaya',
+      'aaaaammaaaaa',
+      'abbaaanaaaab',
+      'aawabbbaabbb',
+      'aaaabbcbbbcc',
+      'bbbbcchbbcch',
+      'bchhhhhhhhhh',
+      'hhhhhhhhhhhh',
+      'hhhhhhhhhhhh',
+    ],
+  },
+  goat: {
+    legend: {
+      k: [150, 206, 240], e: [96, 170, 66], E: [64, 126, 50], w: [244, 240, 228], g: [192, 186, 172],
+      d: [60, 52, 48], h: [220, 196, 120], p: [232, 150, 156],
+    },
+    rows: [
+      'kkkkkkkkkkkk',
+      'kkkkkkkkkkkk',
+      'kkkkkhkhkkkk',
+      'kkkkkhhhhkkk',
+      'kkkkkwwwwkkk',
+      'kwwwwwwdwdkk',
+      'kwwwwwwwpkkk',
+      'kgwwwwwwwdkk',
+      'eewwwwwwweee',
+      'eeewgeewgeee',
+      'eEeedeEedEee',
+      'EeEEeEEeEEeE',
+    ],
+  },
+  mountain: {
+    legend: {
+      k: [140, 196, 238], c: [236, 242, 250], w: [255, 255, 255], l: [168, 174, 188], m: [118, 124, 142],
+      d: [84, 90, 110], e: [76, 134, 70], E: [48, 98, 54],
+    },
+    rows: [
+      'kkkkkkkkkkkk',
+      'kkkkkwwkkkkk',
+      'kkkkcwwckkkk',
+      'kkkcwwwlckkk',
+      'kkklcwlllkkk',
+      'kklllllmmlkk',
+      'kllllmlmmmmk',
+      'lllmmllmmmdm',
+      'mmmmmmdmmddd',
+      'eeEeEmmmeEee',
+      'eEEeeEeeEeEE',
+      'EEEEEEEEEEEE',
+    ],
+  },
+  flower: {
+    legend: {
+      g: [236, 228, 196], r: [214, 56, 80], R: [240, 98, 112], y: [250, 206, 60], Y: [200, 140, 30],
+      s: [64, 138, 62], S: [40, 100, 50], t: [190, 176, 138],
+    },
+    rows: [
+      'ggggrrrrgggg',
+      'gggrRrrRrggg',
+      'ggrRrrrrRrgg',
+      'ggrrYyyYrrgg',
+      'ggRrYyyYrrgg',
+      'ggrRrYYrrRgg',
+      'gggrrrrrrggg',
+      'ggggggsggggg',
+      'gggSsssgggss',
+      'ggggssgSgsgg',
+      'ggggggsggggg',
+      'tttttttttttt',
+    ],
+  },
+  rain_window: {
+    legend: {
+      a: [78, 90, 110], b: [104, 118, 138], r: [190, 208, 228], w: [244, 250, 255], f: [226, 220, 204],
+    },
+    rows: [
+      'ffffffffffff',
+      'faabrfaabrbf',
+      'faabrfabrbaf',
+      'fabrafbrbaaf',
+      'fbrabfrbaabf',
+      'ffffffffffff',
+      'fabarfaabrbf',
+      'faabrfwabrbf',
+      'fabrafabrabf',
+      'fbraafbrbaaf',
+      'fabbwfabbabf',
+      'ffffffffffff',
+    ],
+  },
+}
+
+function paintPicture(c: Canvas16, name: string): void {
+  const def = PICTURES[name]
+  const frameHi: RGB = PAL.oak[3]
+  const frameMid: RGB = PAL.oak[2]
+  const frameLo: RGB = PAL.oak[0]
+  const edge: RGB = PAL.oakBark[0]
+  c.fill(frameMid)
+  for (let i = 0; i < SIZE; i++) {
+    c.set(i, 0, edge)
+    c.set(0, i, edge)
+    c.set(i, 15, edge)
+    c.set(15, i, edge)
+  }
+  for (let i = 1; i < 15; i++) {
+    c.set(i, 1, frameHi)
+    c.set(1, i, frameHi)
+    c.set(i, 14, frameLo)
+    c.set(14, i, frameLo)
+  }
+  c.set(14, 1, frameMid)
+  c.set(1, 14, frameMid)
+  for (let y = 0; y < 12; y++) {
+    const row = def.rows[y]
+    for (let x = 0; x < 12; x++) {
+      const col = def.legend[row[x]] ?? [255, 0, 255]
+      c.set(2 + x, 2 + y, col)
+    }
+  }
+  // Inner shadow from the frame, top-left light.
+  for (let i = 0; i < 12; i++) {
+    c.shade(2 + i, 2, -22)
+    c.shade(2, 2 + i, -14)
+  }
+}
+
+for (const col of COLOUR_NAMES) {
+  PAINTERS[`${col}_glass`] = c => paintStainedGlass(c, col)
+  if (!(col in OLD_WOOL)) PAINTERS[`${col}_wool`] = c => paintWool(c, PAL.wool[col] as readonly [RGB, RGB, RGB], 600 + (hashStr(col) % 97))
+}
+for (const p of PICTURE_NAMES) PAINTERS[`picture_${p}`] = c => paintPicture(c, p)
 
 const CACHE = new Map<string, Uint8ClampedArray>()
 

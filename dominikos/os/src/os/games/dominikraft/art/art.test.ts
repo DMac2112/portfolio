@@ -10,8 +10,10 @@ import {
   TRANSLUCENT_TILES,
   SEAMLESS_TILES,
   paintTile,
+  PICTURE_NAMES,
 } from './tiles'
-import { ITEM_NAMES, HUD_NAMES, paintItem, paintHud } from './icons'
+import { COLOUR_NAMES } from './pixel'
+import { ITEM_NAMES, DYE_NAMES, HUD_NAMES, paintItem, paintHud } from './icons'
 import {
   BOX_FACES,
   CREATURE_NAMES,
@@ -428,5 +430,45 @@ describe('Dominikraft naming hygiene', () => {
       expect(re.test(content), `forbidden token found in ${file}`).toBe(false)
       expect(re.test(file), `forbidden token found in filename ${file}`).toBe(false)
     }
+  })
+})
+
+describe('colour, glass, picture and dye art', () => {
+  const names = [
+    ...COLOUR_NAMES.map(c => `${c}_glass`),
+    ...COLOUR_NAMES.map(c => `${c}_wool`),
+    ...PICTURE_NAMES.map(p => `picture_${p}`),
+  ]
+  it('paints every new tile at 1024 bytes with the right alpha contract', () => {
+    for (const n of names) {
+      const b = paintTile(n)
+      expect(b.length, n).toBe(1024)
+      let clear = 0
+      for (let i = 3; i < 1024; i += 4) {
+        if (CUTOUT_TILES.has(n)) expect(b[i] === 0 || b[i] === 255, n).toBe(true)
+        else expect(b[i], n).toBe(255)
+        if (b[i] === 0) clear++
+      }
+      if (n.endsWith('_glass')) expect(clear, n).toBeGreaterThan(100)
+    }
+  })
+  it('keeps the 16 wools distinct', () => {
+    const seen = new Set<string>()
+    for (const c of COLOUR_NAMES) seen.add(Array.from(paintTile(`${c}_wool`).slice(0, 4)).join())
+    const avg = COLOUR_NAMES.map(c => {
+      const b = paintTile(`${c}_wool`)
+      let r = 0, g = 0, bl = 0
+      for (let i = 0; i < 1024; i += 4) { r += b[i]; g += b[i + 1]; bl += b[i + 2] }
+      return [r / 256, g / 256, bl / 256]
+    })
+    for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++) {
+      const d = Math.hypot(avg[i][0] - avg[j][0], avg[i][1] - avg[j][1], avg[i][2] - avg[j][2])
+      expect(d, `${COLOUR_NAMES[i]} vs ${COLOUR_NAMES[j]}`).toBeGreaterThan(25)
+    }
+  })
+  it('paints 16 dye icons', () => {
+    expect(DYE_NAMES.length).toBe(16)
+    for (const n of DYE_NAMES) expect(paintItem(n).length, n).toBe(1024)
+    expect(ITEM_NAMES.some(n => n.endsWith('_dye'))).toBe(false)
   })
 })

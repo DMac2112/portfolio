@@ -2,7 +2,7 @@
 // Every sprite is painted deterministically from code using Canvas16 and PAL,
 // with crisp dark outlines, top-left specular highlights, and binary alpha (0 or 255).
 
-import { Canvas16, PAL, type RGB } from './pixel'
+import { COLOUR_NAMES, Canvas16, PAL, mixRgb, type RGB } from './pixel'
 
 type SpriteRows = readonly string[]
 type Legend = Record<string, RGB | undefined>
@@ -1627,7 +1627,44 @@ function enforceBinaryAlpha(data: Uint8ClampedArray): Uint8ClampedArray {
   return data
 }
 
+
+// Dye: a small tied cloth pouch of pigment, one per colour (not part of ITEM_NAMES; ids live elsewhere).
+export const DYE_NAMES: readonly string[] = Object.freeze(COLOUR_NAMES.map(c => `${c}_dye`))
+
+const DYE_ROWS: SpriteRows = [
+  '................',
+  '................',
+  '.....kk..kk.....',
+  '.....kskksk.....',
+  '......kssk......',
+  '.....kkttkk.....',
+  '....kmmmmmmk....',
+  '...kmhhmmmmdk...',
+  '..kmhhmmmmmmdk..',
+  '..kmhmmmmmmmdk..',
+  '..kmmmmmmmmmdk..',
+  '..kmmmmmmmmddk..',
+  '...kmmmmmmmddk..',
+  '....kdddddddk...',
+  '.....kkkkkkk....',
+  '................',
+]
+
+function paintDye(colourName: string): Uint8ClampedArray {
+  const r = PAL.wool[colourName]
+  const legend: Legend = {
+    k: mixRgb(r[0], [18, 14, 14], 0.62),
+    d: r[0],
+    m: r[1],
+    h: mixRgb(r[2], [255, 255, 255], 0.35),
+    s: [196, 160, 100],
+    t: [150, 112, 66],
+  }
+  return enforceBinaryAlpha(new Canvas16().blit(DYE_ROWS, legend).data)
+}
+
 export function paintItem(name: string): Uint8ClampedArray {
+  if (name.endsWith('_dye') && (DYE_NAMES as readonly string[]).includes(name)) return paintDye(name.slice(0, -4))
   const key = name.startsWith('wooden_') ? `wood_${name.slice(7)}` : name
 
   const base = BASE_SPRITES[key]

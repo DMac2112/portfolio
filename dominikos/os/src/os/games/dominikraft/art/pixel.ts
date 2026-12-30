@@ -338,6 +338,14 @@ export const PAL = {
     blue:   [[46, 74, 142],   [60, 94, 172],   [82, 118, 198]],
     purple: [[102, 54, 138],  [126, 70, 166],  [152, 92, 192]],
     black:  [[32, 34, 40],    [44, 46, 54],    [58, 60, 70]],
+    light_grey: [[150, 152, 157], [173, 175, 180], [194, 196, 201]],
+    grey:    [[74, 79, 86],   [96, 101, 108],  [118, 123, 131]],
+    brown:   [[90, 56, 32],   [114, 74, 42],   [140, 97, 59]],
+    lime:    [[98, 168, 30],  [128, 200, 46],  [160, 226, 74]],
+    cyan:    [[22, 120, 132], [32, 148, 160],  [54, 176, 186]],
+    sky:     [[84, 150, 214], [114, 178, 238], [150, 204, 252]],
+    magenta: [[164, 48, 156], [196, 68, 186],  [222, 98, 210]],
+    pink:    [[222, 126, 158],[242, 152, 182], [254, 182, 208]],
   } as Record<string, readonly [RGB, RGB, RGB]>,
   // Tool & armour material ramps: [outline/dark, shadow, mid, bright, specular]
   material: {
@@ -349,3 +357,9 @@ export const PAL = {
     leather: [[64, 38, 22],  [108, 64, 38],  [146, 90, 54],   [176, 116, 74],  [202, 144, 98]],
   } as Record<string, readonly [RGB, RGB, RGB, RGB, RGB]>,
 } as const
+
+/** The 16 dye / wool / stained-glass colours, in palette order (own list; keeps art independent of core). */
+export const COLOUR_NAMES: readonly string[] = Object.freeze([
+  'white', 'light_grey', 'grey', 'black', 'brown', 'red', 'orange', 'yellow',
+  'lime', 'green', 'cyan', 'sky', 'blue', 'purple', 'magenta', 'pink',
+])
