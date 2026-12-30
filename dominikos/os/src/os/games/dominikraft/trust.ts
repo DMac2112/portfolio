@@ -117,6 +117,7 @@ export function cleanInfo(v: unknown): Info {
   }
   if (present(o, 'version')) out.version = integer(get(o, 'version'), 0, 1000)
   if (present(o, 'open')) out.open = bool(get(o, 'open'))
+  if (present(o, 'copied')) out.copied = num(get(o, 'copied'), 0, MAX * 10000)
   if (present(o, 'start')) out.start = vec(get(o, 'start'))
   if (present(o, 'wall')) {
     const w = obj(get(o, 'wall'))

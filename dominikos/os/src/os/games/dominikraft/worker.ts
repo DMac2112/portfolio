@@ -52,7 +52,8 @@ async function start(job:Extract<Job,{type:'start'}>) {
 
 type End='finish'|'close'|'moved'
 let ending:End | undefined
-let writing=false, again=false, openingWall=false
+let writing=false, again=false, openers=0
+let tags:number[]=[]
 let retry:ReturnType<typeof setTimeout> | undefined
 const deferred:Job[]=[]
 
@@ -70,31 +71,40 @@ function request(kind:'save'|End) {
 async function drain() {
   writing=true
   let ok=false
+  const done:number[]=[]
   do {
     again=false
-    const unlock=openingWall
+    // Whoever asks while this write runs is covered by the next round.
+    const asked=openers, mine=tags
+    openers=0
+    tags=[]
     try {
       if (ready && game.info.id) {
         const info={...game.info,updated:Date.now()}
-        if (unlock) info.open=true
+        if (asked) {
+          info.copied=Date.now()
+          if (!game.info.open) info.open=true
+        }
         const chunks=stream.save()
         await write(info.id,{info,...structuredClone(game.snapshot()),chunks})
         stream.committed(chunks)
-        if (unlock) {
-          openingWall=false
-          game.info.open=true
-          stream.open(local.player)
+        if (asked) {
+          game.info.copied=info.copied
+          if (!game.info.open) {
+            game.info.open=true
+            stream.open(local.player)
+          } else if (!stream.removingWall) send({type:'opened'})
         }
       }
       ok=true
+      done.push(...mine)
     } catch {
-      if (unlock) openingWall=false
       ok=false
-      send({type:'failed'})
+      send({type:'failed',tags:mine})
     }
   } while (again)
   writing=false
-  if (!ending) { if (ok) send({type:'saved'}); return }
+  if (!ending) { if (ok) send({type:'saved',tags:done}); return }
   if (!ok) {
     lock?.refuse()
     // A disposed window no longer has a timer. Keep its final batch and lock.
@@ -127,12 +137,14 @@ function handle(data:Job) {
       })
       break
     case 'open':
-      if (!ready || !game.info.id || openingWall || stream.removingWall) return
-      if (game.info.open) { send({type:'opened'}); return }
-      openingWall=true
+      if (!ready || !game.info.id) return
+      openers++
       request('save')
       break
-    case 'save': request(data.type); break
+    case 'save':
+      if (data.tag!==undefined) tags.push(data.tag)
+      request('save')
+      break
     case 'finish': case 'close': {
       const end=data.type
       void opening.then(()=>request(end))

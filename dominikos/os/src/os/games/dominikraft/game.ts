@@ -39,7 +39,7 @@ export interface Creatures {
 
 export const STEP = 1/20
 export interface Info {
-  wall?:Wall; open?:boolean
+  wall?:Wall; open?:boolean; copied?:number // when the last world file was made
   start?:Vec3 // where a new name begins; found once, because the search takes up to 0.2 s
   id: string; name: string; seed: number; building: boolean; updated: number; version?: number
 }

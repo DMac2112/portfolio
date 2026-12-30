@@ -110,8 +110,11 @@ export class Session {
         }
         this.updateHud()
         break
-      case 'finished': case 'busy': case 'moved': this.finished=true; this.event(r.type); break
-      case 'failed': case 'saved': case 'error': this.event(r.type); break
+      case 'finished': case 'busy': case 'moved': this.finished=true; this.settle(false); this.making.forEach(d=>d(false)); this.event(r.type); break
+      case 'saved': this.settle(true,r.tags); this.event(r.type); break
+      case 'failed': this.settle(false,r.tags); this.making.forEach(d=>d(false)); this.event(r.type); break
+      case 'error': this.settle(false); this.making.forEach(d=>d(false)); this.event(r.type); break
+      case 'opened': this.making.forEach(d=>d(true)); break
     }
   }
   private updateHud() {
@@ -153,7 +156,33 @@ export class Session {
   finish() { this.pool.send({type:'finish'}) }
   private visibility = () => { if (document.hidden) this.save() }
   save = () => this.pool.send({type:'save'})
+  private tag=0
+  private saving=new Map<number,(ok:boolean)=>void>()
+  private making=new Set<(ok:boolean)=>void>()
+  private settle(ok:boolean,tags?:number[]) {
+    for (const tag of tags ?? [...this.saving.keys()]) this.saving.get(tag)?.(ok)
+  }
+  private wait(add:(done:(ok:boolean)=>void)=>()=>void,send:()=>void) {
+    return new Promise<boolean>(resolve=>{
+      let drop=()=>{}
+      const timer=setTimeout(()=>done(false),15000)
+      const done=(ok:boolean)=>{ clearTimeout(timer); drop(); resolve(ok) }
+      drop=add(done)
+      send()
+    })
+  }
+  /** Saves now; true only when this very save reached the disk, false after 15 s. */
+  saved() {
+    const tag=++this.tag
+    return this.wait(done=>{ this.saving.set(tag,done); return ()=>{ this.saving.delete(tag) } },()=>this.pool.send({type:'save',tag}))
+  }
+  /** Tells the game a file has been made: it saves that, then takes the wall down. */
+  fileMade() {
+    return this.wait(done=>{ this.making.add(done); return ()=>{ this.making.delete(done) } },()=>this.pool.send({type:'open'}))
+  }
   dispose() {
+    this.settle(false)
+    this.making.forEach(d=>d(false))
     window.clearInterval(this.autosave)
     window.removeEventListener('pagehide',this.save)
     document.removeEventListener('visibilitychange',this.visibility)

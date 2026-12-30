@@ -8,13 +8,14 @@ export type Job = {type:'start'; who:Who; from?:string; info:Info; resume:boolea
   | {type:'bag'; action:import('./core/inventory').Action}
   | {type:'swap'; action:'trade'|'close'; index?:number}
   | {type:'tick'; controls:Controls} | {type:'radius'; distance:number}
-  | {type:'open'|'save'|'finish'|'close'|'camera'} | {type:'active'; active:boolean}
+  | {type:'open'|'finish'|'close'|'camera'} | {type:'save'; tag?:number} | {type:'active'; active:boolean}
 export type Result = {type:'mesh'; cx:number; cz:number; mesh:Mesh}
   | {type:'remove'; cx:number; cz:number}
   | {type:'ready'; view:View; yaw:number; pitch:number}
   | {type:'refresh';view:View}
   | {type:'view'; view:View} | {type:'effect'; effect:Effect}
-  | {type:'opened'|'saved'|'finished'|'failed'|'closed'|'error'|'busy'|'moved'}
+  | {type:'saved'|'failed'; tags?:number[]}
+  | {type:'opened'|'finished'|'closed'|'error'|'busy'|'moved'}
 
 // The simulation owns its neighbours and asks generators directly over ports.
 // Only finished mesh buffers cross the UI thread.

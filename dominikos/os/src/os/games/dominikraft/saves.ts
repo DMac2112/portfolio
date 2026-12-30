@@ -36,7 +36,10 @@ export interface Areas {
   keys:Set<string>
   read:(key:string)=>Promise<Uint8Array | undefined>
 }
-export class StorageNotice extends Error {}
+export class StorageNotice extends Error {
+  constructor(message:string,public code?:'open-elsewhere'|'no-room') { super(message) }
+}
+const OPEN_ELSEWHERE=()=>new StorageNotice('This world is open in another tab.','open-elsewhere')
 
 let connection: Promise<IDBDatabase> | undefined
 function database() {
@@ -136,7 +139,7 @@ export async function write(id:string,save?:Save) {
   })
   // Deleting an open world would strand its unloaded terrain in another tab.
   const lock=await lockWorld(id)
-  if (!lock) throw new StorageNotice('This world is open in another tab.')
+  if (!lock) throw OPEN_ELSEWHERE()
   try {
     await transaction(stores,'readwrite',tx=>{
       tx.objectStore('chunks').delete(range(id))
@@ -145,4 +148,96 @@ export async function write(id:string,save?:Save) {
       return ()=>{}
     })
   } finally { lock.release() }
+}
+
+/** One world as a whole, header and every area from a single read, so a save in between cannot mix two states. */
+export function whole(id:string) {
+  return transaction(['saves','chunks'],'readonly',tx=>{
+    const req=tx.objectStore('saves').get(id)
+    const chunks=new Map<string,Uint8Array>()
+    req.onsuccess=()=>{
+      const record:Header|Legacy|undefined=req.result
+      if (!record || 'state' in record && record.chunks) return
+      const areas=tx.objectStore('chunks')
+      const keys=areas.getAllKeys(range(id))
+      keys.onsuccess=()=>{
+        for (const key of keys.result as [string,string][]) {
+          const area=areas.get(key)
+          area.onsuccess=()=>{ chunks.set(key[1],area.result) }
+        }
+      }
+    }
+    return ():Save | undefined=>{
+      const record:Header|Legacy|undefined=req.result
+      if (!record) return undefined
+      return 'state' in record && record.chunks ? {...header(record),chunks:new Map(record.chunks)} : {...header(record),chunks}
+    }
+  })
+}
+
+function notice(error:unknown) {
+  if (error instanceof StorageNotice) return error
+  if ((error as {name?:string} | undefined)?.name==='QuotaExceededError')
+    return new StorageNotice('There is not enough room in this browser for this world.','no-room')
+  return error instanceof Error ? error : new Error('Save aborted')
+}
+
+// All or nothing: any failure inside aborts the whole transaction.
+async function everything<T>(run:(tx:IDBTransaction,fail:(error:unknown)=>void)=>()=>T) {
+  const db=await database()
+  return new Promise<T>((resolve,reject)=>{
+    const tx=db.transaction(stores,'readwrite')
+    let failure:unknown
+    const fail=(error:unknown)=>{
+      failure??=error
+      try { tx.abort() } catch { /* already finished */ }
+    }
+    tx.onabort=()=>reject(notice(failure ?? tx.error))
+    let result=()=>undefined as T
+    try { result=run(tx,fail) } catch (error) { fail(error) }
+    tx.oncomplete=()=>resolve(result())
+  })
+}
+
+const LONGEST=54
+function another(name:string,taken:Set<string>) {
+  for (let n=2;;n++) {
+    const tail=' '+n
+    const base=Array.from(name).slice(0,LONGEST-tail.length).join('').trimEnd()
+    if (!taken.has((base+tail).toLowerCase())) return base+tail
+  }
+}
+
+/** Puts a world from a file into the browser, all of it or nothing. */
+export async function bring(save:Save,how:'new'|'replace'|'both'):Promise<Info> {
+  if (how==='replace') {
+    const lock=await lockWorld(save.info.id)
+    if (!lock) throw OPEN_ELSEWHERE()
+    try {
+      return await everything((tx)=>{
+        tx.objectStore('chunks').delete(range(save.info.id))
+        put(tx,save.info.id,save)
+        return ()=>save.info
+      })
+    } finally { await lock.release() }
+  }
+  return everything((tx,fail)=>{
+    let info=save.info
+    const names=tx.objectStore('worlds')
+    if (how==='new') {
+      const here=names.get(info.id)
+      here.onsuccess=()=>{
+        if (here.result) fail(new StorageNotice('A world with this id is already in this browser.'))
+        else try { put(tx,info.id,save) } catch (error) { fail(error) }
+      }
+    } else {
+      const all=names.getAll()
+      all.onsuccess=()=>{
+        const taken=new Set((all.result as Info[]).map(w=>w.name.toLowerCase()))
+        info={...save.info,id:crypto.randomUUID(),name:another(save.info.name,taken)}
+        try { put(tx,info.id,{...save,info}) } catch (error) { fail(error) }
+      }
+    }
+    return ()=>info
+  })
 }
