@@ -8,5 +8,5 @@
   .dk-tg .dk-word { font-size:22px; margin:0 }
   .dk-tg-actions { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px }
   .dk-tg label { gap:2px }
-  .dk-screen:has(.dk-tg) { padding:4px }
+  .dk-screen:has(.dk-tg) { padding:max(4px,env(safe-area-inset-top,0px)) max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px)) }
 }
