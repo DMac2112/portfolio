@@ -40,3 +40,5 @@ export const FAMILIES: readonly Family[] = [
 /** Kind of a block's meta. Any byte is a valid kind; a kind past the family's list draws as kind 0. */
 export const kind = (meta: number) => (meta >> 4) & 15
 export const kindMeta = (k: number, low = 0) => (low & 15) | ((k & 15) << 4)
+/** Crop kinds of block 105, meta bits 4-7; growth 0-7 sits in bits 0-2. Append only. */
+export const CROPS = ['carrots','potatoes','beetroots','pumpkin','melon'] as const

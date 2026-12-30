@@ -1,7 +1,7 @@
-import { FAMILIES, kind } from './families'
+import { CROPS, FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture' | 'cake'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -170,6 +170,14 @@ define('carpet', .1, 'cloth','hand', { shape: 'carpet', opaque: false, absorptio
 // A picture hangs flat on a wall face: meta bits 0-1 facing (as a ladder), bits 4-7 kind. Walk-through.
 define('wall_picture', .5, 'wood','hand', { shape: 'picture', solid: false, opaque: false, absorption: 0 }, FAMILIES[4].tiles[0])
 for (const f of FAMILIES) for (const t of f.tiles) tile(t)
+// Piece 2: the field and the kitchen. Block 105 crops (see CROPS), 106 hay, 107 cake (meta: slices eaten).
+define('crops', 0, 'grass','hand', { shape: 'cross', solid: false, drop: null }, 'carrots_0')
+for (const c of CROPS.slice(0, 3)) for (let i = 0; i < 4; i++) tile(c + '_' + i)
+for (let i = 0; i < 4; i++) tile('stem_' + i)
+for (const c of CROPS.slice(3)) tile(c + '_stem_ripe')
+define('hay', .5, 'grass','hoe', {}, 'hay_side','hay_top')
+define('cake', .5, 'cloth','hand', { shape: 'cake', opaque: false, absorption: 0, drop: null }, 'cake_side','cake_top','cake_bottom')
+tile('cake_inner')
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
 export const FAMILY = new Uint8Array(BLOCKS.length)
@@ -182,6 +190,11 @@ for (const f of FAMILIES) {
   FAMILY_NAMES[id] = f.names
   BLOCKS[id].name = f.names[0]
 }
+/** Tile of a crop by its whole meta byte. Unknown kinds draw as carrots. */
+export const CROP_TILE = Uint8Array.from({ length: 256 }, (_, m) => {
+  const k = kind(m) < CROPS.length ? kind(m) : 0, g = m & 7
+  return k < 3 ? TILE[CROPS[k] + '_' + [0,0,1,1,2,2,2,3][g]] : g === 7 ? TILE[CROPS[k] + '_stem_ripe'] : TILE['stem_' + Math.min(3, g >> 1)]
+})
 /** Name of a block with this meta (the kind's name for a family block). */
 export const blockName = (id: number, meta = 0) => FAMILY_NAMES[id]?.[kind(meta)] ?? FAMILY_NAMES[id]?.[0] ?? BLOCKS[id]?.name ?? ''
 
@@ -203,6 +216,7 @@ export function faceTile(id: number, meta: number, f: number, snowy = false) {
   const t = BLOCKS[id].tiles
   if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
   if (id === B.wheat) return TILE.wheat_0 + (meta & 7)
+  if (id === B.crops) return CROP_TILE[meta]
   if (meta & 4 && BLOCKS[id].shape === 'door') return TILE[BLOCKS[id].key + '_upper']
   if (id === B.bed && meta & 4) return f === 3 ? TILE.bed_head_top : TILE.bed_head_side
   if (id === B.farmland && f === 3 && meta) return TILE.farmland_wet
