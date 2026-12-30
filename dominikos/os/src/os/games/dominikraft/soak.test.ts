@@ -2,6 +2,8 @@
 // DOMINIKRAFT_SOAK=20 plays twenty times as long.
 import { afterEach, describe, expect, it } from 'vitest'
 import { B, BLOCKS } from './core/blocks'
+import { destroy, place } from './building'
+import { World } from './core/world'
 import { Chunk } from './core/chunk'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { smelt } from './core/furnace'
@@ -219,3 +221,87 @@ describe('things', () => {
 function brief(b: Bag) {
   return { grid: b.grid.filter(s => s.id).map(label), cursor: b.cursor.id && label(b.cursor), station: b.station }
 }
+
+it('matches freshly computed heights and both light fields across a chunk seam', () => {
+  const d = dice(7), w = flat(0).world
+  w.attach(new Chunk(1,0))
+  for (let i=0; i<500*SOAK; i++) {
+    const x=10+d.int(12), y=2+d.int(9), z=d.int(16)
+    if (d.chance(.4)) destroy(w,{x,y,z})
+    else w.set(x,y,z,d.pick([B.stone,B.glass,B.lamp,B.water,B.lit_pumpkin]))
+    if (i%50===49) w.tick(0)
+  }
+  const fresh = new World(w.seed)
+  for (const c of w.chunks.values()) {
+    const copy = new Chunk(c.cx,c.cz)
+    copy.ids.set(c.ids)
+    copy.meta.set(c.meta)
+    fresh.attach(copy)
+  }
+  for (const [key,c] of w.chunks) {
+    const copy = fresh.chunks.get(key)!
+    for (const field of ['height','sky','light'] as const)
+      expect(c[field].findIndex((value,i)=>value!==copy[field][i]), key+' '+field).toBe(-1)
+  }
+})
+
+it('removes both halves when digging either end of beds and doors', () => {
+  const g=flat(1), w=g.world, d=dice(14)
+  const directions=[[0,-1],[1,0],[0,1],[-1,0]]
+  for (let i=0; i<150*SOAK; i++) {
+    const x=12+d.int(8), z=d.int(16), facing=d.int(4)
+    const id=d.pick([B.bed,B.oak_door]), [dx,dz]=directions[facing]
+    const hit={x,y:3,z,face:3,distance:1,normal:{x:0,y:1,z:0},point:{x,y:4,z}}
+    expect(place(w,g.player,hit,id,facing*Math.PI/2,false)).toBe(true)
+    const a={x,y:4,z}, b=id===B.bed ? {x:x+dx,y:4,z:z+dz} : {x,y:5,z}
+    expect(w.get(b.x,b.y,b.z)).toBe(id)
+    destroy(w,d.pick([a,b]))
+    expect(w.get(x,4,z)).toBe(0)
+    expect(w.get(b.x,b.y,b.z)).toBe(0)
+  }
+})
+
+it('crafts every recipe with exactly its ingredients', () => {
+  const g=flat(0)
+  g.life.station(B.crafting_table,tableAt)
+  const bag=g.data.bag
+  for (const [recipe,r] of recipes.entries()) {
+    let i=0
+    for (const cell of r.cells) if (cell[0]) bag.pack[i++]=stack(cell[0])
+    g.life.action({kind:'fill',recipe})
+    g.life.action({kind:'shift',index:RESULT})
+    expect([...bag.pack,...bag.grid].filter(s=>s.id), ITEMS[r.result.id].key).toEqual([r.result])
+    bag.pack.forEach(s=>Object.assign(s,stack()))
+  }
+})
+
+it('edits both height limits in distant positive and negative chunks', () => {
+  const w=flat(0).world
+  for (const x of [-100000,100000]) {
+    const z=-x
+    w.load(x>>4,z>>4)
+    for (const y of [0,127]) {
+      w.set(x,y,z,B.lamp)
+      w.tick()
+      expect(w.get(x,y,z)).toBe(B.lamp)
+      destroy(w,{x,y,z})
+      expect(w.get(x,y,z)).toBe(0)
+    }
+    expect(w.set(x,-1,z,B.stone)).toBe(false)
+    expect(w.set(x,128,z,B.stone)).toBe(false)
+  }
+})
+
+it('bounds wildlife across twenty accelerated day/night cycles', () => {
+  dice(91)
+  const g=flat(2,4,B.grass), animals=wildlife(g,2)
+  let peak=0
+  // Sample every 60 game ticks, including both daytime and nighttime spawn windows.
+  for (let t=0; t<20*24000*SOAK; t+=60) {
+    g.world.time=t
+    animals.tick(false)
+    if (t%1200===0) peak=Math.max(peak,animals.views().length)
+  }
+  expect(peak).toBeGreaterThan(0)
+  expect(peak).toBeLessThanOrEqual(12+4)
+})

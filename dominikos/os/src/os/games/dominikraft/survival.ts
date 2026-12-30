@@ -1,4 +1,4 @@
-import { B, SOLID } from './core/blocks'
+import { B, BLOCKS, SOLID } from './core/blocks'
 import type { Vec3 } from './core/chunk'
 import { act, bag, type Action } from './core/inventory'
 import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
@@ -31,8 +31,27 @@ export class Life {
   checkSpawn() {
     if (!this.respawning) return
     const {player:p,world:w}=this.g,x=Math.floor(p.x),z=Math.floor(p.z)
-    while (p.y<128 && (SOLID[w.get(x,Math.floor(p.y),z)] || SOLID[w.get(x,Math.floor(p.y)+1,z)])) p.y++
     this.respawning=false
+    const safe=(a:number,y:number,b:number)=>{
+      if (!w.loaded(a,b) || y<1 || y>128) return false
+      const floor=w.get(a,y-1,b)
+      return SOLID[floor] && floor!==B.cactus && BLOCKS[floor].shape==='cube' &&
+        !w.get(a,y,b) && !w.get(a,y+1,b)
+    }
+    // Search near the original elevation, with a walkable way out of the column.
+    const base=Math.floor(p.y)
+    for (let r=0;r<=16;r++) for (const dy of [0,1,-1,2,-2]) {
+      const y=base+dy
+      for (let a=x-r;a<=x+r;a++) for (let b=z-r;b<=z+r;b++) {
+        if (Math.max(Math.abs(a-x),Math.abs(b-z))!==r || !safe(a,y,b)) continue
+        if (!safe(a+1,y,b) && !safe(a-1,y,b) && !safe(a,y,b+1) && !safe(a,y,b-1)) continue
+        Object.assign(p,{x:a+.5,y,z:b+.5})
+        return
+      }
+    }
+    let y=128
+    while (y>0 && !w.get(x,y-1,z)) y--
+    Object.assign(p,{x:x+.5,y,z:z+.5})
   }
   impulse={x:0,z:0}
   constructor(private g:Game) {}

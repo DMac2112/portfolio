@@ -28,25 +28,36 @@ export function delay(id:number) {
 
 // Liquid meta: 0 source, 1..7 (lava 1..3) distance, 8 falling column.
 // Re-evaluate the best incoming path before sending flow. A cycle cannot sustain itself.
+function incoming(w:Grid,x:number,y:number,z:number,id:number,max:number) {
+  if (w.get(x,y+1,z)===id) return 8
+  let best=max+1
+  for (const d of horizontal) {
+    const a=x+DX[d], b=z+DZ[d]
+    if (w.get(a,y,b)!==id || !SOLID[w.get(a,y-1,b)]) continue
+    best=Math.min(best,1+(w.meta(a,y,b)&7))
+  }
+  return best>max ? 0 : best
+}
+
 function flow(w:Grid,x:number,y:number,z:number,id:number,m:number) {
   const max=id===B.water ? 7 : 3
   if (m) {
-    let best=max+1
-    if (w.get(x,y+1,z)===id) best=8
-    else {
-      for (const d of horizontal) {
-        const a=x+DX[d], b=z+DZ[d]
-        if (w.get(a,y,b)!==id || !SOLID[w.get(a,y-1,b)]) continue
-        best=Math.min(best,1+(w.meta(a,y,b)&7))
-      }
-      if (best>max) {
-        w.set(x,y,z,0)
-        return
-      }
+    const best=incoming(w,x,y,z,id,max)
+    if (!best) {
+      w.set(x,y,z,0)
+      return
     }
     if (best!==m) w.set(x,y,z,id,m=best)
   }
   const under=w.get(x,y-1,z), underMeta=w.meta(x,y-1,z)
+  // Removing the floor wakes this cell but not its diagonal dependants.
+  // If the feeder stays put, explicitly recheck the streams it used to supply.
+  if (!SOLID[under]) for (const d of horizontal) {
+    const a=x+DX[d], b=z+DZ[d]
+    if (w.get(a,y,b)!==id || w.meta(a,y,b)!==(m&7)+1) continue
+    const best=incoming(w,a,y,b,id,max)
+    if (best!==w.meta(a,y,b)) w.set(a,y,b,best ? id : 0,best)
+  }
   if (!under || BLOCKS[under].shape==='cross' || under===B.torch) {
     if (w.set(x,y-1,z,id,8) && under && id===B.water) w.dislodged?.(x,y-1,z,under,underMeta)
     return
