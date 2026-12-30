@@ -71,9 +71,9 @@ export default defineConfig({
         'https://dominikmachowiak.com/frostbyte/',
       ],
       serialize: (item) => ({ ...item, lastmod: lastmod(item.url) }),
-      // Keep noindex / redirect pages out of the sitemap (/v2/ is noindex
+      // /os/play/ (the game page, noindex) is never listed. Keep noindex / redirect pages out of the sitemap (/v2/ is noindex
       // today and a redirect after the swap; /classic/ is noindex after it).
-      filter: (page) => !/\/(v2|classic|marketing-cloud)\/?$/.test(page),
+      filter: (page) => !/\/(v2|classic|marketing-cloud)\/?$/.test(page) && !/\/os\/play\//.test(page),
     }),
   ],
 });

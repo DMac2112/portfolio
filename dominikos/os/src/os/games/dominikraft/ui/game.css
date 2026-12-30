@@ -164,3 +164,4 @@
 @media (prefers-reduced-motion:reduce) {
   .dk-toast { animation:none }
 }
+.dk-who { margin:-14px 0 0; text-align:center; font-size:15px }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Info } from '../game'
 import type { Options } from '../session'
 import { list, StorageNotice, write } from '../saves'
+import { enter, isFullscreen, leave } from '../fullscreen'
 
 export function seedNumber(seed:string) {
   if (!seed.trim()) return crypto.getRandomValues(new Int32Array(1))[0]
@@ -65,7 +66,7 @@ export function Worlds({open,back}:WorldProps) {
   </div>
 }
 
-export function Settings({options:o,change,back,muted}:{options:Options;muted:boolean;change:(o:Options)=>void;back:()=>void}) {
+export function Settings({options:o,change,back,muted,fullscreen}:{options:Options;muted:boolean;fullscreen?:boolean;change:(o:Options)=>void;back:()=>void}) {
   return <div className="dk-panel">
     <h2>Options</h2>
     <label>View distance · {o.distance} chunks
@@ -77,6 +78,21 @@ export function Settings({options:o,change,back,muted}:{options:Options;muted:bo
     {muted && (o.sound || o.music) && <p>DominikOS is muted.</p>}
     <button aria-pressed={o.sway} onClick={()=>change({...o,sway:!o.sway})}>Walking sway {o.sway?'on':'off'}</button>
     <button aria-pressed={o.invert} onClick={()=>change({...o,invert:!o.invert})}>Invert look {o.invert?'on':'off'}</button>
+    {__PAGE__ && fullscreen && <FullScreen/>}
     <button className="dk-go" onClick={back}>Done</button>
   </div>
+}
+
+function FullScreen() {
+  const [on,setOn]=useState(isFullscreen)
+  useEffect(()=>{
+    const change=()=>setOn(isFullscreen())
+    document.addEventListener('fullscreenchange',change)
+    document.addEventListener('webkitfullscreenchange',change)
+    return ()=>{
+      document.removeEventListener('fullscreenchange',change)
+      document.removeEventListener('webkitfullscreenchange',change)
+    }
+  },[])
+  return <button aria-pressed={on} onClick={()=>{ void (on?leave():enter()) }}>Full screen {on?'on':'off'}</button>
 }

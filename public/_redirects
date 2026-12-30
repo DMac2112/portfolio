@@ -4,6 +4,9 @@
 # A code file from an older release is gone: answer 404, not the desktop's HTML. Must stay above /os/*.
 /os/assets/*   /missing.txt   404
 
+# The game page is its own build: a file of it that is gone answers 404, not the desktop's HTML. Must stay above /os/*.
+/os/play/*   /missing.txt   404
+
 # DominikOS SPA fallback (deep links are query-only today; future-proofing).
 # Netlify serves real files first, so existing files are unaffected — only
 # non-existent /os/ paths fall through to the OS shell.
