@@ -1,6 +1,8 @@
 /* Play together panels. Imported only by the lazy panel modules, so a build without the switch has none of it. */
 .dk-word { display:block; margin:0 0 4px; font-size:28px; line-height:1.2; color:var(--sun); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text }
 .dk .dk-panel.dk-tg :is(button,input) { min-height:44px }
+.dk .dk-world:has(>:nth-child(3)) { flex-wrap:wrap }
+.dk .dk-world>:nth-child(3) { flex:1 0 100% }
 .dk-tg-actions { display:flex; flex-direction:column; gap:10px }
 .dk-tg-actions>* { min-width:0 }
 @container (max-height:400px) {

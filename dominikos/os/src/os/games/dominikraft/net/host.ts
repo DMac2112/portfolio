@@ -131,8 +131,8 @@ export class Host extends Link {
     }
   }
   protected versionMismatch() { this.refuse('version') }
-  private refuse(why:'name'|'version') { this.write({kind:'refused',why}); this.options.onRefused?.(why); this.finish('cut') }
-  remove() { this.write({kind:'removed'}); this.finish('removed') }
+  private refuse(why:'name'|'version') { this.farewell({kind:'refused',why}); this.options.onRefused?.(why); this.finish('cut') }
+  remove() { this.farewell({kind:'removed'}); this.finish('removed') }
   effect(e:Effect) {
     if (e.to!==this.person?.id || this.effects.length>=32 || (['step','dig','break','place'].includes(e.kind) && e.source===this.person?.id)) return
     const {kind,id,volume,at,pickup}=e

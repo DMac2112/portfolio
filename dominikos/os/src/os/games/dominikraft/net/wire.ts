@@ -644,7 +644,8 @@ export function decode(data: Uint8Array): Message | undefined {
 
 // An ordered transport can return false when it would have to buffer the
 // packet. Retry on the next step. Never leave a gap in the sequence numbers.
-export type Send = (bytes: Uint8Array) => void | boolean
+// The last message of a line is never held back.
+export type Send = (bytes: Uint8Array, last?: boolean) => void | boolean
 export type Closed = (reason: 'broken' | 'bye' | 'cut' | 'removed') => void
 type Unsequenced<T> = T extends Message ? Omit<T, 'seq'> : never
 export type Packet = Unsequenced<Message>
@@ -756,8 +757,16 @@ export abstract class Link {
     }
     return true
   }
+  /** The last word. Whatever still waits is of no use any more, so this takes its place and goes out at once. */
+  protected farewell(packet: Packet) {
+    if (this.closed) return
+    this.outgoing -= this.queue.length
+    this.queue = []
+    this.queuedBytes = 0
+    this.send(encode({ ...packet, seq: this.outgoing + 1 }), true)
+  }
   bye() {
-    this.write({ kind: 'bye' })
+    this.farewell({ kind: 'bye' })
     this.finish('bye')
   }
   broken() { this.finish('broken') }

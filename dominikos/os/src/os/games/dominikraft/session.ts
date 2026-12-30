@@ -97,6 +97,8 @@ export class Session {
     } else if (visiting) document.addEventListener('visibilitychange',this.visibility)
   }
 
+  /** The world on the screen: the own one, or the friend's while visiting. */
+  get place() { return this.info }
   private get radius() { return this.visiting || this.info.id ? this.options.distance : Math.min(5,this.options.distance) }
   private receive(r:Result) {
     if (__TOGETHER__) {

@@ -393,6 +393,21 @@ it('skips states during backpressure and delivers edits once the line drains',()
   expect(friend.game!.world.get(2,5,3)).toBe(B.glass)
   expect(friend.wrong).toBe(0)
 })
+it.each([['bye','bye'],['remove','removed']] as const)('%s reaches the friend at once, however much still waits',(how,why)=>{
+  const g=table(),line=new Pipe(),told=vi.fn()
+  let blocked=false
+  const host=new Host(g,(b,last)=>(!blocked || !!last) && line.fromHost(b),{now:line.now})
+  const friend=new Friend(line.fromFriend,{now:line.now,onClosed:told})
+  line.connect(host,friend);friend.join('Guest');line.advance()
+  friend.game!.world.attach(floor());line.advance()
+  blocked=true
+  for(let i=0;i<40;i++){g.world.set(2,5,3,i%2?B.glass:B.stone);host.tick();line.advance()}
+  expect(host.queuedBytes).toBeGreaterThan(0)
+  host[how]();line.advance()
+  expect(told.mock.calls).toEqual([[why]])
+  expect(friend.wrong).toBe(0)
+  expect(g.people.size).toBe(1)
+})
 it('keeps distinct clicks under overflow and runs only one per world step',()=>{
   const {friend,host,line}=pair()
   for(let i=0;i<20;i++)friend.tick({...neutral(),toggleFlight:i%2===0})

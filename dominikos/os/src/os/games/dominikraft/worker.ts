@@ -101,6 +101,8 @@ async function drain() {
           if (!game.info.open) {
             game.info.open=true
             stream.open(local.player)
+            // A friend's land still has the wall. A new start brings them back in without it.
+            if (connection?.room) endLine('broken')
           } else if (!stream.removingWall) send({type:'opened'})
         }
       }
@@ -188,8 +190,8 @@ function connect(line:number,name?:string) {
         send({type:'generate',info:g.info})
       },
     }:{host:true,game,local,areas:stream.areas!,edits:stream.edits},{
-      send:bytes=>{
-        if (!c.writable || c!==connection) return false
+      send:(bytes,last)=>{
+        if (c!==connection || !c.writable && !last) return false
         send({type:'send',line,bytes})
         return true
       },

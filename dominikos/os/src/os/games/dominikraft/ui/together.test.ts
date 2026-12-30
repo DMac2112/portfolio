@@ -49,7 +49,7 @@ async function hostOpen(x = hostRig()) {
   await hostUp(x); x.r.last().on.open(); await tick(); return x
 }
 const ended = (x: ReturnType<typeof hostRig>) => {
-  x.r.c.advance(LIMITS.byeMs)
+  x.r.c.advance(LIMITS.lastMs)
   expect(x.r.rooms.every(o => o.m.leave.mock.calls.length >= 1)).toBe(true)
   expect(x.r.c.pending()).toBe(0); expect(released(x.r)).toBe(true)
 }
@@ -165,6 +165,14 @@ describe('first player', () => {
     const y = await hostOpen(); y.haps[0]!({ type: 'joined', name: 'Ann' }); y.haps[0]!({ type: 'left', name: 'Ann', why: 'bye' }); y.r.last().on.lost()
     y.r.c.advance(LIMITS.ghostMs); await tick(); expect(y.r.rooms).toHaveLength(1); y.h.stop(); ended(y)
   })
+  it('trying again keeps the link the friend already has', async () => {
+    for (const why of ['network', 'relays'] as const) {
+      const x = await hostUp(), before = x.r.last(); before.on.trouble(why); expect(x.h.state).toMatchObject({ panel: 'problem', why })
+      x.h.retry(); await tick(); expect(x.r.rooms).toHaveLength(2); expect(before.m.leave).toHaveBeenCalled()
+      expect([x.r.last().key, x.r.last().pw]).toEqual([before.key, before.pw]); expect(x.h.state.panel).toBe('waiting'); x.h.stop(); ended(x)
+    }
+    const y = await hostUp(); y.h.retry(); expect(y.r.rooms).toHaveLength(1); y.h.stop(); ended(y)
+  })
   it('holds that trouble while a friend is inside, shows it after they leave', async () => {
     const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.r.last().on.trouble('password')
     expect(x.h.state.panel).toBe('here'); expect(x.r.last().m.leave).not.toHaveBeenCalled()
@@ -193,13 +201,17 @@ describe('first player', () => {
     const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.h[how]()
     const m = x.r.last().m, last = new Uint8Array([9]); expect(m.leave).not.toHaveBeenCalled()
     x.sends[0]!(last); expect(m.send).toHaveBeenCalledWith(last)
-    x.r.c.advance(LIMITS.byeMs); expect(m.leave).toHaveBeenCalledTimes(1)
+    x.r.c.advance(LIMITS.lastMs - 1); expect(m.leave).not.toHaveBeenCalled(); x.r.c.advance(1); expect(m.leave).toHaveBeenCalledTimes(1)
     m.send.mockClear(); x.sends[0]!(last); expect(m.send).not.toHaveBeenCalled(); ended(x)
+  })
+  it.each(['stop', 'remove'] as const)('%s hangs up as soon as the friend has', async how => {
+    const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.h[how](); const { m, on } = x.r.last(), was = x.h.state
+    on.lost(); expect(m.leave).toHaveBeenCalledTimes(1); expect(x.h.state).toBe(was); expect(x.r.c.pending()).toBe(0); ended(x)
   })
   it('starting again at once leaves the old meeting first', async () => {
     const x = await hostOpen(); x.h.stop(); const old = x.r.last().m; await x.h.openPanel(); expect(old.leave).not.toHaveBeenCalled()
     x.r.meet.mockClear(); x.h.copyLink('fox1'); expect(old.leave).toHaveBeenCalledTimes(1); expect(x.r.meet).not.toHaveBeenCalled()
-    await tick(); expect(x.r.rooms).toHaveLength(2); x.r.c.advance(LIMITS.byeMs)
+    await tick(); expect(x.r.rooms).toHaveLength(2); x.r.c.advance(LIMITS.lastMs)
     expect(old.leave).toHaveBeenCalledTimes(1); expect(x.r.last().m.leave).not.toHaveBeenCalled()
   })
   it('a lost friend is said to have left only when they do not come back', async () => {

@@ -9,7 +9,7 @@ type Role =
   | { host:true; game:Game; local:Person; areas:Areas; edits:Map<string,Uint8Array> }
   | { host:false; name:string; start:(game:Game,person:Person)=>void }
 type Events = {
-  send:(bytes:Uint8Array)=>boolean
+  send:(bytes:Uint8Array,last?:boolean)=>boolean
   happen:(h:Happening)=>void
   effect:(e:import('../game').Effect)=>void
   frame:(answered:number)=>void

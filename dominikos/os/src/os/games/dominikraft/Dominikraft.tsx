@@ -49,9 +49,9 @@ function useTogether(alone:boolean) {
   const [fh,setFh]=useState<FriendHandle|null>(null)
   const [visiting,setVisiting]=useState(false)
   const [together,setTogether]=useState<Handle|null>(null)
-  const friendTitle=useRef('')
+  const [friendTitle,setFriendTitle]=useState('')
   const optionsNow=useRef<Options>()
-  return {optionsNow,joinOn,setJoinOn,joinKey,setJoinKey,fh,setFh,visiting,setVisiting,together,setTogether,friendTitle}
+  return {optionsNow,joinOn,setJoinOn,joinKey,setJoinKey,fh,setFh,visiting,setVisiting,together,setTogether,friendTitle,setFriendTitle}
 }
 
 type Screen='title'|'new'|'list'|'options'|'goals'|'loading'|'start'|'playing'|'pause'|'blocks'|'bag'|'swap'|'dead'|'saving'|'busy'|'moved'|'arrive'|'keep'|'together'|'join'
@@ -95,6 +95,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     catch { return initial }
   })
   const info=world.info
+  // What is on the screen. A visitor has no world of their own open, but the menus are about the friend's.
+  const here=(__TOGETHER__ && tg.visiting && session.current?.place) || info
   const [ask,setAsk]=useState<{info:Info;takeover:boolean;me:Who}>()
   const [welcome,setWelcome]=useState('')
   const [tip,setTip]=useState(false)
@@ -128,7 +130,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const stage:Stage=__TOGETHER__?{
     canvas:()=>canvas.current, options:()=>tg.optionsNow.current!, event:e=>onEvent.current(e), hud:h=>setHud(h), stats:t=>setStats(t),
     begin:()=>{ const old=session.current; session.current=undefined; old?.dispose(); tg.setVisiting(true) },
-    attach:s=>{ session.current=s },
+    attach:s=>{ session.current=s; s.configure(options,!muted); if (!active) s.active(false) },
   }:undefined as never
   const launch=(info:Info,resume:boolean,takeover:boolean,me:Who,from?:string,greet='')=>{
     setWelcome(greet)
@@ -174,7 +176,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     switch (e) {
       case 'pause': pause(); break
       case 'inventory':
-        if (info.building) pause('blocks')
+        if (here.building) pause('blocks')
         else session.current?.command({kind:'open'})
         break
       case 'dead': pause('dead'); break
@@ -208,15 +210,27 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
     }
   },[world,blocked])
   const fstate=__TOGETHER__?tg.fh?.state:undefined
+  // The first player is out of reach for longer: only the still picture with its Leave button counts.
+  const adrift=fstate?.panel==='gone' || fstate?.panel==='quiet' && fstate.leave
+  // With somebody else in the world no menu stops it.
+  const shared=__TOGETHER__ && (tg.visiting || tg.together?.state.panel==='here')
+  const quit=()=>{
+    if (__TOGETHER__) tg.together?.host.stop() // while the game still runs, so that the friend hears the goodbye
+    setScreen('saving'); session.current?.finish()
+  }
   if (__TOGETHER__) {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- the switch is fixed at build time, so the order never changes
     useEffect(()=>{
       if (!fstate) return
-      if (fstate.panel==='start') { tg.friendTitle.current=fstate.title; setScreen('start') }
+      if (fstate.panel==='start') { tg.setFriendTitle(fstate.title); setScreen('start') }
       else if (fstate.panel==='form' || fstate.panel==='looking' || fstate.panel==='problem' || fstate.panel==='getting') {
         if (tg.visiting && fstate.panel!=='getting') title()
         setScreen('join')
-      } else if (fstate.panel==='gone' || fstate.panel==='quiet') session.current?.input.stop()
+      } else if (adrift) {
+        // The still picture asks for the mouse. Whoever was playing finds the menu afterwards.
+        session.current?.input.stop()
+        setScreen(s=>s==='playing'?'pause':s)
+      }
     },[fstate]) // eslint-disable-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useEffect(()=>{
@@ -229,6 +243,8 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       window.addEventListener('hashchange',again)
       return ()=>window.removeEventListener('hashchange',again)
     },[alone,tg.visiting]) // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useEffect(()=>{ if (blocked) tg.together?.host.stop() },[blocked]) // eslint-disable-line react-hooks/exhaustive-deps
   }
   const showing=screen==='playing'
   useEffect(()=>{
@@ -254,7 +270,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
 
   const back=()=>{
     if (screen==='arrive') { arriving.current++; setScreen('list'); return }
-    setScreen(info.id?'pause':'title')
+    setScreen(here.id?'pause':'title')
   }
   const select=(i:number)=>{
     if (session.current && hud) {
@@ -265,7 +281,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   const playing=screen==='playing'
   const keys=(e:Pick<KeyboardEvent,'code'|'repeat'|'target'|'stopPropagation'|'preventDefault'>)=>{
     e.stopPropagation()
-    if (e.code==='F5') { e.preventDefault(); if (!e.repeat && active && info.id) session.current?.toggleView(); return }
+    if (e.code==='F5') { e.preventDefault(); if (!e.repeat && active && here.id) session.current?.toggleView(); return }
     if (e.repeat || !active) return
     if (tip && screen==='title' && e.code==='Escape') { rememberTip(); setTip(false); return }
     if (e.target instanceof HTMLInputElement && e.code!=='Escape') return
@@ -290,7 +306,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
   return <div className={touch?'dk dk-touchui':'dk'} ref={root} tabIndex={-1}
     onContextMenu={e=>e.preventDefault()} onKeyUp={e=>e.stopPropagation()} onKeyDown={keys}>
     <canvas className="dk-view" tabIndex={-1} aria-label="Dominikraft world" ref={canvas}/>
-    {!info.building && info.id && <MilestoneToast key={info.id} done={hud?.milestones} touch={touch}/>}
+    {!here.building && here.id && <MilestoneToast key={here.id} done={hud?.milestones} touch={touch}/>}
     {playing && hud && session.current && <>
       {hud.status && <>
         <div className="dk-vignette" style={{opacity:Math.max(hud.status.hurt/10,hud.status.fire?.45:0)}}/>
@@ -322,7 +338,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       {Friend && tg.joinOn && <Friend.Host key={tg.joinKey} stage={stage} onHandle={tg.setFh}/>}
       {Friend && tg.fh && <Friend.Overlay handle={tg.fh} leave={leaveJoin}/>}
     </Suspense>}
-    {!playing && <div className={'dk-screen dk-'+screen}>
+    {!playing && !adrift && <div className={'dk-screen dk-'+screen}>
       {screen==='title' && tip && <HomeScreenTip onDone={()=>setTip(false)}/>}
       {screen==='title' && !tip && <div className="dk-home">
         <Title/>
@@ -364,14 +380,14 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <button onClick={title}>Back</button>
       </div>}
       {(screen==='start' || screen==='pause') && <div className="dk-panel">
-        <h2>{screen==='start'?(__TOGETHER__ && tg.visiting?tg.friendTitle.current:info.name):'Paused'}</h2>
+        <h2>{screen==='start'?(__TOGETHER__ && tg.visiting?tg.friendTitle:info.name):shared?'Menu':'Paused'}</h2>
         <button className="dk-go" onClick={()=>{
           if (tapToPlayEntersFullscreen({page:__PAGE__,touch,canFullscreen:canFullscreen()}) && !isFullscreen()) void enter()
           play()
         }}>{touch?'Tap to play':'Click to play'}</button>
-        <p>{controls} {!touch && 'E opens your bag. F5 changes view.'}</p>
+        <p>{shared && screen==='pause'?'The world goes on while you play together.':<>{controls} {!touch && 'E opens your bag. F5 changes view.'}</>}</p>
         <button onClick={()=>session.current?.toggleView()}>View · {cameraLabel(hud?.camera ?? 0)}</button>
-        {!info.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
+        {!here.building && <button onClick={()=>setScreen('goals')}>Goals · {(hud?.milestones?.length ?? 0)}/{MILESTONES.length}</button>}
         <button onClick={()=>setScreen('options')}>Options</button>
         {__TOGETHER__ && Together && info.id && tg.together && <Suspense fallback={null}>
           <Together.Button handle={tg.together} open={()=>setScreen('together')}/></Suspense>}
@@ -380,7 +396,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
           {copied && <small className="dk-note">Your last copy is from {new Date(copied).toLocaleDateString()}.</small>}
         </>:<button onClick={()=>setScreen('keep')}>Keep this world as a file</button>)}
         {__TOGETHER__ && tg.visiting?<button data-dk="leave" onClick={leaveJoin}>Leave</button>
-          :<button onClick={()=>{setScreen('saving'); session.current?.finish()}}>Save and quit</button>}
+          :<button onClick={quit}>Save and quit</button>}
         {failed && <button onClick={()=>{session.current?.discard(); title()}}>Leave without saving</button>}
       </div>}
       {screen==='blocks' && hud && <Catalogue hud={hud} select={select} done={play}
@@ -391,7 +407,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
         <h2>You died</h2><p>{hud?.status?.death}</p>
         <button className="dk-go" onClick={play}>Respawn</button>
         {__TOGETHER__ && tg.visiting?<button onClick={leaveJoin}>Leave</button>
-          :<button onClick={()=>{setScreen('saving');session.current?.finish()}}>Title</button>}
+          :<button onClick={quit}>Title</button>}
       </div>}
     </div>}
     {failed && <div className="dk-warning" role="alert">Couldn’t save. Check your storage.</div>}

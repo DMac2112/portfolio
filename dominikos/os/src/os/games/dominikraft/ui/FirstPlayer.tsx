@@ -84,19 +84,9 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
   const { host: h, state: s } = handle
   const ref = useFocusOn<HTMLFormElement>(s.panel + ('why' in s ? s.why : ''))
   const [typed, setTyped] = useState<string | undefined>()
-  const lastPw = useRef('')
-  const password = s.panel === 'offer' ? typed ?? s.password : lastPw.current
+  const password = s.panel === 'offer' ? typed ?? s.password : ''
   const canShare = touch && typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-  const send = (pw: string) => {
-    lastPw.current = pw
-    if (canShare) h.sendLink(pw, true); else h.copyLink(pw)
-  }
-  // Same link again if the password is at hand, else back to the offer, where the remembered one is filled in.
-  const again = () => {
-    if (!lastPw.current) { h.newLink(); setTyped(undefined); return }
-    if (s.panel === 'problem' && s.why === 'save') h.newLink()
-    send(lastPw.current)
-  }
+  const send = (pw: string) => { if (canShare) h.sendLink(pw, true); else h.copyLink(pw) }
   const leaveRoom = () => { h.stop(); setTyped(undefined); back() }
   const mac = s.panel === 'problem' && s.why === 'network' ? macLine() : undefined
   const sendLabel = canShare ? 'Send link' : 'Copy link'
@@ -133,13 +123,13 @@ export function TogetherPanel({ handle, back, play, touch }: { handle: Handle; b
   // A problem. One sentence, then what can be done about it.
   const kept = s.roomKept
   return form(<>
-    <h2>{s.why === 'taken' ? 'Somebody else is trying your link.' : 'Play together'}</h2>
+    <h2>Play together</h2>
     <p role="alert">{s.text}</p>
     {mac && <p>{mac}</p>}
-    {s.why === 'save' && <button type="button" className="dk-go" onClick={again}>Try again</button>}
+    {s.why === 'save' && <button type="button" className="dk-go" data-dk="retry" onClick={() => h.retry()}>Try again</button>}
     {s.why === 'save' && <button type="button" onClick={back}>Back</button>}
     {(s.why === 'network' || s.why === 'relays') && kept && <>
-      <button type="button" className="dk-go" onClick={again}>Try again</button>
+      <button type="button" className="dk-go" data-dk="retry" onClick={() => h.retry()}>Try again</button>
       <button type="button" onClick={play}>Keep playing</button>
       {stop}
     </>}
@@ -172,7 +162,7 @@ function Waiting({ s, sendLabel, send, h, play, stop }: {
   useEffect(() => { if (showLink) { field.current?.focus({ preventScroll: true }); field.current?.select() } }, [showLink])
   return <>
     <h2>Waiting for your friend…</h2>
-    {s.copied && <p role="status">Link copied.</p>}
+    {s.copied && <p role="status">{sendLabel === 'Send link' ? 'Link sent.' : 'Link copied.'}</p>}
     {showLink && <label>Copy this link by hand
       <input ref={field} data-dk="link" readOnly value={s.link} onFocus={e => e.currentTarget.select()}/></label>}
     <p>Password</p>
