@@ -12,6 +12,7 @@ export interface Character {
   seen:number // when it was last saved
   position:Vec3; yaw:number; pitch:number; flying:boolean
   selected:number; slots:number[]; counts:number[]
+  sneaking?:boolean; fall?:number; velocityY?:number // so a crouch or a fall carries on after loading
   camera?:CameraMode; milestones?:MilestoneState
   survival?:Pick<Survival,'bag'|'body'|'xp'|'spawn'>
 }
