@@ -48,7 +48,9 @@ export const CREATURE_NAMES = [
 export type CreatureName = (typeof CREATURE_NAMES)[number]
 
 export const COAT_VARIANTS: Partial<Record<CreatureName, readonly string[]>> = {
-  sheep: ['white', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black'],
+  // First 8 are the wild coats; the rest only come from dye. Append only (saved by index in Play together).
+  sheep: ['white', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black',
+    'light_grey', 'grey', 'brown', 'lime', 'cyan', 'sky', 'magenta', 'pink'],
   cat: ['tabby', 'tuxedo', 'ginger', 'siamese', 'calico'],
   dog: ['wolf', 'golden', 'husky', 'spotted', 'brown'],
   goat: ['white', 'cream', 'grey', 'brown'],

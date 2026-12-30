@@ -153,7 +153,7 @@ export const CREATURE_SPECS: Record<LiveCreature, CreatureSpec> = {
     herdMax: 4,
     spawnWeight: 20,
     coats: COAT_VARIANTS.sheep ?? ['white'],
-    coatWeights: [55, 6, 6, 6, 6, 6, 5, 10],
+    coatWeights: [55, 6, 6, 6, 6, 6, 5, 10, 0, 0, 0, 0, 0, 0, 0, 0], // dyed coats never spawn wild
     drops: [
       { item: 'mutton', cooked: 'cooked_mutton', min: 1, max: 2 },
       { item: 'white_wool', min: 1, max: 1, unshearedOnly: true, useCoatWool: true },

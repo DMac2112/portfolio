@@ -1,6 +1,7 @@
 import { toggleDoor } from '../building'
 import { B, BLOCKS, SOLID, TALL, isDoor } from '../core/blocks'
 import { index, type Vec3 } from '../core/chunk'
+import { COLOURS } from '../core/families'
 import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, type SwapView, type VillagerTrade } from '../core/swaps'
 import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
@@ -696,6 +697,15 @@ export class Creatures {
         return { used: true, villager: sv }
       }
       return { used: false }
+    }
+
+    // Dye a sheep: it takes the colour, one dye is used
+    if (e.kind === 'sheep' && item.endsWith('_dye')) {
+      const colour = item.slice(0, -4)
+      if (!(COLOURS as readonly string[]).includes(colour) || !e.spec.coats.includes(colour) || e.coat === colour) return { used: false }
+      e.coat = colour
+      this.hooks.sound('sheep', pos, 0.6)
+      return { used: true, consume: true }
     }
 
     // Shear adult unsheared sheep

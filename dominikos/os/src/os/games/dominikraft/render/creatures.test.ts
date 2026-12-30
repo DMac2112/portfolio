@@ -135,13 +135,13 @@ function makeMockGL() {
 }
 
 describe('CreatureRenderer and skin atlas', () => {
-  it('packs all creature skins and variants into a single 1024x512 atlas', () => {
+  it('packs all creature skins and variants into a single 1024x1024 atlas', () => {
     const atlas = buildSkinAtlas()
     expect(atlas.width).toBe(1024)
-    expect(atlas.height).toBe(512)
-    expect(atlas.pixels.length).toBe(1024 * 512 * 4)
+    expect(atlas.height).toBe(1024)
+    expect(atlas.pixels.length).toBe(1024 * 1024 * 4)
     expect(atlas.tileCount).toBeGreaterThan(200)
-    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 32)
+    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 64)
     expect(atlas.lookup.has('sheep:blue:body')).toBe(true)
     expect(atlas.lookup.has('sheep:sheared:body')).toBe(true)
     expect(atlas.lookup.has('bone_archer:bow')).toBe(true)
