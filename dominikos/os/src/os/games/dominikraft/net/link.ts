@@ -23,6 +23,7 @@ export interface Meeting {
 export const MAX_BYTES = 131_072
 const HIGH_WATER = 256 * 1024
 const WAIT_MS = 20_000
+const FULL_MS = 25_000 // longer than a host needs to notice that a page is gone (about 10 s)
 const HELLO = 0 // body: role byte (0 host, 1 friend), from the host 16 more bytes: a fresh number to prove against
 const DATA = 1
 const PROOF = 2 // friend to host: the password proof over that number
@@ -77,6 +78,8 @@ export async function meet(
   let retry: ReturnType<typeof setTimeout> | undefined
   let readyNow = true
   let told = new Set<Trouble>()
+  let wait: ReturnType<typeof setTimeout> | undefined
+  let fullTimer: ReturnType<typeof setTimeout> | undefined
 
   const guard = (f: () => void): void => {
     try {
@@ -212,7 +215,6 @@ export async function meet(
 
   const offJoin = room.onPeerJoin(({ peerId }) => {
     if (closed) return
-    if ((globalThis as { __dkdebug?: boolean }).__dkdebug) console.log('[peer join]', peerId)
     const x = seat(peerId)
     const hello = role === 'host' ? Uint8Array.of(0, ...(x.nonce = crypto.getRandomValues(new Uint8Array(16)))) : Uint8Array.of(1)
     action.send(frame(HELLO, 0, hello), { target: peerId }).catch(() => {})
@@ -222,13 +224,19 @@ export async function meet(
   })
   const offError = room.onError((e) => {
     if (closed) return
-    if ((globalThis as { __dkdebug?: boolean }).__dkdebug) console.log('[room error]', role, e.code, e.message)
     if (e.code === 'decrypt-failed') {
       // someone outside the link tried the room: nothing to tell
     } else if (e.code === 'room-full') {
-      if (!active && Object.keys(room.getPeers()).length === 0) {
-        tell('full')
-        stop()
+      // Two seats. A friend who came back may meet its own ghost for a few seconds (the host has not yet
+      // noticed that the old page is gone), so wait for the seat before telling a stranger it is full.
+      if (!active && Object.keys(room.getPeers()).length === 0 && fullTimer === undefined) {
+        clearTimeout(wait) // somebody is there, so "nobody" would be wrong
+        fullTimer = setTimeout(() => {
+          if (!closed && !active) {
+            tell('full')
+            stop()
+          }
+        }, FULL_MS)
       }
     } else if (e.code === 'peer-connect-failed') {
       if (!active) tell('network')
@@ -238,7 +246,7 @@ export async function meet(
   })
 
   // a friend who finds nobody says so after 20 s, and goes on looking
-  const wait = role === 'friend' ? setTimeout(() => {
+  wait = role === 'friend' ? setTimeout(() => {
     if (!closed && !active && seats.size === 0) tell('nobody')
   }, WAIT_MS) : undefined
 
@@ -246,6 +254,7 @@ export async function meet(
     if (closed) return
     closed = true
     clearTimeout(wait)
+    clearTimeout(fullTimer)
     clearTimeout(retry)
     offData()
     offJoin()
