@@ -193,6 +193,25 @@ describe('first player', () => {
     x.r.last().on.open(); await tick(); x.haps[2]!({ type: 'joined', name: 'Ann' }); x.r.last().on.lost(); x.h.stop(); ended(x)
     expect(x.r.base.toast.mock.calls.flat()).toEqual(['Ann joined.', 'Ann left.', 'Ann joined.'])
   })
+  it('a broken line meets again with the same link, three times a minute, then says so', async () => {
+    const x = await hostOpen(); x.haps[0]!({ type: 'joined', name: 'Ann' }); x.r.base.toast.mockClear()
+    for (let i = 0; i < LIMITS.mends; i++) {
+      const old = x.r.last(); x.haps.at(-1)!({ type: 'left', name: 'Ann', why: 'broken' })
+      expect(old.m.leave).toHaveBeenCalledTimes(1); expect(x.h.state.panel).toBe('waiting'); await tick()
+      expect(x.r.rooms).toHaveLength(i + 2); expect(x.r.last()).toMatchObject({ key: old.key, pw: old.pw })
+      x.r.last().on.open(); await tick(); x.haps.at(-1)!({ type: 'joined', name: 'Ann' }); expect(x.h.state.panel).toBe('here')
+    }
+    expect(x.r.base.toast.mock.calls.flat()).not.toContain('Ann left.')
+    x.haps.at(-1)!({ type: 'left', name: 'Ann', why: 'broken' })
+    expect(x.h.state).toMatchObject({ panel: 'problem', why: 'broken', text: 'Something went wrong between your two games.' }); ended(x)
+  })
+  it('a line broken long after the last one is mended again', async () => {
+    const x = await hostOpen()
+    for (let i = 0; i < 5; i++) {
+      x.haps.at(-1)!({ type: 'left', name: 'Ann', why: 'broken' }); expect(x.h.state.panel).toBe('waiting'); await tick()
+      x.r.last().on.open(); await tick(); x.r.c.advance(LIMITS.mendMs)
+    }
+  })
   it('stop while saving: no line is built afterwards', async () => {
     const x = hostRig(); let go!: (b: boolean) => void
     x.saves.saved.mockReturnValue(new Promise<boolean>(r => { go = r }))
@@ -286,6 +305,18 @@ describe('friend', () => {
     x.r.last().on.open(); expect(x.names).toEqual(['Bea', 'Bea']); expect(x.r.c.pending()).toBe(0)
     x.haps[1]!({ type: 'joined', name: 'Ann' }); expect(x.f.state.panel).toBe('playing')
   })
+  it('a broken line is met again with the same name and password, three times a minute, then ends', async () => {
+    const x = await inside()
+    for (let i = 0; i < LIMITS.mends; i++) {
+      const old = x.r.last(); x.haps.at(-1)!({ type: 'left', name: 'Ann', why: 'broken' }); expect(x.f.state.panel).toBe('gone')
+      expect(old.m.leave).toHaveBeenCalledTimes(1); old.on.lost(); old.on.open(); await tick()
+      expect(x.r.rooms).toHaveLength(i + 2); expect(x.r.last()).toMatchObject({ key: old.key, pw: old.pw })
+      x.r.last().on.open(); x.haps.at(-1)!({ type: 'joined', name: 'Ann' }); expect(x.f.state.panel).toBe('playing')
+    }
+    expect(x.names).toEqual(['Bea', 'Bea', 'Bea', 'Bea']); await tick()
+    x.haps.at(-1)!({ type: 'left', name: 'Ann', why: 'broken' })
+    expect(x.f.state).toMatchObject({ panel: 'problem', text: 'Something went wrong between your two games.' }); fended(x)
+  })
   it('left with cut behaves like lost', async () => {
     const x = await inside(); x.haps[0]!({ type: 'left', name: 'Ann', why: 'cut' }); expect(x.f.state.panel).toBe('gone')
   })
@@ -293,11 +324,10 @@ describe('friend', () => {
     const x = await inside(); x.r.last().on.lost(); x.r.c.advance(LIMITS.giveUpMs)
     expect(x.f.state).toMatchObject({ panel: 'problem', text: 'The connection is gone. Try joining again.' }); fended(x)
   })
-  it('bye, removed and broken each end everything', async () => {
+  it('bye and removed each end everything', async () => {
     const cases: [Happening, string][] = [
       [{ type: 'left', name: 'Ann', why: 'bye' }, 'Ann stopped playing.'],
       [{ type: 'left', name: 'Ann', why: 'removed' }, 'You were removed from this world.'],
-      [{ type: 'left', name: 'Ann', why: 'broken' }, 'Something went wrong between your two games.'],
     ]
     for (const [h, t] of cases) { const x = await inside(); x.haps[0]!(h); expect(x.f.state).toMatchObject({ panel: 'problem', text: t }); fended(x) }
   })

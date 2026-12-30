@@ -67,7 +67,7 @@ export function text(id: TextId, name = ''): string {
   }
 }
 
-export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000 }
+export const LIMITS = { messages: 20, bytes: 64 * 1024, giveUpMs: 60_000, quietMs: 20_000, byeMs: 400, awayMs: 4_000, mends: 3, mendMs: 60_000 }
 const STORE = 'dominikraft.together'
 const JOIN = 'dominikraft.join'
 
@@ -96,16 +96,26 @@ function parting(d: Base) {
   }
 }
 
+/** When our own engine gives up a line, meeting again brings both back in. Only so often, or it would never end. */
+function mending(d: Base) {
+  let tries: number[] = []
+  return () => {
+    const t = d.clock.now()
+    tries = tries.filter(x => t - x < LIMITS.mendMs)
+    return tries.length < LIMITS.mends && tries.push(t) > 0
+  }
+}
+
 // ---------------------------------------------------------------- first player
 export type HostState =
   | { panel: 'closed' }
   | { panel: 'offer'; password: string }
   | { panel: 'waiting'; password: string; link: string; copied: boolean }
   | { panel: 'here'; name: string }
-  | { panel: 'problem'; why: 'save' | 'taken' | 'network' | 'relays' | 'removed' | 'missing'; text: string; roomKept: boolean }
+  | { panel: 'problem'; why: 'save' | 'taken' | 'network' | 'relays' | 'removed' | 'missing' | 'broken'; text: string; roomKept: boolean }
 
 export function host(d: HostDeps) {
-  const wake = hold(d), bye = parting(d)
+  const wake = hold(d), bye = parting(d), mend = mending(d)
   let away: unknown = null // runs from a lost connection until it is clear that nobody comes back
   const back = () => { if (away !== null) d.clock.clearTimeout(away); away = null }
   let state: HostState = { panel: 'closed' }
@@ -163,7 +173,18 @@ export function host(d: HostDeps) {
     queue = []; queued = 0
   }
 
+  /** The friend is out of the world and may be back in a second: said only when they stay away. */
+  function gone() {
+    const was = state.panel === 'here'
+    waiting()
+    if (was) away = d.clock.setTimeout(() => { away = null; d.toast(text('left', name)) }, LIMITS.awayMs)
+  }
+
   function happen(h: Happening) {
+    if (h.type === 'left' && h.why === 'broken' && !held) {
+      if (mend()) { begin(roomKey, roomPw); return gone() }
+      endRoom(null); return set({ panel: 'problem', why: 'broken', text: S.broken, roomKept: false })
+    }
     if (h.type === 'joined') { back(); name = h.name; set({ panel: 'here', name }); d.toast(text('joined', name)) }
     else if (h.type === 'left') {
       d.toast(text('left', h.name || name))
@@ -199,9 +220,7 @@ export function host(d: HostDeps) {
         const l = line; line = null; l?.cut()
         queue = []; queued = 0; overflow = false; wake.off()
         if (held) return taken()
-        if (state.panel !== 'here') return
-        waiting()
-        away = d.clock.setTimeout(() => { away = null; d.toast(text('left', name)) }, LIMITS.awayMs)
+        if (state.panel === 'here') gone()
       },
       ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
       trouble: t => onTrouble(t, g),
@@ -266,7 +285,7 @@ export type FriendState =
   | { panel: 'problem'; text: string; reload?: boolean }
 
 export function friend(d: FriendDeps) {
-  const wake = hold(d), bye = parting(d)
+  const wake = hold(d), bye = parting(d), mend = mending(d)
   let state: FriendState = { panel: 'form' }
   let key = '', who = '', pw = '', host = '', started = false, meeting: Meeting | null = null, line: Line | null = null
   let gen = 0, attempt = 0, lastReady: boolean | undefined
@@ -294,6 +313,19 @@ export function friend(d: FriendDeps) {
     giveUp ??= d.clock.setTimeout(() => { giveUp = null; fail(S.gaveUp) }, LIMITS.giveUpMs)
   }
 
+  /** Meets with the key and the password at hand. */
+  function look() {
+    meeting?.leave(); meeting = null; lastReady = undefined
+    const g = ++gen
+    d.loadMeet().then(meet => meet('friend', key, pw, {
+      open: () => enter(g),
+      bytes: b => { if (g === gen) line?.receive(b) },
+      lost: () => { if (g === gen && (line || started)) lose() },
+      ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
+      trouble: t => onTrouble(t, g),
+    })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => { if (g === gen) fail(S.missing) })
+  }
+
   function enter(g: number) {
     if (g !== gen || line) return
     if (giveUp !== null) { d.clock.clearTimeout(giveUp); giveUp = null }
@@ -315,6 +347,7 @@ export function friend(d: FriendDeps) {
     } else if (h.type === 'left') {
       if (h.why === 'cut') lose()
       else if (h.why === 'bye') fail(text('stopped', h.name || host))
+      else if (h.why === 'broken' && mend()) { lose(); look() }
       else fail(h.why === 'removed' ? S.youRemoved : S.broken)
     } else if (h.type === 'refused') {
       if (h.why === 'version') fail(S.version, true)
@@ -355,15 +388,8 @@ export function friend(d: FriendDeps) {
       if (!key || state.panel !== 'form' || !name.trim()) return
       who = name.trim(); pw = password
       endAll(null); bye.done(); d.sessionStorage.setItem(JOIN, key)
-      const g = gen
       set({ panel: 'looking' })
-      d.loadMeet().then(meet => meet('friend', key, pw, {
-        open: () => enter(g),
-        bytes: b => { if (g === gen) line?.receive(b) },
-        lost: () => { if (g === gen && (line || started)) lose() },
-        ready: yes => { if (g === gen) { lastReady = yes; line?.ready(yes) } },
-        trouble: t => onTrouble(t, g),
-      })).then(m => { if (g === gen) meeting = m; else m.leave() }, () => { if (g === gen) fail(S.missing) })
+      look()
     },
     /** Cancel while looking or getting, or leave from the quiet offer. */
     cancel() { if (state.panel === 'form' || state.panel === 'problem') return; endAll(line ? 'bye' : null); set({ panel: 'form' }) },

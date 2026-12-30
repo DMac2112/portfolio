@@ -123,7 +123,8 @@ export class Host extends Link {
   effect(e:Effect) {
     if (e.to!==this.person?.id || this.effects.length>=32 || (['step','dig','break','place'].includes(e.kind) && e.source===this.person?.id)) return
     const {kind,id,volume,at,pickup}=e
-    this.effects.push({kind,id,volume,at,pickup})
+    // A broken block passes its whole ray hit as the place; only the place itself travels.
+    this.effects.push({kind,id,volume,at:at && {x:at.x,y:at.y,z:at.z},pickup})
   }
   private async area(k:string) {
     this.requests.add(k)
@@ -177,7 +178,8 @@ export class Host extends Link {
     }
     try { this.game.tick(inputs) } catch { if (p) this.finish('broken'); else throw new Error('Host game step failed') }
     this.step++
-    if (this.effects.length) { try { this.write({kind:'effects',effects:this.effects}) } catch { this.finish('broken') } this.effects=[] }
+    // Sounds and splinters are not worth the line: what the format cannot carry is dropped.
+    if (this.effects.length) { try { this.write({kind:'effects',effects:this.effects}) } catch { /* dropped */ } this.effects=[] }
     // Something the format cannot carry ends the connection, never the first player's game.
     if (this.person) try { this.update() } catch { this.finish('broken') }
   }
