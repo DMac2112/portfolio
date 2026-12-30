@@ -6,8 +6,8 @@ import { usePageVisible } from '../src/os/hooks/usePageVisible';
 import './play.css';
 
 const touch = matchMedia('(pointer: coarse)').matches;
-// "Quit" goes back to the desktop, with the game's window open.
-const quit = () => { window.location.href = '/os/?open=dominikraft'; };
+// "Quit" goes back to DominikOS.
+const quit = () => { window.location.href = '/os/'; };
 
 // No pinch, no double-tap zoom, no long-press menu. (iPhone Safari ignores user-scalable=no, so the gesture is stopped here.)
 for (const type of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {

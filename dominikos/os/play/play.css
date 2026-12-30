@@ -18,8 +18,6 @@ html, body {
 }
 .dk-status, .dk-warning { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)) }
 .dk-tools { top: max(5px, env(safe-area-inset-top)); right: max(5px, env(safe-area-inset-right)) }
-.dk .dk-stick { left: max(12px, env(safe-area-inset-left)) }
-.dk-touch { right: max(12px, env(safe-area-inset-right)) }
 
 /* Who is playing, and the way to change it. */
 .dk-who { margin:-14px 0 0; text-align:center; font-size:15px; display:flex; flex-direction:column; align-items:center; gap:8px }
@@ -29,3 +27,18 @@ html, body {
 .dk-names form { display:flex; gap:8px; flex-basis:100% }
 .dk-names input { flex:1; min-width:0; min-height:40px; font:inherit; padding:0 10px; -webkit-user-select:text; user-select:text }
 .dk-names button { min-height:40px; padding:0 12px }
+
+/* Low screens (a phone on its side): the name list packs into rows and the new name sits on one row. */
+@media (max-height: 430px) {
+  .dk-who { margin: -6px 0 0; gap: 4px; font-size: 14px }
+  .dk-who p button { min-height: 30px; font-size: 13px }
+  .dk-names { gap: 4px; max-width: min(calc(100cqw - 24px), 440px); max-height: calc(100cqh - 120px); overflow-y: auto }
+  .dk-names button, .dk .dk-names button { min-height: 34px; padding: 0 10px; font-size: 14px }
+  .dk-names form { gap: 4px; flex-wrap: nowrap }
+  .dk-names input { min-height: 34px; font-size: 16px }
+  .dk-names p { flex-basis: 100%; margin: 0; font-size: 13px }
+}
+@media (max-height: 340px) {
+  .dk-names button, .dk .dk-names button { min-height: 30px; padding: 0 8px; font-size: 13px }
+  .dk-names input { min-height: 30px }
+}
