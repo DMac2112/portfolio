@@ -1,7 +1,7 @@
 import { wildlife } from './wildlife'
 import { findSpawn } from './core/gen'
 import type { Person } from './person'
-import { Game, type Controls } from './game'
+import { Game, type Controls, type View } from './game'
 import type { Job, Result } from './pool'
 import { areasFor, load, write } from './saves'
 import { Stream } from './stream'
@@ -16,6 +16,8 @@ let game:Game, local:Person, stream:Stream, radius:number
 function focus() {
   stream.focus(Array.from(game.people.values(),p=>({x:p.player.x,z:p.player.z,radius,local:p===local})))
 }
+/** Tells the view where the world begins (a compass points there): the friend's game has its own copy of the start. */
+const homed=(v:View,g?:Game)=>{ if (g) v.home={x:g.spawn.x,z:g.spawn.z}; return v }
 let active=true, ready=false, stopped=false
 let lock:WorldLock | undefined
 let opening:Promise<void>
@@ -49,7 +51,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
   stream = new Stream(game.world,job.ports,new Map(),send,()=>{
     if (ready) return
     ready=true
-    send({type:'ready',view:game.view(local.id),yaw:local.state.yaw,pitch:local.state.pitch})
+    send({type:'ready',view:homed(game.view(local.id),game),yaw:local.state.yaw,pitch:local.state.pitch})
   },saved?.areas ?? areasFor(job.info.id))
   stream.enable(active)
   focus()
@@ -147,7 +149,7 @@ function report(c:Connection,h:Happening) {
     connection=undefined
     stream?.enable(!visiting && active)
     const answered=c.room?.unanswered??c.ticks.length
-    if (!visiting && answered) send({type:'view',view:local.view(),answered})
+    if (!visiting && answered) send({type:'view',view:homed(local.view(),game),answered})
   }
   send({type:'happen',line:c.line,h})
 }
@@ -199,7 +201,7 @@ function connect(line:number,name?:string) {
       effect:effect=>send({type:'effect',effect}),
       frame:answered=>{
         if (!ready || c!==connection) return
-        send({type:'view',view:c.room!.view(),answered})
+        send({type:'view',view:homed(c.room!.view(),c.room!.friend?.game??game),answered})
         focus()
         stream.schedule()
       },
@@ -233,7 +235,7 @@ function network(data:Job) {
       },()=>{
         if (ready || c!==connection) return
         ready=true
-        send({type:'ready',view:room.view(),yaw:local.state.yaw,pitch:local.state.pitch})
+        send({type:'ready',view:homed(room.view(),room.friend?.game??game),yaw:local.state.yaw,pitch:local.state.pitch})
         room.entered()
       },room.friend.areas)
       focus()
@@ -282,7 +284,7 @@ function network(data:Job) {
     if (data.type==='swap') room.friend!.swap(data.action,data.index)
     if (data.type==='camera') {
       local.cycleCamera()
-      send({type:'refresh',view:room.view()})
+      send({type:'refresh',view:homed(room.view(),room.friend?.game??game)})
     }
   }
   return true
@@ -329,7 +331,7 @@ function handle(data:Job) {
     case 'camera':
       if (!ready) return
       local.cycleCamera()
-      send({type:'refresh',view:game.view(local.id)})
+      send({type:'refresh',view:homed(game.view(local.id),game)})
       break
     case 'bag':
       if (!ready) return

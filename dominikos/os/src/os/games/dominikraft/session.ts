@@ -11,6 +11,7 @@ import { I, ITEMS } from './core/items'
 import type { Sprite } from './entities'
 import { CameraMotion, Playback, Stroke, pickupPosition } from './feel'
 import { Renderer } from './render'
+import { clockFrame, compassFrame, dials, wantsDial } from './render/dial'
 
 import type { Happening, Line } from './net/line'
 export type { Happening, Line } from './net/line'
@@ -42,6 +43,7 @@ export class Session {
   private pending = 0
   private picking = false
   private lastHud = ''
+  private dialed = false
   private base?:Hud
   private lastFinger = ''
   private lastDebug = 0
@@ -177,6 +179,7 @@ export class Session {
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
+    this.dialed=wantsDial(this.view)
     const {slots,counts,flying,status,bag,swap,notice,camera,milestones}=this.view
     const selected=this.input.slot, lookHint=this.input.lookHint
     const key=[...slots,...counts,selected,+lookHint,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')+(swap?JSON.stringify(swap):'')
@@ -304,6 +307,10 @@ export class Session {
     const motion=this.cameraMotion
     const {eye,zoom}=motion.sample(old,v,t,dt,now,this.reduced,this.options.sway)
     if (title) eye.y+=10
+    if (this.dialed && !title) {
+      const home=v.home
+      dials.update(now,home?compassFrame(eye.x,eye.z,input.yaw,home):0,clockFrame(v.day))
+    } else dials.clear()
     input.fov=title ? 68 : this.options.angle*zoom
     if (!title && input.playing) this.fingerHud(latest,latest.slots[input.slot])
     const held=title?-1:latest.slots[input.slot]
@@ -349,7 +356,7 @@ export class Session {
       fov:title ? 68 : this.options.angle*zoom,distance:this.radius,
       time:this.time,day:title ? .115 : v.day,underwater:!title && (mode?v.cameraUnderwater:v.underwater),
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,
-      held,hand:this.hand,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
+      held,hand:this.hand,home:v.home,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
     })
     if (this.debug) {
       this.frames++

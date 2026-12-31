@@ -14,7 +14,8 @@ import { buildProgram } from './program'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers, compassLayer, clockLayer } from './stacks'
+import { compassFace, clockFace, ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers, compassLayer, clockLayer } from './stacks'
+import { frameFor } from './dial'
 import { FENCE_ICONS, I, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
@@ -44,6 +45,8 @@ export interface Frame {
   held: number
   swing: number
   hand?: Hand
+  /** Where the world begins: the compass in a hand points there. */
+  home?: { x: number; z: number }
   /** Sky and lamp light where the player stands, 0 to 1. */
   glow?: [number, number]
 }
@@ -268,13 +271,18 @@ export class Renderer {
     return w/h
   }
 
-  private material(id: number) {
+  /** What the compass and clock in a hand are told: the place to point at, the time of day, and where the hand is. */
+  private look = { x: 0, z: 0, yaw: 0, day: 0, home: undefined as { x: number; z: number } | undefined }
+
+  private material(id: number, at: { x: number; z: number; yaw: number } = this.look) {
     const { gl, u } = this
     // A family item (coloured glass) is the block of its kind: same cube, the kind's tiles.
     const real = blockOf(id), block = id < 256 || real ? BLOCKS[real] : undefined, meta = id >= 256 ? (ITEMS[id]?.kind ?? 0) << 4 : 0
     const icon = FENCE_ICONS.indexOf(id)
     const iconTile = ICON+FENCE0+icon
-    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => icon>=0 ? iconTile : block ? faceTile(real,meta,flat(id) ? 4 : face) : iconFace(id, this.extras)))
+    const f = id === I.compass || id === I.clock ? frameFor(id, at.x, at.z, at.yaw, this.look.home, this.look.day) : -1
+    const dial = f < 0 ? -1 : id === I.clock ? clockFace(f) : compassFace(f)
+    gl.uniform1iv(u.faces, [0,1,2,3,4,5].map(face => dial >= 0 ? dial : icon>=0 ? iconTile : block ? faceTile(real,meta,flat(id) ? 4 : face) : iconFace(id, this.extras)))
     gl.uniform1i(u.pigment, real===B.grass ? 1 : block?.tint==='leaves' || block?.tint==='grass' ? 2 : block?.tint==='water' ? 3 : 0)
   }
 
@@ -292,7 +300,7 @@ export class Renderer {
     const { gl, u } = this
     const hand = playerHandPose({ x: pb.x, y: pb.y, z: pb.z }, pb.yaw, pb.walk, pb.speed, pb.swing ?? 0, pb.sneaking)
     gl.uniform1i(u.pass, 7)
-    this.material(held)
+    this.material(held, pb)
     const isFlat = flat(held)
     const r = isFlat ? .62 : .3
     // A tool is held by the handle in its corner and turns with the arm; a block sits in front of the hand.
@@ -360,6 +368,8 @@ export class Renderer {
     const pitch = frame.cameraPitch ?? frame.pitch
     const aspect = this.resize(), lens = 1/Math.tan(frame.fov*PI/360)
     const a = day*2*PI, height = sin(a)
+    const look = this.look
+    look.x = frame.eye.x; look.z = frame.eye.z; look.yaw = frame.yaw; look.day = day; look.home = frame.home
     const wf = frame.weather
     const rainAmt = wf && wf.kind !== 'dry' ? wf.strength : 0
     const flashAmt = wf && wf.kind !== 'dry' ? wf.flash : 0

@@ -1,7 +1,8 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { B, BLOCKS, TILES, faceTile } from '../core/blocks'
-import { paintHud, paintItem } from '../art/icons'
-import { ITEMS } from '../core/items'
+import { clockKey, compassKey, paintHud, paintItem } from '../art/icons'
+import { I, ITEMS } from '../core/items'
+import { dials } from '../render/dial'
 import { paintTile } from '../render/tiles'
 import { FENCE_ICONS, denser, paintFenceIcon } from '../render/hand'
 import type { Hud } from '../session'
@@ -26,6 +27,8 @@ function tile(id:number,f:number,meta=0) {
 
 export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
   const ref=useRef<HTMLCanvasElement>(null)
+  // A compass or clock shows the frame for the world right now; every other picture ignores it.
+  const frame=useSyncExternalStore(dials.subscribe,()=>dials.frame(id))
   useLayoutEffect(()=>{
     const c=ref.current!.getContext('2d')!
     c.resetTransform()
@@ -39,7 +42,7 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       const icon=document.createElement('canvas')
       icon.width=icon.height=16
       const ctx=icon.getContext('2d')!,image=ctx.createImageData(16,16)
-      image.data.set(id>=256 && !bid?paintItem(ITEMS[id].key):paintFenceIcon(id))
+      image.data.set(id>=256 && !bid?paintItem(frame>=0?(id===I.clock?clockKey(frame):compassKey(frame)):ITEMS[id].key):paintFenceIcon(id))
       ctx.putImageData(image,0,0)
       const pad=id>=256 && !bid?0:2
       c.drawImage(icon,pad,pad,48-pad*2,48-pad*2)
@@ -66,7 +69,7 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
     }
     prism(16,shape==='slab' || shape==='stairs' || shape==='cake'?8:shape==='bed'?9:shape==='carpet'?2:16,0)
     if (shape==='stairs') prism(8,8,8)
-  },[id])
+  },[id,frame])
   return <canvas aria-hidden="true" ref={ref} width={48} height={48}/>
 })
 

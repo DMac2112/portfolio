@@ -65,6 +65,7 @@ export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; swap?:SwapView; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
   camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
   milestones?:string[]
+  home?:{x:number;z:number} // where the world begins: compasses point there
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   grounded:boolean; sneaking:boolean; glow:[number,number]
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
