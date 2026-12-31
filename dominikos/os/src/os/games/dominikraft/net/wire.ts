@@ -257,6 +257,7 @@ const bag = obj({
   cursor: stack,
   grid: stacks(9),
   station: opt(short),
+  cart: opt(u32),
   chest: opt(stacks(54)),
   kiln: opt(kiln),
 })

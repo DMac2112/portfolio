@@ -270,6 +270,7 @@ export class Friend extends Link {
         return {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:h?.hp??CREATURE_SPECS[c.kind as keyof typeof CREATURE_SPECS].hp,
           ...h && {horse:{spd:h.spd,jmp:h.jmp,max:h.max,temper:h.temper,tame:c.tame,saddle:!!c.saddle}}}
       },
+      isChest:id=>this.free().some(c=>c.id===id && c.kind==='chest_cart'),
       take:()=>true,
     }
   }

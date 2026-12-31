@@ -28,6 +28,7 @@ import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
 import { facing, glide } from '../ride'
 import { bump, roll } from '../cart'
+import { ITEMS, slots, type Stack } from '../core/items'
 import { FEED, GOLDEN_FOOD, HORSE_IDS, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
@@ -77,6 +78,8 @@ export interface SavedCreature {
   horse?: SavedHorse
   /** Cart: id of the animal that sits in it. */
   rider?: number
+  /** Chest cart: its 27 places. */
+  slots?: Stack[]
 }
 
 export interface SavedCreatures {
@@ -163,6 +166,21 @@ interface Entity {
   /** Cart: the animal that sits in it. Animal: the cart it sits in. Its mind rests meanwhile. */
   passenger?: number
   seat?: number
+  /** Chest cart: its 27 places; the host owns them, an open window holds this same array. */
+  slots?: Stack[]
+}
+
+/** 27 clean places from whatever was saved: an unknown item is nothing, a count is held to the stack size. */
+function cleanSlots(v: unknown): Stack[] {
+  const a = Array.isArray(v) ? v : []
+  return slots(27).map((out, i) => {
+    const s = a[i]
+    const id = s && typeof s === 'object' ? (s as Stack).id : 0
+    const item = typeof id === 'number' && Number.isInteger(id) && id ? ITEMS[id] : undefined
+    if (!item) return out
+    const n = Math.floor((s as Stack).count), w = Math.floor((s as Stack).wear)
+    return n >= 1 ? { id, count: Math.min(n, item.stack), wear: w >= 0 ? w : 0 } : out
+  })
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -419,6 +437,7 @@ export class Creatures {
       swapDay?: number
       swapUses?: number[]
       horse?: Partial<SavedHorse>
+      slots?: unknown
     },
   ): Entity {
     const spec = CREATURE_SPECS[kind]
@@ -500,6 +519,7 @@ export class Creatures {
       swapUses: swapUses(opts?.swapUses),
       horse,
     }
+    if (kind === 'chest_cart') e.slots = cleanSlots(opts?.slots)
     this.entities.push(e)
     this.byId.set(e.id, e)
     return e
@@ -584,6 +604,7 @@ export class Creatures {
         swapDay: typeof item.swapDay === 'number' ? item.swapDay : undefined,
         swapUses: Array.isArray(item.swapUses) ? item.swapUses : undefined,
         horse: item.horse && typeof item.horse === 'object' ? item.horse : undefined,
+        slots: item.slots,
       })
     }
     // A cart keeps its animal only when both are still there.
@@ -618,6 +639,7 @@ export class Creatures {
       ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
       ...(e.horse ? { horse: { ...e.horse } } : {}),
       ...(e.passenger ? { rider: e.passenger } : {}),
+      ...(e.slots ? { slots: e.slots.map((s) => ({ ...s })) } : {}),
     }
   }
 
@@ -629,6 +651,13 @@ export class Creatures {
       creatures: this.entities.filter((e) => !e.dying).map((e) => this.record(e)),
     }
   }
+
+  /** A chest cart that is there: its places (the same array an open window holds) and where it stands. */
+  chestOf(id: number) {
+    const e = this.byId.get(id)
+    return e?.slots && !e.dying ? { slots: e.slots, x: e.body.x, y: e.body.y, z: e.body.z } : undefined
+  }
+  isChest(id: number): boolean { return !!this.chestOf(id) }
 
   /** Somebody may sit on this: where it is, without taking it. */
   peek(id: number): Mount | null {
@@ -651,7 +680,7 @@ export class Creatures {
   moor(s: SavedCreature): boolean {
     if (!isLiveCreature(s.kind)) return false
     const e = this.createEntity(s.kind, s, { id: s.id > 0 && !this.byId.has(s.id) ? s.id : undefined, coat: s.coat, yaw: s.yaw, hp: s.hp,
-      tame: s.tame, horse: s.horse })
+      tame: s.tame, horse: s.horse, slots: s.slots })
     e.loaded = true
     // A horse that died under its rider dies where it stands, and drops what it wore.
     if (e.horse && !(s.hp > 0)) this.die(e)
@@ -2461,7 +2490,14 @@ export class Creatures {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
     if (e.spec.role === 'object') {
-      this.hooks.drop(e.kind === 'boat' ? `${e.coat}_boat` : e.kind, 1, pos)
+      if (!e.slots) { this.hooks.drop(e.kind === 'boat' ? `${e.coat}_boat` : e.kind, 1, pos); return }
+      this.hooks.drop('cart', 1, pos)
+      this.hooks.drop('chest', 1, pos)
+      // Emptied where it stands, so a window still holding the array finds nothing left to take.
+      for (const s of e.slots) {
+        if (s.id && s.count > 0) this.hooks.drop(ITEMS[s.id].key, s.count, pos, s.wear)
+        s.id = 0; s.count = 0; s.wear = 0
+      }
       return
     }
     if (e.playerHitTicks > 0 && e.kind !== 'villager') {

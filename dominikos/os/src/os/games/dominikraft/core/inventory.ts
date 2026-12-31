@@ -4,7 +4,7 @@ import { smelt, type Furnace } from './furnace'
 
 export interface Bag {
   pack:Stack[]; armour:Stack[]; cursor:Stack; grid:Stack[]
-  station?:string; chest?:Stack[]; kiln?:Furnace
+  station?:string; cart?:number; chest?:Stack[]; kiln?:Furnace
 }
 export function bag(ids:number[]=[],counts:number[]=[]):Bag {
   const pack=slots(36)
@@ -90,6 +90,7 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
     }
     b.grid=slots(4)
     delete b.station
+    delete b.cart
     delete b.chest
     delete b.kiln
     return

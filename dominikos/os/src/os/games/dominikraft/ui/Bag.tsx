@@ -77,7 +77,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
   const [hover,setHover]=useState<number>(),[one,setOne]=useState(false)
   const ref=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
   const drag=useRef<Gesture>(),last=useRef({at:-2,time:0})
-  const station=b.chest?b.chest.length===9?'Dispenser':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
+  const station=b.chest?b.chest.length===9?'Dispenser':b.cart!==undefined?'Chest cart':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
   const selected=hover===undefined?undefined:cell(b,hover)
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{

@@ -187,6 +187,10 @@ export class Host extends Link {
       const id=b.chest?(b.chest.length===9?B.dispenser:B.chest):b.kiln?B.furnace:B.crafting_table
       if (p.world.get(x,y,z)!==id || !near(x+.5,y+.5,z+.5)) return p.life.action({kind:'close'})
     }
+    if (b.cart!==undefined && a.kind!=='close') {
+      const k=this.game.creatures?.chestOf?.(b.cart)
+      if (!k || !near(k.x,k.y+.4,k.z)) return p.life.action({kind:'close'})
+    }
     // A disconnected guest may still have excess ingredients from a full table.
     if (!b.station && b.grid.length===9 && (a.kind==='fill' || 'index' in a && a.index===RESULT)) return
     if (a.kind==='fill' && !recipes[a.recipe] ||

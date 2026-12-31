@@ -10,7 +10,7 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
     saved={...old,creatures:old.creatures.filter(e=>inside(wall,Math.floor(e.x/16),Math.floor(e.z/16)))}
   const animals=new Population(g.info.seed,{
     hurtPlayer:(n,from,by,target)=>g.people.get(target ?? '')?.hurt(n,'A '+by.replace(/_/g,' ')+' struck you.',from),
-    drop:(key,count,at)=>g.drop(key,count,at),
+    drop:(key,count,at,wear)=>g.drop(key,count,at,wear),
     xp:(amount,at)=>g.spawnXp(amount,at),
     shoot:(from,velocity,by)=>g.shoot(from,velocity,by),
     explode:(at,power)=>g.explode(at,power,true),
@@ -37,6 +37,8 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
     peek:id=>animals.peek(id),
     take:id=>animals.take(id),
     moor:saved=>animals.moor(saved),
+    chestOf:id=>animals.chestOf(id),
+    isChest:id=>animals.isChest(id),
     blast:(at,power)=>animals.blast(at,power),
     save:()=>animals.save(),
     views:()=>animals.view(),

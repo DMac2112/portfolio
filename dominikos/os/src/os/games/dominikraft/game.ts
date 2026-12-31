@@ -14,7 +14,7 @@ import { generateChunk } from './core/gen'
 import { cageBreakXp, tickCages, type CageKind } from './core/dungeon'
 import type { Body } from './core/physics'
 import { destroy, intersects } from './building'
-import { I, itemFor, stack } from './core/items'
+import { I, itemFor, stack, type Stack } from './core/items'
 import { oreXp } from './core/experience'
 import type { SwapView } from './core/swaps'
 import { harvest, loot } from './core/mining'
@@ -37,10 +37,12 @@ export interface Mounts {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
   peek?(id:number):Mount|null|undefined
   take?(id:number):boolean
+  isChest?(id:number):boolean
 }
 export interface Creatures extends Mounts {
   someBody?(test:(body:Body)=>boolean,mountsOnly?:boolean):boolean
   moor?(saved:SavedCreature):boolean
+  chestOf?(id:number):{slots:Stack[];x:number;y:number;z:number}|undefined
   hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
   blast(at:Vec3,power:number):void
@@ -266,8 +268,8 @@ export class Game {
     return this.frames=views
   }
 
-  drop(item:string|number,count:number,at:Vec3) {
-    this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
+  drop(item:string|number,count:number,at:Vec3,wear=0) {
+    this.entities.drop(stack(typeof item==='string'?I[item]:item,count,wear),at)
   }
   spawnXp(amount:number,at:Vec3) {
     if (!this.info.building && amount>0) this.entities.orb(amount,at)
@@ -310,6 +312,8 @@ export class Game {
     }
     if (this.entities.all.length || this.entities.floats.size) this.entities.tick()
     this.creatures?.tick(false,raining)
+    // A chest cart that broke closes its window for everybody who had it open.
+    for (const p of this.people.values()) if (p.data.bag.cart!==undefined && !this.creatures?.isChest?.(p.data.bag.cart)) p.life.action({kind:'close'})
     this.frames=undefined
     if (!this.info.building && (this.info.version??1)>=2 && this.creatures?.countNear && this.creatures.spawn) {
       const daylight=Math.max(0,Math.min(1,.45+Math.sin(((.18+w.time/24000)%1)*Math.PI*2)*2.7))

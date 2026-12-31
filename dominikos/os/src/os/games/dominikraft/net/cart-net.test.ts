@@ -3,6 +3,8 @@ import { Game, neutral, type Controls } from '../game'
 import { Chunk, index } from '../core/chunk'
 import { random } from '../core/noise'
 import { B } from '../core/blocks'
+import { BOX } from '../core/inventory'
+import { I } from '../core/items'
 import { wildlife } from '../wildlife'
 import { Host } from './host'
 import { Friend } from './friend'
@@ -141,4 +143,47 @@ it('sends the cart: motion, character and a cart in the scene round trip, and ba
   for (const ride of [{ id: 5, kind: 'cart', coat: 'oak' }, { id: 5, kind: 'chest_cart', coat: 'default' }, { id: 0, kind: 'cart', coat: 'default' }, { id: 5, kind: 'cart', coat: 'default', hp: 4 }])
     expect(() => encode({ ...state, motion: { ...m, ride: ride as never } })).toThrow()
   expect(friend && g && line).toBeTruthy()
+})
+
+it('a friend opens a chest cart, takes while the host takes, and a take after it broke does nothing', () => {
+  const t = track(3)
+  const { g, host, friend, line, corrections } = pair(t, 80)
+  const [x, z] = t.cells[0]
+  g.creatures!.moor!({ id: 0, kind: 'chest_cart', coat: 'default', baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false, x: x + .5, y: TOP, z: z + .5, yaw: 0, hp: 3, breedCd: 0, eggTimer: 0 })
+  const h = g.creatures!.save().creatures.at(-1)!
+  const places = g.creatures!.chestOf!(h.id)!.slots
+  places[0] = { id: I.apple, count: 6, wear: 0 }; places[1] = { id: I.bread, count: 3, wear: 0 }
+  const step = (c: Partial<Controls> = {}, n = 1) => { for (let i = 0; i < n; i++) { friend.tick({ ...neutral(), ...c }); line.advance(0); host.tick({ a: neutral() }); line.advance() } }
+  step({}, 4)
+  const fp = friend.person!, hp = host.person!
+  Object.assign(hp.player, { x: x + .5, y: 5, z: z + 2.5 })
+  const e = hp.eye(), dx = h.x - e.x, dy = h.y + .3 - e.y, dz = h.z - e.z
+  step({ yaw: Math.atan2(dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), place: true })
+  step({}, 12)
+  expect(fp.data.bag.chest).toHaveLength(27)
+  expect(fp.data.bag.cart).toBe(h.id)
+  expect(fp.life.open).toBe(true)
+  // Both take the same place in the same step: one gets it.
+  const hostSide = g.people.get('a')!
+  hostSide.life.cart(h.id, g.creatures!.chestOf!(h.id)!.slots, h)
+  friend.action({ kind: 'click', index: BOX })
+  line.advance(200)
+  host.tick({ a: neutral() })
+  hostSide.life.action({ kind: 'click', index: BOX })
+  step({}, 12)
+  const got = [fp.data.bag.cursor, hostSide.data.bag.cursor].filter(s => s.id === I.apple)
+  expect(got).toHaveLength(1)
+  expect(got[0].count).toBe(6)
+  expect(places[0].id).toBe(0)
+  // It breaks while the friend's window is open; the friend's late take finds nothing.
+  for (let i = 0; i < 3; i++) { g.creatures!.hit(h.id, 1, { x: 0, y: 5, z: 0 }); step({}, 12) }
+  expect(g.creatures!.save().creatures.some(c => c.kind === 'chest_cart')).toBe(false)
+  expect(fp.life.open).toBe(false)
+  const bread = g.entities.all.filter(en => en.s.id === I.bread).reduce((n, en) => n + en.s.count, 0)
+  expect(bread).toBe(3)
+  friend.action({ kind: 'shift', index: BOX + 1 })
+  step({}, 12)
+  expect(g.entities.all.filter(en => en.s.id === I.bread).reduce((n, en) => n + en.s.count, 0)).toBe(3)
+  expect(fp.data.bag.pack.some(s => s.id === I.bread)).toBe(false)
+  expect(corrections.length).toBeLessThan(3)
 })

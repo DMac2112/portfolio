@@ -81,6 +81,14 @@ export class Life {
     else b.grid=slots(9)
     this.open=true
   }
+  /** Open a chest cart: the window holds the cart's own places. */
+  cart(id:number,s:Stack[],at:Vec3) {
+    if (this.open) this.action({kind:'close'})
+    const b=this.g.data.bag
+    b.cart=id; b.chest=s
+    this.g.game.effect({kind:'chest',id:B.chest},at)
+    this.open=true
+  }
   action(a:Action) {
     const g=this.g,d=g.data
     if (a.kind==='respawn' && d.body.death) {
