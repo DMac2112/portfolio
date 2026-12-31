@@ -214,27 +214,39 @@ describe('ends and gaps', () => {
     expect(b.x).toBeLessThan(6.52)
     expect(onRail(w, b)).toBe(true)
   })
-  it('rolls off the end into open ground and falls into a hole', () => {
+  it('stops at the end of the last rail against open air and a hole, never rolling off', () => {
     const w = flat()
     row(w, 3, 6, 8)
-    for (let y = 0; y < FLOOR; y++) for (let x = 8; x <= 9; x++) w.set(x, y, 8, B.air)
+    for (let y = 0; y < FLOOR; y++) for (let x = 7; x <= 9; x++) w.set(x, y, 8, B.air)
     const b = cart(3.5, TOP, 8.5), v = { x: MAX, y: 0, z: 0 }
-    run(w, b, v, 40)
-    expect(b.x).toBeGreaterThan(7)
-    expect(onRail(w, b)).toBe(false)
-    expect(b.y).toBeLessThan(FLOOR - 0.5)
-    expect(blocked(w, b)).toBe(false)
+    run(w, b, v, 80)
+    expect(b.x).toBeGreaterThan(6.9)
+    expect(b.x).toBeLessThan(7)
+    expect(v.x).toBe(0)
+    expect(onRail(w, b)).toBe(true)
+    expect(b.y).toBeCloseTo(TOP, 3)
+    run(w, b, v, 40, { x: 1, z: 0 })
+    expect(onRail(w, b)).toBe(true)
   })
-  it('rolls over a missing piece and lands on the next rail', () => {
+  it('stops at a missing piece instead of rolling over it', () => {
     const w = flat()
     row(w, 2, 6, 8); row(w, 8, 14, 8)
     const b = cart(3.5, TOP, 8.5), v = { x: MAX, y: 0, z: 0 }
-    let gap = false
-    for (let i = 0; i < 60; i++) { roll(w, b, v, still, false); gap ||= !onRail(w, b) }
-    expect(gap).toBe(true)
-    expect(b.x).toBeGreaterThan(8)
+    run(w, b, v, 80)
+    expect(b.x).toBeLessThan(7)
     expect(onRail(w, b)).toBe(true)
-    expect(b.y).toBeCloseTo(TOP, 3)
+    expect(v.x).toBe(0)
+  })
+  it('stops at the end of a track on top of a hill, and at the start going backwards', () => {
+    const w = flat()
+    rail(w, 5, FLOOR, 8, 2); row(w, 6, 8, 8, FLOOR + 1)
+    const b = cart(5.5, TOP + 0.5, 8.5), v = { x: 0.25, y: 0, z: 0 }
+    run(w, b, v, 80)
+    expect(onRail(w, b)).toBe(true)
+    expect(b.x).toBeLessThan(9)
+    run(w, b, { x: -MAX, y: 0, z: 0 }, 1)
+    run(w, b, v, 80)
+    expect(onRail(w, b) || b.x < 9).toBe(true)
   })
   it('a cart off the rails is a heavy box: gravity, friction, collisions', () => {
     const w = flat()

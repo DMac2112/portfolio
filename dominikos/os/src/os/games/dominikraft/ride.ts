@@ -6,15 +6,17 @@ import type { World } from './core/world'
 import type { SavedCreature } from './creatures'
 import { STAY, type HorseRide } from './horse'
 import type { Person } from './person'
+import { CART, cartAt } from './cart'
 
 const STEP = 1 / 20
 const grid = (v: number) => Math.round(v * 1024) / 1024
 
 /** What a rider carries on the person: the mount leaves the creature list while somebody sits on it. */
-export interface Ride { id: number; kind: 'boat' | 'horse'; coat: string; hp: number; horse?: HorseRide }
+export interface Ride { id: number; kind: 'boat' | 'horse' | 'cart'; coat: string; hp: number; horse?: HorseRide }
 /** Body of rider and mount together, and where the eye and the seat sit above the mount's feet. */
 export const MOUNTS: Record<string, { width: number; height: number; eye: number; seat: number }> = {
   boat: { width: 1.375, height: 1.95, eye: 1.85, seat: 0.4 },
+  cart: { width: 0.98, height: 1.95, eye: 1.5, seat: 0.3 },
   horse: { width: 1.2, height: 2.4, eye: 2.4, seat: 1.05 },
 }
 export const mountable = (kind: string) => Object.hasOwn(MOUNTS, kind)
@@ -111,9 +113,9 @@ function unsafe(w: World, b: Body) {
   return false
 }
 
-export function record(r: Ride, at: Vec3, yaw: number, stay = 0): SavedCreature {
+export function record(r: Pick<Ride, 'id' | 'coat' | 'hp'> & { kind: string; horse?: HorseRide }, at: Vec3, yaw: number, stay = 0): SavedCreature {
   const h = r.horse
-  return { id: r.id, kind: r.kind, coat: r.coat, baby: false, babyTicks: 0, tame: !!h?.tame, sitting: false, sheared: false,
+  return { id: r.id, kind: r.kind as SavedCreature['kind'], coat: r.coat, baby: false, babyTicks: 0, tame: !!h?.tame, sitting: false, sheared: false,
     x: grid(at.x), y: grid(at.y), z: grid(at.z), yaw, hp: r.hp, breedCd: 0, eggTimer: 0,
     ...h && { horse: { spd: h.spd, jmp: h.jmp, max: h.max, temper: h.temper, saddle: h.saddle, stay } } }
 }
@@ -161,4 +163,24 @@ export function launch(p: Person, at: Vec3, kind: Ride['kind'], coat: string) {
     return p.creatures.moor(record({ id: 0, kind, coat, hp: 4 }, { x, y, z }, p.state.yaw))
   }
   return false
+}
+
+/** Which way a cart faces: along the way it rolls, turning at most a quarter and never right round when it backs up. */
+export function facing(yaw: number, vx: number, vz: number) {
+  if (Math.hypot(vx, vz) < 0.01) return yaw
+  let d = Math.atan2(vx, -vz) - yaw
+  while (d > Math.PI) d -= Math.PI * 2
+  while (d < -Math.PI) d += Math.PI * 2
+  if (Math.abs(d) > Math.PI / 2) d -= Math.sign(d) * Math.PI
+  let y = yaw + d * 0.45
+  while (y > Math.PI) y -= Math.PI * 2
+  while (y <= -Math.PI) y += Math.PI * 2
+  return y
+}
+
+/** A cart item on a rail block: the cart stands in the middle of the cell, along the rail. Not on anything else. */
+export function park(o: { world: World; creatures?: { moor?(s: SavedCreature): boolean } }, x: number, y: number, z: number, kind: 'cart' | 'chest_cart') {
+  const at = cartAt(o.world, x, y, z)
+  if (!at || !o.creatures?.moor || outside(o.world, at.x, at.z, CART.width / 2) || blocked(o.world, body(at, CART.width, CART.height))) return false
+  return o.creatures.moor(record({ id: 0, kind, coat: 'default', hp: 4 }, at, at.yaw))
 }

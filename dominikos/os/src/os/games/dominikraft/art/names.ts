@@ -17,6 +17,8 @@ export const CREATURE_NAMES = [
   'villager',
   'boat',
   'horse',
+  'cart',
+  'chest_cart',
 ] as const
 
 export type CreatureName = (typeof CREATURE_NAMES)[number]

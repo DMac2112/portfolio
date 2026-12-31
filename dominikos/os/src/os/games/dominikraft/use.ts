@@ -1,7 +1,7 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
 import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
 import { FEED } from './horse'
-import { board, launch, RIDE_DELAY } from './ride'
+import { board, launch, park, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { byHand, clicks, otherHalf, place } from './building'
@@ -183,6 +183,13 @@ export class Use {
           launch(g,{x:hit.x+.5,y:hit.y+.5,z:hit.z+.5},'boat',ITEMS[s.id].key.slice(0,-5))) {
         life.spend(s)
         g.sound({kind:'splash',id:B.water})
+        this.delay=RIDE_DELAY
+      }
+    } else if (s.id===I.cart || s.id===I.chest_cart) {
+      // Only a rail takes a cart.
+      if (h && park(g,h.x,h.y,h.z,ITEMS[s.id].key as 'cart')) {
+        life.spend(s)
+        g.sound({kind:'place',id:B.rail})
         this.delay=RIDE_DELAY
       }
     } else if (s.id===I.bucket) {

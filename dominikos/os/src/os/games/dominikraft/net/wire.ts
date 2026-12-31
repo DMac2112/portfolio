@@ -555,7 +555,7 @@ function validBag(b: Bag) {
 const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; horse?: unknown }) =>
   !r || (mountable(r.kind) && r.id >= 1 && r.id < 1e9 && isLiveCreature(r.kind) && CREATURE_SPECS[r.kind].coats.includes(r.coat) &&
     (r.kind === 'horse' ? r.hp !== undefined && r.hp > 0 && r.hp <= (goodHorse(r.horse)?.max ?? 0)
-      : r.horse === undefined && (r.hp === undefined || r.hp > 0 && r.hp <= CREATURE_SPECS.boat.hp)))
+      : r.horse === undefined && (r.hp === undefined || r.hp > 0 && r.hp <= CREATURE_SPECS[r.kind].hp)))
 function validate(m: Message) {
   switch (m.kind) {
     case 'blocks':

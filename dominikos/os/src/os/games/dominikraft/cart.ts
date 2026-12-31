@@ -127,8 +127,6 @@ function crowded(w: World, b: Body, x: number, y: number, z: number, s: number, 
   return false
 }
 
-const MV: Vec3 = { x: 0, y: 0, z: 0 }
-
 function free(w: World, b: Body, v: Vec3) {
   if (b.grounded) { v.x *= GROUND; v.z *= GROUND }
   if (b.water) { v.x *= SWIM; v.z *= SWIM }
@@ -143,7 +141,7 @@ function free(w: World, b: Body, v: Vec3) {
   v.y = b.water ? v.y * 0.8 - 0.02 : (v.y - 0.08) * 0.98
 }
 
-function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean) {
+function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean, lamp: boolean) {
   let { x, y, z, id, shape: s, t } = at
   const meta = w.meta(x, y, z)
   b.fall = 0; b.grounded = true
@@ -205,24 +203,32 @@ function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rid
       sv = Math.sign(left) * Math.abs(sv)
       continue
     }
-    // Open ground beyond the last rail: roll off as a free body with what is left of this step.
-    put(b, x, y, z, s, t)
-    const d0 = TAB[s * 5 + end * 2], d1 = TAB[s * 5 + end * 2 + 1], sp = Math.abs(sv), vy = rise(s) * (end === 1 ? 1 : -1) * sp
-    v.x = d0 * sp; v.z = d1 * sp; v.y = vy
-    MV.x = d0 * rem; MV.z = d1 * rem; MV.y = vy
-    move(w, b, MV)
-    return
+    // The last rail ends here: the cart stops at its end and never leaves the track by itself.
+    // A hair inside the cell, so rounding a saved position can never put it over the edge.
+    t = end ? 0.99 : 0.01; sv = 0; left = 0
+    break
   }
   put(b, x, y, z, s, t)
-  if (id === B.feeling_rail) feel(w, x, y, z, true)
+  if (lamp && id === B.feeling_rail) feel(w, x, y, z, true)
   if (mid(s, t)) tangent(s, t, sv); else tangent(s, t, 1)
   v.x = TX * sv + 0; v.z = TZ * sv + 0; v.y = rise(s) * sv + 0
 }
 
-/** One 20 Hz step of a cart. `push` is a wish in world x,z (-1..1) from a rider or a bump. Returns the travel. */
-export function roll(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean): Vec3 {
+/** Where a cart stands in the middle of the rail at x,y,z and the way it faces; undefined when that is not a rail. */
+export function cartAt(w: World, x: number, y: number, z: number) {
+  const id = w.get(x, y, z)
+  if (!isRail(id)) return undefined
+  const s = railShape(id, w.meta(x, y, z)), p = { x: 0, y: 0, z: 0 } as Body
+  put(p, x, y, z, s, 0.5)
+  tangent(s, 0.5, 1)
+  return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(TX, -TZ) }
+}
+
+/** One 20 Hz step of a cart. `push` is a wish in world x,z (-1..1) from a rider or a bump.
+ *  `lamp` false (a friend's prediction) leaves feeling rails alone: only the host's world sets them. Returns the travel. */
+export function roll(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean, lamp = true): Vec3 {
   const x = b.x, y = b.y, z = b.z
-  if (v.y <= 0.15 && locate(w, b)) onTrack(w, b, v, push, rider)
+  if (v.y <= 0.15 && locate(w, b)) onTrack(w, b, v, push, rider, lamp)
   else free(w, b, v)
   return { x: b.x - x, y: b.y - y, z: b.z - z }
 }

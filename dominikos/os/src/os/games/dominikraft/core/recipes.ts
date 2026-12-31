@@ -127,6 +127,8 @@ mix('sticky_piston',1,'sugar','piston')
 add('dispenser',1,'ccc/cbc/cdc',{c:'cobblestone',b:'bow',d:'spark_dust'})
 // Rails: iron down both sides round a stick; gold and dust to drive; iron, a plate and dust to feel.
 add('rail',12,'i i/isi/i i',{i:'iron_ingot'})
+add('cart',1,'i i/iri',{i:'iron_ingot',r:'rail'})
+mix('chest_cart',1,'cart','chest')
 add('driving_rail',6,'g g/gsg/gdg',{g:'gold_ingot',d:'spark_dust'})
 add('feeling_rail',6,'i i/ipi/idi',{i:'iron_ingot',p:'stone_plate',d:'spark_dust'})
 

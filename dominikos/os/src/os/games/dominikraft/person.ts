@@ -6,7 +6,8 @@ import { MilestoneTracker } from './core/milestones'
 import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
 import { ROOF_RADIUS, ROOF_SPAN } from './render/weather'
 import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
-import { MOUNTS, RIDE_DELAY, dismount, glide, mountable, type Ride } from './ride'
+import { MOUNTS, RIDE_DELAY, dismount, facing, glide, mountable, type Ride } from './ride'
+import { roll } from './cart'
 import { SHOCK, fallHurt, gallop, goodHorse, temper } from './horse'
 import { raycast } from './core/ray'
 import { confine } from './core/wall'
@@ -386,6 +387,15 @@ export class Person {
     const travel=glide(this.world,this.player,this.velocity,this.walkVelocity,sin*c.forward+cos*c.right,sin*c.right-cos*c.forward,true)
     return {travel,jumped:false}
   }
+  /** A cart rolls on its rail: the wish is only a push, the track decides the way. The host alone lights feeling rails. */
+  private rails(c:Controls,predict:boolean) {
+    const f=c.forward,r=c.right,n=Math.max(1,Math.hypot(f,r)),sin=Math.sin(this.state.yaw),cos=Math.cos(this.state.yaw)
+    this.sprint=false
+    const t=roll(this.world,this.player,this.velocity,{x:(sin*f+cos*r)/n,z:(sin*r-cos*f)/n},true,!predict)
+    this.walkVelocity.x=this.velocity.x; this.walkVelocity.z=this.velocity.z
+    this.player.fall=0
+    return {travel:{...t,landed:0,touched:false} as ReturnType<typeof glide>,jumped:false}
+  }
   private canter(c:Controls) {
     this.sprint=false
     return {travel:gallop(this.world,this.player,this.velocity,this.walkVelocity,this.ride!.horse!,c),jumped:false}
@@ -462,7 +472,7 @@ export class Person {
       if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
       else this.sneak = true
     } else this.sneak = false
-    const {travel,jumped}=this.ride ? this.ride.horse ? this.canter(c) : this.sail(c) : this.walk(c)
+    const {travel,jumped}=this.ride ? this.ride.horse ? this.canter(c) : this.ride.kind==='cart' ? this.rails(c,predict) : this.sail(c) : this.walk(c)
     if (this.ride?.horse) this.horseTick(travel,predict,feedback)
     if (travel.touched && !this.touchedWall) {
       this.touchedWall=true
@@ -477,7 +487,8 @@ export class Person {
     let dyaw = s.yaw - this.bodyYaw
     while (dyaw > Math.PI) dyaw -= Math.PI * 2
     while (dyaw < -Math.PI) dyaw += Math.PI * 2
-    if (walked > .001) this.bodyYaw += dyaw * .45
+    if (this.ride?.kind==='cart') this.bodyYaw = facing(this.bodyYaw, v.x, v.z)
+    else if (walked > .001) this.bodyYaw += dyaw * .45
     else if (Math.abs(dyaw) > .85) this.bodyYaw += dyaw - Math.sign(dyaw) * .85
     if (p.grounded && !s.flying && !this.ride && walked > .001) {
       this.bob += walked*3.6

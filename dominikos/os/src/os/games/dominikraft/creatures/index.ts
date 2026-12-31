@@ -6,7 +6,7 @@ import { breedXp, creatureXp } from '../core/experience'
 import { isVillagerTrade, swapUses, type SwapView, type VillagerTrade } from '../core/swaps'
 import { MAX_VILLAGERS_PER_VILLAGE, type VillagePlan } from '../core/village'
 import { hash, random } from '../core/noise'
-import { airBelow, body, ladderHatch, physicsTick, type Body } from '../core/physics'
+import { airBelow, blocked, body, ladderHatch, physicsTick, type Body } from '../core/physics'
 import { raycast } from '../core/ray'
 import { boxes, hitBoxes } from '../core/shapes'
 import { trample } from '../core/simulation'
@@ -26,7 +26,8 @@ import {
 } from './spec'
 import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
-import { glide } from '../ride'
+import { facing, glide } from '../ride'
+import { bump, roll } from '../cart'
 import { FEED, GOLDEN_FOOD, HORSE_IDS, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
@@ -74,6 +75,8 @@ export interface SavedCreature {
   swapDay?: number
   swapUses?: number[]
   horse?: SavedHorse
+  /** Cart: id of the animal that sits in it. */
+  rider?: number
 }
 
 export interface SavedCreatures {
@@ -157,6 +160,9 @@ interface Entity {
   swapDay: number
   swapUses: number[]
   horse?: Required<SavedHorse>
+  /** Cart: the animal that sits in it. Animal: the cart it sits in. Its mind rests meanwhile. */
+  passenger?: number
+  seat?: number
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -352,7 +358,7 @@ export class Creatures {
   private readonly horseRng: () => number
   private readonly entities: Entity[] = []
   someBody(test:(b:Body)=>boolean, mountsOnly=false) {
-    return this.entities.some(e=>!e.dying && (!mountsOnly || e.kind==='horse' || e.kind==='boat') && test(e.body))
+    return this.entities.some(e=>!e.dying && (!mountsOnly || e.kind==='horse' || e.spec.role==='object') && test(e.body))
   }
   private readonly byId = new Map<number, Entity>()
   private readonly populatedVillages = new Set<string>()
@@ -530,6 +536,8 @@ export class Creatures {
   }
 
   private removeEntity(e: Entity): void {
+    if (e.passenger) this.letOut(e)
+    if (e.seat) { const c = this.byId.get(e.seat); if (c?.passenger === e.id) c.passenger = undefined }
     this.byId.delete(e.id)
     const idx = this.entities.indexOf(e)
     if (idx >= 0) this.entities.splice(idx, 1)
@@ -578,6 +586,11 @@ export class Creatures {
         horse: item.horse && typeof item.horse === 'object' ? item.horse : undefined,
       })
     }
+    // A cart keeps its animal only when both are still there.
+    for (const item of data.creatures) {
+      const c = item && typeof item.id === 'number' ? this.byId.get(item.id) : undefined, a = typeof item?.rider === 'number' ? this.byId.get(item.rider) : undefined
+      if (c && c.kind === 'cart' && a && a !== c && this.seatable(a)) { c.passenger = a.id; a.seat = c.id }
+    }
   }
 
   private record(e: Entity): SavedCreature {
@@ -604,6 +617,7 @@ export class Creatures {
       ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
       ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
       ...(e.horse ? { horse: { ...e.horse } } : {}),
+      ...(e.passenger ? { rider: e.passenger } : {}),
     }
   }
 
@@ -628,6 +642,8 @@ export class Creatures {
   take(id: number): boolean {
     const e = this.byId.get(id)
     if (!e || e.dying || !(e.spec.role === 'object' || e.horse && !e.baby)) return false
+    // Using a cart that carries an animal lets the animal out and does not sit the rider down.
+    if (e.passenger) { this.letOut(e); return false }
     this.removeEntity(e)
     return true
   }
@@ -668,6 +684,7 @@ export class Creatures {
       sky: e.sky,
       block: e.block,
       above: this.ground ? airBelow(this.ground, e.body) : 0,
+      ...(e.seat ? { seated: true } : {}),
       ...(e.horse ? { horse: { spd: e.horse.spd, jmp: e.horse.jmp, max: e.horse.max, temper: e.horse.temper, hp: Math.max(0, Math.round(e.hp)) },
         ...(e.horse.saddle ? { saddle: true } : {}) } : {}),
     }))
@@ -1038,8 +1055,10 @@ export class Creatures {
     const cats: Entity[] = []
     const lovers: Entity[] = []
     const shamblers: Entity[] = []
+    const carts: Entity[] = []
     for (const e of this.entities) {
       if (e.dying) continue
+      if (e.spec.role === 'object' && e.kind !== 'boat') carts.push(e)
       if (e.kind === 'capybara') capybaras.push(e)
       else if (e.kind === 'cat') cats.push(e)
       else if (e.kind === 'shambler') shamblers.push(e)
@@ -1049,7 +1068,8 @@ export class Creatures {
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      if (e.spec.role === 'object') { this.tickObject(e, world); continue }
+      if (e.spec.role === 'object') { if (e.kind === 'boat') this.tickObject(e, world); else this.tickCart(e, world, players); continue }
+      if (e.seat) { this.tickSeated(e); continue }
       const living = players.filter(p => !p.safe)
       const candidates = living.length ? living : players
       const eye = {x:e.body.x,y:e.body.y+e.spec.eyeHeight,z:e.body.z}
@@ -1060,6 +1080,58 @@ export class Creatures {
       const keep = this.rng
       if (e.kind === 'horse') this.rng = this.horseRng
       try { this.tickEntity(e, world, target, daylight, day, raining, capybaras, cats, lovers, shamblers) } finally { this.rng = keep }
+    }
+    if (carts.length) this.meetCarts(carts)
+  }
+
+  /** Two carts that overlap trade speed and never pass; the animal in a cart goes where the cart goes. */
+  private meetCarts(carts: Entity[]): void {
+    for (let i = 0; i < carts.length; i++) {
+      const a = carts[i]
+      if (!a.loaded || a.dying) continue
+      for (let j = i + 1; j < carts.length; j++) {
+        const b = carts[j]
+        if (b.loaded && !b.dying && Math.abs(a.body.x - b.body.x) < 1 && Math.abs(a.body.z - b.body.z) < 1) bump(a.body, a.vel, b.body, b.vel)
+      }
+    }
+    for (const c of carts) {
+      const o = c.passenger ? this.byId.get(c.passenger) : undefined
+      if (!o || o.dying) { if (c.passenger) this.letOut(c); continue }
+      Object.assign(o.body, { x: c.body.x, y: c.body.y + 0.15, z: c.body.z })
+      o.vel.x = o.vel.y = o.vel.z = 0
+      o.yaw = c.yaw
+      o.loaded = c.loaded
+      o.sky = c.sky
+      o.block = c.block
+    }
+  }
+
+  private seatable(o: Entity): boolean {
+    return !o.dying && !o.seat && !o.sitting && o.spec.role === 'passive' && o.kind !== 'villager' && o.kind !== 'horse'
+  }
+
+  /** The animal climbs out beside its cart, or on top of it when there is no room beside. */
+  private letOut(c: Entity): void {
+    const o = c.passenger ? this.byId.get(c.passenger) : undefined
+    c.passenger = undefined
+    if (!o) return
+    o.seat = undefined
+    const w = this.ground, r = (c.body.width + o.body.width) / 2 + 0.1
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const at = body({ x: c.body.x + dx * r, y: c.body.y + 0.1, z: c.body.z + dz * r }, o.body.width, o.body.height)
+      if (w && w.loaded(Math.floor(at.x), Math.floor(at.z)) && !blocked(w, at)) { Object.assign(o.body, { x: at.x, y: at.y, z: at.z }); return }
+    }
+    o.body.y = c.body.y + 0.75
+  }
+
+  /** An animal in a cart does not think; it only heals its knocks and goes down when it is killed. */
+  private tickSeated(e: Entity): void {
+    if (e.hurtTicks > 0) e.hurtTicks--
+    if (e.invulnTicks > 0) e.invulnTicks--
+    if (e.dying) {
+      const c = this.byId.get(e.seat!)
+      e.seat = undefined
+      if (c) c.passenger = undefined
     }
   }
 
@@ -1376,6 +1448,44 @@ export class Creatures {
     e.walk += Math.hypot(e.body.x - prevX, e.body.z - prevZ)
     e.speed = clamp(Math.hypot(e.vel.x, e.vel.z) * 20 / 8, 0, 1)
     if (e.body.y < -10) this.damageEntity(e, 100, e.body, 0, false)
+  }
+
+  /** A cart on its rails: pushed by what walks into it, boarded by an animal when it is rolling, stopped where nothing is loaded. */
+  private tickCart(e: Entity, world: World, players: PlayerInfo[]): void {
+    const b = e.body
+    if (!world.loaded(Math.floor(b.x), Math.floor(b.z))) { e.loaded = false; e.vel.x = e.vel.y = e.vel.z = 0; return }
+    e.loaded = true
+    if (e.hurtTicks > 0) e.hurtTicks--
+    if (e.invulnTicks > 0) e.invulnTicks--
+    const lit = readLight(world, b.x, b.y + 0.4, b.z)
+    e.sky = lit.sky
+    e.block = lit.block
+    const push = { x: 0, z: 0 }
+    const touch = (o: Body) => {
+      const dx = b.x - o.x, dz = b.z - o.z, r = (b.width + o.width) / 2
+      if (Math.abs(dx) >= r || Math.abs(dz) >= r || o.y >= b.y + b.height || o.y + o.height <= b.y) return false
+      const d = Math.hypot(dx, dz) || 1
+      push.x += dx / d
+      push.z += dz / d
+      return true
+    }
+    for (const p of players) touch(p.body)
+    const rolling = Math.hypot(e.vel.x, e.vel.z) > 0.05
+    for (const o of this.entities) {
+      if (o === e || o.spec.role === 'object' || o.dying || o.seat || Math.abs(o.body.x - b.x) > 1.6 || Math.abs(o.body.z - b.z) > 1.6) continue
+      if (touch(o.body) && rolling && !e.passenger && e.kind === 'cart' && this.seatable(o)) {
+        e.passenger = o.id
+        o.seat = e.id
+        o.goal = null
+        o.path = []
+      }
+    }
+    const px = b.x, pz = b.z
+    roll(world, b, e.vel, push, false)
+    e.yaw = facing(e.yaw, e.vel.x, e.vel.z)
+    e.walk += Math.hypot(b.x - px, b.z - pz)
+    e.speed = clamp(Math.hypot(e.vel.x, e.vel.z) * 20 / 8, 0, 1)
+    if (b.y < -10) this.damageEntity(e, 100, b, 0, false)
   }
 
   private tickEnvironment(e: Entity, world: World, daylight: number, raining: boolean): void {
@@ -2351,7 +2461,7 @@ export class Creatures {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
     if (e.spec.role === 'object') {
-      this.hooks.drop(`${e.coat}_${e.kind}`, 1, pos)
+      this.hooks.drop(e.kind === 'boat' ? `${e.coat}_boat` : e.kind, 1, pos)
       return
     }
     if (e.playerHitTicks > 0 && e.kind !== 'villager') {

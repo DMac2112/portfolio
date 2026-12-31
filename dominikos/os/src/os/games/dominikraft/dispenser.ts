@@ -1,7 +1,7 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import { I, ITEMS, stack, store, take, wear } from './core/items'
 import { DX, DY, DZ, randomTick } from './core/simulation'
-import { launch } from './ride'
+import { launch, park } from './ride'
 import { center } from './entities'
 import { address } from './survival'
 import type { Game } from './game'
@@ -68,5 +68,8 @@ export function dispense(g:Game,x:number,y:number,z:number,face:number) {
     const p=[...g.people.values()][0]
     if (p && launch(p,c,'boat',ITEMS[id].key.slice(0,-5))) { take(s); g.effect({kind:'splash',id:B.water,at:c}) }
     else toss()
+  } else if ((id===I.cart || id===I.chest_cart) && park(g,f.x,f.y,f.z,ITEMS[id].key as 'cart')) {
+    take(s)
+    g.effect({kind:'click',id:B.rail,at:c})
   } else toss()
 }

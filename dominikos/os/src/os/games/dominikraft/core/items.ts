@@ -51,6 +51,12 @@ TRAVEL_ITEMS.forEach(([key,name,stack],k)=>{
   register(434+k,key,name)
   if (stack) ITEMS[434+k].stack=stack
 })
+// Piece 4: carts, fixed ids from 447. Append only.
+for (const [k,key,name] of [[0,'cart','Cart'],[1,'chest_cart','Chest cart']] as const) {
+  if (ITEMS[447+k]) throw new Error('item ids overlap the cart range')
+  register(447+k,key,name)
+  ITEMS[447+k].stack=1
+}
 /** Wear a stack may carry: a tool's uses, or for a map its number 0..63. */
 export const wearLimit=(id:number)=>id===I.map?64:ITEMS[id]?.uses??0
 /** Crop kind (meta bits 4-7 of block 105) each plantable item grows into. */

@@ -206,7 +206,7 @@ export function cleanCharacter(v: unknown): Character {
           coats = CREATURE_SPECS[kind].coats
         const horse = kind === 'horse' ? goodHorse(get(r, 'horse')) : undefined
         if (kind === 'horse' && !horse) throw Error('Invalid horse')
-        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, horse?.max ?? CREATURE_SPECS.boat.hp), ...horse && { horse } }
+        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, horse?.max ?? CREATURE_SPECS[kind].hp), ...horse && { horse } }
       }
     } catch { /* walks */ }
   }
@@ -378,6 +378,8 @@ export function cleanCommon(v: unknown): Common {
           stay: integer(get(h, 'stay'), 0, STAY),
         }
       }
+      // A passenger that is not right is no error: the cart is simply empty.
+      if (kind === 'cart' && typeof get(s, 'rider') === 'number') a.rider = integer(get(s, 'rider'), 1, MAX, 1)
       if (present(s, 'home')) a.home = vec(get(s, 'home'))
       if (present(s, 'door')) a.door = vec(get(s, 'door'))
       if (present(s, 'doorway')) a.doorway = vec(get(s, 'doorway'))

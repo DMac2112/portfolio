@@ -253,7 +253,7 @@ export class Friend extends Link {
   }
   /** Mounts the host has in the world, as the last scene showed them: not the ones somebody sits on. */
   private free() {
-    const seated=(this.scene?.others??[]).filter(o=>o.body.seated).map(o=>o.body)
+    const seated=[...(this.scene?.others??[]).map(o=>o.body),...this.scene?.creatures??[]].filter(o=>o.seated)
     return (this.scene?.creatures??[]).filter(c=>isLiveCreature(c.kind) && !c.death &&
       !(mountable(c.kind) && seated.some(o=>Math.abs(o.x-c.x)<.01 && Math.abs(o.z-c.z)<.01)))
   }
@@ -267,7 +267,7 @@ export class Friend extends Link {
         const c=this.free().find(c=>c.id===id && mountable(c.kind))
         if (!c || c.baby) return null
         const h=c.horse
-        return {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:h?.hp??4,
+        return {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:h?.hp??CREATURE_SPECS[c.kind as keyof typeof CREATURE_SPECS].hp,
           ...h && {horse:{spd:h.spd,jmp:h.jmp,max:h.max,temper:h.temper,tame:c.tame,saddle:!!c.saddle}}}
       },
       take:()=>true,
