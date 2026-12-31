@@ -13,6 +13,7 @@ import {
   paintTile,
   PICTURE_NAMES,
 } from './tiles'
+import { HULLS } from '../render/creatures'
 import { COLOUR_NAMES } from './pixel'
 import { ITEM_NAMES, DYE_NAMES, HUD_NAMES, paintItem, paintHud, COMPASS_FRAMES, CLOCK_FRAMES, compassKey, clockKey } from './icons'
 import {
@@ -198,7 +199,7 @@ describe('farm and fishing pictures', () => {
 })
 
 describe('boat, saddle, paper, map, compass and clock pictures', () => {
-  const keys = ['oak_boat', 'birch_boat', 'spruce_boat', 'saddle', 'paper', 'empty_map', 'map', 'compass', 'clock']
+  const keys = ['oak_boat', 'birch_boat', 'spruce_boat', 'cart', 'chest_cart', 'saddle', 'paper', 'empty_map', 'map', 'compass', 'clock']
   it('paints every new key with binary alpha, something in it, and no two alike', () => {
     const seen = new Set<string>()
     for (const k of keys) {
@@ -212,6 +213,16 @@ describe('boat, saddle, paper, map, compass and clock pictures', () => {
       seen.add(bufKey(b))
     }
     expect(seen.size).toBe(keys.length)
+  })
+  it('paints the cart and the chest cart in iron with the same size and look as a boat icon', () => {
+    const a = paintItem('cart'), b = paintItem('chest_cart'), boat = paintItem('oak_boat')
+    let solid = [0, 0, 0]
+    for (let i = 3; i < BYTES; i += 4) { if (a[i]) solid[0]++; if (b[i]) solid[1]++; if (boat[i]) solid[2]++ }
+    expect(a.length).toBe(boat.length)
+    expect(solid[1]).toBeGreaterThan(solid[0])
+    expect(Math.abs(solid[0] - solid[2])).toBeLessThan(solid[2])
+    // the plain cart is iron grey all over
+    for (let i = 0; i < BYTES; i += 4) if (a[i + 3]) expect(Math.abs(a[i] - a[i + 2])).toBeLessThan(40)
   })
   it('keeps the three boats the colour of their planks', () => {
     const mean = (k: string) => { const b = paintItem(k); let r = 0, n = 0; for (let i = 0; i < BYTES; i += 4) if (b[i + 3]) { r += b[i] + b[i + 1] + b[i + 2]; n++ } return r / n }
@@ -251,6 +262,50 @@ describe('boat, saddle, paper, map, compass and clock pictures', () => {
   it('the clock face is bright at noon and dark at midnight', () => {
     const light = (f: number) => { const b = paintItem(clockKey(f)); return b[(8 * 16 + 8) * 4] + b[(8 * 16 + 8) * 4 + 1] + b[(8 * 16 + 8) * 4 + 2] }
     expect(light(0)).toBeGreaterThan(light(8) * 2)
+  })
+})
+
+describe('cart models', () => {
+  it('give every box a painted, opaque tile on every face, as big in the model as the box face', () => {
+    for (const kind of ['cart', 'chest_cart'] as const) {
+      for (const box of CREATURE_MODELS[kind]) {
+        expect(box.tile).toBe(`${kind}:${box.name}`)
+        for (const face of BOX_FACES) {
+          const [fw, fh] = faceDims(kind, box.name, face)
+          const want = face === 'top' || face === 'bottom' ? [box.w, box.d] : face === 'left' || face === 'right' ? [box.d, box.h] : [box.w, box.h]
+          expect([fw, fh]).toEqual(want)
+          const b = paintSkin(kind, box.name, face)
+          let flat = true
+          for (let i = 3; i < BYTES; i += 4) { expect(b[i]).toBe(255); if (b[i - 3] !== b[0] || b[i - 2] !== b[1]) flat = false }
+          expect(flat, `${kind}:${box.name}:${face}`).toBe(false)
+        }
+      }
+    }
+  })
+  it('sizes the tub about a block wide and 0.7 high, with four wheels, and only the chest cart has a chest', () => {
+    for (const kind of ['cart', 'chest_cart'] as const) {
+      const m = CREATURE_MODELS[kind]
+      const lo = Math.min(...m.map(b => b.x)), hi = Math.max(...m.map(b => b.x + b.w))
+      expect(hi - lo).toBeLessThanOrEqual(16)
+      expect(Math.max(...m.map(b => b.y + b.h))).toBeCloseTo(11, 5)
+      expect(Math.min(...m.map(b => b.y))).toBe(0)
+      expect(m.filter(b => b.name.startsWith('wheel_')).length).toBe(4)
+      for (const b of m) { expect(b.x).toBeGreaterThanOrEqual(-8); expect(b.x + b.w).toBeLessThanOrEqual(8); expect(b.z).toBeGreaterThanOrEqual(-8); expect(b.z + b.d).toBeLessThanOrEqual(8) }
+    }
+    const chest = CREATURE_MODELS.chest_cart.find(b => b.name === 'chest')!, floor = CREATURE_MODELS.chest_cart.find(b => b.name === 'floor')!
+    expect(CREATURE_MODELS.cart.some(b => b.name === 'chest')).toBe(false)
+    // the chest sits inside the walls, on the floor, below the rim
+    expect(chest.y).toBe(floor.y + floor.h)
+    expect(chest.y + chest.h).toBeLessThan(11)
+    expect(chest.x).toBeGreaterThan(-6.25)
+    expect(chest.x + chest.w).toBeLessThan(6.25)
+  })
+  it('has no water inside: walls rise above the floor by the lid height and nothing is open below the rim', () => {
+    for (const kind of ['cart', 'chest_cart'] as const) {
+      const m = CREATURE_MODELS[kind], floor = m.find(b => b.name === 'floor')!, wall = m.find(b => b.name === 'side_l')!
+      expect(floor.y + floor.h * HULLS[kind]!).toBeCloseTo(wall.y + wall.h, 5)
+      for (const n of ['side_r', 'side_l', 'stern', 'bow']) expect(m.find(b => b.name === n)!.y).toBe(floor.y + floor.h)
+    }
   })
 })
 
@@ -382,7 +437,7 @@ describe('Dominikraft items and HUD', () => {
 
 describe('Dominikraft creature models and skins', () => {
   it('defines chunky box models for player and all creatures with signature parts', () => {
-    expect(CREATURE_NAMES.length).toBe(16)
+    expect(CREATURE_NAMES.length).toBe(18)
     for (const c of CREATURE_NAMES) {
       const boxes = getModel(c)
       expect(boxes.length).toBeGreaterThanOrEqual(4)

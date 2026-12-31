@@ -89,6 +89,19 @@ export const SEAT_LEGS: ModelBox[] = [
   box('player', 'shin_l', 0, 0, -2, 4, 5, 4, [2, 5, 0]),
 ]
 
+/** Iron tub on four wheels, 1 unit = 1/16 block. render/creatures.ts lifts its floor to the rim to keep water out. */
+function cartBoxes(k: 'cart' | 'chest_cart'): ModelBox[] {
+  const z: [number, number, number] = [0, 0, 0], b = (n: string, x: number, y: number, zz: number, w: number, h: number, d: number) => box(k, n, x, y, zz, w, h, d, z)
+  return [
+    b('floor', -7.75, 3, -8, 15.5, 2, 16),
+    b('side_r', -7.75, 5, -8, 1.5, 6, 16), b('side_l', 6.25, 5, -8, 1.5, 6, 16),
+    b('stern', -6.25, 5, -8, 12.5, 6, 1.5), b('bow', -6.25, 5, 6.5, 12.5, 6, 1.5),
+    b('wheel_br', -8, 0, -6, 2, 4, 4), b('wheel_bl', 6, 0, -6, 2, 4, 4),
+    b('wheel_fr', -8, 0, 2, 2, 4, 4), b('wheel_fl', 6, 0, 2, 2, 4, 4),
+    ...(k === 'chest_cart' ? [b('chest', -5, 5, -4, 10, 5, 8)] : []),
+  ]
+}
+
 export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
   player: [
     box('player', 'leg_r', -4, 0, -2, 4, 10, 4, [-2, 10, 0]),
@@ -192,6 +205,8 @@ export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
     box('fizzler', 'body', -5, 5, -5, 10, 13, 10, [0, 11, 0]),
     box('fizzler', 'fuse', -1, 18, -1, 2, 4, 2, [0, 18, 0]),
   ],
+  cart: cartBoxes('cart'),
+  chest_cart: cartBoxes('chest_cart'),
   boat: [
     box('boat', 'floor', -7, 0, -11, 14, 2, 22, [0, 0, 0]),
     box('boat', 'side_r', -7, 2, -11, 2, 4, 22, [0, 0, 0]),
@@ -1565,6 +1580,50 @@ function paintBoat(c: Canvas16, part: string, face: BoxFace, variant: string, se
   shadeFace(c, face, seed, 5)
 }
 
+/** Open iron tub on four wheels; the chest cart carries a small oak chest. Painted in model units like the boat. */
+function paintCart(k: 'cart' | 'chest_cart', c: Canvas16, part: string, face: BoxFace, seed: number): void {
+  const iron = PAL.material.iron, plate = iron[1], seam = iron[0], rim = shiftRgb(iron[0], -12), rivet = iron[3]
+  const dims = faceDims(k, part, face), tu = dims[0] / SIZE, tv = dims[1] / SIZE
+  const top = face === 'top', under = face === 'bottom'
+  if (part === 'chest') {
+    const o = PAL.oak, band: RGB = [66, 68, 74], flat = top || under
+    paintModel(c, dims, (mu, mv) => {
+      if (onSeam(flat ? mv : mu, flat ? tv : tu, 3.5, 0.5)) return o[0]
+      if (!flat && onSeam(mv - 1.5, tv, 6, 0.6)) return band
+      if (top && (mu < 1.2 || mu > dims[0] - 1.2)) return band
+      return onSeam(flat ? mu : mv, flat ? tu : tv, 2.5, 0.35) ? o[1] : o[2]
+    })
+    if (face === 'front') c.rect(6, 4, 4, 3, PAL.material.gold[1])
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (part.startsWith('wheel')) {
+    const out = face === 'left' || face === 'right'
+    paintModel(c, dims, (mu, mv) => {
+      if (!out) return onSeam(mu + mv, tu, 2, 0.5) ? seam : rim
+      const r = Math.hypot(mu - dims[0] / 2, mv - dims[1] / 2)
+      return r < 0.7 ? rivet : r < 1.4 ? plate : r < 1.9 ? seam : rim
+    })
+    shadeFace(c, face, seed, 4)
+    return
+  }
+  if (part === 'floor') {
+    paintModel(c, dims, (mu, mv) => (onSeam(mu, tu, 4, 0.45) || onSeam(mv, tv, 8, 0.45) ? seam : under ? rim : plate))
+    shadeFace(c, face, seed, 6)
+    return
+  }
+  // Walls: the outer face is plated and riveted, the inner plain and darker, the rim dark.
+  const outside = part === 'side_r' ? face === 'right' : part === 'side_l' ? face === 'left' : part === 'stern' ? face === 'back' : face === 'front'
+  if (top) { c.fill(rim); shadeFace(c, face, seed, 4); return }
+  paintModel(c, dims, (mu, mv) => {
+    if (mv < 1.4) return rim
+    if (!outside) return shiftRgb(plate, -22)
+    if (onSeam(mu, tu, 8, 0.5) || onSeam(mv - 1.4, tv, 5, 0.45)) return seam
+    return onSeam(mu - 0.9, tu, 8, 0.8) && onSeam(mv - 2.4, tv, 5, 0.9) ? rivet : plate
+  })
+  shadeFace(c, face, seed, 5)
+}
+
 interface HorseCoat { base: RGB; belly: RGB; mane: RGB; leg: RGB; hoof: RGB; muzzle: RGB; eye: RGB }
 const HORSE_COATS: Record<string, HorseCoat> = {
   chestnut: { base: [150, 80, 42], belly: [176, 108, 62], mane: [72, 38, 22], leg: [116, 60, 32], hoof: [48, 34, 28], muzzle: [118, 72, 52], eye: [30, 20, 18] },
@@ -1684,6 +1743,8 @@ const PAINTERS: Record<
   fizzler: paintFizzler,
   villager: paintVillager,
   boat: paintBoat,
+  cart: (c, part, face, _v, seed) => paintCart('cart', c, part, face, seed),
+  chest_cart: (c, part, face, _v, seed) => paintCart('chest_cart', c, part, face, seed),
   horse: paintHorse,
 }
 

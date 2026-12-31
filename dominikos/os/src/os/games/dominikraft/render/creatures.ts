@@ -379,7 +379,7 @@ export function buildCreatureParts(
     }
 
     // Subtle body bob while walking
-    const bobY = !sitting && !bathing && kind !== 'boat' ? Math.abs(cos(phase)) * 0.45 * spd : 0
+    const bobY = !sitting && !bathing && !HULLS[kind] ? Math.abs(cos(phase)) * 0.45 * spd : 0
 
     // Sitting pose for dog & cat (chest upright, haunches lowered onto ground, tail resting low)
     if (sitting) {
@@ -921,6 +921,8 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
     fizzler: 0.48,
     villager: 0.45,
     boat: 0.8,
+    cart: 0.62,
+    chest_cart: 0.62,
     horse: 0.72,
   }
   return (base[kind] ?? 0.5) * (baby ? 0.55 : 1)
@@ -928,10 +930,12 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
 
 /** The boat's floor made as tall as its sides: the floor is 2 of 6 pixels, the box grows upwards only. */
 const HULL = 3
-export function lidOf(floor: Float32Array): Float32Array {
+/** Hulls that keep water out, with how many floor heights the lid grows to (the tub's floor is 2 of 10 units from its wheels up). */
+export const HULLS: Partial<Record<CreatureName, number>> = { boat: HULL, cart: 4, chest_cart: 4 }
+export function lidOf(floor: Float32Array, hull = HULL): Float32Array {
   for (let k = 4; k < 7; k++) {
-    floor[k + 8] += floor[k] * (HULL - 1) / 2
-    floor[k] *= HULL
+    floor[k + 8] += floor[k] * (hull - 1) / 2
+    floor[k] *= hull
   }
   return floor
 }
@@ -1141,7 +1145,7 @@ export class CreatureRenderer {
         this.boxData[o + 25] = part.flashWhite
         this.boxData[o + 26] = 1
         this.boxData[o + 27] = 0
-        if (view.kind === 'boat' && part.part === 'floor') lids.push(lidOf(this.boxData.slice(o, o + FLOATS_PER_BOX)))
+        if (HULLS[view.kind] && part.part === 'floor') lids.push(lidOf(this.boxData.slice(o, o + FLOATS_PER_BOX), HULLS[view.kind]))
         boxCount++
       }
 

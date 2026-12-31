@@ -11,6 +11,7 @@ import {
   interpolateView,
   lerpAngle,
   lidOf,
+  HULLS,
 } from './creatures'
 import { drawPortrait, renderPortraitPixels, type PortraitCanvas } from './portrait'
 
@@ -201,8 +202,8 @@ describe('CreatureRenderer and skin atlas', () => {
 
   it('finds a tile for every box of every coat of the boat and the horse, none sized wrong', () => {
     const atlas = buildSkinAtlas()
-    for (const kind of ['boat', 'horse'] as const) {
-      for (const coat of COAT_VARIANTS[kind]!) {
+    for (const kind of ['boat', 'horse', 'cart', 'chest_cart'] as const) {
+      for (const coat of COAT_VARIANTS[kind] ?? ['default']) {
         for (const box of CREATURE_MODELS[kind]) {
           const tiles = atlas.lookup.get(`${kind}:${coat}:${box.name}`)
           expect(tiles, `${kind}:${coat}:${box.name}`).toBeDefined()
@@ -224,7 +225,7 @@ describe('CreatureRenderer and skin atlas', () => {
     const atlas = buildSkinAtlas()
     const views = [
       makeView('boat', { coat: 'birch' }), makeView('horse', { coat: 'dun', saddle: true, walk: 3, speed: 1 }),
-      makeView('horse', { coat: 'piebald', baby: true }), makeView('player', { seated: true }),
+      makeView('horse', { coat: 'piebald', baby: true }), makeView('player', { seated: true }), makeView('cart'), makeView('chest_cart'),
     ]
     for (const v of views) for (const p of buildCreatureParts(v)) expect(atlas.lookup.has(p.skinKey), p.skinKey).toBe(true)
   })
@@ -253,6 +254,21 @@ describe('CreatureRenderer and skin atlas', () => {
     new CreatureRenderer(gl).draw([makeView('boat', { coat: 'oak' }), makeView('boat', { id: 2, coat: 'birch', x: 3 })], undefined, 1, camera, day)
     expect(masks()).toEqual([false, true])
     expect(drawCalls[1].instances).toBe(2)
+  })
+
+  it('keeps the water out of carts: a lid as high as the tub rim, no bob, one lid per cart', () => {
+    for (const kind of ['cart', 'chest_cart'] as const) {
+      const parts = buildCreatureParts(makeView(kind)), run = buildCreatureParts(makeView(kind, { walk: 2, speed: 1 }))
+      expect(run.map(p => Array.from(p.matrix))).toEqual(parts.map(p => Array.from(p.matrix)))
+      const span = (m: Float32Array) => [m[13] - m[5] / 2, m[13] + m[5] / 2]
+      const floor = parts.find(p => p.part === 'floor')!.matrix, wall = parts.find(p => p.part === 'side_l')!.matrix
+      const lid = lidOf(floor.slice(), HULLS[kind])
+      expect(span(lid)[0]).toBeCloseTo(span(floor)[0], 5)
+      expect(span(lid)[1]).toBeCloseTo(span(wall)[1], 5)
+    }
+    const { gl, raw } = makeMockGL(), camera = { eye: { x: 0, y: 2, z: 0 }, yaw: 0, pitch: 0, fov: 70, aspect: 1 }, day = { day: .25, distance: 8, underwater: false, time: 1 }
+    new CreatureRenderer(gl).draw([makeView('cart'), makeView('chest_cart', { id: 2, x: 3 })], undefined, 1, camera, day)
+    expect(raw.colorMask.mock.calls.map(c => (c as unknown[])[0])).toEqual([false, true])
   })
 
   it('draws the saddle on a horse only when it wears one', () => {

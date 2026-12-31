@@ -1712,6 +1712,11 @@ function extraSprites() {
     rows: pad(['', '', '', '..............kk', '.............k3k', '.kk.........k3k.', '.k3kk002200kk3k.', '.k233333333332k.', '.k222e2222e222k.', '..k1111111111k..', '...k22222222k...', '....kkkkkkkk....']),
     legend: { ...ramp(k, w[0], w[1], w[2], w[3]), e: [176, 182, 190] },
   })
+  // Iron tub with its rim on top and two wheels; the chest cart has a chest in it.
+  const cartIcon = (chest: boolean): { rows: SpriteRows; legend: Legend } => ({
+    rows: pad(['', '', '', chest ? '....kkkkkkkk' : '', chest ? '....kbbbbbbbk' : '', chest ? '..kkkbbbbbbbkkk' : '..kkkkkkkkkkkkkk', '.k4444444444443k', '.k3e33333e333332k', '.k2222222222222k', '.k1111111111111k', '..kkkkkkkkkkkk', '..kwwk....kwwk', '..kwwk....kwwk']),
+    legend: { k: PAL.material.iron[0], '1': PAL.material.iron[0], '2': [100, 108, 118], '3': PAL.material.iron[1], '4': PAL.material.iron[2], e: PAL.material.iron[3], w: [52, 56, 64], b: PAL.oak[2] },
+  })
   const SADDLE = pad(['', '', '', '..kk........kk..', '.k33k......k33k.', '.k3222kkkk2233k.', '.k322222222221k.', '.kk1111111111kk.', '..kkkkkkkkkkkk..', '...k22k..k22k...', '...k21k..k21k...', '..kiiiiik.kkk...', '..ki...ik.......', '..kiiiiik.......', '...kkkkk........'])
   const SHEET = (inner: readonly string[]): SpriteRows => pad(['', '', '..kkkkkkkkkkkk..', '..kcccccccccck..', ...inner.map(r => `..kc${r}ck..`), '..kcccccccccck..', '..kkkkkkkkkkkk..'])
   const MAP_LEGEND: Legend = { k: [92, 70, 44], c: [176, 142, 90], '4': [232, 214, 170], w: [96, 150, 196], g: [92, 150, 70], G: [138, 188, 92], m: [128, 96, 62], n: [226, 204, 142], x: [206, 48, 40] }
@@ -1719,6 +1724,8 @@ function extraSprites() {
     oak_boat: boat(PAL.oak, [58, 38, 20]),
     birch_boat: boat(PAL.birch, [84, 70, 50]),
     spruce_boat: boat(PAL.spruce, [38, 24, 14]),
+    cart: cartIcon(false),
+    chest_cart: cartIcon(true),
     saddle: { rows: SADDLE, legend: { k: [46, 26, 14], '1': [108, 64, 38], '2': [146, 90, 54], '3': [190, 130, 84], i: [158, 166, 178] } },
     paper: { rows: pad(['', '', '...kkkkkkkk.....', '...k5444444kk...', '...k54444433k...', ...Array(7).fill('...k54444443k...'), '...k44444333k...', '...kkkkkkkkkk...']), legend: { k: [96, 88, 76], '5': [252, 250, 244], '4': [236, 232, 220], '3': [204, 198, 182] } },
     empty_map: { rows: SHEET(['44444444', '44444444', '44444444', '44444444', '44444444', '44444444', '44444444']), legend: MAP_LEGEND },
