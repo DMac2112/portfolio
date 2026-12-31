@@ -926,6 +926,16 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
   return (base[kind] ?? 0.5) * (baby ? 0.55 : 1)
 }
 
+/** The boat's floor made as tall as its sides: the floor is 2 of 6 pixels, the box grows upwards only. */
+const HULL = 3
+export function lidOf(floor: Float32Array): Float32Array {
+  for (let k = 4; k < 7; k++) {
+    floor[k + 8] += floor[k] * (HULL - 1) / 2
+    floor[k] *= HULL
+  }
+  return floor
+}
+
 export class CreatureRenderer {
   private gl: WebGL2RenderingContext
   private boxProg!: WebGLProgram
@@ -1097,6 +1107,7 @@ export class CreatureRenderer {
 
     let boxCount = 0
     let shadowCount = 0
+    const lids: Float32Array[] = []
     const maxDistSq = (reach + 4) * (reach + 4)
 
     for (let i = 0; i < now.length; i++) {
@@ -1130,6 +1141,7 @@ export class CreatureRenderer {
         this.boxData[o + 25] = part.flashWhite
         this.boxData[o + 26] = 1
         this.boxData[o + 27] = 0
+        if (view.kind === 'boat' && part.part === 'floor') lids.push(lidOf(this.boxData.slice(o, o + FLOATS_PER_BOX)))
         boxCount++
       }
 
@@ -1175,6 +1187,15 @@ export class CreatureRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxInstVbo)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.boxData.subarray(0, boxCount * FLOATS_PER_BOX))
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, boxCount)
+
+    // Water is drawn later: a lid on each hull that only writes depth keeps it out of the boat.
+    if (lids.length) {
+      for (let i = 0; i < lids.length; i++) this.boxData.set(lids[i], i * FLOATS_PER_BOX)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.boxData.subarray(0, lids.length * FLOATS_PER_BOX))
+      gl.colorMask(false, false, false, false)
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, lids.length)
+      gl.colorMask(true, true, true, true)
+    }
 
     // Pass 2: Soft round ground shadows in a single instanced draw call
     if (shadowCount > 0) {

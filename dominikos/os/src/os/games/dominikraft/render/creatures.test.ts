@@ -10,6 +10,7 @@ import {
   CreatureRenderer,
   interpolateView,
   lerpAngle,
+  lidOf,
 } from './creatures'
 import { drawPortrait, renderPortraitPixels, type PortraitCanvas } from './portrait'
 
@@ -118,6 +119,7 @@ function makeMockGL() {
     enable: vi.fn(),
     disable: vi.fn(),
     depthMask: vi.fn(),
+    colorMask: vi.fn(),
     blendFunc: vi.fn(),
     drawArraysInstanced: vi.fn((mode: number, _first: number, count: number, instances: number) => {
       drawCalls.push({ mode, count, instances })
@@ -237,6 +239,22 @@ describe('CreatureRenderer and skin atlas', () => {
     expect(rot(run, 'leg_fr')).toBeCloseTo(rot(run, 'leg_bl'), 5)
   })
 
+  it('keeps the water out of a boat: a lid as high as its sides, drawn without colour', () => {
+    const { gl, raw, drawCalls } = makeMockGL(), parts = buildCreatureParts(makeView('boat', { coat: 'oak' }))
+    const span = (m: Float32Array) => [m[13] - m[5] / 2, m[13] + m[5] / 2]
+    const floor = parts.find(p => p.part === 'floor')!.matrix, side = parts.find(p => p.part === 'side_l')!.matrix, lid = lidOf(floor.slice())
+    expect(span(lid)[0]).toBeCloseTo(span(floor)[0], 5)
+    expect(span(lid)[1]).toBeCloseTo(span(side)[1], 5)
+    const camera = { eye: { x: 0, y: 2, z: 0 }, yaw: 0, pitch: 0, fov: 70, aspect: 1 }, day = { day: .25, distance: 8, underwater: false, time: 1 }
+    const masks = () => raw.colorMask.mock.calls.map(c => (c as unknown[])[0])
+    new CreatureRenderer(gl).draw([makeView('pig')], undefined, 1, camera, day)
+    expect(masks()).toEqual([])
+    drawCalls.length = 0
+    new CreatureRenderer(gl).draw([makeView('boat', { coat: 'oak' }), makeView('boat', { id: 2, coat: 'birch', x: 3 })], undefined, 1, camera, day)
+    expect(masks()).toEqual([false, true])
+    expect(drawCalls[1].instances).toBe(2)
+  })
+
   it('draws the saddle on a horse only when it wears one', () => {
     const names = (saddle: boolean) => buildCreatureParts(makeView('horse', { coat: 'dun', saddle })).map(p => p.part)
     for (const n of ['saddle', 'cantle', 'pommel', 'stirrup_r', 'stirrup_l']) {
@@ -298,7 +316,7 @@ describe('CreatureRenderer and skin atlas', () => {
     expect(drawCalls.length).toBeGreaterThanOrEqual(1)
     expect(drawCalls.length).toBeLessThanOrEqual(3)
     expect(drawCalls[0].instances).toBeGreaterThan(150) // 30 creatures batched in 1 instanced box call
-    expect(drawCalls[1].instances).toBe(30) // 30 round shadows in 1 instanced shadow call
+    expect(drawCalls.at(-1)!.instances).toBe(30) // 30 round shadows in 1 instanced shadow call
 
     // Context lost & restored
     drawCalls.length = 0
