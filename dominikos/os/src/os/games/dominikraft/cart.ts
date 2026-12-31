@@ -154,20 +154,24 @@ function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rid
   const wet = w.get(x, y + 1, z) === B.water
   b.water = wet
 
+  // How much of the push (wish or bump) runs along the track at this spot, -1..1.
+  const pushed = () => {
+    let g: number
+    if (mid(s, t)) {
+      const k = s * 5, g1 = push.x * TAB[k + 2] + push.z * TAB[k + 3], g0 = push.x * TAB[k] + push.z * TAB[k + 1]
+      g = g1 >= g0 ? Math.max(g1, 0) : -Math.max(g0, 0)
+    } else { tangent(s, t, sv); g = push.x * TX + push.z * TZ }
+    return Math.max(-1, Math.min(1, g))
+  }
   if (id === B.driving_rail && !(meta & 8)) {
     sv *= BRAKE
     if (Math.abs(sv) < HOLD) sv = 0
+    // A hand can still move a cart that a dead driving rail holds, but only at a crawl.
+    if (Math.abs(sv) < PUSH_BELOW && (push.x || push.z)) sv += PUSH * pushed()
   } else {
     const slope = rise(s)
     sv -= SLOPE_PULL * slope
-    if (Math.abs(sv) < PUSH_BELOW && (push.x || push.z)) {
-      let g: number
-      if (mid(s, t)) {
-        const k = s * 5, g1 = push.x * TAB[k + 2] + push.z * TAB[k + 3], g0 = push.x * TAB[k] + push.z * TAB[k + 1]
-        g = g1 >= g0 ? Math.max(g1, 0) : -Math.max(g0, 0)
-      } else { tangent(s, t, sv); g = push.x * TX + push.z * TZ }
-      sv += PUSH * Math.max(-1, Math.min(1, g))
-    }
+    if (Math.abs(sv) < PUSH_BELOW && (push.x || push.z)) sv += PUSH * pushed()
     let driven = false
     if (id === B.driving_rail && meta & 8) {
       driven = true

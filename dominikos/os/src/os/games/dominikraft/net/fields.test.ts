@@ -93,3 +93,13 @@ it('sends every field of a creature, a mount and a seated body',()=>{
   delete plain.seated; delete plain.saddle
   expect((decode(encode({...scene,creatures:[plain as CreatureView]})) as typeof scene).creatures[0]).not.toHaveProperty('seated')
 })
+
+it('sends a person riding a cart, and carts with an animal in them, as boats and horses are sent',()=>{
+  const character:Character={name:'A',seen:1700000000000,position:{x:1,y:2,z:3},yaw:1,pitch:.5,flying:false,selected:3,slots:Array(9).fill(0),
+    counts:Array(9).fill(0),ride:{id:7,kind:'cart',coat:'default',hp:3}}
+  const start:Extract<Message,{kind:'start'}>={kind:'start',seq:1,build:__GAME__,hostName:'Host',info,spawn:{x:8.5,y:5,z:8.5},id:'friend',character,time:9,
+    weather:{active:false,timer:9,strength:0,thunderTimer:9,flash:0}}
+  expect(decode(encode(start))).toEqual(start)
+  expect(()=>encode({...start,character:{...character,ride:{id:7,kind:'cart',coat:'default',hp:4}}})).toThrow()
+  expect(()=>encode({...start,character:{...character,ride:{id:7,kind:'chest_cart' as 'cart',coat:'default',hp:3}}})).toThrow()
+})
