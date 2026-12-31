@@ -24,6 +24,7 @@ import type { CreatureView } from './creatures/types'
 import type { Bag } from './core/inventory'
 import type { Character, Common, Save } from './people'
 import { Person } from './person'
+import { dispense } from './dispenser'
 import { drive, type Moved } from './core/pistons'
 import { DX, DY, DZ } from './core/simulation'
 import { blocked } from './core/physics'
@@ -151,6 +152,7 @@ export class Game {
         this.entities.prime(center({x,y,z}))
       },
       note:(x,y,z,pitch,sound)=>this.effect({kind:'note',id:noteCode(pitch,sound),at:center({x,y,z})}),
+      dispense:(x,y,z,face)=>dispense(this,x,y,z,face),
       piston:(x,y,z,out)=>{
         const r=drive(this.world,x,y,z,out)
         if (!r) return
@@ -265,7 +267,7 @@ export class Game {
   breakBlock(at:Vec3,held:number,blast=false,source?:string) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
     if (!w.loaded(x,z)) return
-    if (id===B.chest || id===B.furnace || id===B.crafting_table) spill(this,at)
+    if (id===B.chest || id===B.dispenser || id===B.furnace || id===B.crafting_table) spill(this,at)
     if (!this.info.building) {
       for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))
       if (!blast && harvest(id,held)) {

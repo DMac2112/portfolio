@@ -547,7 +547,7 @@ function validBag(b: Bag) {
     b.armour.length === 4 &&
     [4, 9].includes(b.grid.length) &&
     (!b.station || canonical(b.station, 3)) &&
-    (!b.chest || b.chest.length === 27) &&
+    (!b.chest || b.chest.length === 27 || b.chest.length === 9) &&
     (!b.kiln || b.kiln.slots.length === 3)
   )
 }

@@ -77,7 +77,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
   const [hover,setHover]=useState<number>(),[one,setOne]=useState(false)
   const ref=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
   const drag=useRef<Gesture>(),last=useRef({at:-2,time:0})
-  const station=b.chest?'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
+  const station=b.chest?b.chest.length===9?'Dispenser':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
   const selected=hover===undefined?undefined:cell(b,hover)
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -144,7 +144,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
     </header>
     <div className="dk-bagleft">
     <section className="dk-bench">
-      {b.chest?grid(BOX,27,9):f?<div className="dk-smelt">
+      {b.chest?b.chest.length===9?grid(BOX,9,3):grid(BOX,27,9):f?<div className="dk-smelt">
         <div>{slot(BOX)}<div className="dk-flame"><i style={{height:100*f.burn/(f.duration||1)+'%'}}/></div>{slot(BOX+1)}</div>
         <div className="dk-progress"><i style={{width:f.cook/2+'%'}}/></div>{slot(BOX+2)}
       </div>:<>

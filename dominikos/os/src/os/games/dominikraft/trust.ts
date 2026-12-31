@@ -159,7 +159,7 @@ function bag(v: unknown) {
     }
   const station = get(o, 'station')
   if (typeof station === 'string' && address(station)) out.station = station
-  if (present(o, 'chest')) out.chest = stacks(get(o, 'chest'), 27)
+  if (present(o, 'chest')) out.chest = stacks(get(o, 'chest'), Array.isArray(get(o, 'chest')) && (get(o, 'chest') as unknown[]).length === 9 ? 9 : 27)
   if (present(o, 'kiln')) out.kiln = kiln(get(o, 'kiln'))
   return out
 }

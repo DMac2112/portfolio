@@ -67,14 +67,15 @@ export class Life {
     if (this.open) this.action({kind:'close'})
     const d=this.g.game.things,b=this.g.data.bag,k=address(at)
     b.station=k
-    if (id===B.chest) {
-      const m=this.g.world.meta(at.x,at.y,at.z)
+    if (id===B.chest || id===B.dispenser) {
+      const m=this.g.world.meta(at.x,at.y,at.z),box=id===B.chest
       if (!(k in d.chests)) {
-        d.chests[k]=m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):
-          m&VILLAGE_CHEST_FLAG?villageChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
+        d.chests[k]=box&&m&DUNGEON_CHEST_FLAG?dungeonChestLoot(this.g.info.seed,at.x,at.y,at.z):
+          box&&m&VILLAGE_CHEST_FLAG?villageChestLoot(this.g.info.seed,at.x,at.y,at.z):slots(27)
       }
-      if (m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
-      b.chest=d.chests[k]
+      if (box&&m&DUNGEON_CHEST_FLAG) this.g.milestones?.onDungeonChest()
+      // A dispenser shows the first 9 places; they are the same stacks the chest array holds.
+      b.chest=box?d.chests[k]:d.chests[k].slice(0,9)
       this.g.game.effect({kind:'chest',id},at)
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
     else b.grid=slots(9)
