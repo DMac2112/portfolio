@@ -92,3 +92,21 @@ it('sticks to its budget and finishes later', () => {
   expect(w.meta(-1,4,-16)).toBe(1)
   expect(w.meta(-15,4,-2)).toBe(1)
 })
+
+it('levers switched on and off together end as a fresh build of the same levers', () => {
+  const field=(w:World)=>{ for (let x=2;x<32;x++) for (let z=2;z<32;z++) w.set(x,4,z,B.spark_dust) }
+  const spots=[[3,3],[3,18],[18,3],[18,18],[10,25]]
+  const a=flat()
+  field(a)
+  for (const [x,z] of spots) a.set(x,4,z,B.lever,2)
+  run(a,5)
+  for (const [x,z] of spots) a.set(x,4,z,B.lever,10)
+  run(a,40)
+  for (const [x,z] of spots.slice(1,4)) a.set(x,4,z,B.lever,2)
+  run(a,40)
+  const b=flat()
+  field(b)
+  spots.forEach(([x,z],i)=>b.set(x,4,z,B.lever,i>=1 && i<4 ? 2 : 10))
+  run(b,40)
+  for (let x=2;x<32;x++) for (let z=2;z<32;z++) expect(a.meta(x,4,z)).toBe(b.meta(x,4,z))
+})

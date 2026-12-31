@@ -168,57 +168,58 @@ function wanted(w:Reader,x:number,y:number,z:number) {
   return best
 }
 
-// Region solve. A change at one dust cell can only reach linked dust 15 steps away, so the cells 16 steps
-// away keep their strength and feed the region from outside.
-const RX:number[]=[], RY:number[]=[], RZ:number[]=[], DEPTH:number[]=[], VALUE:number[]=[]
-const EDGES:number[]=[], FIRST:number[]=[]
-const seen=new Map<number,number>()
-const bucket:number[][]=Array.from({length:16},()=>[])
+// Like light: a drop first clears every cell that leaned on the old value, then the cells still fed
+// (sources and stronger neighbours) flood back in. A rise only floods. Nothing outside is trusted
+// beyond its own strength, so several changes at once settle in turn.
+const value=new Map<number,number>()
+const QX:number[]=[], QY:number[]=[], QZ:number[]=[], QV:number[]=[]
+const SX:number[]=[], SY:number[]=[], SZ:number[]=[]
 const cell=(x:number,y:number,z:number)=>((x+1048576)*2097152+(z+1048576))*128+y
-/** Biggest region one change may look at; beyond it dust waits until it is looked at again. */
-const REGION=16384
-function solve(w:Wire,x:number,y:number,z:number) {
-  seen.clear()
-  let n=1, e=0
-  RX[0]=x; RY[0]=y; RZ[0]=z; DEPTH[0]=0
-  seen.set(cell(x,y,z),0)
-  for (let i=0;i<n;i++) {
-    FIRST[i]=e
-    if (DEPTH[i]===16) { FIRST[i+1]=e; continue }
-    const k=links(w,RX[i],RY[i],RZ[i],scratch)
+const strength=(w:Reader,x:number,y:number,z:number)=>value.get(cell(x,y,z)) ?? w.meta(x,y,z)&15
+function solve(w:Wire,x:number,y:number,z:number,want:number) {
+  value.clear()
+  let seeds=0, cost=0
+  const seed=(a:number,b:number,c:number)=>{ SX[seeds]=a; SY[seeds]=b; SZ[seeds++]=c }
+  const old=w.meta(x,y,z)&15
+  if (want<old) {
+    let n=1
+    QX[0]=x; QY[0]=y; QZ[0]=z; QV[0]=old
+    value.set(cell(x,y,z),0)
+    for (let i=0;i<n;i++) {
+      const k=links(w,QX[i],QY[i],QZ[i],scratch)
+      cost+=k+1
+      for (let j=0;j<k;j++) {
+        const a=scratch[j*3], b=scratch[j*3+1], c=scratch[j*3+2]
+        if (!w.loaded(a,c)) continue
+        const u=strength(w,a,b,c)
+        if (!u) continue
+        if (u<QV[i]) { value.set(cell(a,b,c),0); QX[n]=a; QY[n]=b; QZ[n]=c; QV[n++]=u }
+        else seed(a,b,c)
+      }
+    }
+    for (let i=0;i<n;i++) {
+      const s=input(w,QX[i],QY[i],QZ[i])
+      if (s) { value.set(cell(QX[i],QY[i],QZ[i]),s); seed(QX[i],QY[i],QZ[i]) }
+    }
+  } else {
+    value.set(cell(x,y,z),want)
+    seed(x,y,z)
+  }
+  for (let i=0;i<seeds;i++) {
+    const v=strength(w,SX[i],SY[i],SZ[i])-1
+    if (v<=0) continue
+    const k=links(w,SX[i],SY[i],SZ[i],scratch)
+    cost+=k+1
     for (let j=0;j<k;j++) {
       const a=scratch[j*3], b=scratch[j*3+1], c=scratch[j*3+2]
-      if (!w.loaded(a,c)) continue
-      const key=cell(a,b,c)
-      let t=seen.get(key)
-      if (t===undefined) {
-        if (n>=REGION) continue
-        t=n++
-        seen.set(key,t)
-        RX[t]=a; RY[t]=b; RZ[t]=c; DEPTH[t]=DEPTH[i]+1
-      }
-      EDGES[e++]=t
-    }
-    FIRST[i+1]=e
-  }
-  for (const q of bucket) q.length=0
-  for (let i=0;i<n;i++) {
-    const v=DEPTH[i]===16 ? w.meta(RX[i],RY[i],RZ[i])&15 : input(w,RX[i],RY[i],RZ[i])
-    VALUE[i]=v
-    if (v) bucket[v].push(i)
-  }
-  for (let v=15;v>1;v--) for (const i of bucket[v]) {
-    if (VALUE[i]!==v) continue
-    for (let j=FIRST[i];j<FIRST[i+1];j++) {
-      const t=EDGES[j]
-      if (DEPTH[t]<16 && VALUE[t]<v-1) { VALUE[t]=v-1; bucket[v-1].push(t) }
+      if (w.loaded(a,c) && strength(w,a,b,c)<v) { value.set(cell(a,b,c),v); seed(a,b,c) }
     }
   }
-  for (let i=0;i<n;i++) if (DEPTH[i]<16) {
-    const a=RX[i], b=RY[i], c=RZ[i]
-    if ((w.meta(a,b,c)&15)!==VALUE[i]) w.set(a,b,c,B.spark_dust,VALUE[i])
+  for (const [key,v] of value) {
+    const b=key%128, zz=Math.floor(key/128)%2097152-1048576, xx=Math.floor(key/128/2097152)-1048576
+    if ((w.meta(xx,b,zz)&15)!==v) w.set(xx,b,zz,B.spark_dust,v)
   }
-  return n+e
+  return cost
 }
 
 /** Wakes what may depend on the output at x,y,z: its neighbours and theirs behind plain blocks. */
@@ -269,8 +270,8 @@ export function held(w:Wire,x:number,y:number,z:number,id:number,m:number) {
 export function tick(w:Wire,x:number,y:number,z:number) {
   const id=w.get(x,y,z), m=w.meta(x,y,z)
   if (id===B.spark_dust) {
-    if (wanted(w,x,y,z)===(m&15)) return 1
-    return solve(w,x,y,z)
+    const want=wanted(w,x,y,z)
+    return want===(m&15) ? 1 : solve(w,x,y,z,want)
   }
   if (id===B.button) {
     if (m&8 && due(w,x,y,z,BUTTON_TICKS[kind(m)&1])) w.set(x,y,z,id,m&~8)
