@@ -9,7 +9,7 @@ export {
   SEAMLESS_TILES,
   paintTile,
 } from './tiles'
-export { ITEM_NAMES, HUD_NAMES, paintItem, paintHud } from './icons'
+export { ITEM_NAMES, HUD_NAMES, paintItem, paintHud, COMPASS_FRAMES, CLOCK_FRAMES, compassKey, clockKey } from './icons'
 export {
   BOX_FACES,
   CREATURE_NAMES,

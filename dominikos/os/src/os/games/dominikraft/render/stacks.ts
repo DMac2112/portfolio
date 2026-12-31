@@ -1,4 +1,4 @@
-import { ITEM_NAMES } from '../art/icons'
+import { CLOCK_FRAMES, COMPASS_FRAMES, ITEM_NAMES } from '../art/icons'
 import { TILES } from '../core/blocks'
 import { ITEMS } from '../core/items'
 import { FENCE_ICONS, HAND_TILES } from './hand'
@@ -18,7 +18,19 @@ export function extraIcons(): { id: number; key: string; layer: number }[] {
   return out
 }
 export const blockLayers = () => TILES.length
-export const iconLayers = () => FENCE0 + FENCE_ICONS.length + extraIcons().length
+let frames0: number | undefined
+/** First of the 16 compass layers, then the 16 clock layers: painted once, after the extras. */
+export const frameLayers = () => frames0 ??= FENCE0 + FENCE_ICONS.length + extraIcons().length
+export const iconLayers = () => frameLayers() + COMPASS_FRAMES + CLOCK_FRAMES
+
+const wrap = (frame: number, n: number) => ((Math.floor(frame) % n) + n) % n
+/** Layer of the compass picture whose needle is `frame` * 22.5 degrees clockwise from north, frame 0..15. */
+export const compassLayer = (frame: number) => frameLayers() + wrap(frame, COMPASS_FRAMES)
+/** Layer of the clock face for the time of day, frame 0..15 (0 = noon, 8 = midnight). */
+export const clockLayer = (frame: number) => frameLayers() + COMPASS_FRAMES + wrap(frame, CLOCK_FRAMES)
+/** The same as a face value for the mesh and the hand (ICON + layer). */
+export const compassFace = (frame: number) => ICON + compassLayer(frame)
+export const clockFace = (frame: number) => ICON + clockLayer(frame)
 
 /** Face value for an item id with no block: its icon layer in the second stack, or -1. */
 export function iconFace(id: number, extras = extraIcons()): number {

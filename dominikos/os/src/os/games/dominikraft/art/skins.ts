@@ -6,9 +6,11 @@ import {
   Canvas16,
   PAL,
   SIZE,
+  hash2,
   hashStr,
   shiftRgb,
   tileFbm,
+  mixRgb,
   type RGB,
 } from './pixel'
 
@@ -107,6 +109,17 @@ function spiderLegs(): ModelBox[] {
   return out
 }
 
+// Neck and head of the horse lean forward and down by a fixed angle (render/creatures.ts); these are their joints.
+export const HORSE_NECK_PIVOT: [number, number, number] = [0, 22, 10.5]
+export const HORSE_HEAD_PIVOT: [number, number, number] = [0, 32, 17]
+// A seated player: leg_r and leg_l give way to thighs (forward) and shins (down). Shown only while seated.
+export const SEAT_LEGS: ModelBox[] = [
+  box('player', 'thigh_r', -4, 5, -2, 4, 5, 4, [-2, 10, 0]),
+  box('player', 'thigh_l', 0, 5, -2, 4, 5, 4, [2, 10, 0]),
+  box('player', 'shin_r', -4, 0, -2, 4, 5, 4, [-2, 5, 0]),
+  box('player', 'shin_l', 0, 0, -2, 4, 5, 4, [2, 5, 0]),
+]
+
 export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
   player: [
     box('player', 'leg_r', -4, 0, -2, 4, 10, 4, [-2, 10, 0]),
@@ -115,6 +128,7 @@ export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
     box('player', 'arm_r', -8, 10, -2, 4, 11, 4, [-6, 20, 0]),
     box('player', 'arm_l', 4, 10, -2, 4, 11, 4, [6, 20, 0]),
     box('player', 'head', -4, 21, -4, 8, 8, 8, [0, 21, 0]),
+    ...SEAT_LEGS,
   ],
   cow: [
     ...quadLegs('cow', 1, 3, -7, 4, 10, 4),
@@ -208,6 +222,30 @@ export const CREATURE_MODELS: Record<CreatureName, readonly ModelBox[]> = {
     ...quadLegs('fizzler', 2, 2, -5, 3, 5, 3),
     box('fizzler', 'body', -5, 5, -5, 10, 13, 10, [0, 11, 0]),
     box('fizzler', 'fuse', -1, 18, -1, 2, 4, 2, [0, 18, 0]),
+  ],
+  boat: [
+    box('boat', 'floor', -7, 0, -11, 14, 2, 22, [0, 0, 0]),
+    box('boat', 'side_r', -7, 2, -11, 2, 4, 22, [0, 0, 0]),
+    box('boat', 'side_l', 5, 2, -11, 2, 4, 22, [0, 0, 0]),
+    box('boat', 'stern', -5, 2, -11, 10, 4, 2, [0, 0, 0]),
+    box('boat', 'bow', -5, 2, 9, 10, 4, 2, [0, 0, 0]),
+    box('boat', 'prow', -3, 1, 11, 6, 5, 2, [0, 0, 0]),
+    box('boat', 'seat', -5, 3, -2, 10, 1, 4, [0, 0, 0]),
+  ],
+  horse: [
+    ...quadLegs('horse', 2, 6.5, -9.5, 3, 14, 3),
+    box('horse', 'body', -5, 14, -11, 10, 10, 22, [0, 19, 0]),
+    box('horse', 'neck', -2, 22, 8, 4, 12, 5, HORSE_NECK_PIVOT),
+    box('horse', 'mane', -1, 22.5, 6, 2, 12.5, 3, HORSE_NECK_PIVOT),
+    box('horse', 'head', -2.5, 28, 14.5, 5, 5, 9, HORSE_HEAD_PIVOT),
+    box('horse', 'ear_r', -2.5, 33, 15, 1.5, 3, 1.5, HORSE_HEAD_PIVOT),
+    box('horse', 'ear_l', 1, 33, 15, 1.5, 3, 1.5, HORSE_HEAD_PIVOT),
+    box('horse', 'tail', -1.5, 13, -14.5, 3, 11, 3, [0, 24, -12.5]),
+    box('horse', 'saddle', -5.5, 24, -4, 11, 1.5, 8, [0, 24, 0]),
+    box('horse', 'cantle', -3.5, 25.5, -5, 7, 1.5, 1.5, [0, 24, 0]),
+    box('horse', 'pommel', -1.5, 25.5, 3, 3, 1.5, 1.5, [0, 24, 0]),
+    box('horse', 'stirrup_r', -6.5, 15, -1, 1, 8.5, 2, [0, 24, 0]),
+    box('horse', 'stirrup_l', 5.5, 15, -1, 1, 8.5, 2, [0, 24, 0]),
   ],
   villager: [
     box('villager', 'leg_r', -4, 0, -2, 4, 10, 4, [-2, 10, 0]),
@@ -386,6 +424,22 @@ function paintPlayer(c: Canvas16, part: string, face: BoxFace, _variant: string,
   const denimDark: RGB = [40, 64, 106]
   const shoe: RGB = [44, 46, 54]
   const shoeTrim: RGB = [222, 226, 234]
+
+  if (part.startsWith('thigh_') || part.startsWith('shin_')) {
+    // The seated leg is the standing leg cut in two: upper half to the thigh, lower half to the shin.
+    const thigh = part.startsWith('thigh_')
+    const leg = new Canvas16()
+    const capped = face === 'top' || face === 'bottom'
+    paintPlayer(leg, 'leg_r', capped && (thigh || face === 'top') ? 'top' : face, _variant, seed)
+    for (let y = 0; y < SIZE; y++) {
+      const src = capped ? y : (thigh ? 0 : 8) + (y >> 1)
+      for (let x = 0; x < SIZE; x++) {
+        const o = (src * SIZE + x) * 4
+        c.set(x, y, [leg.data[o], leg.data[o + 1], leg.data[o + 2]])
+      }
+    }
+    return
+  }
 
   if (part === 'head') {
     if (face === 'top') {
@@ -1440,6 +1494,208 @@ function paintVillager(c: Canvas16, part: string, face: BoxFace, variant: string
   shadeFace(c, face, seed, 6)
 }
 
+// ---------------------------------------------------------------------------
+// Boat and horse: painted in model units, so a face is never stretched by its box.
+// ---------------------------------------------------------------------------
+
+/** Size of a box face in model units: [across the tile, down the tile]. */
+export function faceDims(creature: CreatureName, part: string, face: BoxFace): [number, number] {
+  const b = CREATURE_MODELS[creature].find((m) => m.name === part)
+  if (!b) throw new Error(`Unknown part "${part}" for creature "${creature}"`)
+  if (face === 'top' || face === 'bottom') return [b.w, b.d]
+  if (face === 'left' || face === 'right') return [b.d, b.h]
+  return [b.w, b.h]
+}
+
+/** Soft value noise in model units. */
+function vnoise(x: number, y: number, seed: number): number {
+  const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0
+  const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty)
+  const a = hash2(x0, y0, seed), b = hash2(x0 + 1, y0, seed), c = hash2(x0, y0 + 1, seed), d = hash2(x0 + 1, y0 + 1, seed)
+  return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy
+}
+
+type ModelPixel = (mu: number, mv: number, u: number, v: number) => RGB | undefined
+
+/** Calls fn for every texel with its place in model units across and down the face. */
+function paintModel(c: Canvas16, dims: [number, number], fn: ModelPixel): void {
+  for (let v = 0; v < SIZE; v++) {
+    for (let u = 0; u < SIZE; u++) {
+      const col = fn(((u + 0.5) / SIZE) * dims[0], ((v + 0.5) / SIZE) * dims[1], u, v)
+      if (col) c.set(u, v, col)
+    }
+  }
+}
+
+/** Boards of 2 model units: true while the texel sits on a seam, whatever the face's size. */
+function onSeam(pos: number, texel: number, size = 2, thick = 0.45): boolean {
+  const m = ((pos % size) + size) % size
+  return m < Math.max(thick, texel * 0.9)
+}
+
+const WOODS: Record<string, readonly RGB[]> = { oak: PAL.oak, birch: PAL.birch, spruce: PAL.spruce }
+
+function paintBoat(c: Canvas16, part: string, face: BoxFace, variant: string, seed: number): void {
+  const w = WOODS[variant] ?? PAL.oak
+  const dims = faceDims('boat', part, face)
+  const tu = dims[0] / SIZE, tv = dims[1] / SIZE
+  const dark = shiftRgb(w[0], -14), iron: RGB = [150, 158, 170]
+  const top = face === 'top', under = face === 'bottom'
+  const sideFace = face === 'left' || face === 'right'
+  // Which side of the hull is outside: the outer wall of each side plank, the back of the stern, the front of the bow.
+  const outside =
+    part === 'side_r' ? face === 'right' : part === 'side_l' ? face === 'left'
+      : part === 'stern' ? face === 'back' : part === 'bow' || part === 'prow' ? face === 'front'
+        : part === 'floor' ? under : false
+  if (part === 'seat') {
+    paintModel(c, dims, (mu, mv) => {
+      const lane = onSeam(top ? mu : mv, top ? tu : tv, 2.5)
+      return lane ? w[0] : w[top ? 3 : 2]
+    })
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (part === 'floor' && (top || under)) {
+    // Boards run along the boat; joints staggered.
+    paintModel(c, dims, (mu, mv) => {
+      const lane = Math.floor(mu / 2)
+      if (onSeam(mu, tu)) return w[0]
+      if (onSeam(mv + lane * 5.3, tv, 9)) return w[0]
+      return (lane % 2 ? w[1] : w[2])
+    })
+    if (under) for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (x < 7 || x > 8) c.shade(x, y, -12)
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (top && part !== 'floor') {
+    // Rail: a lighter cap with a grain line along it.
+    c.fill(w[3])
+    paintModel(c, dims, (mu, mv) => (onSeam(dims[0] >= dims[1] ? mv : mu, dims[0] >= dims[1] ? tv : tu, 1.2, 0.3) ? w[2] : undefined))
+    shadeFace(c, face, seed, 4)
+    return
+  }
+  if (sideFace || face === 'front' || face === 'back') {
+    // Overlapping strakes, two units tall; rivets on the seams of the outer wall.
+    paintModel(c, dims, (mu, mv) => {
+      const strake = Math.floor(mv / 2)
+      if (onSeam(mv, tv)) return outside ? dark : w[0]
+      const base = outside ? (strake % 2 ? w[1] : w[2]) : w[1]
+      if (outside && onSeam(mv - 0.9, tv, 2, 0.5) && onSeam(mu + 1.5, tu, 4.4, 0.8)) return iron
+      if (onSeam(mu + strake * 3.7, tu, 11, 0.5) && !outside) return w[0]
+      return base
+    })
+    if (part === 'bow' && face === 'front') {
+      // A little iron ring for the painter rope.
+      c.rect(6, 5, 4, 5, iron)
+      c.rect(7, 6, 2, 3, dark)
+    }
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  c.fill(w[1])
+  shadeFace(c, face, seed, 5)
+}
+
+interface HorseCoat { base: RGB; belly: RGB; mane: RGB; leg: RGB; hoof: RGB; muzzle: RGB; eye: RGB }
+const HORSE_COATS: Record<string, HorseCoat> = {
+  chestnut: { base: [150, 80, 42], belly: [176, 108, 62], mane: [72, 38, 22], leg: [116, 60, 32], hoof: [48, 34, 28], muzzle: [118, 72, 52], eye: [30, 20, 18] },
+  dapple: { base: [158, 160, 168], belly: [200, 202, 208], mane: [58, 58, 66], leg: [84, 86, 96], hoof: [44, 44, 50], muzzle: [100, 100, 108], eye: [28, 26, 30] },
+  dun: { base: [206, 172, 112], belly: [228, 204, 156], mane: [50, 38, 30], leg: [58, 44, 34], hoof: [38, 30, 26], muzzle: [156, 124, 86], eye: [34, 24, 18] },
+  piebald: { base: [240, 236, 228], belly: [250, 248, 242], mane: [36, 34, 38], leg: [236, 232, 224], hoof: [60, 54, 52], muzzle: [226, 166, 170], eye: [30, 24, 26] },
+}
+
+function paintHorse(c: Canvas16, part: string, face: BoxFace, variant: string, seed: number): void {
+  const k = HORSE_COATS[variant] ?? HORSE_COATS.chestnut
+  const dims = faceDims('horse', part, face)
+  const tu = dims[0] / SIZE, tv = dims[1] / SIZE
+  const leather: RGB = [136, 82, 48], leatherDark: RGB = [86, 50, 30], iron: RGB = [170, 178, 190]
+  const dapple = variant === 'dapple', dun = variant === 'dun', pie = variant === 'piebald'
+  // Where the coat is dark: dapple rings, piebald patches (noise in model units, so spots stay round).
+  const spot = (mu: number, mv: number, sd: number) => {
+    if (pie) return vnoise(mu / 4.5, mv / 4.5, seed + sd) > 0.6
+    if (dapple) return vnoise(mu / 1.5, mv / 1.5, seed + sd) > 0.68
+    return false
+  }
+  const coat = (mu: number, mv: number, sd: number): RGB => {
+    if (spot(mu, mv, sd)) return pie ? k.mane : shiftRgb(k.base, -26)
+    return k.base
+  }
+
+  if (part === 'saddle' || part === 'cantle' || part === 'pommel') {
+    paintModel(c, dims, (mu, mv) => {
+      if (face === 'top' && part === 'saddle' && (onSeam(mu, tu, 11, 0.6) || onSeam(mv, tv, 8, 0.6))) return leatherDark
+      return part === 'saddle' && face !== 'top' ? leatherDark : leather
+    })
+    if (part === 'saddle' && face === 'top') c.rect(4, 4, 8, 8, [166, 104, 62])
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (part.startsWith('stirrup')) {
+    // Leather strap above, iron foot plate below.
+    paintModel(c, dims, (_mu, mv) => (mv > dims[1] - 2.2 ? iron : leatherDark))
+    shadeFace(c, face, seed, 4)
+    return
+  }
+  if (part.startsWith('leg_')) {
+    paintModel(c, dims, (mu, mv) => {
+      if (mv > dims[1] - 2.4) return k.hoof
+      if (mv > dims[1] - 5) return k.leg
+      if (dun && onSeam(mv, tv, 3.2, 0.9) && mv > 4) return k.mane
+      return pie && spot(mu + 9, mv + 4, 7) ? k.mane : k.base
+    })
+    if (face === 'bottom') c.fill(k.hoof)
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (part === 'tail' || part === 'mane') {
+    paintModel(c, dims, (mu, mv) => {
+      const strand = vnoise(mu * 3 + (face === 'left' || face === 'right' ? mv * 0.2 : 0), mv / 3, seed)
+      return strand > 0.62 ? shiftRgb(k.mane, 18) : strand < 0.3 ? shiftRgb(k.mane, -10) : k.mane
+    })
+    shadeFace(c, face, seed, 4)
+    return
+  }
+  if (part === 'body' || part === 'neck') {
+    paintModel(c, dims, (mu, mv) => {
+      let col = coat(mu + (face === 'right' ? 40 : 0), mv + (face === 'back' ? 30 : 0), part === 'neck' ? 5 : 1)
+      if (face === 'bottom' || (face !== 'top' && mv > dims[1] - 2.2 && part === 'body')) col = pie ? k.belly : mixRgb(col, k.belly, 0.7)
+      if (dun && face === 'top' && Math.abs(mu - dims[0] / 2) < 0.9) col = k.mane
+      if (dapple && face !== 'top' && face !== 'bottom') {
+        const ring = vnoise(mu / 1.5, mv / 1.5, seed + 9) > 0.7 ? 1 : 0
+        if (ring) col = shiftRgb(col, -18)
+      }
+      return col
+    })
+    shadeFace(c, face, seed, 5)
+    return
+  }
+  if (part === 'ear_r' || part === 'ear_l') {
+    c.fill(pie ? k.mane : shiftRgb(k.base, -12))
+    if (face === 'front') c.rect(5, 4, 6, 9, k.muzzle)
+    shadeFace(c, face, seed, 4)
+    return
+  }
+  // head: eyes sit on the sides, nostrils on the muzzle end (the front face).
+  paintModel(c, dims, (mu, mv) => {
+    if (pie && ((face === 'left' && mu > 3) || face === 'top' || face === 'back')) return mv < 2.4 && face !== 'top' ? k.mane : k.base
+    return k.base
+  })
+  if (face === 'front') {
+    c.fill(k.muzzle)
+    c.rect(0, 0, SIZE, 3, k.base)
+    c.rect(3, 8, 3, 3, shiftRgb(k.muzzle, -52))
+    c.rect(10, 8, 3, 3, shiftRgb(k.muzzle, -52))
+    if (variant === 'chestnut' || variant === 'piebald') c.rect(6, 0, 4, 7, [244, 240, 232])
+  } else if (face === 'left' || face === 'right') {
+    const ex = face === 'left' ? 9 : 5
+    c.rect(face === 'left' ? 0 : 11, 7, 5, 9, shiftRgb(k.muzzle, 4))
+    c.rect(ex, 4, 2, 2, k.eye)
+    c.set(ex, 4, [250, 250, 252])
+    c.rect(face === 'left' ? 13 : 1, 11, 2, 1, shiftRgb(k.muzzle, -52))
+  }
+  shadeFace(c, face, seed, 5)
+}
+
 const PAINTERS: Record<
   CreatureName,
   (c: Canvas16, part: string, face: BoxFace, variant: string, seed: number) => void
@@ -1458,6 +1714,8 @@ const PAINTERS: Record<
   cave_spider: paintCaveSpider,
   fizzler: paintFizzler,
   villager: paintVillager,
+  boat: paintBoat,
+  horse: paintHorse,
 }
 
 export function paintSkin(

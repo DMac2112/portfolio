@@ -1708,10 +1708,83 @@ function extraSprites() {
     pumpkin_seeds: seeds([226, 214, 170], [250, 244, 214]),
     melon_seeds: seeds([48, 36, 30], [104, 84, 66]),
   })
+  const boat = (w: readonly RGB[], k: RGB): { rows: SpriteRows; legend: Legend } => ({
+    rows: pad(['', '', '', '..............kk', '.............k3k', '.kk.........k3k.', '.k3kk002200kk3k.', '.k233333333332k.', '.k222e2222e222k.', '..k1111111111k..', '...k22222222k...', '....kkkkkkkk....']),
+    legend: { ...ramp(k, w[0], w[1], w[2], w[3]), e: [176, 182, 190] },
+  })
+  const SADDLE = pad(['', '', '', '..kk........kk..', '.k33k......k33k.', '.k3222kkkk2233k.', '.k322222222221k.', '.kk1111111111kk.', '..kkkkkkkkkkkk..', '...k22k..k22k...', '...k21k..k21k...', '..kiiiiik.kkk...', '..ki...ik.......', '..kiiiiik.......', '...kkkkk........'])
+  const SHEET = (inner: readonly string[]): SpriteRows => pad(['', '', '..kkkkkkkkkkkk..', '..kcccccccccck..', ...inner.map(r => `..kc${r}ck..`), '..kcccccccccck..', '..kkkkkkkkkkkk..'])
+  const MAP_LEGEND: Legend = { k: [92, 70, 44], c: [176, 142, 90], '4': [232, 214, 170], w: [96, 150, 196], g: [92, 150, 70], G: [138, 188, 92], m: [128, 96, 62], n: [226, 204, 142], x: [206, 48, 40] }
+  Object.assign(EXTRA_SPRITES, {
+    oak_boat: boat(PAL.oak, [58, 38, 20]),
+    birch_boat: boat(PAL.birch, [84, 70, 50]),
+    spruce_boat: boat(PAL.spruce, [38, 24, 14]),
+    saddle: { rows: SADDLE, legend: { k: [46, 26, 14], '1': [108, 64, 38], '2': [146, 90, 54], '3': [190, 130, 84], i: [158, 166, 178] } },
+    paper: { rows: pad(['', '', '...kkkkkkkk.....', '...k5444444kk...', '...k54444433k...', ...Array(7).fill('...k54444443k...'), '...k44444333k...', '...kkkkkkkkkk...']), legend: { k: [96, 88, 76], '5': [252, 250, 244], '4': [236, 232, 220], '3': [204, 198, 182] } },
+    empty_map: { rows: SHEET(['44444444', '44444444', '44444444', '44444444', '44444444', '44444444', '44444444']), legend: MAP_LEGEND },
+    map: { rows: SHEET(['wwwggGww', 'wwgGGgnw', 'wgGmmGgw', 'wnggmgww', 'wwnggxww', 'wwwnnwww', 'wwwwwwww']), legend: MAP_LEGEND },
+  })
   return EXTRA_SPRITES
 }
 
+// Compass and clock turn with the world: 16 frames each, painted once into the item picture stack.
+export const COMPASS_FRAMES = 16
+export const CLOCK_FRAMES = 16
+export const compassKey = (frame: number): string => `compass_f${frame}`
+export const clockKey = (frame: number): string => `clock_f${frame}`
+const FRAME_KEY = /^(compass|clock)_f(\d+)$/
+
+// Round iron case, cream dial with four ticks; the needle's red end sits at frame * 22.5 degrees clockwise from the top.
+function paintCompass(frame: number): Uint8ClampedArray {
+  const c = new Canvas16(), iron = PAL.material.iron
+  const a = (frame / COMPASS_FRAMES) * Math.PI * 2, sx = Math.sin(a), sy = -Math.cos(a)
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = x + 0.5 - 8, dy = y + 0.5 - 8, d = Math.hypot(dx, dy)
+    if (d > 6.4) continue
+    if (d > 4.9) c.set(x, y, dx + dy < -3.5 ? iron[3] : dx + dy > 3.5 ? iron[1] : iron[2])
+    else c.set(x, y, dx + dy > 3 ? [206, 198, 170] : [236, 228, 200])
+  }
+  for (let k = 0; k < 4; k++) {
+    const tx = Math.floor(8 + 4.1 * Math.sin(k * Math.PI / 2)), ty = Math.floor(8 - 4.1 * Math.cos(k * Math.PI / 2))
+    c.set(tx, ty, k === 0 ? [178, 52, 40] : [92, 82, 66])
+  }
+  for (let r = 0; r <= 3.6; r += 0.25) c.set(Math.floor(8 - r * sx), Math.floor(8 - r * sy), [58, 66, 88])
+  for (let r = 0; r <= 4; r += 0.25) c.set(Math.floor(8 + r * sx), Math.floor(8 + r * sy), [214, 50, 40])
+  c.set(7, 7, [250, 222, 128]); c.set(8, 7, [236, 196, 96]); c.set(7, 8, [236, 196, 96]); c.set(8, 8, [190, 140, 52])
+  return enforceBinaryAlpha(c.outline([44, 48, 56]).data)
+}
+
+// Round gold case with a crown; the dial is a small sky: the sun (day) or moon (night) rides round it, frame 0 = noon, 8 = midnight.
+function paintClock(frame: number): Uint8ClampedArray {
+  const c = new Canvas16(), gold = PAL.material.gold
+  const a = (frame / CLOCK_FRAMES) * Math.PI * 2, up = Math.cos(a)
+  const sky = mixRgb([22, 28, 72], [124, 194, 244], (up + 1) / 2)
+  const cx = Math.round(8 + 2.9 * Math.sin(a)), cy = Math.round(8.5 - 2.9 * up)
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = x + 0.5 - 8, dy = y + 0.5 - 8.5, d = Math.hypot(dx, dy)
+    if (d > 6.4) continue
+    if (d > 4.8) c.set(x, y, dx + dy < -3.5 ? gold[3] : dx + dy > 3.5 ? gold[1] : gold[2])
+    else c.set(x, y, dx + dy > 3.5 ? shadeSky(sky) : sky)
+  }
+  c.rect(7, 1, 2, 2, gold[2]); c.set(7, 1, gold[4]); c.set(8, 2, gold[1])
+  for (const [tx, ty] of [[8, 3], [13, 8], [8, 14], [2, 8]]) c.set(tx, ty, gold[0])
+  const day = up > 0.05
+  if (!day) for (const [sx, sy] of [[6, 5], [10, 6], [5, 10], [10, 11], [8, 12]]) if (Math.abs(sx - cx) + Math.abs(sy - cy) > 2 && up < -0.2) c.set(sx, sy, [226, 230, 255])
+  if (day) {
+    const col: RGB = up > 0.45 ? [255, 226, 90] : [255, 150, 58]
+    c.rect(cx - 1, cy - 1, 2, 2, col); c.set(cx - 1, cy - 1, [255, 250, 190])
+  } else {
+    c.rect(cx - 1, cy - 1, 2, 2, [232, 234, 246]); c.set(cx, cy - 1, [150, 156, 190]); c.set(cx, cy, [188, 192, 220])
+  }
+  return enforceBinaryAlpha(c.outline([88, 54, 12]).data)
+}
+const shadeSky = (c: RGB): RGB => mixRgb(c, [0, 0, 0], 0.18)
+
 export function paintItem(name: string): Uint8ClampedArray {
+  const frame = FRAME_KEY.exec(name)
+  if (frame && +frame[2] < COMPASS_FRAMES) return frame[1] === 'compass' ? paintCompass(+frame[2]) : paintClock(+frame[2])
+  if (name === 'compass') return paintCompass(2)
+  if (name === 'clock') return paintClock(0)
   if (name.endsWith('_dye') && (DYE_NAMES as readonly string[]).includes(name)) return paintDye(name.slice(0, -4))
   const key = name.startsWith('wooden_') ? `wood_${name.slice(7)}` : name
 

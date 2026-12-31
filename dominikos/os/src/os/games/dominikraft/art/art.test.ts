@@ -14,11 +14,13 @@ import {
   PICTURE_NAMES,
 } from './tiles'
 import { COLOUR_NAMES } from './pixel'
-import { ITEM_NAMES, DYE_NAMES, HUD_NAMES, paintItem, paintHud } from './icons'
+import { ITEM_NAMES, DYE_NAMES, HUD_NAMES, paintItem, paintHud, COMPASS_FRAMES, CLOCK_FRAMES, compassKey, clockKey } from './icons'
 import {
   BOX_FACES,
   CREATURE_NAMES,
   COAT_VARIANTS,
+  CREATURE_MODELS,
+  faceDims,
   getModel,
   paintSkin,
 } from './skins'
@@ -195,6 +197,120 @@ describe('farm and fishing pictures', () => {
   })
 })
 
+describe('boat, saddle, paper, map, compass and clock pictures', () => {
+  const keys = ['oak_boat', 'birch_boat', 'spruce_boat', 'saddle', 'paper', 'empty_map', 'map', 'compass', 'clock']
+  it('paints every new key with binary alpha, something in it, and no two alike', () => {
+    const seen = new Set<string>()
+    for (const k of keys) {
+      const b = paintItem(k)
+      let solid = 0
+      for (let i = 3; i < BYTES; i += 4) {
+        expect(b[i] === 0 || b[i] === 255, k).toBe(true)
+        if (b[i]) solid++
+      }
+      expect(solid, k).toBeGreaterThan(30)
+      seen.add(bufKey(b))
+    }
+    expect(seen.size).toBe(keys.length)
+  })
+  it('keeps the three boats the colour of their planks', () => {
+    const mean = (k: string) => { const b = paintItem(k); let r = 0, n = 0; for (let i = 0; i < BYTES; i += 4) if (b[i + 3]) { r += b[i] + b[i + 1] + b[i + 2]; n++ } return r / n }
+    expect(mean('birch_boat')).toBeGreaterThan(mean('oak_boat'))
+    expect(mean('oak_boat')).toBeGreaterThan(mean('spruce_boat'))
+  })
+  it('the map shows drawn land the empty map does not', () => {
+    const green = (k: string) => { const b = paintItem(k); let n = 0; for (let i = 0; i < BYTES; i += 4) if (b[i + 3] && b[i + 1] > b[i] + 30 && b[i + 1] > b[i + 2] + 30) n++; return n }
+    expect(green('map')).toBeGreaterThan(6)
+    expect(green('empty_map')).toBe(0)
+  })
+  it('has 16 compass and 16 clock frames that all differ', () => {
+    expect(COMPASS_FRAMES).toBe(16)
+    expect(CLOCK_FRAMES).toBe(16)
+    const compass = Array.from({ length: COMPASS_FRAMES }, (_, f) => bufKey(paintItem(compassKey(f))))
+    const clock = Array.from({ length: CLOCK_FRAMES }, (_, f) => bufKey(paintItem(clockKey(f))))
+    expect(new Set(compass).size).toBe(16)
+    expect(new Set(clock).size).toBe(16)
+    expect(() => paintItem(compassKey(16))).toThrow()
+  })
+  it('the compass needle turns by 22.5 degrees a frame', () => {
+    // The red end is the reddest pixel cluster; its angle from the centre must grow by a step each frame.
+    const angle = (f: number) => {
+      const b = paintItem(compassKey(f)); let sx = 0, sy = 0, n = 0
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const o = (y * 16 + x) * 4
+        if (b[o + 3] && b[o] > 190 && b[o + 1] < 70 && Math.hypot(x - 7.5, y - 7.5) > 2) { sx += x + 0.5 - 8; sy += y + 0.5 - 8; n++ }
+      }
+      expect(n).toBeGreaterThan(1)
+      return Math.atan2(sx, -sy)
+    }
+    for (let f = 0; f < 4; f++) {
+      const want = (f * Math.PI) / 8
+      expect(Math.abs(Math.atan2(Math.sin(angle(f) - want), Math.cos(angle(f) - want)))).toBeLessThan(0.45)
+    }
+  })
+  it('the clock face is bright at noon and dark at midnight', () => {
+    const light = (f: number) => { const b = paintItem(clockKey(f)); return b[(8 * 16 + 8) * 4] + b[(8 * 16 + 8) * 4 + 1] + b[(8 * 16 + 8) * 4 + 2] }
+    expect(light(0)).toBeGreaterThan(light(8) * 2)
+  })
+})
+
+describe('boat and horse models', () => {
+  it('give every box a tile for every face and coat, painted opaque, never alike across coats', () => {
+    for (const kind of ['boat', 'horse'] as const) {
+      const coats = COAT_VARIANTS[kind]!
+      expect(coats.length).toBeGreaterThanOrEqual(3)
+      for (const box of CREATURE_MODELS[kind]) {
+        expect(box.tile).toBe(`${kind}:${box.name}`)
+        for (const face of BOX_FACES) {
+          const [fw, fh] = faceDims(kind, box.name, face)
+          expect(fw).toBeGreaterThan(0)
+          expect(fh).toBeGreaterThan(0)
+          for (const coat of coats) {
+            const b = paintSkin(kind, box.name, face, coat)
+            expect(b.length).toBe(BYTES)
+            for (let i = 3; i < BYTES; i += 4) expect(b[i]).toBe(255)
+          }
+        }
+      }
+      for (const part of ['body', 'floor'].filter(p => CREATURE_MODELS[kind].some(b => b.name === p))) {
+        const set = new Set(coats.map(c => bufKey(paintSkin(kind, part, 'top', c))))
+        expect(set.size, `${kind} ${part} coats`).toBe(coats.length)
+      }
+    }
+  })
+  it('sizes the boat as a low open hull and the horse with long neck, ears, mane, tail and four legs', () => {
+    const boat = CREATURE_MODELS.boat
+    const wide = Math.max(...boat.map(b => b.x + b.w)) - Math.min(...boat.map(b => b.x))
+    const high = Math.max(...boat.map(b => b.y + b.h))
+    expect(wide).toBeGreaterThanOrEqual(14)
+    expect(high).toBeLessThanOrEqual(7)
+    expect(boat.some(b => b.name === 'seat')).toBe(true)
+    expect(boat.some(b => b.name.startsWith('leg_'))).toBe(false)
+    const horse = CREATURE_MODELS.horse.map(b => b.name)
+    for (const n of ['leg_fr', 'leg_fl', 'leg_br', 'leg_bl', 'neck', 'head', 'ear_r', 'ear_l', 'mane', 'tail', 'saddle', 'stirrup_r', 'stirrup_l']) expect(horse).toContain(n)
+    const legs = CREATURE_MODELS.horse.filter(b => b.name.startsWith('leg_'))
+    expect(Math.min(...legs.map(b => b.h))).toBeGreaterThanOrEqual(12)
+  })
+  it('paints a face by its size in the model: planks 2 units apart whatever the face', () => {
+    expect(faceDims('boat', 'side_r', 'right')).toEqual([22, 4])
+    expect(faceDims('horse', 'leg_fr', 'front')).toEqual([3, 14])
+    const b = paintSkin('boat', 'side_r', 'right', 'oak')
+    // 4 units over 16 rows: a seam at the top of each 2-unit board, so rows 0 and 8, not row 4 or 12
+    const lum = (y: number) => { let t = 0; for (let x = 8; x < 16; x++) t += b[(y * 16 + x) * 4] + b[(y * 16 + x) * 4 + 1]; return t }
+    expect(lum(0)).toBeLessThan(lum(4))
+    expect(lum(8)).toBeLessThan(lum(4))
+    expect(lum(8)).toBeLessThan(lum(12))
+  })
+  it('paints the seated thigh as trousers and the shin as trousers ending in the shoe', () => {
+    const px = (b: Uint8ClampedArray, y: number) => [b[(y * 16 + 8) * 4], b[(y * 16 + 8) * 4 + 1], b[(y * 16 + 8) * 4 + 2]]
+    const thigh = paintSkin('player', 'thigh_r', 'front'), shin = paintSkin('player', 'shin_r', 'front')
+    for (const y of [0, 7, 15]) expect(px(thigh, y)[2]).toBeGreaterThan(px(thigh, y)[0])
+    expect(px(shin, 0)[2]).toBeGreaterThan(px(shin, 0)[0])
+    const sum = (a: number[]) => a[0] + a[1] + a[2]
+    expect(sum(px(shin, 12))).toBeLessThan(sum(px(shin, 0)))
+  })
+})
+
 describe('Dominikraft items and HUD', () => {
   const PLAN_BASE_ITEMS = [
     'stick', 'coal', 'charcoal', 'iron_ingot', 'gold_ingot', 'diamond', 'leather', 'feather',
@@ -266,7 +382,7 @@ describe('Dominikraft items and HUD', () => {
 
 describe('Dominikraft creature models and skins', () => {
   it('defines chunky box models for player and all creatures with signature parts', () => {
-    expect(CREATURE_NAMES.length).toBe(14)
+    expect(CREATURE_NAMES.length).toBe(16)
     for (const c of CREATURE_NAMES) {
       const boxes = getModel(c)
       expect(boxes.length).toBeGreaterThanOrEqual(4)

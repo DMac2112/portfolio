@@ -1,7 +1,7 @@
 import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
 import { CreatureRenderer, LineRenderer, buildLine, interpolateView, rodTip, HELD_ASIDE } from './creatures'
 import type { CreatureView } from '../creatures/types'
-import { ITEM_NAMES, paintItem } from '../art/icons'
+import { CLOCK_FRAMES, COMPASS_FRAMES, ITEM_NAMES, clockKey, compassKey, paintItem } from '../art/icons'
 import { paintFlame, paintHeart, paintOrb } from '../art/effects'
 import type { Sprite } from '../entities'
 import { boxes } from '../core/shapes'
@@ -14,7 +14,7 @@ import { buildProgram } from './program'
 import { paintTile } from './tiles'
 import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
-import { ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers } from './stacks'
+import { ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers, compassLayer, clockLayer } from './stacks'
 import { FENCE_ICONS, I, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
@@ -193,6 +193,8 @@ export class Renderer {
       paintHand().forEach((pixels, i) => put(HAND0+i, pixels))
       FENCE_ICONS.forEach((id, i) => put(FENCE0+i, paintFenceIcon(id)))
       this.extras.forEach(e => put(e.layer, paintItem(e.key)))
+      for (let f = 0; f < COMPASS_FRAMES; f++) put(compassLayer(f), paintItem(compassKey(f)))
+      for (let f = 0; f < CLOCK_FRAMES; f++) put(clockLayer(f), paintItem(clockKey(f)))
     })
     this.paintMs = performance.now() - t0
     gl.activeTexture(gl.TEXTURE0)

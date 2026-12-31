@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { CREATURE_NAMES, type CreatureName } from '../art/skins'
+import { BOX_FACES, COAT_VARIANTS, CREATURE_MODELS, CREATURE_NAMES, paintSkin, type CreatureName } from '../art/skins'
 import type { CreatureView } from '../creatures/types'
 import {
   buildCreatureParts,
@@ -135,13 +135,13 @@ function makeMockGL() {
 }
 
 describe('CreatureRenderer and skin atlas', () => {
-  it('packs all creature skins and variants into a single 1024x640 atlas', () => {
+  it('packs all creature skins and variants into a single 1024x768 atlas', () => {
     const atlas = buildSkinAtlas()
     expect(atlas.width).toBe(1024)
-    expect(atlas.height).toBe(640)
-    expect(atlas.pixels.length).toBe(1024 * 640 * 4)
+    expect(atlas.height).toBe(768)
+    expect(atlas.pixels.length).toBe(1024 * 768 * 4)
     expect(atlas.tileCount).toBeGreaterThan(200)
-    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 40)
+    expect(atlas.tileCount).toBeLessThanOrEqual(64 * 48)
     expect(atlas.lookup.has('sheep:blue:body')).toBe(true)
     expect(atlas.lookup.has('sheep:sheared:body')).toBe(true)
     expect(atlas.lookup.has('bone_archer:bow')).toBe(true)
@@ -195,6 +195,76 @@ describe('CreatureRenderer and skin atlas', () => {
     const calmW = Math.hypot(calmFizz[4].matrix[0], calmFizz[4].matrix[1], calmFizz[4].matrix[2])
     const litW = Math.hypot(litFizz[4].matrix[0], litFizz[4].matrix[1], litFizz[4].matrix[2])
     expect(litW).toBeGreaterThan(calmW * 1.15)
+  })
+
+  it('finds a tile for every box of every coat of the boat and the horse, none sized wrong', () => {
+    const atlas = buildSkinAtlas()
+    for (const kind of ['boat', 'horse'] as const) {
+      for (const coat of COAT_VARIANTS[kind]!) {
+        for (const box of CREATURE_MODELS[kind]) {
+          const tiles = atlas.lookup.get(`${kind}:${coat}:${box.name}`)
+          expect(tiles, `${kind}:${coat}:${box.name}`).toBeDefined()
+          expect(tiles!.length).toBe(6)
+          // The tile is the box face's own picture: 16x16 and equal to what the painter makes for it.
+          BOX_FACES.forEach((face, i) => {
+            const t = tiles![i], col = t & 63, row = t >> 6, want = paintSkin(kind, box.name, face, coat)
+            for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+              const o = ((row * 16 + y) * atlas.width + col * 16 + x) * 4
+              if (atlas.pixels[o] !== want[(y * 16 + x) * 4] || atlas.pixels[o + 3] !== 255) throw new Error(`${kind}:${coat}:${box.name}:${face} differs`)
+            }
+          })
+        }
+      }
+    }
+  })
+
+  it('every part a boat, horse or seated player draws has a skin in the atlas', () => {
+    const atlas = buildSkinAtlas()
+    const views = [
+      makeView('boat', { coat: 'birch' }), makeView('horse', { coat: 'dun', saddle: true, walk: 3, speed: 1 }),
+      makeView('horse', { coat: 'piebald', baby: true }), makeView('player', { seated: true }),
+    ]
+    for (const v of views) for (const p of buildCreatureParts(v)) expect(atlas.lookup.has(p.skinKey), p.skinKey).toBe(true)
+  })
+
+  it('the boat has no legs to move and the horse swings its four like the other animals', () => {
+    const rot = (parts: ReturnType<typeof buildCreatureParts>, name: string) => parts.find(p => p.part === name)!.matrix[6]
+    const boatStill = buildCreatureParts(makeView('boat', { coat: 'oak' })), boatRun = buildCreatureParts(makeView('boat', { coat: 'oak', walk: 2, speed: 1 }))
+    expect(boatRun.map(p => Array.from(p.matrix))).toEqual(boatStill.map(p => Array.from(p.matrix)))
+    const still = buildCreatureParts(makeView('horse', { coat: 'dun' })), run = buildCreatureParts(makeView('horse', { coat: 'dun', walk: 0.8, speed: 1 }))
+    for (const leg of ['leg_fr', 'leg_fl', 'leg_br', 'leg_bl']) expect(rot(run, leg)).not.toBeCloseTo(rot(still, leg), 3)
+    expect(rot(run, 'leg_fr')).toBeCloseTo(-rot(run, 'leg_fl'), 5)
+    expect(rot(run, 'leg_fr')).toBeCloseTo(rot(run, 'leg_bl'), 5)
+  })
+
+  it('draws the saddle on a horse only when it wears one', () => {
+    const names = (saddle: boolean) => buildCreatureParts(makeView('horse', { coat: 'dun', saddle })).map(p => p.part)
+    for (const n of ['saddle', 'cantle', 'pommel', 'stirrup_r', 'stirrup_l']) {
+      expect(names(false)).not.toContain(n)
+      expect(names(true)).toContain(n)
+    }
+    expect(names(true).length).toBeGreaterThan(names(false).length)
+  })
+
+  it('a seated player sits: thighs forward, shins down, only for seated players', () => {
+    const stand = buildCreatureParts(makeView('player')), sit = buildCreatureParts(makeView('player', { seated: true }))
+    const part = (ps: typeof stand, n: string) => ps.find(p => p.part === n)
+    expect(part(stand, 'leg_r')).toBeDefined()
+    expect(part(stand, 'thigh_r')).toBeUndefined()
+    expect(part(sit, 'leg_r')).toBeUndefined()
+    // thigh: the box's long axis (local y) points forward (+z in the model), shin's stays down
+    const m = part(sit, 'thigh_r')!.matrix, s = part(sit, 'shin_r')!.matrix
+    expect(Math.abs(m[6])).toBeGreaterThan(Math.abs(m[5]) * 20 / 5)
+    expect(Math.abs(s[5])).toBeGreaterThan(Math.abs(s[6]) * 20)
+    // everything of the body drops to the seat, the arms stay as they are
+    expect(part(sit, 'body')!.matrix[13]).toBeLessThan(part(stand, 'body')!.matrix[13])
+    const armRot = (ps: typeof stand) => part(ps, 'arm_r')!.matrix[6]
+    expect(armRot(sit)).toBeCloseTo(armRot(stand), 6)
+    // another kind of creature ignores the flag
+    const cow = buildCreatureParts(makeView('cow')), cowSeated = buildCreatureParts(makeView('cow', { seated: true }))
+    expect(cowSeated.map(p => Array.from(p.matrix))).toEqual(cow.map(p => Array.from(p.matrix)))
+    // sneaking or asleep players are not forced into a seat pose that hides their legs
+    expect(buildCreatureParts(makeView('player', { seated: true, pose: 1 })).some(p => p.part === 'leg_r')).toBe(true)
   })
 
   it('draws 30 creatures in at most 3 draw calls with 1 texture, and handles restore + dispose', () => {

@@ -47,9 +47,9 @@ export interface PartInstance {
 }
 
 const ATLAS_COLS = 64
-const ATLAS_ROWS = 40
+const ATLAS_ROWS = 48
 const ATLAS_W = ATLAS_COLS * 16 // 1024
-const ATLAS_H = ATLAS_ROWS * 16 // 640
+const ATLAS_H = ATLAS_ROWS * 16 // 768
 const MAX_BOX_INSTANCES = 1024
 const MAX_SHADOW_INSTANCES = 256
 const FLOATS_PER_BOX = 28 // 16 mat4 + 4 facesA + 4 facesB/light + 4 fx
@@ -86,6 +86,15 @@ const BOW_BOX: ModelBox = {
 
 const { sin, cos, PI } = Math
 const TWO_PI = PI * 2
+
+// The horse's neck leans forward and its head dips by these angles; the joints sit in art/skins.ts.
+const HORSE_NECK_LEAN = 0.55
+const HORSE_HEAD_DIP = 0.5
+const SADDLE_PARTS = new Set(['saddle', 'cantle', 'pommel', 'stirrup_r', 'stirrup_l'])
+// A seated player: the thigh's underside sits on the seat, so the whole figure drops by the leg's upper half
+// plus the thigh's thickness (the hip is 10 up, the thigh is 4 thick, 2 of it hangs below the hip).
+export const SEAT_DROP = 8
+const KNEE_UP = 3, KNEE_FORWARD = 3
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
@@ -322,6 +331,7 @@ export function buildCreatureParts(
 
   const walk = view.walk
   const asleep = kind === 'player' && view.pose > 0.01
+  const seated = kind === 'player' && !!view.seated && !asleep
   const spd = asleep ? 0 : clamp(view.speed, 0, 1)
   const phase = walk * 2.7
   const swing = sin(phase) * 0.68 * spd
@@ -346,6 +356,9 @@ export function buildCreatureParts(
 
     // Hide dog collar until tamed
     if (kind === 'dog' && name === 'collar' && !view.tame) continue
+    if (kind === 'horse' && SADDLE_PARTS.has(name) && !view.saddle) continue
+    // Seated: thighs and shins stand in for the straight legs
+    if (kind === 'player' && (name === 'leg_r' || name === 'leg_l' ? seated : !seated && (name.startsWith('thigh_') || name.startsWith('shin_')))) continue
 
     let rx = 0
     let ry = 0
@@ -366,7 +379,7 @@ export function buildCreatureParts(
     }
 
     // Subtle body bob while walking
-    const bobY = !sitting && !bathing ? Math.abs(cos(phase)) * 0.45 * spd : 0
+    const bobY = !sitting && !bathing && kind !== 'boat' ? Math.abs(cos(phase)) * 0.45 * spd : 0
 
     // Sitting pose for dog & cat (chest upright, haunches lowered onto ground, tail resting low)
     if (sitting) {
@@ -485,6 +498,17 @@ export function buildCreatureParts(
       }
     }
 
+    if (seated) {
+      oy -= SEAT_DROP
+      if (name.startsWith('thigh_')) rx = -PI / 2
+      else if (name.startsWith('shin_')) { oy += KNEE_UP; oz += KNEE_FORWARD }
+    }
+    if (kind === 'horse') {
+      if (name === 'neck' || name === 'mane') rx = HORSE_NECK_LEAN
+      else if (isHead) rx += HORSE_HEAD_DIP
+      else if (name === 'tail') rx = 0.2 + spd * 0.2
+    }
+
     // Tame dog red-and-gold collar sits proudly around the neck
     if (kind === 'dog' && name === 'collar') {
       sx = 1.09
@@ -566,7 +590,7 @@ export function buildCreatureParts(
 }
 
 // ---------------------------------------------------------------------------
-// Single 2D Skin Atlas Builder (1024x640 = 64x40 tiles of 16x16)
+// Single 2D Skin Atlas Builder (1024x768 = 64x48 tiles of 16x16)
 // ---------------------------------------------------------------------------
 
 function hashTileBytes(data: Uint8ClampedArray): number {
@@ -896,6 +920,8 @@ function shadowRadiusFor(kind: CreatureName, baby: boolean): number {
     cave_spider: 0.72,
     fizzler: 0.48,
     villager: 0.45,
+    boat: 0.8,
+    horse: 0.72,
   }
   return (base[kind] ?? 0.5) * (baby ? 0.55 : 1)
 }
@@ -939,7 +965,7 @@ export class CreatureRenderer {
       this.shadowUniforms[name] = gl.getUniformLocation(this.shadowProg, name)
     }
 
-    // 2. Single skin atlas texture (1024x640 RGBA8, crisp NEAREST pixel look)
+    // 2. Single skin atlas texture (1024x768 RGBA8, crisp NEAREST pixel look)
     this.atlasTex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex)
     gl.texImage2D(
