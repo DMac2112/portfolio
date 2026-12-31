@@ -479,3 +479,18 @@ it('answers eight areas per step however often one is asked for',()=>{
   host.receive(encode({kind:'ask',seq:++seq,key:'0,0'})); expect(host.wrong).toBe(1)
   host.tick(); expect(areas()).toBe(1)
 })
+
+it('the friend can take from a nearby dispenser',()=>{
+  const {friend,b,step,check}=station(B.dispenser)
+  Object.assign(b.data.bag.chest![0],stack(B.glass,5))
+  friend.action({kind:'shift',index:BOX})
+  step()
+  expect([b.data.bag.pack[0].count,b.life.open]).toEqual([5,true])
+  check()
+})
+
+it('unknown signal fields become plain in a packet without losing its other cells',()=>{
+  const blocks=[B.iron_door,B.iron_trapdoor,B.spark_block,B.spark_torch,B.note_block].map((id,x)=>({id,x,y:5,z:2,meta:[224,224,255,16,24][x]}))
+  expect(decode(encode({kind:'blocks',seq:1,blocks}))).toMatchObject({blocks:[0,0,0,0,24].map(meta=>({meta}))})
+  expect(decode(encode({kind:'effects',seq:2,effects:[{kind:'note',id:65535}]}))).toMatchObject({effects:[{kind:'note',id:0}]})
+})

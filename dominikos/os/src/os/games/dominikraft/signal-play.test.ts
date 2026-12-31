@@ -6,7 +6,7 @@ import { match } from './core/recipes'
 import { stack } from './core/items'
 import { body } from './core/physics'
 import { World } from './core/world'
-import { place } from './building'
+import { place, toggleDoor } from './building'
 import { solo } from './solo.test-helper'
 import { neutral } from './game'
 
@@ -110,4 +110,46 @@ describe('a pressure plate', () => {
     expect(g.world.meta(8, 4, 8) & 1).toBe(0)
     expect(g.world.meta(9, 4, 8) & 1).toBe(0)
   })
+})
+
+it('a rider cannot switch a lever on host or prediction',()=>{
+  const p=solo({id:'ride',name:'Field',seed:5,building:false,updated:0},{x:8.5,y:4,z:8.5})
+  p.world.attach(new Chunk(0,0))
+  p.world.set(8,4,7,B.lever,2)
+  p.ride={id:1,kind:'boat',coat:'oak',hp:4}
+  const view={...p.view(),hit:hit(8,4,7,5),target:B.lever}
+  for (const predict of [true,false]) {
+    p.use.run({...neutral(),place:true},view,stack(),undefined,predict)
+    expect(p.world.meta(8,4,7)).toBe(2)
+  }
+})
+it('the shared door toggle cannot open iron doors',()=>{
+  const w=site()
+  const at=put(w,B.iron_door,3)
+  expect(toggleDoor(w,at,B.iron_door,w.meta(at.x,at.y,at.z))).toBe(false)
+})
+
+it('an already pressed button leaves the same use delay on both peers',()=>{
+  const p=solo({id:'held',name:'Field',seed:5,building:false,updated:0},{x:8.5,y:4,z:8.5})
+  p.world.attach(new Chunk(0,0))
+  p.world.set(8,4,7,B.button,10)
+  const view={...p.view(),hit:hit(8,4,7,5),target:B.button}
+  const press=(predict:boolean)=>{
+    p.use.hold(0)
+    p.use.run({...neutral(),place:true},view,stack(),undefined,predict)
+    return p.use.checkpoint().useDelay
+  }
+  expect(press(true)).toBe(press(false))
+})
+
+it('prediction changes pitch without replaying the host note',()=>{
+  const heard:string[]=[]
+  const p=solo({id:'note',name:'Field',seed:5,building:false,updated:0},{x:8.5,y:4,z:8.5},undefined,e=>heard.push(e.kind))
+  p.world.attach(new Chunk(0,0))
+  p.world.mirror={beforeAttach:()=>{},focus:()=>{}}
+  p.world.set(8,4,7,B.note_block)
+  const view={...p.view(),hit:hit(8,4,7,5),target:B.note_block}
+  p.use.run({...neutral(),place:true},view,stack(),undefined,true,true)
+  expect(p.world.meta(8,4,7)).toBe(1)
+  expect(heard).toEqual([])
 })

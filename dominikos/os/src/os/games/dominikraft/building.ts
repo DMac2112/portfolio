@@ -51,7 +51,7 @@ export const clicks=(id:number)=>id===B.lever || id===B.button || id===B.repeate
 export function toggleDoor(w:World,at:Vec3,id:number,m:number,p?:Body) {
   const {x,y,z}=at, other=otherHalf(w,x,y,z,id)
   const blocked=(cell:Vec3,next:number)=>p && intersects(p,cell,id,next) || w.occupied?.(cell,id,next)
-  if (!other || blocked(at,m^8) || blocked(other,m^12)) return false
+  if (!byHand(id) || !other || blocked(at,m^8) || blocked(other,m^12)) return false
   w.set(other.x,other.y,other.z,id,m^12)
   return w.set(x,y,z,id,m^8)
 }
@@ -66,7 +66,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     if (target===B.repeater) return w.set(x,y,z,target,(current&~12)|((((current>>2)&3)+1)&3)<<2)
     const at=(current&31)>=24 ? 0 : (current&31)+1
     if (!w.set(x,y,z,target,at|(current&32))) return false
-    play(w,x,y,z)
+    if (!w.mirror) play(w,x,y,z)
     return true
   }
   if (!sneak && (kind==='trapdoor' && byHand(target) || kind==='gate')) {

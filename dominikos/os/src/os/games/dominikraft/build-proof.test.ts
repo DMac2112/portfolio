@@ -195,3 +195,9 @@ it('lists every block once in the building list, new ones beside their material,
 it('has a recipe for every new block', () => {
   for (const b of NEW) expect(recipes.some(r => r.result.id === b.id), b.key).toBe(true)
 })
+
+it('the friend predicts 2000 random steps with signal parts',()=>{
+  const seen=proof(5150,[B.lever,I.stone_button,I.wood_plate,B.repeater,B.spark_dust,B.spark_block,
+    B.spark_torch,B.spark_lamp,B.iron_door,B.iron_trapdoor,B.note_block,B.dispenser,B.stone],.96)
+  expect([...seen].filter(id=>id>=B.spark_dust).length).toBeGreaterThan(5)
+},60000)

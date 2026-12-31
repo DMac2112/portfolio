@@ -35,6 +35,7 @@ export class Use {
     if (this.last!==key) this.cancel()
     this.last=key
     if (this.delay) this.delay--
+    if (c.place && g.ride && (clicks(id) || toggles(id))) return true
     // An empty hand, or one that holds nothing with a use of its own, climbs into a mount; sneaking builds as usual.
     if (c.place && !c.sneak && !this.delay && target!==undefined && !g.ride && !label(s.id) && s.id!==I.saddle && !Object.hasOwn(FEED,ITEMS[s.id].key) && !g.state.flying && board(g,target)) {
       this.delay=RIDE_DELAY
@@ -48,10 +49,10 @@ export class Use {
       if (s.id===I.fishing_rod || s.id===I.empty_map) return true
       if (!this.delay && h && (c.sneak || creative || ![B.chest,B.dispenser,B.furnace,B.crafting_table,B.bed].includes(id)) &&
           (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
-        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak,c.pitch)) {
-          this.delay=4
-          if (feedback) g.sound({kind:'place',id:s.id})
-        }
+        const control=!c.sneak && (clicks(id) || toggles(id))
+        const changed=place(g.world,g.player,h,s.id,c.yaw,c.sneak,c.pitch)
+        if (changed || control) this.delay=4
+        if (changed && feedback && !control) g.sound({kind:'place',id:s.id})
       }
       return true
     }

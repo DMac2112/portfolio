@@ -184,7 +184,7 @@ export class Host extends Link {
     const b=p.data.bag
     if (b.station && a.kind!=='close') {
       const [x,y,z]=b.station.split(',').map(Number)
-      const id=b.chest?B.chest:b.kiln?B.furnace:B.crafting_table
+      const id=b.chest?(b.chest.length===9?B.dispenser:B.chest):b.kiln?B.furnace:B.crafting_table
       if (p.world.get(x,y,z)!==id || !near(x+.5,y+.5,z+.5)) return p.life.action({kind:'close'})
     }
     // A disconnected guest may still have excess ingredients from a full table.

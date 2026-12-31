@@ -77,10 +77,11 @@ describe('dispenser', () => {
     expect(box[0].id).toBe(I.water_bucket)
   })
 
-  it('lava fills only a free cell; a solid one gets the bucket dropped', () => {
+  it('lava fills only a free cell and a solid one leaves the bucket inside', () => {
     const { g, box, fire } = rig([stack(I.lava_bucket)], B.stone)
     fire()
     expect(g.world.get(...FRONT)).toBe(B.stone)
+    expect(box[0].id).toBe(I.lava_bucket)
     expect(total(g, box)).toBe(1)
     const free = rig([stack(I.lava_bucket)])
     free.fire()
@@ -194,4 +195,27 @@ describe('dispenser', () => {
     expect(friend.game!.world.get(...FRONT)).toBe(g.world.get(...FRONT))
     expect(friend.game!.things.entities.length).toBe(g.things.entities.length)
   })
+})
+
+it.each([I.coal,I.arrow,B.tnt])('keeps %i when aimed outside playable land',id=>{
+  const {g,box}=rig([stack(id)])
+  g.world.set(15,4,8,B.dispenser,1)
+  g.things.chests['15,4,8']=box
+  g.world.signals!.dispense!(15,4,8,1)
+  expect(box[0].id).toBe(id)
+  expect(g.entities.all).toHaveLength(0)
+})
+it('never ejects an item inside stone',()=>{
+  const {g,box}=rig([stack(I.coal)],B.stone)
+  g.world.signals!.dispense!(8,4,8,1)
+  expect(box[0].id).toBe(I.coal)
+  expect(g.entities.all).toHaveLength(0)
+})
+
+it('a full dispenser returns the filled bucket as a drop',()=>{
+  const {g,box}=rig(Array.from({length:9},()=>stack(I.bucket,16)),B.water)
+  g.world.signals!.dispense!(8,4,8,1)
+  expect(g.world.get(...FRONT)).toBe(0)
+  expect(box.reduce((n,s)=>n+s.count,0)).toBe(143)
+  expect(g.entities.all.map(e=>e.s.id)).toEqual([I.water_bucket])
 })

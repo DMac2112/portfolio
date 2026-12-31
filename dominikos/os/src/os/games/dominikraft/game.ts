@@ -1,6 +1,6 @@
 import { B, isDoor, kind } from './core/blocks'
 import { noteCode } from './core/notes'
-import type { Vec3 } from './core/chunk'
+import type { Reader, Vec3 } from './core/chunk'
 import { random } from './core/noise'
 import { initialWeather, tickWeather, type WeatherState } from './core/weather'
 import type { CameraMode } from './camera'
@@ -27,7 +27,7 @@ import { Person } from './person'
 import { dispense } from './dispenser'
 import { drive, type Moved } from './core/pistons'
 import { DX, DY, DZ } from './core/simulation'
-import { blocked } from './core/physics'
+import { blocked, body } from './core/physics'
 import type { HorseKind } from './horse'
 
 /** A mount somebody may sit on: where it is and what it is. */
@@ -154,7 +154,7 @@ export class Game {
       note:(x,y,z,pitch,sound)=>this.effect({kind:'note',id:noteCode(pitch,sound),at:center({x,y,z})}),
       dispense:(x,y,z,face)=>dispense(this,x,y,z,face),
       piston:(x,y,z,out)=>{
-        const r=drive(this.world,x,y,z,out)
+        const r=drive(this.world,x,y,z,out,(move,after,drop)=>this.shove(move,after,drop))
         if (!r) return
         this.shove(r)
         this.effect({kind:'door',id:B.piston,at:center({x,y,z})})
@@ -174,24 +174,34 @@ export class Game {
     return false
   }
   /** What stands in a cell a piston just filled moves one block along; nobody ends inside a block. */
-  private shove({d,cells}:Moved) {
+  private shove({d,cells}:Moved,after?:Reader,drop?:Vec3) {
+    let safe=true
     const w=this.world,e=1e-6
     const nudge=(b:Body)=>{
       const r=b.width/2
       if (!cells.some(([x,y,z])=>b.x+r>x+e && b.x-r<x+1-e && b.y+b.height>y+e && b.y<y+1-e && b.z+r>z+e && b.z-r<z+1-e)) return false
       // Pushed, else pushed and higher; failing that, up from where it stands.
-      for (const s of [1,0]) for (let up=0;up<9;up++) {
+      for (const s of [1,0]) for (let up=0;up<=1;up++) {
         const t={...b,x:b.x+DX[d]*s,y:b.y+DY[d]*s+up,z:b.z+DZ[d]*s}
-        if (t.y+t.height<128 && t.y>=0 && w.loaded(Math.floor(t.x),Math.floor(t.z)) && !blocked(w,t)) {
+        if (t.y<0 || t.y+t.height>128 || blocked(after ?? w,t)) continue
+        const xs=[Math.floor(t.x-r+e),Math.floor(t.x+r-e)], zs=[Math.floor(t.z-r+e),Math.floor(t.z+r-e)]
+        if (xs.every(x=>zs.every(z=>w.loaded(x,z)))) {
+          if (after) return true
           Object.assign(b,{x:t.x,y:t.y,z:t.z,fall:0})
           return true
         }
       }
+      safe=false
       return false
     }
+    if (drop) nudge(body(center(drop),.24,.24))
     for (const p of this.people.values()) if (!p.data.body.death) nudge(p.player)
     this.creatures?.someBody?.(b=>{ nudge(b); return false })
-    for (const t of this.entities.all) if (nudge(t.p) && t.stuck) t.stuck={x:t.stuck.x+DX[d],y:t.stuck.y+DY[d],z:t.stuck.z+DZ[d]}
+    for (const t of this.entities.all) if (nudge(t.p) && !after && t.stuck) {
+      delete t.stuck
+      t.v={x:0,y:-.05,z:0}
+    }
+    return safe
   }
   /** Wakes the plate under each body that is not yet pressed. One get per body. */
   private stepOn() {
@@ -308,7 +318,7 @@ export class Game {
       for (const p of this.people.values()) if (!p.data.body.death)
         tickCages(w,this.info.seed,p.player,daylight,timers,spawner,this.cageRng)
     }
-    this.stepOn()
+    if (w.plates) this.stepOn()
     w.tick(3,raining)
     for (const p of this.people.values()) {
       p.life.sync()

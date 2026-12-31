@@ -165,6 +165,51 @@ describe('things', () => {
   const bodies = (g: Game) => { const out: Body[] = []; g.creatures!.someBody!(b => { out.push({ ...b }); return false }); return out }
   const fire = (g: Game, x: number, y: number, z: number) => g.world.signals!.piston!(x, y, z, true)
 
+  it('refuses to crush a player under a low ceiling',()=>{
+    const g=table(),p=g.people.get('a')!.player
+    Object.assign(p,{x:5.5,y:4,z:8.5})
+    g.world.set(4,4,8,B.piston,1)
+    for (let y=4;y<15;y++) {
+      g.world.set(6,y,8,B.obsidian)
+      if (y>=6) g.world.set(5,y,8,B.obsidian)
+    }
+    fire(g,4,4,8)
+    expect(blocked(g.world,p)).toBe(false)
+    expect(g.world.get(5,4,8)).toBe(0)
+  })
+  it('a stuck arrow cannot resume its old flight when shoved',()=>{
+    const g=table()
+    g.world.set(4,4,8,B.piston,1)
+    g.world.set(6,4,8,B.stone)
+    g.shoot({x:5.98,y:4.5,z:8.5},{x:2,y:0,z:0})
+    const arrow=g.entities.all[0]
+    arrow.stuck={x:6,y:4,z:8}
+    fire(g,4,4,8)
+    expect(arrow.v.x).toBe(0)
+    expect(blocked(g.world,arrow.p)).toBe(false)
+  })
+  it('does not bury the drop from a switch in a sealed tunnel',()=>{
+    const g=table()
+    g.world.set(4,4,8,B.piston,1)
+    g.world.set(5,4,8,B.stone)
+    g.world.set(6,4,8,B.lever,2)
+    g.world.set(7,4,8,B.stone)
+    for (let x=5;x<=7;x++) g.world.set(x,5,8,B.stone)
+    fire(g,4,4,8)
+    const drops=g.entities.all.filter(e=>e.s.id===B.lever)
+    expect(drops.length+Number(g.world.get(6,4,8)===B.lever)).toBe(1)
+    for (const e of drops) expect(blocked(g.world,e.p)).toBe(false)
+  })
+  it('keeps the entire body inside the wall',()=>{
+    const g=table(),p=g.people.get('a')!.player
+    g.world.unload(1,0)
+    g.world.wall={x0:0,x1:1,z0:0,z1:1}
+    Object.assign(p,{x:14.9,y:4,z:8.5})
+    g.world.set(13,4,8,B.piston,1)
+    fire(g,13,4,8)
+    expect(p.x+p.width/2).toBeLessThanOrEqual(16)
+    expect(blocked(g.world,p)).toBe(false)
+  })
   it('a person, an animal, a boat and an item are pushed and never end inside a block', () => {
     const g = table(), me = g.people.get('a')!
     for (const z of [8, 10, 12, 14]) g.world.set(4, 4, z, B.piston, 1)
@@ -317,4 +362,28 @@ describe('two players', () => {
     for (let i = 0; i < 24; i++) { host.tick(); line.advance() }
     expect(corrections.length).toBe(0)
   }, 30000)
+})
+
+it('a sticky pull waits for the area holding the load',()=>{
+  const w=flat()
+  w.set(14,4,8,B.sticky_piston,1)
+  w.set(15,4,8,B.dirt)
+  w.set(13,4,8,B.spark_block)
+  run(w,3)
+  const gone=w.unload(1,0)!
+  w.set(13,4,8,0)
+  run(w,4)
+  w.attach(gone)
+  run(w,12)
+  expect([w.get(15,4,8),w.get(16,4,8)]).toEqual([B.dirt,0])
+})
+it('a piston never takes another piston’s head',()=>{
+  const w=flat()
+  w.set(4,4,8,B.sticky_piston,9)
+  w.set(5,4,8,B.piston_head,5)
+  w.set(5,4,7,B.piston,13)
+  w.set(5,4,6,B.spark_block)
+  w.set(6,4,8,B.dirt)
+  run(w,4)
+  expect([w.meta(4,4,8),w.get(5,4,8),w.get(6,4,8)]).toEqual([1,B.piston_head,B.dirt])
 })

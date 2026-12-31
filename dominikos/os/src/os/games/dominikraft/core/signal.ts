@@ -21,7 +21,7 @@
 //  a repeater facing it, or live dust on it or pointing into it. A charged block powers parts beside
 //  it, never dust. A torch goes out while the block it hangs on is charged.
 import { B, BLOCKS, FACING, OPAQUE, SOLID, farmMeta, kind } from './blocks'
-import type { Reader } from './chunk'
+import { index, type Reader } from './chunk'
 
 export interface Hooks {
   /** Somebody (stone plate) or something (wooden plate) stands on this plate. */
@@ -34,6 +34,7 @@ export interface Hooks {
 }
 export interface Wire extends Reader {
   readonly time:number
+  chunkAt(x:number,z:number):object|undefined
   set(x:number,y:number,z:number,id:number,m?:number):boolean
   loaded(x:number,z:number):boolean
   wake(x:number,y:number,z:number,wait?:number):void
@@ -174,9 +175,10 @@ function wanted(w:Reader,x:number,y:number,z:number) {
 const value=new Map<number,number>()
 const QX:number[]=[], QY:number[]=[], QZ:number[]=[], QV:number[]=[]
 const SX:number[]=[], SY:number[]=[], SZ:number[]=[]
-const cell=(x:number,y:number,z:number)=>((x+1048576)*2097152+(z+1048576))*128+y
-const strength=(w:Reader,x:number,y:number,z:number)=>value.get(cell(x,y,z)) ?? w.meta(x,y,z)&15
 function solve(w:Wire,x:number,y:number,z:number,want:number) {
+  // Clear and refill each reach at most 15 steps. Pack offsets, not world coordinates.
+  const cell=(a:number,b:number,c:number)=>((a-x+64)*128+c-z+64)*128+b
+  const strength=(a:number,b:number,c:number)=>value.get(cell(a,b,c)) ?? w.meta(a,b,c)&15
   value.clear()
   let seeds=0, cost=0
   const seed=(a:number,b:number,c:number)=>{ SX[seeds]=a; SY[seeds]=b; SZ[seeds++]=c }
@@ -191,7 +193,7 @@ function solve(w:Wire,x:number,y:number,z:number,want:number) {
       for (let j=0;j<k;j++) {
         const a=scratch[j*3], b=scratch[j*3+1], c=scratch[j*3+2]
         if (!w.loaded(a,c)) continue
-        const u=strength(w,a,b,c)
+        const u=strength(a,b,c)
         if (!u) continue
         if (u<QV[i]) { value.set(cell(a,b,c),0); QX[n]=a; QY[n]=b; QZ[n]=c; QV[n++]=u }
         else seed(a,b,c)
@@ -206,17 +208,17 @@ function solve(w:Wire,x:number,y:number,z:number,want:number) {
     seed(x,y,z)
   }
   for (let i=0;i<seeds;i++) {
-    const v=strength(w,SX[i],SY[i],SZ[i])-1
+    const v=strength(SX[i],SY[i],SZ[i])-1
     if (v<=0) continue
     const k=links(w,SX[i],SY[i],SZ[i],scratch)
     cost+=k+1
     for (let j=0;j<k;j++) {
       const a=scratch[j*3], b=scratch[j*3+1], c=scratch[j*3+2]
-      if (w.loaded(a,c) && strength(w,a,b,c)<v) { value.set(cell(a,b,c),v); seed(a,b,c) }
+      if (w.loaded(a,c) && strength(a,b,c)<v) { value.set(cell(a,b,c),v); seed(a,b,c) }
     }
   }
   for (const [key,v] of value) {
-    const b=key%128, zz=Math.floor(key/128)%2097152-1048576, xx=Math.floor(key/128/2097152)-1048576
+    const b=key&127, zz=z+((key>>7)&127)-64, xx=x+(key>>14)-64
     if ((w.meta(xx,b,zz)&15)!==v) w.set(xx,b,zz,B.spark_dust,v)
   }
   return cost
@@ -233,6 +235,10 @@ export function stir(w:Wire,x:number,y:number,z:number) {
 
 /** After the block at x,y,z changed (World.set): wake what its change may reach. */
 export function changedAt(w:Wire,x:number,y:number,z:number,id:number,old:number) {
+  if (id!==old && SIGNAL[old]) {
+    forget(w,x,y,z)
+    flicks.get(owner(w,x,z))?.delete(index(x,y,z))
+  }
   if (SIGNAL[id] | SIGNAL[old] | PLAIN[id] | PLAIN[old]) stir(w,x,y,z)
   // The joins of dust nearby may differ now, and with them what it points into.
   if (id!==old) for (const d of SIDES) for (let e=-1;e<=1;e++)
@@ -243,19 +249,24 @@ export const cellMeta=(id:number,m:number)=>signalMeta(id,farmMeta(id,m))
 
 // Due times of waiting cells: a button let go, a repeater or torch about to change. Kept per world, not
 // saved: after loading every signal cell is looked at again and starts its wait afresh.
+const owner=(w:Wire,x:number,z:number)=>w.chunkAt(x,z) ?? w
 const timers=new WeakMap<object,Map<number,number>>()
 const flicks=new WeakMap<object,Map<number,number[]>>()
+export function clearTimers(area:object) {
+  timers.delete(area)
+  flicks.delete(area)
+}
 function due(w:Wire,x:number,y:number,z:number,wait:number) {
-  let t=timers.get(w)
-  if (!t) timers.set(w,t=new Map())
-  const key=cell(x,y,z), at=t.get(key)
+  let t=timers.get(owner(w,x,z))
+  if (!t) timers.set(owner(w,x,z),t=new Map())
+  const key=index(x,y,z), at=t.get(key)
   if (at===undefined) { t.set(key,w.time+wait); w.wake(x,y,z,Math.min(wait,31)); return false }
   if (w.time>=at) { t.delete(key); return true }
   w.wake(x,y,z,Math.min(at-w.time,31))
   return false
 }
-const waiting=(w:Wire,x:number,y:number,z:number)=>!!timers.get(w)?.has(cell(x,y,z))
-function forget(w:Wire,x:number,y:number,z:number) { timers.get(w)?.delete(cell(x,y,z)) }
+const waiting=(w:Wire,x:number,y:number,z:number)=>!!timers.get(owner(w,x,z))?.has(index(x,y,z))
+function forget(w:Wire,x:number,y:number,z:number) { timers.get(owner(w,x,z))?.delete(index(x,y,z)) }
 
 /** Can this signal block stay here? (its support is there, or the side is not loaded) */
 export function held(w:Wire,x:number,y:number,z:number,id:number,m:number) {
@@ -292,7 +303,7 @@ export function tick(w:Wire,x:number,y:number,z:number) {
     if (on!==!!(m&1)) w.set(x,y,z,id,on ? 1 : 0)
   } else if (doorish(id)) {
     const on=doorPowered(w,x,y,z,id,m)
-    if (on!==!!(m&16)) {
+    if (on!==!!(m&16) || (id===B.iron_door || id===B.iron_trapdoor) && on!==!!(m&8)) {
       const next=on ? m|24 : m&~24
       w.set(x,y,z,id,next)
       if (BLOCKS[id].shape==='door') {
@@ -311,7 +322,11 @@ export function tick(w:Wire,x:number,y:number,z:number) {
   } else if (id===B.piston || id===B.sticky_piston) {
     const f=facing6(m)
     // A head broken by hand lets the piston go back in.
-    if (m&8 && w.loaded(x+DX[f],z+DZ[f]) && w.get(x+DX[f],y+DY[f],z+DZ[f])!==B.piston_head) { w.set(x,y,z,id,m&~8); return 1 }
+    const a=x+DX[f], b=y+DY[f], c=z+DZ[f]
+    if (m&8 && w.loaded(a,c) && (w.get(a,b,c)!==B.piston_head || facing6(w.meta(a,b,c))!==f)) {
+      w.set(x,y,z,id,m&~8)
+      return 1
+    }
     const on=powered(w,x,y,z,f)
     if (on!==!!(m&8)) w.signals?.piston?.(x,y,z,on)
   } else if (id===B.piston_head) {
@@ -338,9 +353,9 @@ function torch(w:Wire,x:number,y:number,z:number,m:number) {
   const lit=!charged(w,x+DX[side],y+DY[side],z+DZ[side])
   if (lit===!(m&8)) { forget(w,x,y,z); return }
   if (!due(w,x,y,z,TORCH_TICKS)) return
-  let f=flicks.get(w)
-  if (!f) flicks.set(w,f=new Map())
-  const key=cell(x,y,z), times=(f.get(key) ?? []).filter(t=>w.time-t<FLICKER_TICKS)
+  let f=flicks.get(owner(w,x,z))
+  if (!f) flicks.set(owner(w,x,z),f=new Map())
+  const key=index(x,y,z), times=(f.get(key) ?? []).filter(t=>w.time-t<FLICKER_TICKS)
   times.push(w.time)
   f.set(key,times)
   if (times.length>FLICKERS) {
@@ -361,7 +376,9 @@ export function signalMeta(id:number,m:number) {
   if (id===B.lever) return attach(m)|(m&8)
   if (id===B.button) return (kind(m)>1 ? 0 : m&0xf0)|attach(m)|(m&8)
   if (id===B.pressure_plate) return (kind(m)>1 ? 0 : m&0xf0)|(m&1)
-  if (id===B.spark_torch) return (m&7)>4 ? 0 : m
+  if (id===B.spark_block) return 0
+  if (id===B.iron_door || id===B.iron_trapdoor) return m&31
+  if (id===B.spark_torch) return (m&7)>4 ? 0 : m&8 ? m : m&7
   if (id===B.repeater) return m&31
   if (id===B.spark_lamp) return m&1
   if (id===B.note_block) return pitch(m)|(m&32)

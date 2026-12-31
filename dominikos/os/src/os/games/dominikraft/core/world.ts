@@ -6,7 +6,7 @@ import { relight, relightBorder, updateLight } from './light'
 import { inside, rampart, type Wall } from './wall'
 import { random } from './noise'
 import { delay, DX, DY, DZ, scheduled, randomTick } from './simulation'
-import { changedAt, SIGNAL, SIGNAL_STEP, type Hooks } from './signal'
+import { clearTimers, changedAt, SIGNAL, SIGNAL_STEP, type Hooks } from './signal'
 
 const sideX=[-1,1,0,0], sideZ=[0,0,-1,1]
 class Batch {
@@ -31,6 +31,30 @@ export class World implements Reader {
   changed?:(x:number,y:number,z:number,id:number,meta:number,old:number,oldMeta:number)=>void
   time=0
   signals?:Hooks
+  private parts=new Map<Chunk,Set<number>>()
+  plates=0
+  private track(c:Chunk,i:number,id:number,old=0) {
+    if (id===B.pressure_plate) this.plates++
+    if (old===B.pressure_plate) this.plates--
+    let set=this.parts.get(c)
+    if (SIGNAL[id]) {
+      if (!set) this.parts.set(c,set=new Set())
+      set.add(i)
+    } else if (set?.delete(i) && !set.size) this.parts.delete(c)
+  }
+  // Dust can redirect through a solid block up to three cells from the seam.
+  private wakeBorder(cx:number,cz:number) {
+    if (!this.parts.size) return
+    for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) {
+      if (!dx && !dz) continue
+      const n=this.chunks.get(key(cx+dx,cz+dz)), parts=n && this.parts.get(n)
+      if (!n || !parts) continue
+      for (const i of parts) {
+        const x=dx*16+(i&15), z=dz*16+((i>>4)&15)
+        if (x>=-3 && x<=18 && z>=-3 && z<=18) this.schedule(n,i)
+      }
+    }
+  }
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()
   private wheel=Array.from({length:32},()=>new Map<Chunk,Batch>())
@@ -65,19 +89,21 @@ export class World implements Reader {
     for (let i=0;i<VOLUME;i++) {
       const id=c.ids[i]
       if (!id) continue
+      if (SIGNAL[id]) this.track(c,i,id)
       if (id===B.water || id===B.lava) {
         // A buried source cannot flow. Avoid scheduling whole oceans at startup.
         if (!c.meta[i] && (i&15)>0 && (i&15)<15 && (i&240)>0 && (i&240)<240 &&
             c.ids[i-1]===id && c.ids[i+1]===id && c.ids[i-16]===id &&
             c.ids[i+16]===id && c.ids[i-256]===id) continue
         this.schedule(c,i)
-      } else if (c.modified || id===B.sand || id===B.gravel) this.schedule(c,i)
+      } else if (c.modified || SIGNAL[id] || id===B.sand || id===B.gravel) this.schedule(c,i)
     }
     c.neighbors.forEach((n,d)=>{
       if (!n || n.readOnly) return
       for (let y=0;y<128;y++) for (let t=0;t<16;t++)
         this.schedule(n,256*y+(d<2 ? t*16+(1-d)*15 : t+(3-d)*240))
     })
+    this.wakeBorder(cx,cz)
     return c
   }
   unload(cx:number,cz:number) {
@@ -87,6 +113,11 @@ export class World implements Reader {
     if (this.last===c) this.last=undefined
     for (const bucket of this.wheel) bucket.delete(c)
     this.pending.delete(c)
+    clearTimers(c)
+    const parts=this.parts.get(c)
+    if (parts) for (const i of parts) if (c.ids[i]===B.pressure_plate) this.plates--
+    this.parts.delete(c)
+    this.wakeBorder(cx,cz)
     c.neighbors.forEach((n,d)=>{ if (n) n.neighbors[d^1]=undefined })
     c.neighbors.forEach((n,d)=>{ if (n) relightBorder(n,d^1) })
     c.neighbors.fill(undefined)
@@ -158,7 +189,8 @@ export class World implements Reader {
       const a=x+DX[d], b=y+DY[d], t=z+DZ[d], n=this.chunkAt(a,t)
       if (n && !n.readOnly && b>=0 && b<128) this.schedule(n,index(a,b,t))
     }
-    changedAt(this,x,y,z,id,oldId)
+    if (id!==oldId && (SIGNAL[id] || SIGNAL[oldId])) this.track(c,i,id,oldId)
+    if (this.parts.size || SIGNAL[oldId]) changedAt(this,x,y,z,id,oldId)
     return true
   }
 

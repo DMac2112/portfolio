@@ -110,3 +110,110 @@ it('levers switched on and off together end as a fresh build of the same levers'
   run(b,40)
   for (let x=2;x<32;x++) for (let z=2;z<32;z++) expect(a.meta(x,4,z)).toBe(b.meta(x,4,z))
 })
+
+it('a replacement repeater never inherits a button release',()=>{
+  const w=flat()
+  w.set(1,4,1,B.button,10)
+  run(w,5)
+  w.set(1,4,1,B.repeater,1)
+  w.set(2,4,1,B.note_block)
+  let notes=0
+  w.signals={note:()=>notes++}
+  run(w,30)
+  expect(notes).toBe(0)
+})
+
+it('unloading a source updates even the lamp behind a charged border block',()=>{
+  const w=flat()
+  w.set(16,4,1,B.lever,8)
+  w.set(15,4,1,B.stone)
+  w.set(14,4,1,B.spark_lamp)
+  run(w,4)
+  expect(w.meta(14,4,1)).toBe(1)
+  const c=w.unload(1,0)!
+  run(w,4)
+  expect(w.meta(14,4,1)).toBe(0)
+  w.attach(c)
+  run(w,4)
+  expect(w.meta(14,4,1)).toBe(1)
+})
+
+it('a lit dust line redirects through stone when a side join changes',()=>{
+  const w=flat()
+  w.set(1,4,1,B.spark_block)
+  w.set(2,4,1,B.spark_dust)
+  w.set(3,4,1,B.stone)
+  w.set(4,4,1,B.spark_lamp)
+  run(w,4)
+  expect(w.meta(4,4,1)).toBe(1)
+  w.set(2,4,2,B.spark_dust)
+  run(w,4)
+  expect(w.meta(4,4,1)).toBe(0)
+  w.set(2,4,2,0)
+  run(w,4)
+  expect(w.meta(4,4,1)).toBe(1)
+})
+
+it('dust works far from spawn without wrapping to another loaded line',()=>{
+  const w=flat()
+  const z=2097153
+  const c=new Chunk(0,z>>4)
+  c.ids.fill(B.stone,0,4*256)
+  w.attach(c)
+  w.set(1,4,z,B.spark_block)
+  w.set(2,4,z,B.spark_dust)
+  w.set(3,4,z,B.spark_dust)
+  run(w,3)
+  expect([w.meta(2,4,z),w.meta(3,4,z),w.get(3,4,1)]).toEqual([15,14,0])
+})
+it('a powered iron door follows either half and repairs inconsistent open bits',()=>{
+  const w=flat()
+  w.set(1,4,1,B.iron_door,8)
+  w.set(1,5,1,B.iron_door,4)
+  run(w,3)
+  expect(w.meta(1,4,1)).toBe(0)
+  w.set(1,5,2,B.spark_block)
+  run(w,3)
+  expect([w.meta(1,4,1),w.meta(1,5,1)]).toEqual([24,28])
+  w.set(1,5,2,0)
+  run(w,3)
+  expect([w.meta(1,4,1),w.meta(1,5,1)]).toEqual([0,4])
+})
+
+it('switching twice before a step leaves no pulse at facing repeaters',()=>{
+  const w=flat()
+  w.set(1,4,1,B.lever,2)
+  w.set(2,4,1,B.repeater,1)
+  w.set(3,4,1,B.repeater,3)
+  w.set(1,4,1,B.lever,10)
+  w.set(1,4,1,B.lever,2)
+  for (let i=0;i<20;i++) {
+    w.tick(0)
+    expect([w.meta(2,4,1),w.meta(3,4,1)]).toEqual([1,3])
+  }
+})
+it('covering a dust step cuts its power until the cover is removed',()=>{
+  const w=flat()
+  w.set(1,4,1,B.spark_block)
+  w.set(2,4,1,B.spark_dust)
+  w.set(3,4,1,B.stone)
+  w.set(3,5,1,B.spark_dust)
+  for (const roof of [0,B.stone,0]) {
+    w.set(2,5,1,roof)
+    run(w,5)
+    expect(w.meta(3,5,1)).toBe(roof ? 0 : 14)
+  }
+})
+it('the last plate stops body checks when removed or unloaded',()=>{
+  const w=flat()
+  expect(w.plates).toBe(0)
+  w.set(1,4,1,B.pressure_plate)
+  w.set(1,4,1,B.pressure_plate,1)
+  expect(w.plates).toBe(1)
+  const c=w.unload(0,0)!
+  expect(w.plates).toBe(0)
+  w.attach(c)
+  expect(w.plates).toBe(1)
+  w.set(1,4,1,0)
+  expect(w.plates).toBe(0)
+})

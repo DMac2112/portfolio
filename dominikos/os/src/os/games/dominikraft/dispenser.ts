@@ -18,6 +18,7 @@ export function dispense(g:Game,x:number,y:number,z:number,face:number) {
   if (!full.length) return void g.effect({kind:'click',id:B.dispenser,at:here})
   const s=full[Math.floor(Math.random()*full.length)]
   const f={x:x+DX[face],y:y+DY[face],z:z+DZ[face]},c=center(f),t=w.get(f.x,f.y,f.z),m=w.meta(f.x,f.y,f.z)
+  if (f.y<0 || f.y>=128 || !w.loaded(f.x,f.z)) return
   const dir={x:DX[face],y:DY[face],z:DZ[face]}
   const out=(a:number)=>({x:dir.x*a+(Math.random()-.5)*.04,y:dir.y*a+.04,z:dir.z*a+(Math.random()-.5)*.04})
   const toss=()=>g.entities.drop(take(s),{x:c.x-dir.x*.3,y:c.y-dir.y*.3,z:c.z-dir.z*.3},out(.22))
@@ -30,6 +31,7 @@ export function dispense(g:Game,x:number,y:number,z:number,face:number) {
     if (rest.id) g.entities.drop(rest,c)
   }
   const id=s.id
+  if (SOLID[t] && !(id===I.flint_and_steel && t===B.tnt)) return
   if (id===I.arrow) {
     take(s)
     g.shoot({x:c.x-dir.x*.45,y:c.y-dir.y*.45,z:c.z-dir.z*.45},{x:dir.x*2.2,y:dir.y*2.2+.02,z:dir.z*2.2})
