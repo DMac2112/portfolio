@@ -89,11 +89,13 @@ export class MapRenderer {
     this.uploads++
   }
 
-  /** Where the picture sits on the screen, in clip space: big, a little left of the middle, low. */
+  /** Where the picture sits on the screen, in clip space: big, a little left of the middle. */
   static place(width: number, height: number): [number, number, number, number] {
     const side = Math.min(height * .62, width * .8)
     const w = 2 * side / width, h = 2 * side / height
-    const cx = -.14, cy = -.05
+    // An upright phone has its bar and buttons in the lower half, so the map goes above them.
+    const tall = height > width
+    const cx = tall ? 0 : -.14, cy = tall ? .3 : -.05
     return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
   }
 
