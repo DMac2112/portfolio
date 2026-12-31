@@ -36,6 +36,10 @@ export const FAMILIES: readonly Family[] = [
   // Block 104: wall pictures (items 407-414), one tile per picture.
   { key: 'wall_picture', first: 407, tiles: PICTURES.map(p => 'picture_' + p),
     names: PICTURE_NAMES, items: PICTURES.map(p => p + '_picture') },
+  // Block 110 buttons, 111 pressure plates (items 443-446): kind 0 stone, 1 wood.
+  { key: 'button', first: 443, tiles: ['stone', 'oak_planks'], names: ['Stone button', 'Wooden button'], items: ['stone_button', 'wood_button'] },
+  { key: 'pressure_plate', first: 445, tiles: ['stone', 'oak_planks'], names: ['Stone pressure plate', 'Wooden pressure plate'],
+    items: ['stone_plate', 'wood_plate'] },
 ]
 /** Kind of a block's meta. Any byte is a valid kind; a kind past the family's list draws as kind 0. */
 export const kind = (meta: number) => (meta >> 4) & 15

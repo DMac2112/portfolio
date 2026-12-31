@@ -6,6 +6,7 @@ import { relight, relightBorder, updateLight } from './light'
 import { inside, rampart, type Wall } from './wall'
 import { random } from './noise'
 import { delay, DX, DY, DZ, scheduled, randomTick } from './simulation'
+import { changedAt, SIGNAL, SIGNAL_STEP, type Hooks } from './signal'
 
 const sideX=[-1,1,0,0], sideZ=[0,0,-1,1]
 class Batch {
@@ -29,6 +30,7 @@ export class World implements Reader {
   mirror?:{beforeAttach:(c:Chunk)=>void; focus:(keys:Set<string>)=>void}
   changed?:(x:number,y:number,z:number,id:number,meta:number,old:number,oldMeta:number)=>void
   time=0
+  signals?:Hooks
   private rng:()=>number
   private pending=new WeakMap<Chunk,Uint8Array>()
   private wheel=Array.from({length:32},()=>new Map<Chunk,Batch>())
@@ -156,11 +158,19 @@ export class World implements Reader {
       const a=x+DX[d], b=y+DY[d], t=z+DZ[d], n=this.chunkAt(a,t)
       if (n && !n.readOnly && b>=0 && b<128) this.schedule(n,index(a,b,t))
     }
+    changedAt(this,x,y,z,id,oldId)
     return true
   }
 
-  private schedule(c:Chunk,i:number) {
-    const wait=delay(c.ids[i])
+  /** Looks at a signal cell again after `wait` steps (at most 31). Other cells are left alone. */
+  wake(x:number,y:number,z:number,wait=1) {
+    const c=this.chunkAt(x,z)
+    if (!c || c.readOnly || this.mirror || y<0 || y>=128) return
+    const i=index(x,y,z)
+    if (SIGNAL[c.ids[i]]) this.schedule(c,i,Math.max(1,Math.min(31,wait)))
+  }
+
+  private schedule(c:Chunk,i:number,wait=delay(c.ids[i])) {
     if (!wait) return
     let flags=this.pending.get(c)
     if (!flags) this.pending.set(c,flags=new Uint8Array(VOLUME))
@@ -173,14 +183,22 @@ export class World implements Reader {
     batch.push(i)
   }
   tick(randomPerSection=3, raining=false) {
-    const slot=++this.time&31, bucket=this.wheel[slot]
+    const slot=++this.time&31, bucket=this.wheel[slot], later=(slot+1)&31
+    let spent=0
     for (const [c,batch] of bucket) {
       const flags=this.pending.get(c)!
       for (let j=0;j<batch.size;j++) {
         const i=batch.data[j]
         if (flags[i]!==slot+1) continue
+        if (spent>=SIGNAL_STEP && SIGNAL[c.ids[i]]) {
+          flags[i]=later+1
+          let next=this.wheel[later].get(c)
+          if (!next) this.wheel[later].set(c,next=new Batch())
+          next.push(i)
+          continue
+        }
         flags[i]=0
-        scheduled(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15))
+        spent+=scheduled(this,c.cx*16+(i&15),i>>8,c.cz*16+((i>>4)&15))
       }
     }
     bucket.clear()

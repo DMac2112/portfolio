@@ -1,7 +1,8 @@
 import { CROPS, FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
-  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture' | 'cake'
+  'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture' | 'cake' |
+  'dust' | 'lever' | 'button' | 'plate' | 'repeater' | 'piston' | 'head'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -178,6 +179,30 @@ for (const c of CROPS.slice(3)) tile(c + '_stem_ripe')
 define('hay', .5, 'grass','hoe', {}, 'hay_side','hay_top')
 define('cake', .5, 'cloth','hand', { shape: 'cake', opaque: false, absorption: 0, drop: null }, 'cake_side','cake_top','cake_bottom')
 tile('cake_inner')
+// Piece 4: signals and things that move, blocks 108-122. Meta layouts are in core/signal.ts.
+define('spark_dust', 0, 'stone','hand', { shape: 'dust', solid: false, opaque: false, absorption: 0 }, 'spark_dust')
+tile('spark_dust_on')
+define('lever', .5, 'wood','hand', { shape: 'lever', solid: false, opaque: false, absorption: 0 }, 'lever', 'cobblestone')
+define('button', .5, 'stone','hand', { shape: 'button', solid: false, opaque: false, absorption: 0 }, FAMILIES[5].tiles[0])
+define('pressure_plate', .5, 'stone','pickaxe', { shape: 'plate', solid: false, opaque: false, absorption: 0 }, FAMILIES[6].tiles[0])
+define('spark_torch', 0, 'wood','hand', { shape: 'torch', solid: false, emission: 7 }, 'spark_torch')
+tile('spark_torch_off')
+define('spark_block', 5, 'stone','pickaxe', { minLevel: 1 }, 'spark_block')
+define('repeater', 0, 'stone','hand', { shape: 'repeater', opaque: false, absorption: 0 }, 'smooth_stone', 'repeater')
+tile('repeater_on')
+define('spark_lamp', .3, 'glass','hand', {}, 'spark_lamp')
+tile('spark_lamp_lit')
+define('iron_door', 5, 'stone','pickaxe', { shape: 'door', minLevel: 1 }, 'iron_door_lower')
+tile('iron_door_upper')
+define('iron_trapdoor', 5, 'stone','pickaxe', { shape: 'trapdoor', minLevel: 1 }, 'iron_trapdoor')
+define('note_block', .8, 'wood','axe', {}, 'note_block')
+// Piston side, back, then front: the front is the face it pushes from.
+define('piston', 1.5, 'stone','pickaxe', { shape: 'piston' }, 'piston_side', 'piston_side', 'piston_bottom', 'piston_top')
+define('sticky_piston', 1.5, 'stone','pickaxe', { shape: 'piston' }, 'piston_side', 'piston_side', 'piston_bottom', 'piston_top_sticky')
+tile('piston_inner')
+define('piston_head', 1.5, 'stone','pickaxe', { shape: 'head', opaque: false, absorption: 0, drop: null }, 'piston_side', 'piston_side', 'piston_top', 'piston_top')
+define('dispenser', 3.5, 'stone','pickaxe', { minLevel: 1 }, 'furnace_side', 'furnace_top', 'furnace_top', 'dispenser_front')
+tile('dispenser_front_vertical')
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
 export const FAMILY = new Uint8Array(BLOCKS.length)
@@ -213,6 +238,8 @@ export const EMIT = Uint8Array.from(BLOCKS, b => b.emission)
 export const TALL = Uint8Array.from(BLOCKS, b => +(b.shape==='fence' || b.shape==='gate'))
 export const FACING = [4,1,5,0]
 export function emission(id: number, meta: number) {
+  if (id === B.spark_lamp) return meta & 1 ? 15 : 0
+  if (id === B.spark_torch) return meta & 8 ? 0 : 7
   return meta & 4 && (id === B.furnace || id === B.pumpkin) ? 13 : EMIT[id]
 }
 

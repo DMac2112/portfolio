@@ -1,4 +1,5 @@
-import { BLOCKS, farmMeta } from './blocks'
+import { BLOCKS } from './blocks'
+import { cellMeta } from './signal'
 import { Chunk, key, VOLUME } from './chunk'
 
 // DK, version, reserved, count. Per chunk: signed cx/cz, payload length (0 = raw).
@@ -59,7 +60,7 @@ export function decodeChunks(data:Uint8Array):Chunk[] {
       c.meta.set(data.subarray(pos+VOLUME,end))
       for (let i=0;i<VOLUME;i++) {
         check(c.ids[i]<BLOCKS.length)
-        c.meta[i]=farmMeta(c.ids[i],c.meta[i])
+        c.meta[i]=cellMeta(c.ids[i],c.meta[i])
       }
       pos=end
     } else {
@@ -69,7 +70,7 @@ export function decodeChunks(data:Uint8Array):Chunk[] {
         const next=i+1+(lo&127)+(lo&128 ? data[pos++]*128 : 0)
         check(pos<=end && id<BLOCKS.length && next<=VOLUME)
         c.ids.fill(id,i,next)
-        c.meta.fill(farmMeta(id,m),i,next)
+        c.meta.fill(cellMeta(id,m),i,next)
         i=next
       }
       check(i===VOLUME)

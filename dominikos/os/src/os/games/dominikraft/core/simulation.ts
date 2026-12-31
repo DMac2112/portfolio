@@ -3,8 +3,9 @@ import { index, type Reader } from './chunk'
 import { carries } from './shapes'
 import { tree } from './trees'
 import { precipitationAt } from './weather'
+import { held, SIGNAL, tick, type Wire } from './signal'
 
-interface Grid extends Reader {
+interface Grid extends Reader, Wire {
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   seed: number
   set(x:number,y:number,z:number,id:number,meta?:number): boolean
@@ -20,6 +21,7 @@ const logs=WOODS.map(w=>B[w+'_log'])
 const leaves=WOODS.map(w=>B[w+'_leaves'])
 
 export function delay(id:number) {
+  if (SIGNAL[id]) return 1
   if (id===B.water) return 5
   if (id===B.lava) return 20
   if (id===B.sand || id===B.gravel) return 2
@@ -93,8 +95,14 @@ function supported(w:Grid,x:number,y:number,z:number,id:number,m:number,under:nu
   return soil
 }
 
+/** Looks at a waiting cell. Returns the cost when it was a signal cell, else 0. */
 export function scheduled(w:Grid,x:number,y:number,z:number) {
   const id=w.get(x,y,z), m=w.meta(x,y,z), under=w.get(x,y-1,z)
+  if (SIGNAL[id]) {
+    if (held(w,x,y,z,id,m)) return tick(w,x,y,z)
+    if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
+    return 1
+  }
   if (id===B.water || id===B.lava) flow(w,x,y,z,id,m)
   else if (id===B.sand || id===B.gravel) {
     if (y>0 && !SOLID[under]) {
@@ -106,6 +114,7 @@ export function scheduled(w:Grid,x:number,y:number,z:number) {
   } else if (delay(id) && !supported(w,x,y,z,id,m,under)) {
     if (w.set(x,y,z,0)) w.dislodged?.(x,y,z,id,m)
   }
+  return 0
 }
 
 const seen=new Uint8Array(4096), queue=new Uint16Array(4096)
