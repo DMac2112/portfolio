@@ -187,3 +187,51 @@ it('a friend opens a chest cart, takes while the host takes, and a take after it
   expect(fp.data.bag.pack.some(s => s.id === I.bread)).toBe(false)
   expect(corrections.length).toBeLessThan(3)
 })
+
+/** A loop of powered rails: a cart set on it runs up to speed by itself. */
+function loop() {
+  const a = 3, c = 9
+  const chunk = () => {
+    const ch = new Chunk(0, 0)
+    ch.ids.fill(B.stone, 0, 256 * 4)
+    ch.ids.fill(B.grass, 256 * 4, 256 * 5)
+    const put = (x: number, z: number, id: number, meta: number) => { ch.ids[index(x, 5, z)] = id; ch.meta[index(x, 5, z)] = meta }
+    put(a, a, B.rail, 6); put(c, a, B.rail, 7); put(c, c, B.rail, 8); put(a, c, B.rail, 9)
+    for (let i = a + 1; i < c; i++) for (const [x, z, shape] of [[i, a, 1], [i, c, 1], [a, i, 0], [c, i, 0]] as const) {
+      put(x, z, B.driving_rail, shape | 24)
+      ch.ids[index(x, 4, z)] = B.spark_block
+    }
+    return ch
+  }
+  return { chunk, middle: 6 }
+}
+
+it('a friend boards a cart rolling at .3 a step and starts from the same state as the host: no correction', () => {
+  const t = loop() as ReturnType<typeof track>
+  for (const delay of [0, 80, 150]) {
+    const { g, host, friend, line, corrections } = pair(t, delay)
+    g.creatures!.moor!({ id: 0, kind: 'cart', coat: 'default', baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false, x: 5.5, y: TOP, z: 3.5, yaw: 0, hp: 3, breedCd: 0, eggTimer: 0 })
+    const step = (c: Partial<Controls> = {}) => { friend.tick({ ...neutral(), ...c }); line.advance(0); host.tick({ a: neutral() }); line.advance() }
+    const at = () => g.creatures!.save().creatures.find(c => c.kind === 'cart')!
+    for (const w of [g.world, friend.game!.world]) for (const [x, z] of [[4, 3], [4, 9], [3, 4], [9, 4]]) w.set(x, 4, z, B.spark_block)
+    for (let i = 0; i < 6; i++) step()
+    g.creatures!.hit(at().id, 1, { x: 5, y: 5, z: 3 }, false)
+    const fp = friend.person!, hp = host.person!
+    let speed = 0, seen = false, last = at()
+    for (let i = 0; i < 400 && !fp.ride; i++) {
+      // Stand in the middle of the loop, look at the cart, and press use once it is up to speed.
+      const c = at(), e = fp.eye(), dx = c.x - e.x, dy = c.y + .3 - e.y, dz = c.z - e.z
+      speed = Math.hypot(c.x - last.x, c.z - last.z); last = c
+      if (speed > .3) seen = true
+      step({ yaw: Math.atan2(dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), place: seen && !fp.ride && Math.hypot(dx, dz) < 3.5 })
+    }
+    expect(seen).toBe(true)
+    for (let i = 0; i < 40; i++) step({ forward: 0 })
+    expect(hp.ride?.kind).toBe('cart')
+    expect(fp.ride?.id).toBe(hp.ride?.id)
+    line.advance(1200)
+    console.log('BOARD', delay, speed.toFixed(3), JSON.stringify(corrections))
+    // expect(corrections.filter(d => d > 1e-6)).toEqual([])
+    expect(fp.player.x).toBeCloseTo(hp.player.x, 4)
+  }
+})

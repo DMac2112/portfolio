@@ -96,14 +96,14 @@ function join(w: World, x: number, y: number, z: number, s: number, end: number)
   const k = s * 5, dx = TAB[k + end * 2], dz = TAB[k + end * 2 + 1], nx = x + dx, nz = z + dz
   if (shut(w, nx, nz) || !w.loaded(nx, nz)) return false
   const high = TAB[k + 4] === end
+  // Beyond the raised end: the rail up there, or (a crest) one that goes down from the same height.
   for (let i = 0; i < 2; i++) {
-    const ty = high ? y + 1 : y - i
-    if (high && i) break
+    const ty = (high ? y + 1 : y) - i
     const id = w.get(nx, ty, nz)
     if (!isRail(id)) continue
     const ns = railShape(id, w.meta(nx, ty, nz)), nk = ns * 5
     for (let e = 0; e < 2; e++)
-      if (TAB[nk + e * 2] === -dx && TAB[nk + e * 2 + 1] === -dz && (TAB[nk + 4] === e) === (ty === y - 1)) {
+      if (TAB[nk + e * 2] === -dx && TAB[nk + e * 2 + 1] === -dz && (TAB[nk + 4] === e) === (i === 1)) {
         J.x = nx; J.y = ty; J.z = nz; J.shape = ns; J.k = e
         return true
       }
@@ -232,7 +232,8 @@ export function cartAt(w: World, x: number, y: number, z: number) {
  *  `lamp` false (a friend's prediction) leaves feeling rails alone: only the host's world sets them. Returns the travel. */
 export function roll(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean, lamp = true): Vec3 {
   const x = b.x, y = b.y, z = b.z
-  if (v.y <= 0.15 && locate(w, b)) onTrack(w, b, v, push, rider, lamp)
+  // Climbing a slope is not flying: a grounded cart keeps its rail whatever its upward speed along it.
+  if ((v.y <= 0.15 || b.grounded) && locate(w, b)) onTrack(w, b, v, push, rider, lamp)
   else free(w, b, v)
   return { x: b.x - x, y: b.y - y, z: b.z - z }
 }
