@@ -77,9 +77,9 @@ export function glide(w: World, b: Body, v: Vec3, walk: { x: number; z: number }
   return travel
 }
 
-function outside(w: Reader, x: number, z: number) {
+function outside(w: Reader, x: number, z: number, r = .3) {
   const k = w.wall
-  return !!k && (x < k.x0 * 16 + 0.3 || x > k.x1 * 16 - 0.3 || z < k.z0 * 16 + 0.3 || z > k.z1 * 16 - 0.3)
+  return !!k && (x < k.x0 * 16 + r || x > k.x1 * 16 - r || z < k.z0 * 16 + r || z > k.z1 * 16 - r)
 }
 const ORDER = [0, 1, 7, 2, 6, 3, 5, 4]
 /** Nearest free place for a person to stand around a mount, looking toward `yaw` first. Land before water. */
@@ -97,11 +97,20 @@ export function spot(w: World, at: Vec3, yaw: number, half: number): Vec3 | unde
     } else {
       if (w.get(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z)) !== B.water) continue
     }
+    if (b.y < 0 || unsafe(w, b)) continue
     return { x: b.x, y: b.y, z: b.z }
   }
 }
 
-/** The record a mount goes back into the creature list with. Where it stands is kept on the 1/1024 grid, as the friend sees it. */
+function unsafe(w: World, b: Body) {
+  const r = b.width / 2
+  for (let x = Math.floor(b.x - r); x < b.x + r; x++) for (let z = Math.floor(b.z - r); z < b.z + r; z++) {
+    if (!w.loaded(x, z)) return true
+    for (let y = Math.floor(b.y); y < b.y + b.height; y++) if (w.get(x, y, z) === B.lava) return true
+  }
+  return false
+}
+
 export function record(r: Ride, at: Vec3, yaw: number, stay = 0): SavedCreature {
   const h = r.horse
   return { id: r.id, kind: r.kind, coat: r.coat, baby: false, babyTicks: 0, tame: !!h?.tame, sitting: false, sheared: false,
@@ -118,6 +127,7 @@ export function dismount(p: Person, forced: boolean, stay = STAY) {
   const out = spot(p.world, at, p.state.yaw, MOUNTS[r.kind].width / 2)
   if (!out && !forced) { p.notice('No room to get off here.'); return false }
   const back = record(r, at, p.mountYaw, stay)
+  if (r.horse && blocked(p.world, body(back, MOUNTS.horse.width, MOUNTS.horse.height))) Object.assign(back, at)
   if (p.creatures && !p.creatures.moor?.(back)) return false
   p.dismounted(out ?? at)
   return true
@@ -144,9 +154,10 @@ export function launch(p: Person, at: Vec3, kind: Ride['kind'], coat: string) {
   for (const [dx, dz] of [[0, 0], [.25, 0], [-.25, 0], [0, .25], [0, -.25], [.25, .25], [-.25, .25], [.25, -.25], [-.25, -.25]]) {
     const x = Math.floor(at.x) + 0.5 + dx, z = Math.floor(at.z) + 0.5 + dz
     const sea = wet(p.world, { ...body({ x, y: at.y - 0.05, z }) })
-    if (!sea || outside(p.world, x, z)) continue
+    if (!sea || outside(p.world, x, z, MOUNTS.boat.width / 2)) continue
     const y = grid(sea.top - DRAFT)
-    if (blocked(p.world, body({ x, y, z }, 1.375, 0.55))) continue
+    const hull = body({ x, y, z }, MOUNTS.boat.width, 0.55)
+    if (unsafe(p.world, hull) || blocked(p.world, hull)) continue
     return p.creatures.moor(record({ id: 0, kind, coat, hp: 4 }, { x, y, z }, p.state.yaw))
   }
   return false

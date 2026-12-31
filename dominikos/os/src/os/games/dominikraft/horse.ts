@@ -7,6 +7,7 @@ import { wet } from './ride'
 const STEP = 1 / 20
 
 /** Whole numbers only, so the host and a friend hold exactly the same value. */
+export const HORSE_IDS = 500_000_000
 export const SPEED = [90, 110] as const // tenths of a block per second, saddled
 export const JUMP = [20, 35] as const // tenths of a block, a full charge
 export const HEALTH = [15, 30] as const

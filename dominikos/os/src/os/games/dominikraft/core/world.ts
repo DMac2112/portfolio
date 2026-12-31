@@ -23,7 +23,7 @@ class Batch {
 
 export class World implements Reader {
   readonly chunks=new Map<string,Chunk>()
-  occupied?:(at:Vec3,id:number,m:number)=>boolean
+  occupied?:(at:Vec3,id:number,m:number,mountsOnly?:boolean)=>boolean
   dislodged?:(x:number,y:number,z:number,id:number,meta:number)=>void
   // A mirror receives edits but never schedules liquid, gravity or growth.
   mirror?:{beforeAttach:(c:Chunk)=>void; focus:(keys:Set<string>)=>void}

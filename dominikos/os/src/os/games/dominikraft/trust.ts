@@ -6,7 +6,7 @@ import { SIZE, VOLUME, HEIGHT } from './core/chunk'
 import { initialExperience } from './core/experience'
 import { CREATURE_SPECS, isLiveCreature } from './creatures/spec'
 import { mountable } from './ride'
-import { HEALTH, JUMP, SPEED, STAY, TAME_AT, goodHorse } from './horse'
+import { HEALTH, HORSE_IDS, JUMP, SPEED, STAY, TAME_AT, goodHorse } from './horse'
 import type { Info } from './game'
 import type { Character, Common } from './people'
 
@@ -206,7 +206,7 @@ export function cleanCharacter(v: unknown): Character {
           coats = CREATURE_SPECS[kind].coats
         const horse = kind === 'horse' ? goodHorse(get(r, 'horse')) : undefined
         if (kind === 'horse' && !horse) throw Error('Invalid horse')
-        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, 1000), ...horse && { horse } }
+        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, horse?.max ?? CREATURE_SPECS.boat.hp), ...horse && { horse } }
       }
     } catch { /* walks */ }
   }
@@ -337,6 +337,7 @@ export function cleanCommon(v: unknown): Common {
     const c = obj(get(o, 'creatures'))
     const ids = new Set<number>()
     let nextId = integer(get(c, 'nextId'), 1, MAX, 1)
+    if (nextId >= HORSE_IDS) nextId = 1
     const creatures = list(get(c, 'creatures'), 4096).map((v) => {
       const s = obj(v),
         kind = get(s, 'kind')
@@ -345,7 +346,7 @@ export function cleanCommon(v: unknown): Common {
       if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id >= MAX || ids.has(id))
         throw Error('Invalid creature ID')
       ids.add(id)
-      nextId = Math.max(nextId, id + 1)
+      if (id < HORSE_IDS) nextId = Math.max(nextId, id + 1)
       const coat = text(get(s, 'coat'), 64),
         coats = CREATURE_SPECS[kind].coats
       const a: NonNullable<Common['creatures']>['creatures'][number] = {

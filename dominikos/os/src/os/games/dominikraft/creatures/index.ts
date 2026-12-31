@@ -27,7 +27,7 @@ import {
 import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
 import { glide } from '../ride'
-import { FEED, GOLDEN_FOOD, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
+import { FEED, GOLDEN_FOOD, HORSE_IDS, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 export { CREATURE_SPECS, DAY_KINDS, DARK_KINDS, LIVE_KINDS } from './spec'
@@ -47,7 +47,6 @@ const MAX_TOTAL_PASSIVE = 48
 const HORSE_CHANCE = 0.02
 const HORSE_NEAR = 2
 const HORSE_ALL = 8
-const HORSE_IDS = 500_000_000
 const PI = Math.PI
 const TWO_PI = PI * 2
 
@@ -352,8 +351,8 @@ export class Creatures {
   private rng: () => number
   private readonly horseRng: () => number
   private readonly entities: Entity[] = []
-  someBody(test:(b:Body)=>boolean) {
-    return this.entities.some(e=>!e.dying && test(e.body))
+  someBody(test:(b:Body)=>boolean, mountsOnly=false) {
+    return this.entities.some(e=>!e.dying && (!mountsOnly || e.kind==='horse' || e.kind==='boat') && test(e.body))
   }
   private readonly byId = new Map<number, Entity>()
   private readonly populatedVillages = new Set<string>()
@@ -377,6 +376,11 @@ export class Creatures {
     this.rng = random(seed ^ 0x4b1d9e3)
     this.horseRng = random(seed ^ 0x6a3f21d)
     if (saved) this.restore(saved)
+  }
+
+  reserveId(id: number) {
+    if (id >= HORSE_IDS) this.horseId = Math.max(this.horseId, id + 1)
+    else this.nextId = Math.max(this.nextId, id + 1)
   }
 
   private createEntity(kind: LiveCreature, pos: Vec3, opts?: Parameters<Creatures['build']>[2]): Entity {
@@ -414,8 +418,7 @@ export class Creatures {
     const spec = CREATURE_SPECS[kind]
     // Horses count from their own number, so the ids of the other animals stay what they would be without them.
     const id = opts?.id ?? (kind === 'horse' ? this.horseId++ : this.nextId++)
-    if (kind === 'horse' && id >= HORSE_IDS) { if (id >= this.horseId) this.horseId = id + 1 }
-    else if (id >= this.nextId) this.nextId = id + 1
+    if (opts?.id !== undefined) this.reserveId(id)
     const baby = opts?.baby ?? false
     const scale = baby ? spec.babyScale : 1
     const tame = opts?.tame ?? false
@@ -539,7 +542,7 @@ export class Creatures {
     const data = raw as Partial<SavedCreatures>
     if (!Array.isArray(data.creatures)) return
     if (typeof data.nextId === 'number' && Number.isFinite(data.nextId) && data.nextId > 0) {
-      this.nextId = Math.floor(data.nextId)
+      if (data.nextId < HORSE_IDS) this.nextId = Math.floor(data.nextId)
     }
     if (Array.isArray(data.populatedVillages)) {
       for (const k of data.populatedVillages) if (typeof k === 'string') this.populatedVillages.add(k)
@@ -635,7 +638,7 @@ export class Creatures {
       tame: s.tame, horse: s.horse })
     e.loaded = true
     // A horse that died under its rider dies where it stands, and drops what it wore.
-    if (e.horse && !(s.hp > 0)) { e.hp = 0; e.dying = true }
+    if (e.horse && !(s.hp > 0)) this.die(e)
     return true
   }
 
@@ -730,14 +733,21 @@ export class Creatures {
       this.removeEntity(e)
       return true
     }
-    if (e.hp <= 0) {
-      e.hp = 0
-      e.dying = true
-      e.deathTicks = 0
-      e.fuseLit = false
-      e.fuseTicks = 0
-    }
+    if (e.hp <= 0) this.die(e)
     return true
+  }
+
+  private die(e: Entity) {
+    e.hp = 0
+    e.dying = true
+    e.deathTicks = 0
+    e.fuseLit = false
+    e.fuseTicks = 0
+    // Dying animals are omitted from saves even during the animation.
+    if (e.horse?.saddle) {
+      e.horse.saddle = false
+      this.hooks.drop('saddle', 1, { x: e.body.x, y: e.body.y + 0.3, z: e.body.z })
+    }
   }
 
   blast(at: Vec3, power: number): void {
@@ -2340,7 +2350,6 @@ export class Creatures {
   private emitDrops(e: Entity): void {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
-    if (e.horse?.saddle) this.hooks.drop('saddle', 1, pos)
     if (e.spec.role === 'object') {
       this.hooks.drop(`${e.coat}_${e.kind}`, 1, pos)
       return

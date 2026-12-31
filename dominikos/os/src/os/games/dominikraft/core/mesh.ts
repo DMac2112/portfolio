@@ -89,6 +89,8 @@ function face(p:number,origin:number,f:number,plane:number,
   const id=ids[p], axis=f>>1, u=us[f], v=vs[f]
   const outside=plane===(f&1 ? 16 : 0)
   const q=outside ? p+offset[f] : p
+  // Inset faces are inside the lit cell. Adjacent buried blocks are not their corners.
+  const inset=!outside && BLOCKS[id].shape!=='liquid'
   const snowy=id===B.grass && ids[p+324]===B.snow
   const overlay=id===B.grass && axis!==1 && !snowy
   const color=id===B.grass && f!==3 ? 0 : tint[id]
@@ -96,7 +98,7 @@ function face(p:number,origin:number,f:number,plane:number,
   const source=Math.max(EMIT[id],light[p]), planeOrigin=origin+(plane<<shifts[axis])
   for (let k=0;k<4;k++) {
     const right=(k===1 || k===2)===(uSign[f]>0), high=(k>=2)===(vSign[f]>0)
-    const a=q+(right ? stride[u] : -stride[u]), b=q+(high ? stride[v] : -stride[v])
+    const a=inset ? q : q+(right ? stride[u] : -stride[u]), b=inset ? q : q+(high ? stride[v] : -stride[v])
     const corner=a+b-q, sides=OPAQUE[ids[a]]+OPAQUE[ids[b]], closed=sides===2
     const ao=closed ? 3 : sides+OPAQUE[ids[corner]]
     const sun=sky[q]+sky[a]+sky[b]+(closed ? sky[q] : sky[corner])

@@ -103,9 +103,10 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
   if (!merge && !layer && !soft(target,current)) {
     x += n.x; y += n.y; z += n.z
   }
+  const occupied=(cell:Vec3,m:number)=>intersects(p,cell,id,m) || w.occupied?.(cell,id,m,true)
   if (id===B.snow && w.get(x,y,z)===id && w.meta(x,y,z)<7) {
     const next=w.meta(x,y,z)+1
-    return !intersects(p,{x,y,z},id,next) && w.set(x,y,z,id,next)
+    return !occupied({x,y,z},next) && w.set(x,y,z,id,next)
   }
   const facing = Math.round(yaw*2/Math.PI) & 3
   const free = (a:number,b:number,c:number) => {
@@ -153,7 +154,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     else if ([B.pumpkin,B.lit_pumpkin,B.furnace,B.chest,B.crafting_table].includes(id)) meta = facing^2
   }
   if (FAMILY[id]) meta=(meta&15)|kindBits
-  if (SOLID[id] && (intersects(p,{x,y,z},id,meta) || (second && intersects(p,second,id,meta|4)))) return false
+  if (SOLID[id] && (occupied({x,y,z},meta) || (second && occupied(second,meta|4)))) return false
   if (second) w.set(second.x,second.y,second.z,id,meta|4)
   return w.set(x,y,z,id,meta)
 }

@@ -52,6 +52,7 @@ export class Host extends Link {
   private unpacked:string[]=[]
   private spare=Infinity
   private watched=0
+  private nextMap=0
   private maps=new Map<number,number>()
   private ids=new WeakMap<object,number>()
   constructor(readonly game:Game,send:Send,private options:HostOptions={}) {
@@ -303,7 +304,10 @@ export class Host extends Link {
         this.sent.set('scene',stamp)
     }
     // The maps in the friend's hotbar, one at a time and only after they changed.
-    if (!(this.step%10) && g.maps.size) for (const n of p.heldMaps()) {
+    const held=!(this.step%10) && g.maps.size ? p.heldMaps() : undefined
+    if (held) for (let i=0;i<held.length;i++) {
+      const n=held[this.nextMap%held.length]
+      this.nextMap=(this.nextMap+1)%held.length
       const map=g.maps.get(n)
       if (!map || this.maps.get(n)===map.version) continue
       if (this.write({kind:'map',n,x:map.ox,z:map.oz,data:pack(map.px)})) this.maps.set(n,map.version)

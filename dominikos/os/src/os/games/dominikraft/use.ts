@@ -172,7 +172,7 @@ export class Use {
       Object.assign(s,old)
       this.delay=6
     } else if (s.id>=I.oak_boat && s.id<=I.spruce_boat) {
-      const hit=raycast(g.world,v.eye,g.aim(),creative?5:4.5,true)
+      const hit=raycast(g.world,v.eye,g.reach(),creative?5:4.5,true)
       if (hit && g.world.get(hit.x,hit.y,hit.z)===B.water &&
           launch(g,{x:hit.x+.5,y:hit.y+.5,z:hit.z+.5},'boat',ITEMS[s.id].key.slice(0,-5))) {
         life.spend(s)

@@ -111,7 +111,7 @@ export const inside = (m: MapData, x: number, z: number) =>
 
 export class Maps {
   private all = new Map<number, MapData & { text?: string; at?: number }>()
-  private cursor = 0
+  private cursor = new Uint8Array(MAX_MAPS)
   constructor(saved?: readonly SavedMap[]) {
     for (const s of saved ?? []) if (Number.isInteger(s?.n) && s.n >= 0 && s.n < MAX_MAPS)
       this.all.set(s.n, { ox: s.x, oz: s.z, px: readText(s.p), version: 1 })
@@ -141,7 +141,8 @@ export class Maps {
     const width = 2 * REACH + 1
     let changed = false
     for (let c = 0; c < COLUMNS; c++) {
-      const wx = Math.floor(x) - REACH + (this.cursor++ % width)
+      const wx = Math.floor(x) - REACH + this.cursor[n]
+      this.cursor[n] = (this.cursor[n] + 1) % width
       if (wx < m.ox || wx >= m.ox + MAP_SIZE) continue
       for (let wz = Math.max(m.oz, Math.floor(z) - REACH); wz <= Math.min(m.oz + MAP_SIZE - 1, Math.floor(z) + REACH); wz++) {
         const v = pixelAt(world, wx, wz), i = (wz - m.oz) * MAP_SIZE + (wx - m.ox)

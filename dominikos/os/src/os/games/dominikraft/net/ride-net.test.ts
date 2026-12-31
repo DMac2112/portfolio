@@ -219,11 +219,12 @@ it('sends the riding state of a horse: motion, character and what a rider needs 
   const state = { kind: 'state' as const, seq: 1, ack: 1, tick: 1, time: 1, motion: m }
   expect((decode(encode(state)) as typeof state).motion.ride).toEqual(ride)
   for (const bad of [{ ...ride, hp: undefined }, { ...ride, horse: undefined }, { ...ride, horse: { ...ride.horse, spd: 60 } }, { ...ride, horse: { ...ride.horse, charge: 99 } },
-    { ...ride, kind: 'boat', coat: 'oak' }, { ...ride, hp: 99 }])
+    { ...ride, kind: 'boat', coat: 'oak' }, { ...ride, hp: 19 }, { ...ride, hp: 0 }, { ...ride, hp: 99 }])
     expect(() => encode({ ...state, motion: { ...m, ride: bad as never } })).toThrow()
   const view = { ...p.other().body, kind: 'horse' as const, coat: 'dun', saddle: true as const, horse: { spd: 95, jmp: 25, max: 18, temper: 40, hp: 17 } }
   const scene = { kind: 'scene' as const, seq: 2, tick: 1, others: [], creatures: [view], sprites: [] }
   expect(decode(encode(scene))).toMatchObject({ creatures: [{ saddle: true, horse: view.horse }] })
+  expect(() => encode({ ...scene, creatures: [{ ...view, horse: { ...view.horse, hp: 19 } }] })).toThrow()
   expect(() => encode({ ...scene, creatures: [{ ...view, kind: 'boat' as const, coat: 'oak' }] })).toThrow()
   expect(() => encode({ ...scene, creatures: [{ ...view, horse: { ...view.horse, spd: 5 } }] })).toThrow()
   expect(line).toBeTruthy()

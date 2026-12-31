@@ -188,7 +188,7 @@ it('sends the friend the map in its hotbar, and wire refuses a map with bad data
   // Wire.
   const msg = { kind: 'map' as const, seq: 1, n: 3, x: 16, z: -32, data: pack(noise(6)) }
   expect(decode(encode(msg))).toEqual(msg)
-  for (const bad of [{ ...msg, data: new Uint8Array([1, 2, 3]) }, { ...msg, data: new Uint8Array(0) }, { ...msg, data: Uint8Array.from([...pack(noise(6)), 1]) }, { ...msg, n: 64 }, { ...msg, n: -1 }])
+  for (const bad of [{ ...msg, data: new Uint8Array([1, 2, 3]) }, { ...msg, data: new Uint8Array(0) }, { ...msg, data: Uint8Array.from([...pack(noise(6)), 1]) }, { ...msg, x: 2147483647 }, { ...msg, n: 64 }, { ...msg, n: -1 }])
     expect(() => decode(encode(bad))).toThrow()
 })
 
@@ -207,4 +207,22 @@ it('keeps a full map of real terrain small when saved', () => {
   console.log('map saved size', text.length, 'chars,', kinds, 'distinct pixel values')
   expect(kinds).toBeGreaterThan(2)
   expect(text.length).toBeLessThan(40000)
+})
+
+it('fills every column with seven maps in the hotbar', () => {
+  const g = table()
+  for (let i = 0; i < 7; i++) me(g).data.bag.pack[i] = stack(I.map, 1, g.maps.make(8, 8))
+  run(g, {}, 50)
+  for (let i = 0; i < 7; i++) expect(nonzero(g.maps.get(i)!.px)).toBe(256)
+})
+
+it('sends the second map even while the first keeps changing', () => {
+  const { g, host, friend, line } = pair()
+  for (let i = 0; i < 2; i++) host.person!.data.bag.pack[i] = stack(I.map, 1, g.maps.make(8, 8))
+  for (let i = 0; i < 40; i++) {
+    g.maps.get(0)!.version++
+    friend.tick(neutral()); line.advance(0); host.tick({ a: neutral() }); line.advance()
+  }
+  line.advance(500)
+  expect(friend.game!.maps.get(1)).toBeDefined()
 })

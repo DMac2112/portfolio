@@ -1,11 +1,13 @@
+import { place } from './building'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { I } from './core/items'
 import { B, SOLID } from './core/blocks'
 import { Chunk, index } from './core/chunk'
 import { random } from './core/noise'
 import type { SavedCreature } from './creatures'
 import { Game, neutral, type Controls, type Info } from './game'
-import { board as sit } from './ride'
-import { cleanCharacter } from './trust'
+import { board as sit, launch } from './ride'
+import { cleanCharacter, cleanCommon } from './trust'
 import { wildlife } from './wildlife'
 import { pack, unpack } from './worldfile'
 
@@ -81,6 +83,16 @@ const press = (g: Game, at: { x: number; z: number }, to: { x: number; y: number
 }
 
 describe('a horse in awkward spots', () => {
+  it('cannot build into another rider or a parked horse', () => {
+    const g = table(open, lone())
+    g.join('f', 'Friend')
+    const h = moor(g, 4.5, 5, 4.5)
+    const hit = { x: 4, y: 4, z: 4, normal: { x: 0, y: 1, z: 0 }, distance: 1, point: { x: 4.5, y: 5, z: 4.5 }, face: 3 }
+    const build = () => place(g.world, me(g).player, hit, B.stone, 0, false)
+    expect(build()).toBe(false)
+    seat(g, h, 'f')
+    expect(build()).toBe(false)
+  })
   it('cannot be mounted under a low ceiling; getting off under one keeps a single horse', () => {
     const g = table(open, land(), g => { for (let x = 6; x <= 11; x++) for (let z = 7; z <= 9; z++) g.world.set(x, 7, z, B.stone) })
     const h = moor(g, 8.5, 5, 8.5)
@@ -250,4 +262,77 @@ describe('save while riding, close, reopen, die', () => {
     expect(back.horse).toMatchObject({ saddle: true, temper: 80 })
     expect(back.tame).toBe(false)
   })
+})
+
+it('can remount a horse standing flush against stone', () => {
+  const g = table(open, lone())
+  g.world.set(7, 5, 8, B.stone)
+  const h = moor(g, 8.6, 5, 8.5)
+  const p = seat(g, h)
+  expect(p.release()).toBe(true)
+  sit(p, h.id)
+  expect(p.ride?.id).toBe(h.id)
+})
+
+it('keeps new horse ids separate from a rider after reloading', () => {
+  const g = table(open, lone())
+  const h = moor(g, 8.5, 5, 8.5)
+  seat(g, h)
+  const { world, people } = g.snapshot()
+  const k = new Game({ ...open }, g.spawn, world, undefined, [], people)
+  k.world.attach(lone()[0])
+  k.join('a', 'Host')
+  k.creatures = wildlife(k, -2)
+  expect(moor(k, 4, 5, 4).id).not.toBe(h.id)
+  once(k, h.id)
+})
+
+it('does not put a rider into lava at head height', () => {
+  const g = table(open, lone())
+  const p = seat(g, moor(g, 8.5, 5, 8.5))
+  p.state.yaw = 0
+  g.world.set(8, 6, 7, B.lava)
+  p.release()
+  expect(g.world.get(Math.floor(p.player.x), 6, Math.floor(p.player.z))).not.toBe(B.lava)
+})
+
+it('keeps the saddle in a snapshot taken during the death animation', () => {
+  const g = table(open, lone())
+  const h = moor(g, 8.5, 5, 8.5)
+  g.creatures!.hit(h.id, 100, g.spawn)
+  expect(g.snapshot().world.things!.entities.filter(e => e.kind === 'item' && e.s.id === I.saddle)).toHaveLength(1)
+})
+
+it('keeps boat and horse ids separate after importing a herd', () => {
+  const g = table(open, lone())
+  moor(g, 8, 5, 8)
+  const k = new Game({ ...open }, g.spawn, cleanCommon(g.snapshot().world))
+  k.creatures = wildlife(k, -2)
+  const boat = moor(k, 4, 5, 4, 'boat')
+  expect(moor(k, 12, 5, 12).id).not.toBe(boat.id)
+})
+
+it('clamps a saved mount to its actual health limit', () => {
+  const g = table(open, lone())
+  seat(g, moor(g, 8, 5, 8))
+  const c = me(g).character()
+  expect(cleanCharacter({ ...c, ride: { ...c.ride, hp: 1000 } }).ride?.hp).toBe(20)
+})
+
+it('cannot launch a hull through the outer wall', () => {
+  const g = table({ ...open, open: false, wall: {x0: 0, x1: 1, z0: 0, z1: 1} }, lone())
+  for (let x = 14; x < 16; x++) for (let z = 6; z < 11; z++) g.world.set(x, 4, z, B.water)
+  expect(launch(me(g), { x: 15.5, y: 4.5, z: 8.5 }, 'boat', 'oak')).toBe(true)
+  expect(g.creatures!.save().creatures[0].x + 1.375 / 2).toBeLessThanOrEqual(16)
+})
+
+it('does not restore two riders with the same saved horse', () => {
+  const g = table(open, lone())
+  seat(g, moor(g, 8, 5, 8))
+  const { world, people } = g.snapshot()
+  people.friend = { ...people.host, name: 'Friend' }
+  const k = new Game({ ...open }, g.spawn, world, undefined, [], people)
+  k.join('a', 'Host')
+  k.join('f', 'Friend')
+  expect([me(k).ride, me(k, 'f').ride].filter(Boolean)).toHaveLength(1)
 })

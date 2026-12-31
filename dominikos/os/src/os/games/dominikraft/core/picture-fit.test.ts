@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { B, BLOCKS } from './blocks'
+import { World } from './world'
+import { B, BLOCKS, TILE } from './blocks'
 import { Chunk } from './chunk'
 import { meshChunk } from './mesh'
 import { joins } from './joins'
@@ -44,4 +45,50 @@ describe('every part of a block shows its own part of the picture', () => {
     for (const id of [B.coloured_pane, B.carpet]) expect(quads(id, 3, 9), BLOCKS[id].key).toBe(quads(id, 3, 3))
     expect(quads(B.coloured_glass, 3, 9)).toBe(quads(B.coloured_glass, 3, 3) + 2)
   })
+})
+
+it.each([false, true])('lights recessed tops in a grass field, mirror %s', mirror => {
+  const world = new World(1), c = new Chunk(0, 0), i = at(5, 9, 5)
+  if (mirror) world.mirror = { beforeAttach() {}, focus() {} }
+  c.ids.fill(B.grass, 9 * 256, 10 * 256)
+  world.attach(c)
+  const check = (chunk: Chunk, id: number) => {
+    const m = meshChunk(chunk)
+    let found = false
+    for (const words of [m.solid, m.cutout, m.transparent]) for (let k = 0; k < words.length; k += 2) {
+      const y = words[k] >>> 18 & 4095, b = words[k+1]
+      if (y <= 144 || y >= 160 || (b >> 27 & 15) !== 10) continue
+      found = true
+      expect(b >> 13 & 63, BLOCKS[id].key).toBe(4 * chunk.sky[i])
+      expect(b >> 11 & 3, BLOCKS[id].key).toBe(0)
+    }
+    expect(found, BLOCKS[id].key).toBe(true)
+  }
+  for (const key of ['farmland','oak_slab','oak_stairs','snow','carpet','cake','bed','oak_trapdoor']) {
+    world.set(5, 9, 5, B[key])
+    check(c, B[key])
+    if (key === 'farmland') {
+      const saved = new Chunk(0, 0)
+      saved.ids.set(c.ids)
+      new World(1).attach(saved)
+      check(saved, B.farmland)
+      world.set(5, 9, 5, B.dirt)
+      expect(c.sky[i]).toBe(0)
+    }
+  }
+})
+
+it('the cut uses the lower eight rows of cake_inner without a dark strip from the floor', () => {
+  const c = new Chunk(0, 0)
+  c.ids.fill(B.stone, 0, 9 * 256)
+  c.ids[at(5, 9, 5)] = B.cake
+  c.meta[at(5, 9, 5)] = 2
+  new World(1).attach(c)
+  const words = meshChunk(c).solid, rows = new Set<number>()
+  for (let i = 0; i < words.length; i += 2) if ((words[i+1] & 255) === TILE.cake_inner) {
+    expect(words[i+1] >> 8 & 7).toBe(0)
+    rows.add(16 - ((words[i] >>> 18 & 4095) - 144))
+    expect(words[i+1] >> 13 & 63).toBe(60)
+  }
+  expect([...rows].sort((a,b) => a-b)).toEqual([8,16])
 })

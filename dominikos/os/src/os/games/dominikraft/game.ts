@@ -34,7 +34,7 @@ export interface Mounts {
   take?(id:number):boolean
 }
 export interface Creatures extends Mounts {
-  someBody?(test:(body:Body)=>boolean):boolean
+  someBody?(test:(body:Body)=>boolean,mountsOnly?:boolean):boolean
   moor?(saved:SavedCreature):boolean
   hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
@@ -121,13 +121,18 @@ export class Game {
     }
     const wall=info.id && !info.open ? info.wall : undefined
     this.world=new World(info.seed,generateChunk,info.version??1,wall)
-    this.world.occupied=(at,id,m)=>{
+    this.world.occupied=(at,id,m,mountsOnly)=>{
       const test=(b:Body)=>intersects(b,at,id,m)
-      for (const p of this.people.values()) if (!p.data.body.death && test(p.player)) return true
-      return !!this.creatures?.someBody?.(test)
+      for (const p of this.people.values()) if ((!mountsOnly || p.ride) && !p.data.body.death && test(p.player)) return true
+      return !!this.creatures?.someBody?.(test,mountsOnly)
     }
     const time=this.world.time=saved?.time??0
     this.savedCreatures=saved?.creatures
+    const ridden=new Set<number>()
+    for (const [key,c] of Object.entries(characters)) if (c.ride) {
+      if (ridden.has(c.ride.id)) characters[key]={...c,ride:undefined}
+      else ridden.add(c.ride.id)
+    }
     this.maps=new Maps(saved?.maps)
     this.weather=initialWeather(info.seed,saved?.weather)
     this.weatherRng=random(info.seed ^ (time + 0x2c91))

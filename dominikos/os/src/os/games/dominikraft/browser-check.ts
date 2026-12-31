@@ -1,5 +1,6 @@
 // From the OS dev console:
 // await (await import('/os/src/os/games/dominikraft/browser-check.ts')).checkGame()
+import { blank, PAPER } from './core/maps'
 import { I } from './core/items'
 import { neutral, type View } from './game'
 import { Pool } from './pool'
@@ -62,10 +63,18 @@ export async function checkGame(building=true) {
   try {
     const draw=renderer=new Renderer(canvas)
     const gl=canvas.getContext('webgl2')!
-    function frame(view:View) {
-      draw.draw({...view,map:undefined,yaw:0,pitch:-.25,time:1,fov:70,distance:2,held:view.slots[0],swing:0})
+    function frame(view:View, held=view.slots[0], map?:import('./render/maps').MapFrame) {
+      draw.draw({...view,map,yaw:0,pitch:-.25,time:1,fov:70,distance:2,held,swing:0})
       const error=gl.getError()
       if (error!==gl.NO_ERROR) throw new Error('WebGL error '+error)
+    }
+    function travel(view:View) {
+      frame(view,I.compass)
+      frame(view,I.clock)
+      frame(view,I.map,{n:0,version:1,pixels:blank(),marks:[]})
+      const pixel=new Uint8Array(4)
+      gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      if (PAPER.some((v,i)=>Math.abs(pixel[i]-v)>1)) throw new Error('Missing map paper')
     }
     const view=await new Promise<View>((resolve,reject)=>{
       timer=window.setTimeout(()=>reject(new Error('World took too long to open')),15000)
@@ -94,7 +103,7 @@ export async function checkGame(building=true) {
       })
     })
     clearTimeout(timer)
-    frame(view)
+    travel(view)
     if (meshes<9) throw new Error('Missing spawn terrain')
     const lose=gl.getExtension('WEBGL_lose_context')
     if (lose) {
@@ -105,7 +114,7 @@ export async function checkGame(building=true) {
         lose.loseContext()
       })
       clearTimeout(timer)
-      frame(view)
+      travel(view)
     }
     await new Promise<void>((resolve,reject)=>{
       timer=window.setTimeout(()=>reject(new Error('Save timed out')),10000)

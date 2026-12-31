@@ -418,7 +418,7 @@ describe('never lost, never doubled', () => {
       expect(() => cleanCharacter({ ...base, ride })).not.toThrow()
       expect(cleanCharacter({ ...base, ride }).ride).toBeUndefined()
     }
-    expect(cleanCharacter({ ...base, ride: { id: 3, kind: 'boat', coat: 'pink', hp: 1e9 } }).ride).toEqual({ id: 3, kind: 'boat', coat: 'oak', hp: 1000 })
+    expect(cleanCharacter({ ...base, ride: { id: 3, kind: 'boat', coat: 'pink', hp: 1e9 } }).ride).toEqual({ id: 3, kind: 'boat', coat: 'oak', hp: 4 })
   })
   it('opens a world saved before boats exactly as it was', () => {
     const { info, state } = v2Fixture
@@ -431,4 +431,12 @@ describe('never lost, never doubled', () => {
     expect('ride' in p.character()).toBe(false)
     expect(p.player.width).toBe(.6)
   })
+})
+
+it('launches where the finger points while the camera faces land', () => {
+  const g = table(), p = me(g)
+  p.data.bag.pack[0] = stack(I.oak_boat)
+  Object.assign(p.player, { x: 8.5, y: 5, z: 10.5 })
+  run(g, { yaw: Math.PI, pitch: -.6, point: { yaw: 0, pitch: -.6 }, place: true })
+  expect(boats(g).inList).toBe(1)
 })

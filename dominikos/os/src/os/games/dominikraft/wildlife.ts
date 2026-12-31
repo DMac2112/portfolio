@@ -22,9 +22,11 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
       }
     },
   },Math.min(10,radius+2),saved)
+  for (const c of Object.values(g.characters)) if (c.ride) animals.reserveId(c.ride.id)
+  for (const p of g.people.values()) if (p.ride) animals.reserveId(p.ride.id)
   let fresh=!saved
   return {
-    someBody:test=>animals.someBody(test),
+    someBody:(test,mountsOnly)=>animals.someBody(test,mountsOnly),
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
     hit:(id,amount,from,fromPlayer=true,shooter)=>{
       const hit=animals.hit(id,amount,from,0.45,fromPlayer)

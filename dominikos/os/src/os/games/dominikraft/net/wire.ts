@@ -552,7 +552,8 @@ function validBag(b: Bag) {
 }
 const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; horse?: unknown }) =>
   !r || (mountable(r.kind) && r.id >= 1 && r.id < 1e9 && isLiveCreature(r.kind) && CREATURE_SPECS[r.kind].coats.includes(r.coat) &&
-    (r.kind === 'horse' ? !!goodHorse(r.horse) && r.hp !== undefined && r.hp <= HEALTH[1] : r.horse === undefined))
+    (r.kind === 'horse' ? r.hp !== undefined && r.hp > 0 && r.hp <= (goodHorse(r.horse)?.max ?? 0)
+      : r.horse === undefined && (r.hp === undefined || r.hp > 0 && r.hp <= CREATURE_SPECS.boat.hp)))
 function validate(m: Message) {
   switch (m.kind) {
     case 'blocks':
@@ -569,7 +570,7 @@ function validate(m: Message) {
       if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager','love'].includes(e.kind))) fail()
       break
     case 'map':
-      if (!unpack(m.data)) fail()
+      if (Math.abs(m.x) > 30_000_000 || Math.abs(m.z) > 30_000_000 || !unpack(m.data)) fail()
       break
     case 'refused':
       if (m.why !== 'name' && m.why !== 'version') fail()
@@ -643,6 +644,7 @@ function validate(m: Message) {
       break
     case 'scene':
       if (
+        m.creatures.some(c => c.horse && c.horse.hp > c.horse.max) ||
         m.others.some((o) => !name(o.name) || o.body.kind !== 'player') ||
         m.sprites.some((s) => !['item', 'arrow', 'fuse', 'orb', 'flame', 'float'].includes(s.kind) || !ITEMS[s.id] ||
           (s.kind==='float' ? s.id!==I.fishing_rod || s.of===undefined || (s.of!==-1 && s.of>-1000) : s.of!==undefined))
