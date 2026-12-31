@@ -1,10 +1,13 @@
-import { Game, type View, type Effect } from '../game'
+import { Game, type View, type Effect, type Mounts } from '../game'
 import type { Person } from '../person'
 import type { Areas } from '../saves'
 import type { Action } from '../core/inventory'
 import { index, key, type Chunk, type Vec3 } from '../core/chunk'
 import { body } from '../core/physics'
 import { stack } from '../core/items'
+import { aimAt } from '../creatures'
+import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
+import { mountable } from '../ride'
 import { decodeChunks } from '../core/save'
 import { Link, name, encode, decode, type Send, type Closed, type Message, type Input } from './wire'
 
@@ -147,6 +150,7 @@ export class Friend extends Link {
       this.hostName=name(m.hostName??'')
       const g=this.game=new Game(m.info,m.spawn,{time:m.time,weather:m.weather},e=>this.options.onEffect?.(e))
       this.person=g.join(m.id,name(m.character.name),m.character,true)
+      g.mounts=this.mounts()
       g.world.mirror={beforeAttach:c=>this.attach(c),focus:keys=>this.focus(keys)}
       g.world.dislodged=undefined
       return true
@@ -244,6 +248,25 @@ export class Friend extends Link {
     try { this.person!.step(c,false,false,true,audible) }
     finally { w.changed=undefined }
   }
+  /** Mounts the host has in the world, as the last scene showed them: not the ones somebody sits on. */
+  private free() {
+    const seated=(this.scene?.others??[]).filter(o=>o.body.seated).map(o=>o.body)
+    return (this.scene?.creatures??[]).filter(c=>isLiveCreature(c.kind) && !c.death &&
+      !(mountable(c.kind) && seated.some(o=>Math.abs(o.x-c.x)<.01 && Math.abs(o.z-c.z)<.01)))
+  }
+  private mounts():Mounts {
+    return {
+      aim:(eye,dir,reach)=>aimAt(this.free().map(c=>{
+        const spec=CREATURE_SPECS[c.kind as keyof typeof CREATURE_SPECS],scale=c.baby?spec.babyScale:1
+        return {id:c.id,x:c.x,y:c.y,z:c.z,width:spec.width*scale,height:spec.height*scale}
+      }),eye,dir,reach),
+      peek:id=>{
+        const c=this.free().find(c=>c.id===id && mountable(c.kind))
+        return c && {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:4}
+      },
+      take:()=>true,
+    }
+  }
   private fade() { return Math.max(0,1-(this.now()-this.corrected)/150) }
   private reconcile() {
     const p=this.person!,{x,y,z}=p.player
@@ -283,7 +306,8 @@ export class Friend extends Link {
     if (!b) return v
     const t=a?Math.max(0,Math.min(1,1+(this.now()-this.arrived-100)/((b.tick-a.tick)*50))):1
     v.others=b.others.map(q=>({...q,body:blend(a?.others.find(u=>u.id===q.id)?.body,q.body,t)}))
-    v.creatures=[...v.creatures??[],...b.creatures.map(c=>blend(a?.creatures.find(u=>u.id===c.id),c,t))]
+    const own=this.person.ride?.id
+    v.creatures=[...v.creatures??[],...b.creatures.filter(c=>c.id!==own).map(c=>blend(a?.creatures.find(u=>u.id===c.id),c,t))]
     v.sprites=[...v.sprites?.filter(s=>s.kind==='flame')??[],
       ...b.sprites.map(s=>blend(a?.sprites.find(u=>u.netId===s.netId),s,t))]
     return v

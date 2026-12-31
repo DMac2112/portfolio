@@ -43,6 +43,16 @@ FARM_ITEMS.forEach(([key,name],k)=>{
   if (ITEMS[415+k]) throw new Error('item ids overlap the farm range')
   register(415+k,key,name)
 })
+// Piece 3: boats, saddle, compass, clock, paper and maps, fixed ids from 434. Append only.
+const TRAVEL_ITEMS:[string,string?,number?][]=[['oak_boat','Oak boat',1],['birch_boat','Birch boat',1],['spruce_boat','Spruce boat',1],
+  ['saddle','Saddle',1],['compass'],['clock'],['paper'],['empty_map','Empty map'],['map','Map',1]]
+TRAVEL_ITEMS.forEach(([key,name,stack],k)=>{
+  if (ITEMS[434+k]) throw new Error('item ids overlap the travel range')
+  register(434+k,key,name)
+  if (stack) ITEMS[434+k].stack=stack
+})
+/** Wear a stack may carry: a tool's uses, or for a map its number 0..63. */
+export const wearLimit=(id:number)=>id===I.map?64:ITEMS[id]?.uses??0
 /** Crop kind (meta bits 4-7 of block 105) each plantable item grows into. */
 const seeds=[I.carrot,I.potato,I.beetroot_seeds,I.pumpkin_seeds,I.melon_seeds]
 export const CROP_OF:Record<number,number>=Object.fromEntries(seeds.map((id,k)=>[id,k]))

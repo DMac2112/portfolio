@@ -1,0 +1,148 @@
+import { B, SOLID } from './core/blocks'
+import type { Reader, Vec3 } from './core/chunk'
+import { blocked, body, move, type Body } from './core/physics'
+import { boxes } from './core/shapes'
+import type { World } from './core/world'
+import type { SavedCreature } from './creatures'
+import type { Person } from './person'
+
+const STEP = 1 / 20
+const grid = (v: number) => Math.round(v * 1024) / 1024
+
+/** What a rider carries on the person: the mount leaves the creature list while somebody sits on it. */
+export interface Ride { id: number; kind: 'boat' | 'horse'; coat: string; hp: number }
+/** Body of rider and mount together, and where the eye and the seat sit above the mount's feet. */
+export const MOUNTS: Record<string, { width: number; height: number; eye: number; seat: number }> = {
+  boat: { width: 1.375, height: 1.95, eye: 1.85, seat: 0.4 },
+}
+export const mountable = (kind: string) => Object.hasOwn(MOUNTS, kind)
+export const RIDE_DELAY = 10
+
+export const WATER_SPEED = 8
+export const LAND_SPEED = 1
+const FLOW = 0.04
+const DRAFT = 0.125
+const HORIZONTAL: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]]
+
+function wet(w: Reader, b: Body) {
+  const x = Math.floor(b.x), z = Math.floor(b.z)
+  let y = Math.floor(b.y + 0.05)
+  if (w.get(x, y, z) !== B.water) return null
+  const meta = w.meta(x, y, z)
+  while (y < 126 && w.get(x, y + 1, z) === B.water) y++
+  return { x, y: Math.floor(b.y + 0.05), z, meta, top: y + boxes(B.water, w.meta(x, y, z))[4] / 16 }
+}
+/** Flowing water pushes downstream: toward a neighbour that is further from its source, or over an edge. */
+function current(w: World, x: number, y: number, z: number, meta: number) {
+  let fx = 0, fz = 0
+  for (const [dx, dz] of HORIZONTAL) {
+    if (!w.loaded(x + dx, z + dz)) continue
+    const id = w.get(x + dx, y, z + dz), m = w.meta(x + dx, y, z + dz)
+    if (id === B.water ? m & 8 || (m & 7) > (meta & 7) : !SOLID[id] && !SOLID[w.get(x + dx, y - 1, z + dz)]) { fx += dx; fz += dz }
+  }
+  const n = Math.hypot(fx, fz)
+  return n ? { x: (fx / n) * FLOW, z: (fz / n) * FLOW } : { x: 0, z: 0 }
+}
+
+/** One 20 Hz step of a hull. `walk` is the sideways velocity that lasts from step to step, dx and dz the wish (-1 to 1). */
+export function glide(w: World, b: Body, v: Vec3, walk: { x: number; z: number }, dx: number, dz: number, rider: boolean) {
+  const sea = wet(w, b), moving = Math.hypot(dx, dz) > 0.001
+  const speed = (sea ? WATER_SPEED : LAND_SPEED) * STEP / Math.max(1, Math.hypot(dx, dz))
+  const falling = !!sea && !!(sea.meta & 8)
+  const flow = sea && !falling ? current(w, sea.x, sea.y, sea.z, sea.meta) : { x: 0, z: 0 }
+  const grip = sea ? (moving ? 0.1 : rider ? 0.03 : 0.1) : 0.5
+  walk.x += (dx * speed + flow.x - walk.x) * grip
+  walk.z += (dz * speed + flow.z - walk.z) * grip
+  if (!moving && !flow.x && !flow.z) {
+    if (Math.abs(walk.x) < 2e-4) walk.x = 0
+    if (Math.abs(walk.z) < 2e-4) walk.z = 0
+  }
+  const cap = (sea ? WATER_SPEED : LAND_SPEED) * STEP + Math.hypot(flow.x, flow.z), m = Math.hypot(walk.x, walk.z)
+  if (m > cap) { walk.x *= cap / m; walk.z *= cap / m }
+  v.x = walk.x; v.z = walk.z
+  if (!w.canApproach(Math.floor(b.x + Math.sign(v.x)), Math.floor(b.z))) v.x = 0
+  if (!w.canApproach(Math.floor(b.x), Math.floor(b.z + Math.sign(v.z)))) v.z = 0
+  if (!w.canApproach(Math.floor(b.x + Math.sign(v.x)), Math.floor(b.z + Math.sign(v.z)))) v.z = 0
+  if (sea) {
+    const want = sea.top - DRAFT - b.y
+    if (falling) v.y = -0.25
+    else if (Math.abs(want) < 0.001) { b.y += want; v.y = 0 }
+    else v.y = Math.max(-0.25, Math.min(0.25, want * 0.3))
+  }
+  const travel = move(w, b, v)
+  if (Math.abs(travel.y - v.y) > 1e-8) v.y = 0
+  if (!sea) v.y = (v.y - 0.08) * 0.98
+  return travel
+}
+
+function outside(w: Reader, x: number, z: number) {
+  const k = w.wall
+  return !!k && (x < k.x0 * 16 + 0.3 || x > k.x1 * 16 - 0.3 || z < k.z0 * 16 + 0.3 || z > k.z1 * 16 - 0.3)
+}
+const ORDER = [0, 1, 7, 2, 6, 3, 5, 4]
+/** Nearest free place for a person to stand around a mount, looking toward `yaw` first. Land before water. */
+export function spot(w: World, at: Vec3, yaw: number, half: number): Vec3 | undefined {
+  const b = body({ x: 0, y: 0, z: 0 })
+  for (const land of [true, false]) for (const ring of [half + 0.4, half + 1.2]) for (const k of ORDER) for (const up of land ? [1, 0] : [0]) {
+    const a = yaw + (k * Math.PI) / 4
+    Object.assign(b, { x: at.x + Math.sin(a) * ring, y: at.y + up, z: at.z - Math.cos(a) * ring, fall: 0, grounded: false })
+    if (!w.loaded(Math.floor(b.x), Math.floor(b.z)) || outside(w, b.x, b.z) || blocked(w, b)) continue
+    if (land) {
+      move(w, b, { x: 0, y: -2.5, z: 0 })
+      if (!b.grounded || b.y < at.y - 1.2 || b.y > at.y + 1.05) continue
+      const feet = w.get(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z)), floor = w.get(Math.floor(b.x), Math.floor(b.y - 0.1), Math.floor(b.z))
+      if (feet === B.lava || floor === B.lava || floor === B.cactus || !SOLID[floor]) continue
+    } else {
+      if (w.get(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z)) !== B.water) continue
+    }
+    return { x: b.x, y: b.y, z: b.z }
+  }
+}
+
+/** The record a mount goes back into the creature list with. Where it stands is kept on the 1/1024 grid, as the friend sees it. */
+export function record(r: Ride, at: Vec3, yaw: number): SavedCreature {
+  return { id: r.id, kind: r.kind, coat: r.coat, baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false,
+    x: grid(at.x), y: grid(at.y), z: grid(at.z), yaw, hp: r.hp, breedCd: 0, eggTimer: 0 }
+}
+
+/** Get off. Voluntary with nowhere to stand: stay on. Forced (death, leaving): never refused, never lost. */
+export function dismount(p: Person, forced: boolean) {
+  const r = p.ride
+  if (!r) return true
+  const at = { x: p.player.x, y: p.player.y, z: p.player.z }
+  const out = spot(p.world, at, p.state.yaw, MOUNTS[r.kind].width / 2)
+  if (!out && !forced) { p.notice('No room to get off here.'); return false }
+  const back = record(r, at, p.mountYaw)
+  if (p.creatures && !p.creatures.moor?.(back)) return false
+  p.dismounted(out ?? at)
+  return true
+}
+
+/** Sit on a mount somebody aimed at. Same code on the host and on the friend, which sees the mount in its scene. */
+export function board(p: Person, id: number) {
+  const src = p.game.mounts ?? p.creatures
+  const m = src?.peek?.(id)
+  if (!m || !mountable(m.kind)) return false
+  const size = MOUNTS[m.kind]
+  if (blocked(p.world, body({ x: m.x, y: m.y, z: m.z }, size.width, size.height))) {
+    p.notice('No room to sit here.')
+    return true
+  }
+  if (!src!.take?.(id)) return false
+  p.mounted({ id, kind: m.kind as Ride['kind'], coat: m.coat, hp: m.hp }, m, m.yaw)
+  return true
+}
+
+/** A boat item on the water: the boat floats where the ray met the surface, nudged off a shore it would not fit against. */
+export function launch(p: Person, at: Vec3, kind: Ride['kind'], coat: string) {
+  if (!p.creatures?.moor) return false
+  for (const [dx, dz] of [[0, 0], [.25, 0], [-.25, 0], [0, .25], [0, -.25], [.25, .25], [-.25, .25], [.25, -.25], [-.25, -.25]]) {
+    const x = Math.floor(at.x) + 0.5 + dx, z = Math.floor(at.z) + 0.5 + dz
+    const sea = wet(p.world, { ...body({ x, y: at.y - 0.05, z }) })
+    if (!sea || outside(p.world, x, z)) continue
+    const y = grid(sea.top - DRAFT)
+    if (blocked(p.world, body({ x, y, z }, 1.375, 0.55))) continue
+    return p.creatures.moor(record({ id: 0, kind, coat, hp: 4 }, { x, y, z }, p.state.yaw))
+  }
+  return false
+}

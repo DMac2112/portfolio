@@ -1,7 +1,8 @@
 import { COAT_VARIANTS, type CreatureName } from '../art/skins'
 
 export type LiveCreature = Exclude<CreatureName, 'player'>
-export type CreatureRole = 'passive' | 'hostile'
+/** An object has no mind and no xp: a boat. */
+export type CreatureRole = 'passive' | 'hostile' | 'object'
 
 export interface DropRule {
   item: string
@@ -456,6 +457,64 @@ export const CREATURE_SPECS: Record<LiveCreature, CreatureSpec> = {
     spawnWeight: 0,
     coats: COAT_VARIANTS.villager ?? ['farmer', 'smith', 'librarian', 'shepherd'],
     drops: [],
+  },
+  boat: {
+    kind: 'boat',
+    role: 'object',
+    hp: 4,
+    damage: 0,
+    width: 1.375,
+    height: 0.55,
+    babyScale: 1,
+    eyeHeight: 0.5,
+    walkSpeed: 0,
+    runSpeed: 0,
+    stepHeight: 0,
+    climbs: false,
+    slowFall: false,
+    swimsByChoice: false,
+    burnsInSun: false,
+    peacefulInDay: true,
+    fleeCats: false,
+    foods: [],
+    tameItems: [],
+    milkable: false,
+    shearable: false,
+    laysEggs: false,
+    herdMin: 0,
+    herdMax: 0,
+    spawnWeight: 0,
+    coats: ['oak', 'birch', 'spruce'],
+    drops: [],
+  },
+  horse: {
+    kind: 'horse',
+    role: 'passive',
+    hp: 15,
+    damage: 0,
+    width: 1.3,
+    height: 1.6,
+    babyScale: 0.5,
+    eyeHeight: 1.4,
+    walkSpeed: 2.6,
+    runSpeed: 5,
+    stepHeight: 1,
+    climbs: false,
+    slowFall: false,
+    swimsByChoice: false,
+    burnsInSun: false,
+    peacefulInDay: true,
+    fleeCats: false,
+    foods: [],
+    tameItems: [],
+    milkable: false,
+    shearable: false,
+    laysEggs: false,
+    herdMin: 0,
+    herdMax: 0,
+    spawnWeight: 0,
+    coats: ['chestnut', 'dapple', 'dun', 'piebald'],
+    drops: [{ item: 'leather', min: 0, max: 2 }],
   },
 }
 

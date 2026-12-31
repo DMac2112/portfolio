@@ -101,6 +101,23 @@ export function canStand(w:Reader,b:Body,targetHeight:number) {
   return need<=0 || sweep(w,b,1,need)>=need-epsilon
 }
 
+/** True when any solid part of a block overlaps the body. */
+export function blocked(w:Reader,b:Body) {
+  const r=b.width/2,x0=b.x-r,x1=b.x+r,z0=b.z-r,z1=b.z+r,y1=b.y+b.height
+  for (let x=Math.floor(x0);x<x1;x++)
+    for (let z=Math.floor(z0);z<z1;z++)
+      for (let y=Math.floor(b.y)-1;y<y1;y++) {
+        const id=w.get(x,y,z)
+        if (!SOLID[id] || ladderHatch(w,id,x,y,z)) continue
+        const parts=hitBoxes(id,w.meta(x,y,z))
+        for (let j=0;j<parts.length;j+=6)
+          if (x+parts[j]/16<x1-epsilon && x+parts[j+3]/16>x0+epsilon &&
+              y+parts[j+1]/16<y1-epsilon && y+parts[j+4]/16>b.y+epsilon &&
+              z+parts[j+2]/16<z1-epsilon && z+parts[j+5]/16>z0+epsilon) return true
+      }
+  return false
+}
+
 function environment(w:Reader,b:Body) {
   b.water=b.ladder=false
   const r=b.width/2

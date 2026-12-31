@@ -1,9 +1,10 @@
-import { ITEMS, type Stack } from './core/items'
+import { ITEMS, wearLimit, type Stack } from './core/items'
 import { decodeChunks } from './core/save'
 import { MILESTONES } from './core/milestones'
 import { SIZE, VOLUME, HEIGHT } from './core/chunk'
 import { initialExperience } from './core/experience'
 import { CREATURE_SPECS, isLiveCreature } from './creatures/spec'
+import { mountable } from './ride'
 import type { Info } from './game'
 import type { Character, Common } from './people'
 
@@ -80,7 +81,7 @@ export function cleanStack(v: unknown): Stack {
   return {
     id,
     count: integer(get(o, 'count'), 1, item.stack, 1),
-    wear: integer(get(o, 'wear'), 0, Math.max(0, item.uses - 1)),
+    wear: integer(get(o, 'wear'), 0, Math.max(0, wearLimit(id) - 1)),
   }
 }
 // Stream stores exactly one modified chunk per map key. Bound the raw
@@ -187,6 +188,24 @@ export function cleanCharacter(v: unknown): Character {
   if (present(o, 'fall')) out.fall = num(get(o, 'fall'), 0, MAX)
   if (present(o, 'velocityY')) out.velocityY = num(get(o, 'velocityY'), -100, 100)
   if (present(o, 'camera')) out.camera = integer(get(o, 'camera'), 0, 2) as 0 | 1 | 2
+  if (present(o, 'ride')) {
+    // A mount that is not right is not an error: the person simply walks.
+    try {
+      const r = obj(get(o, 'ride')),
+        kind = get(r, 'kind'),
+        id = get(r, 'id'),
+        hp = get(r, 'hp')
+      if (
+        typeof kind === 'string' && isLiveCreature(kind) && mountable(kind) &&
+        typeof id === 'number' && Number.isInteger(id) && id >= 1 && id < MAX &&
+        typeof hp === 'number' && Number.isFinite(hp)
+      ) {
+        const coat = text(get(r, 'coat'), 64),
+          coats = CREATURE_SPECS[kind].coats
+        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, 1000) }
+      }
+    } catch { /* walks */ }
+  }
   if (present(o, 'milestones')) {
     const m = obj(get(o, 'milestones')),
       known = new Set(MILESTONES.map((x) => x.id))

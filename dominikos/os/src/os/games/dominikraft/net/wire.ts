@@ -10,11 +10,12 @@ import type { CreatureView } from '../creatures/types'
 import type { Sprite } from '../entities'
 import { decodeChunks } from '../core/save'
 import { BLOCKS, validFarmMeta } from '../core/blocks'
-import { I, ITEMS, type Stack } from '../core/items'
+import { I, ITEMS, wearLimit, type Stack } from '../core/items'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/skins'
 import { cleanName } from '../trust'
+import { mountable } from '../ride'
 
 export type Input = Controls & { point?: { yaw: number; pitch: number } }
 export type Motion = ReturnType<import('../person').Person['motion']>
@@ -236,7 +237,7 @@ const item: Schema = {
 const stackFields = obj({ id: item, count: int(1, 0, 64), wear: u16 })
 function checkedStack(s: Stack) {
   const item = ITEMS[s.id]
-  if (!item || !!s.id !== !!s.count || s.count > item.stack || s.wear >= (item.uses || 1)) fail()
+  if (!item || !!s.id !== !!s.count || s.count > item.stack || s.wear >= (wearLimit(s.id) || 1)) fail()
   return s
 }
 const stack: Schema = {
@@ -269,6 +270,7 @@ const vitals = obj({
   sleep: int(1, 0, 40),
 })
 const xp = obj({ level: u32, points: u32 })
+const mount = { id: u32, kind: short, coat: short }
 const character = obj({
   name: text,
   seen: f64,
@@ -283,6 +285,7 @@ const character = obj({
   fall: opt(pos),
   velocityY: opt(pos),
   camera: opt(int(1, 0, 2)),
+  ride: opt(obj({ ...mount, hp: int(2, 1, 1000) })),
   milestones: opt(obj({ done: list(short, 256), sawNight: opt(bool) })),
   survival: opt(obj({ bag, body: vitals, xp, spawn: vec })),
 })
@@ -342,6 +345,7 @@ const motion = obj(
     ['selected', int(1, 0, 8)],
     ...['grounded', 'water', 'ladder', 'sneak', 'flying', 'sprint'].map((k) => [k, bool]),
     ['cracking', short],
+    ['ride', opt(obj(mount))],
   ]),
 )
 const unit = int(1, 0, 1, 255),
@@ -379,6 +383,8 @@ const creature: Schema = {
       'above',
       'holding',
       'mini',
+      'seated',
+      'saddle',
     ]
     if (Object.keys(v).some((k) => !allowed.includes(k))) return fail()
     i32.write(w, v.id)
@@ -395,6 +401,10 @@ const creature: Schema = {
       if (v[k] !== undefined && typeof v[k] !== 'boolean') return fail()
       if (v[k] !== undefined) flags |= 1 << (4 + i)
       if (v[k]) flags |= 1 << (7 + i)
+    }
+    for (const [i, k] of ['seated', 'saddle'].entries()) {
+      if (v[k] !== undefined && typeof v[k] !== 'boolean') return fail()
+      if (v[k]) flags |= 1 << (13 + i)
     }
     if (v.swing !== undefined) flags |= 1 << 10
     if (v.armour !== undefined) flags |= 1 << 11
@@ -419,13 +429,15 @@ const creature: Schema = {
       coat = coats(kind)[u8.read(r)]
     if (!kind || !coat) return fail()
     const flags = u16.read(r)
-    if (flags & 0xe000) return fail()
+    if (flags & 0x8000) return fail()
     const v: Record<string, unknown> = { id, kind, coat }
     for (const [i, k] of ['baby', 'tame', 'sitting', 'sheared'].entries()) v[k] = !!(flags & (1 << i))
     for (const [i, k] of ['sneaking', 'holding', 'mini'].entries()) {
       if (flags & (1 << (4 + i))) v[k] = !!(flags & (1 << (7 + i)))
       else if (flags & (1 << (7 + i))) return fail()
     }
+    if (flags & (1 << 13)) v.seated = true
+    if (flags & (1 << 14)) v.saddle = true
     for (const k of ['x', 'y', 'z']) v[k] = pos.read(r)
     for (const k of ['yaw', 'headYaw', 'headPitch']) v[k] = radians.read(r)
     v.walk = pos.read(r)
@@ -520,6 +532,8 @@ function validBag(b: Bag) {
     (!b.kiln || b.kiln.slots.length === 3)
   )
 }
+const goodMount = (r?: { id: number; kind: string; coat: string }) =>
+  !r || (mountable(r.kind) && r.id >= 1 && r.id < 1e9 && isLiveCreature(r.kind) && CREATURE_SPECS[r.kind].coats.includes(r.coat))
 function validate(m: Message) {
   switch (m.kind) {
     case 'blocks':
@@ -574,6 +588,7 @@ function validate(m: Message) {
         c.counts.length !== 9 ||
         (c.survival && !validBag(c.survival.bag)) ||
         Math.abs(c.pitch) > 1.571 ||
+        !goodMount(c.ride) ||
         !Number.isSafeInteger(m.info.seed) ||
         Math.abs(m.info.seed) > 4294967295 ||
         (w && (w.x0 >= w.x1 || w.z0 >= w.z1))
@@ -597,6 +612,7 @@ function validate(m: Message) {
           m.motion.swing > 5 ||
           m.motion.useDelay > 10 ||
           Math.abs(m.motion.pitch) > 1.571 ||
+          !goodMount(m.motion.ride) ||
           m.motion.cracks < 0 ||
           m.motion.cracks > 1 ||
           m.motion.fall < 0)

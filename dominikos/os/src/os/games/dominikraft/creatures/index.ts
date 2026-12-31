@@ -25,6 +25,8 @@ import {
   type LiveCreature,
 } from './spec'
 import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
+import type { Mount } from '../game'
+import { glide } from '../ride'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 export { CREATURE_SPECS, DAY_KINDS, DARK_KINDS, LIVE_KINDS } from './spec'
@@ -232,6 +234,28 @@ function pushOutOfSolid(world: World, b: Body): void {
     }
   }
   if (world.wall) confine(world.wall,b,r)
+}
+
+/** The nearest of these boxes along a ray; the host and the friend (from its scene) run the same test. */
+export function aimAt(
+  list: Iterable<{ id: number; x: number; y: number; z: number; width: number; height: number }>,
+  origin: Vec3, dir: Vec3, reach: number,
+): { id: number; distance: number } | null {
+  const len = Math.hypot(dir.x, dir.y, dir.z)
+  if (!len || !Number.isFinite(len + reach) || reach <= 0) return null
+  const nd = { x: dir.x / len, y: dir.y / len, z: dir.z / len }
+  let bestId = -1
+  let bestDist = Infinity
+  for (const e of list) {
+    const pad = 0.08
+    const r = e.width * 0.5 + pad
+    const d = rayBox(origin, nd, { x: e.x - r, y: e.y, z: e.z - r }, { x: e.x + r, y: e.y + e.height + pad, z: e.z + r }, reach)
+    if (d !== null && d < bestDist) {
+      bestDist = d
+      bestId = e.id
+    }
+  }
+  return bestId >= 0 ? { id: bestId, distance: bestDist } : null
 }
 
 function rayBox(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3, reach: number): number | null {
@@ -527,37 +551,59 @@ export class Creatures {
     }
   }
 
+  private record(e: Entity): SavedCreature {
+    return {
+      id: e.id,
+      kind: e.kind,
+      coat: e.coat,
+      baby: e.baby,
+      babyTicks: e.babyTicks,
+      tame: e.tame,
+      sitting: e.sitting,
+      sheared: e.sheared,
+      x: e.body.x,
+      y: e.body.y,
+      z: e.body.z,
+      yaw: e.yaw,
+      hp: e.hp,
+      breedCd: e.breedCd,
+      eggTimer: e.eggTimer,
+      ...(e.home ? { home: e.home } : {}),
+      ...(e.door ? { door: e.door } : {}),
+      ...(e.doorway ? { doorway: e.doorway } : {}),
+      ...(e.villageKey ? { villageKey: e.villageKey } : {}),
+      ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
+      ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
+    }
+  }
+
   save(): SavedCreatures {
     return {
       v: 1,
       nextId: this.nextId,
       populatedVillages: [...this.populatedVillages],
-      creatures: this.entities
-        .filter((e) => !e.dying)
-        .map((e) => ({
-          id: e.id,
-          kind: e.kind,
-          coat: e.coat,
-          baby: e.baby,
-          babyTicks: e.babyTicks,
-          tame: e.tame,
-          sitting: e.sitting,
-          sheared: e.sheared,
-          x: e.body.x,
-          y: e.body.y,
-          z: e.body.z,
-          yaw: e.yaw,
-          hp: e.hp,
-          breedCd: e.breedCd,
-          eggTimer: e.eggTimer,
-          ...(e.home ? { home: e.home } : {}),
-          ...(e.door ? { door: e.door } : {}),
-          ...(e.doorway ? { doorway: e.doorway } : {}),
-          ...(e.villageKey ? { villageKey: e.villageKey } : {}),
-          ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
-          ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
-        })),
+      creatures: this.entities.filter((e) => !e.dying).map((e) => this.record(e)),
     }
+  }
+
+  /** Somebody may sit on this: where it is, without taking it. */
+  peek(id: number): Mount | null {
+    const e = this.byId.get(id)
+    return e && !e.dying && e.spec.role === 'object' ? { id, kind: e.kind, coat: e.coat, x: e.body.x, y: e.body.y, z: e.body.z, yaw: e.yaw, hp: e.hp } : null
+  }
+  /** A rider takes the mount out of the list, so nobody else can. */
+  take(id: number): boolean {
+    const e = this.byId.get(id)
+    if (!e || e.dying || e.spec.role !== 'object') return false
+    this.removeEntity(e)
+    return true
+  }
+  /** Put a mount back where its rider left it. An id still in use gets a new one: nothing is lost. */
+  moor(s: SavedCreature): boolean {
+    if (!isLiveCreature(s.kind)) return false
+    const e = this.createEntity(s.kind, s, { id: s.id > 0 && !this.byId.has(s.id) ? s.id : undefined, coat: s.coat, yaw: s.yaw, hp: s.hp })
+    e.loaded = true
+    return true
   }
 
   private ground?: World
@@ -590,24 +636,7 @@ export class Creatures {
   }
 
   aim(origin: Vec3, dir: Vec3, reach: number): { id: number; distance: number } | null {
-    const len = Math.hypot(dir.x, dir.y, dir.z)
-    if (!len || !Number.isFinite(len + reach) || reach <= 0) return null
-    const nd = { x: dir.x / len, y: dir.y / len, z: dir.z / len }
-    let bestId = -1
-    let bestDist = Infinity
-    for (const e of this.entities) {
-      if (e.dying) continue
-      const pad = 0.08
-      const r = e.body.width * 0.5 + pad
-      const min = { x: e.body.x - r, y: e.body.y, z: e.body.z - r }
-      const max = { x: e.body.x + r, y: e.body.y + e.body.height + pad, z: e.body.z + r }
-      const d = rayBox(origin, nd, min, max, reach)
-      if (d !== null && d < bestDist) {
-        bestDist = d
-        bestId = e.id
-      }
-    }
-    return bestId >= 0 ? { id: bestId, distance: bestDist } : null
+    return aimAt(this.entities.filter((e) => !e.dying).map((e) => ({ id: e.id, ...e.body })), origin, dir, reach)
   }
 
   hit(id: number, damage: number, from: Vec3, knock = 0.45, fromPlayer = true): boolean {
@@ -634,9 +663,11 @@ export class Creatures {
     const dz = e.body.z - from.z
     const d = Math.hypot(dx, dz) || 1
     if (knock > 0) {
-      e.vel.x += (dx / d) * knock
-      e.vel.z += (dz / d) * knock
-      e.vel.y = Math.max(e.vel.y, 0.25)
+      // A boat only nudges: it is heavy and slides on water.
+      const k = e.spec.role === 'object' ? knock * 0.15 : knock
+      e.vel.x += (dx / d) * k
+      e.vel.z += (dz / d) * k
+      if (e.spec.role !== 'object') e.vel.y = Math.max(e.vel.y, 0.25)
     }
 
     if (e.spec.role === 'passive') {
@@ -656,8 +687,13 @@ export class Creatures {
       if (!e.tame) this.lastPlayerTargetId = e.id
     }
 
-    this.hooks.sound(e.kind, { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }, 0.85)
+    this.hooks.sound(e.spec.role === 'object' ? 'hit' : e.kind, { x: e.body.x, y: e.body.y + e.body.height * 0.5, z: e.body.z }, 0.85)
 
+    if (e.hp <= 0 && e.spec.role === 'object') {
+      this.emitDrops(e)
+      this.removeEntity(e)
+      return true
+    }
     if (e.hp <= 0) {
       e.hp = 0
       e.dying = true
@@ -866,6 +902,7 @@ export class Creatures {
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
+      if (e.spec.role === 'object') { this.tickObject(e, world); continue }
       const living = players.filter(p => !p.safe)
       const candidates = living.length ? living : players
       const eye = {x:e.body.x,y:e.body.y+e.spec.eyeHeight,z:e.body.z}
@@ -1172,6 +1209,22 @@ export class Creatures {
     // Smooth head tracking
     e.headYaw = turnToward(e.headYaw, clamp(e.lookYawTarget, -1.1, 1.1), 0.16)
     e.headPitch = e.headPitch + (clamp(e.lookPitchTarget, -0.8, 0.7) - e.headPitch) * 0.2
+  }
+
+  /** A boat: floats, drifts to a stop, sinks where there is no water. No mind of its own. */
+  private tickObject(e: Entity, world: World): void {
+    if (!world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))) { e.loaded = false; return }
+    e.loaded = true
+    if (e.hurtTicks > 0) e.hurtTicks--
+    if (e.invulnTicks > 0) e.invulnTicks--
+    const lit = readLight(world, e.body.x, e.body.y + 0.4, e.body.z)
+    e.sky = lit.sky
+    e.block = lit.block
+    const prevX = e.body.x, prevZ = e.body.z
+    glide(world, e.body, e.vel, e.vel, 0, 0, false)
+    e.walk += Math.hypot(e.body.x - prevX, e.body.z - prevZ)
+    e.speed = clamp(Math.hypot(e.vel.x, e.vel.z) * 20 / 8, 0, 1)
+    if (e.body.y < -10) this.damageEntity(e, 100, e.body, 0, false)
   }
 
   private tickEnvironment(e: Entity, world: World, daylight: number, raining: boolean): void {
@@ -2139,6 +2192,10 @@ export class Creatures {
   private emitDrops(e: Entity): void {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
+    if (e.spec.role === 'object') {
+      this.hooks.drop(`${e.coat}_${e.kind}`, 1, pos)
+      return
+    }
     if (e.playerHitTicks > 0 && e.kind !== 'villager') {
       const xp = creatureXp(e.spec.role, e.baby, this.rng)
       if (xp > 0) this.hooks.xp?.(xp, pos)

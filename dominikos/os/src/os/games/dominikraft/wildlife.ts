@@ -32,6 +32,9 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
       return hit
     },
     use:(id,key)=>animals.use(id,key),
+    peek:id=>animals.peek(id),
+    take:id=>animals.take(id),
+    moor:saved=>animals.moor(saved),
     blast:(at,power)=>animals.blast(at,power),
     save:()=>animals.save(),
     views:()=>animals.view(),

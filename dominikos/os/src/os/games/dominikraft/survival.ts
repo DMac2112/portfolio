@@ -141,6 +141,7 @@ export class Life {
       g.milestones?.onDeath()
       g.use.cancel()
       g.closeSwap()
+      g.release()
       this.action({kind:'close'})
     }
   }

@@ -1,5 +1,6 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
 import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
+import { board, launch, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
 import { otherHalf, place } from './building'
@@ -22,6 +23,7 @@ export class Use {
   private delay=0
   private cast=false
   constructor(private g:Person) {}
+  hold(n:number) { this.delay=n }
   cancel() { this.last=-1; this.charge=0 }
   checkpoint() { return {useDelay:this.delay,last:this.last,charge:this.charge} }
   restore(m:ReturnType<Use['checkpoint']>) { this.delay=m.useDelay; this.last=m.last; this.charge=m.charge }
@@ -32,6 +34,12 @@ export class Use {
     if (this.last!==key) this.cancel()
     this.last=key
     if (this.delay) this.delay--
+    // An empty hand, or one that holds nothing with a use of its own, climbs into a mount; sneaking builds as usual.
+    if (c.place && !c.sneak && !this.delay && target!==undefined && !g.ride && !label(s.id) && !g.state.flying && board(g,target)) {
+      this.delay=RIDE_DELAY
+      this.charge=0
+      return true
+    }
     // Only the geometry is speculative. Stations, tools, food and projectiles
     // have real inventory or simulation effects and must wait for the host.
     if (predict) {
@@ -158,6 +166,14 @@ export class Use {
       b.armour[a.slot]={...s}
       Object.assign(s,old)
       this.delay=6
+    } else if (s.id>=I.oak_boat && s.id<=I.spruce_boat) {
+      const hit=raycast(g.world,v.eye,g.aim(),creative?5:4.5,true)
+      if (hit && g.world.get(hit.x,hit.y,hit.z)===B.water &&
+          launch(g,{x:hit.x+.5,y:hit.y+.5,z:hit.z+.5},'boat',ITEMS[s.id].key.slice(0,-5))) {
+        life.spend(s)
+        g.sound({kind:'splash',id:B.water})
+        this.delay=RIDE_DELAY
+      }
     } else if (s.id===I.bucket) {
       const hit=raycast(g.world,v.eye,g.aim(),creative?5:4.5,true)
       if (hit) {

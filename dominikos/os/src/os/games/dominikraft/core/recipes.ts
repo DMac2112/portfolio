@@ -79,6 +79,12 @@ add('lantern',1,' i /iti/ i ',{i:'iron_ingot',t:'torch'})
 add('flower_pot',1,'b b/ b ',{b:'bricks'})
 add('lamp',1,' g /gtg/ g ',{g:'glass',t:'torch'})
 add('lit_pumpkin',1,'a/t',{a:'pumpkin',t:'torch'})
+for (const w of WOODS) add(w+'_boat',1,'p p/ppp',{p:w+'_planks'})
+add('saddle',1,'lll/lil',{l:'leather',i:'iron_ingot'})
+add('compass',1,' i /ifi/ i ',{i:'iron_ingot',f:'flint'})
+add('clock',1,' g /gcg/ g ',{g:'gold_ingot',c:'coal'})
+add('paper',3,'sss',{s:'sugar_cane'})
+add('empty_map',1,'ppp/pcp/ppp',{p:'paper',c:'compass'})
 // Dyes: one plant or mineral each, then mixes (shapeless, 2 out).
 const DYES:[string,string][]=[['red','poppy'],['yellow','dandelion'],['blue','cornflower'],['green','cactus'],
   ['black','coal'],['white','bone_meal'],['brown','brown_mushroom']]

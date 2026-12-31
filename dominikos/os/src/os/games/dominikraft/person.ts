@@ -6,6 +6,7 @@ import { MilestoneTracker } from './core/milestones'
 import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './camera'
 import { ROOF_RADIUS, ROOF_SPAN } from './render/weather'
 import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
+import { MOUNTS, RIDE_DELAY, dismount, glide, mountable, type Ride } from './ride'
 import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
@@ -57,6 +58,7 @@ export class Person {
   private sprint = false
   sneak = false
   private touchedWall=false
+  ride?:Ride
 
   get info() { return this.game.info }
   get world() { return this.game.world }
@@ -74,8 +76,14 @@ export class Person {
     }
     this.bodyYaw = this.state.yaw
     this.player = body(this.state.position)
+    const r=saved?.ride
+    // A boat that is also in the world's list is not ridden twice: the one in the list stays.
+    if (r && mountable(r.kind) && !game.info.building && !game.savedCreatures?.creatures?.some(c=>c?.id===r.id)) {
+      this.ride={id:r.id,kind:r.kind,coat:r.coat,hp:r.hp}
+      Object.assign(this.player,{width:MOUNTS[r.kind].width,height:MOUNTS[r.kind].height})
+    }
     // Older saves lack posture. Start low until the first loaded tick checks headroom.
-    this.sneak = saved?.sneaking ?? !!saved
+    this.sneak = !this.ride && (saved?.sneaking ?? !!saved)
     if (this.sneak) this.player.height = 1.5
     this.player.fall = saved?.fall ?? 0
     this.velocity.y = saved?.velocityY ?? 0
@@ -146,7 +154,8 @@ export class Person {
   aim() { return direction(this.state.yaw,this.state.pitch) }
   // Where the hand reaches: through the finger when there is one, else along the look direction.
   reach() { return this.point ? direction(this.point.yaw,this.point.pitch) : this.aim() }
-  eye() { const {x,y,z}=this.player; return {x,y:y+(this.sneak?1.27:1.62),z} }
+  private eyeHeight() { return this.ride ? MOUNTS[this.ride.kind].eye : this.sneak ? 1.27 : 1.62 }
+  eye() { const {x,y,z}=this.player; return {x,y:y+this.eyeHeight(),z} }
   hurt(amount:number,cause:string,from?:Vec3) { this.life.hurt(amount,cause,from) }
   collectXp(amount:number) {
     if (this.info.building || amount<=0) return
@@ -160,6 +169,8 @@ export class Person {
     const {x,y,z}=this.player
     const saved:Character={...this.state,seen,position:{x,y,z},sneaking:this.player.height<1.8,
       fall:this.player.fall,velocityY:this.velocity.y,milestones:this.milestones?.save()}
+    if (this.ride) saved.ride={...this.ride}
+    else delete saved.ride
     if (!this.info.building) {
       // The station lives in the world. Only the cursor and crafting grid travel with the character.
       const {pack,armour,cursor,grid}=this.data.bag
@@ -174,7 +185,7 @@ export class Person {
     return {id:this.id,name:this.name,body,held,swing:this.swing}
   }
   private playerBody():CreatureView {
-    const {x,y,z}=this.player,{yaw,pitch}=this.state
+    const {x,z}=this.player,{yaw,pitch}=this.state,y=this.player.y+(this.ride?MOUNTS[this.ride.kind].seat:0)
     const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
     const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
     let headYaw=yaw-this.bodyYaw
@@ -186,9 +197,46 @@ export class Person {
       walk:this.walkDist,speed:this.walkSpeed,hurt:this.data.body.safe/10,
       death:this.data.body.death?1:0,fuse:0,pose:this.data.body.sleep&&!this.data.body.death?1:0,
       sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,sneaking:this.sneak,above:airBelow(this.world,this.player),
+      ...this.ride && {seated:true},
       armour:this.info.building?[]:this.data.bag.armour.map(a=>a.id?ITEMS[a.id].key:'').filter(Boolean),
     }
   }
+  get mountYaw() { return this.bodyYaw }
+  /** The mount drawn under its rider, as any other creature. */
+  rideView():CreatureView {
+    const r=this.ride!,{x,y,z}=this.player
+    const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
+    const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
+    return {id:r.id,kind:r.kind,coat:r.coat,baby:false,tame:false,sitting:false,sheared:false,x,y,z,yaw:this.bodyYaw,
+      headYaw:0,headPitch:0,walk:this.walkDist,speed:this.walkSpeed,hurt:0,death:0,fuse:0,pose:0,
+      sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,above:0}
+  }
+  /** Sit down on a mount at `at`: the body takes its size, the mount is part of the rider from here on. */
+  mounted(r:Ride,at:Vec3,yaw:number) {
+    this.ride=r
+    Object.assign(this.player,{x:at.x,y:at.y,z:at.z,width:MOUNTS[r.kind].width,height:MOUNTS[r.kind].height,grounded:false,fall:0})
+    this.state.position={x:at.x,y:at.y,z:at.z}
+    this.state.flying=false
+    this.sneak=false
+    this.velocity={x:0,y:0,z:0}
+    this.walkVelocity={x:0,z:0}
+    this.life.impulse={x:0,z:0}
+    this.bodyYaw=yaw
+    this.walkSpeed=0
+    this.use.hold(RIDE_DELAY)
+  }
+  /** Stand up at `at`, walking size again. */
+  dismounted(at:Vec3) {
+    this.ride=undefined
+    Object.assign(this.player,{x:at.x,y:at.y,z:at.z,width:.6,height:1.8,grounded:false,fall:0})
+    this.state.position={x:at.x,y:at.y,z:at.z}
+    this.velocity={x:0,y:0,z:0}
+    this.walkVelocity={x:0,z:0}
+    this.walkSpeed=0
+    this.use.hold(RIDE_DELAY)
+  }
+  /** Death or leaving: the mount goes back into the world at once. False when it could not (then the person keeps it). */
+  release() { return dismount(this,true) }
   // The host needs only this panel for the guest, not a second camera and scene.
   tradePanel(view:Pick<View,'swap'|'notice'>={}) {
     if (this.swapTarget!==null && this.creatures?.swapView) {
@@ -205,7 +253,7 @@ export class Person {
     const {x,y,z} = this.player
     const {yaw,pitch,slots,counts,selected,flying} = this.state
     const camera:CameraMode = this.state.camera ?? 0
-    const eye = {x,y:y+(this.sneak ? 1.27 : 1.62),z}
+    const eye = {x,y:y+this.eyeHeight(),z}
     const ray = raycast(this.world,eye,this.reach(),this.info.building ? 5 : 4.5)
     const hit=ray && this.world.loaded(ray.x,ray.z) ? ray : null
     const isSubmerged=(pt:Vec3)=>{
@@ -235,6 +283,7 @@ export class Person {
       if (this.entities.all.length) view.sprites=this.entities.sprites(this.player)
       if (this.entities.floats.size) view.sprites=[...view.sprites??[],...this.entities.floatSprites(this.player,this.id,bodyId)]
       if (this.creatures) view.creatures=this.game.creatureViews()
+      else if (this.ride) view.creatures=[this.rideView()]
       if ((this.info.version ?? 1) >= 2) {
         const nearCages = dungeonsNear(this.info.seed, x, z, 24)
         for (let idx = 0; idx < nearCages.length; idx++) {
@@ -287,11 +336,15 @@ export class Person {
       wx:this.walkVelocity.x,wz:this.walkVelocity.z,ix:this.life.impulse.x,iz:this.life.impulse.z,
       sneak:this.sneak,sprint:this.sprint,cracks:this.cracks,cracking:this.cracking,delay:this.delay,
       attack:this.attack,bob:this.bob,swing:this.swing,stride:this.stride,bodyYaw:this.bodyYaw,
-      walkDist:this.walkDist,walkSpeed:this.walkSpeed,...this.use.checkpoint()}
+      walkDist:this.walkDist,walkSpeed:this.walkSpeed,ride:this.ride && {id:this.ride.id,kind:this.ride.kind,coat:this.ride.coat},
+      ...this.use.checkpoint()}
   }
   restore(m:ReturnType<Person['motion']>) {
     const {x,y,z,grounded,water,ladder,fall,yaw,pitch,selected,flying}=m
-    Object.assign(this.player,{x,y,z,grounded,water,ladder,fall,height:m.sneak?1.5:1.8})
+    const was=this.ride,mount=m.ride && mountable(m.ride.kind) ? m.ride : undefined
+    this.ride=mount && {...mount,kind:mount.kind as Ride['kind'],hp:was?.id===mount.id ? was.hp : 4}
+    const size=this.ride ? MOUNTS[this.ride.kind] : {width:.6,height:m.sneak?1.5:1.8}
+    Object.assign(this.player,{x,y,z,grounded,water,ladder,fall,width:size.width,height:size.height})
     Object.assign(this.state,{position:{x,y,z},yaw,pitch,selected,flying})
     this.velocity={x:m.wx,y:m.vy,z:m.wz}
     this.walkVelocity={x:m.wx,z:m.wz}
@@ -302,33 +355,14 @@ export class Person {
     this.use.restore(m)
   }
 
-  step(c:Controls|undefined,thunder:boolean,raining:boolean,predict=false,feedback=false) {
-    const p = this.player, s = this.state, v = this.velocity, w = this.world
-    const vital=this.data.body
-    if (!this.awake) return
-    if (!predict) {
-      this.life.checkSpawn()
-      if (c?.jump) this.getUp()
-      const up=this.abed && [...this.game.people.values()].find(p=>!p.data.body.sleep && !p.data.body.death)
-      if (up) { this.text=`Waiting for ${up.name} to sleep too. Jump to get up.`; this.timer=2 }
-    }
-    if (this.swing) this.swing--
-    if (!c) this.walkVelocity.x=this.walkVelocity.z=0
-    if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
-    if (this.timer) this.timer--
-    this.point = c.point
-    s.yaw = c.yaw
-    s.pitch = c.pitch
-    s.selected = c.selected
-    if (this.info.building && c.toggleFlight) { s.flying = !s.flying; v.y = 0 }
-    const wantSneak = c.sneak && !s.flying
-    if (wantSneak) {
-      p.height = 1.5
-      this.sneak = true
-    } else if (p.height < 1.8) {
-      if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
-      else this.sneak = true
-    } else this.sneak = false
+  private sail(c:Controls) {
+    const {sin,cos}={sin:Math.sin(this.state.yaw),cos:Math.cos(this.state.yaw)}
+    this.sprint=false
+    const travel=glide(this.world,this.player,this.velocity,this.walkVelocity,sin*c.forward+cos*c.right,sin*c.right-cos*c.forward,true)
+    return {travel,jumped:false}
+  }
+  private walk(c:Controls) {
+    const p = this.player, s = this.state, v = this.velocity, w = this.world, vital=this.data.body
     this.sprint = c.sprint && !this.sneak && c.forward > 0 && vital.food>=6
     const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
@@ -353,6 +387,39 @@ export class Person {
     if (s.flying) v.y = (+c.jump-+c.sneak)*speed*STEP
     const jumped=p.grounded && c.jump
     const travel = s.flying ? move(w,p,v) : physicsTick(w,p,v,c.jump,this.sneak)
+    return {travel,jumped}
+  }
+
+  step(c:Controls|undefined,thunder:boolean,raining:boolean,predict=false,feedback=false) {
+    const p = this.player, s = this.state, v = this.velocity, w = this.world
+    const vital=this.data.body
+    if (!this.awake) return
+    if (!predict) {
+      this.life.checkSpawn()
+      if (c?.jump) this.getUp()
+      const up=this.abed && [...this.game.people.values()].find(p=>!p.data.body.sleep && !p.data.body.death)
+      if (up) { this.text=`Waiting for ${up.name} to sleep too. Jump to get up.`; this.timer=2 }
+    }
+    if (this.swing) this.swing--
+    if (!c) this.walkVelocity.x=this.walkVelocity.z=0
+    if (!c || this.life.open || this.swapTarget!==null || vital.sleep) c={...neutral(),selected:s.selected,yaw:s.yaw,pitch:s.pitch}
+    if (this.timer) this.timer--
+    this.point = c.point
+    s.yaw = c.yaw
+    s.pitch = c.pitch
+    s.selected = c.selected
+    if (this.ride && c.sneak) dismount(this,false)
+    if (this.info.building && c.toggleFlight && !this.ride) { s.flying = !s.flying; v.y = 0 }
+    const wantSneak = c.sneak && !s.flying
+    if (this.ride) this.sneak = false
+    else if (wantSneak) {
+      p.height = 1.5
+      this.sneak = true
+    } else if (p.height < 1.8) {
+      if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
+      else this.sneak = true
+    } else this.sneak = false
+    const {travel,jumped}=this.ride ? this.sail(c) : this.walk(c)
     if (travel.touched && !this.touchedWall) {
       this.touchedWall=true
       this.notice('The wall keeps this world safe in here. To go on, press Esc and keep the world as a file.')
@@ -368,7 +435,7 @@ export class Person {
     while (dyaw < -Math.PI) dyaw += Math.PI * 2
     if (walked > .001) this.bodyYaw += dyaw * .45
     else if (Math.abs(dyaw) > .85) this.bodyYaw += dyaw - Math.sign(dyaw) * .85
-    if (p.grounded && !s.flying && walked > .001) {
+    if (p.grounded && !s.flying && !this.ride && walked > .001) {
       this.bob += walked*3.6
       this.stride += walked
       if (this.stride > 1.75) {
@@ -388,8 +455,8 @@ export class Person {
     const outdoors = p.y + p.height >= w.height(px, pz)
     if (thunder && localPrecip !== 'dry') this.effect({ kind: 'thunder', id: 0, volume: outdoors ? 0.85 : 0.4 })
     if (!this.info.building) {
-      if (!s.flying) trample(w,p,travel.landed)
-      this.life.tick(view.underwater,walked,travel.landed,this.sprint,jumped)
+      if (!s.flying && !this.ride) trample(w,p,travel.landed)
+      this.life.tick(view.underwater,this.ride?0:walked,travel.landed,this.sprint,jumped)
     }
     if (!this.info.building && raining && localPrecip === 'rain' && outdoors && vital.fire > 0) vital.fire = 0
     if (!this.life.open && this.swapTarget===null && !vital.sleep && !vital.death) this.interact(c,view)
@@ -415,10 +482,10 @@ export class Person {
     // Only solid blocks shield a creature: a torch or tall grass in front of it does not swallow the tap.
     const reach=building?5:4.5
     const shield=h && !SOLID[id] ? raycast(this.world,v.eye,this.reach(),reach,false,true) : h
-    const target=(c.mine || c.place)?this.creatures?.aim(v.eye,this.reach(),shield?.distance??reach):null
+    const target=(c.mine || c.place)?(this.game.mounts??this.creatures)?.aim(v.eye,this.reach(),shield?.distance??reach):null
     if (!predict && h && c.place && this.game.usedCells?.has([h.x,h.y,h.z].join(','))) return
     if (this.use.run(c,v,s,target?.id,predict,feedback)) { this.cracks=0; return }
-    if (target && (c.mine || c.point && c.place)) {
+    if (target && this.creatures && (c.mine || c.point && c.place)) {
       if (!this.attack) {
         this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
         if (!building) {

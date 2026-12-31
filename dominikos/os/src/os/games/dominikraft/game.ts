@@ -6,7 +6,7 @@ import type { CameraMode } from './camera'
 import type { WeatherFrame } from './render/weather'
 import type { Hit } from './core/ray'
 import { extendWall, wallFor, type Wall } from './core/wall'
-import type { SavedCreatures } from './creatures'
+import type { SavedCreature, SavedCreatures } from './creatures'
 import { World } from './core/world'
 import { generateChunk } from './core/gen'
 import { cageBreakXp, tickCages, type CageKind } from './core/dungeon'
@@ -23,9 +23,17 @@ import type { Bag } from './core/inventory'
 import type { Character, Common, Save } from './people'
 import { Person } from './person'
 
-export interface Creatures {
-  someBody?(test:(body:Body)=>boolean):boolean
+/** A mount somebody may sit on: where it is and what it is. */
+export interface Mount { id:number; kind:string; coat:string; x:number; y:number; z:number; yaw:number; hp:number }
+/** What riding needs to know about the creatures. The host has the creatures; the friend reads its scene. */
+export interface Mounts {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
+  peek?(id:number):Mount|null|undefined
+  take?(id:number):boolean
+}
+export interface Creatures extends Mounts {
+  someBody?(test:(body:Body)=>boolean):boolean
+  moor?(saved:SavedCreature):boolean
   hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
   blast(at:Vec3,power:number):void
@@ -82,6 +90,8 @@ export class Game {
   readonly weather:WeatherState
   readonly savedCreatures?:SavedCreatures
   creatures?:Creatures
+  /** Set by a friend, which has no creatures of its own: what it saw last. */
+  mounts?:Mounts
   private weatherRng:()=>number
   private cageRng:()=>number
   private cageTimers=new Map<string,number>()
@@ -134,6 +144,7 @@ export class Game {
     const p=this.require(id)
     if (p.visitor) p.life.open=false // character() saves private stacks and omits shared stations
     else p.life.action({kind:'close'})
+    p.release()
     this.people.delete(id)
     this.entities.floats.delete(id)
     const character=p.character()
@@ -161,7 +172,12 @@ export class Game {
     if (!this.info.building) world.things=this.things
     return {world,people}
   }
-  creatureViews() { return this.frames??=this.creatures?.views()??[] }
+  creatureViews() {
+    if (this.frames) return this.frames
+    const views=[...this.creatures?.views()??[]]
+    for (const p of this.people.values()) if (p.ride) views.push(p.rideView())
+    return this.frames=views
+  }
 
   drop(item:string|number,count:number,at:Vec3) {
     this.entities.drop(stack(typeof item==='string'?I[item]:item,count),at)
