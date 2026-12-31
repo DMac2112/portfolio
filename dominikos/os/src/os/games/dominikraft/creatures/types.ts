@@ -1,6 +1,6 @@
 // The contract between the creatures and the rest of the game. The simulation runs in the world's
 // worker, the drawing on the screen's side, so everything the screen needs travels in CreatureView.
-import type { CreatureName } from '../art/skins'
+import type { CreatureName } from '../art/names'
 import type { Vec3 } from '../core/chunk'
 import type { Body } from '../core/physics'
 

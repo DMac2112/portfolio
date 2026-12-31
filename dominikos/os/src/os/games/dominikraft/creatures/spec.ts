@@ -1,4 +1,4 @@
-import { COAT_VARIANTS, type CreatureName } from '../art/skins'
+import { COAT_VARIANTS, type CreatureName } from '../art/names'
 
 export type LiveCreature = Exclude<CreatureName, 'player'>
 /** An object has no mind and no xp: a boat. */
