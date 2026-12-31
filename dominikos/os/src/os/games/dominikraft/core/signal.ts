@@ -50,7 +50,7 @@ export const FLICKERS=8, FLICKER_TICKS=60, TORCH_REST=15
 
 const doorish=(id:number)=>{ const s=BLOCKS[id].shape; return s==='door' || s==='trapdoor' || s==='gate' }
 /** 1 for every block this file looks after. */
-export const SIGNAL=Uint8Array.from(BLOCKS,b=>+(b.id>=B.spark_dust && b.id!==B.piston_head || b.id===B.tnt || doorish(b.id)))
+export const SIGNAL=Uint8Array.from(BLOCKS,b=>+(b.id>=B.spark_dust || b.id===B.tnt || doorish(b.id)))
 /** A plain block: can be charged. */
 export const PLAIN=Uint8Array.from(BLOCKS,b=>+(b.shape==='cube' && b.solid && b.opaque && !SIGNAL[b.id]))
 
@@ -309,8 +309,15 @@ export function tick(w:Wire,x:number,y:number,z:number) {
   } else if (id===B.tnt) {
     if (powered(w,x,y,z)) w.signals?.ignite?.(x,y,z)
   } else if (id===B.piston || id===B.sticky_piston) {
-    const on=powered(w,x,y,z,facing6(m))
+    const f=facing6(m)
+    // A head broken by hand lets the piston go back in.
+    if (m&8 && w.loaded(x+DX[f],z+DZ[f]) && w.get(x+DX[f],y+DY[f],z+DZ[f])!==B.piston_head) { w.set(x,y,z,id,m&~8); return 1 }
+    const on=powered(w,x,y,z,f)
     if (on!==!!(m&8)) w.signals?.piston?.(x,y,z,on)
+  } else if (id===B.piston_head) {
+    // A head without its extended piston behind it goes.
+    const f=facing6(m), a=x-DX[f], b=y-DY[f], c=z-DZ[f], q=w.get(a,b,c), n=w.meta(a,b,c)
+    if (w.loaded(a,c) && !((q===B.piston || q===B.sticky_piston) && n&8 && facing6(n)===f)) w.set(x,y,z,0)
   } else if (id===B.dispenser) {
     const on=powered(w,x,y,z)
     if (on!==!!(m&8)) {

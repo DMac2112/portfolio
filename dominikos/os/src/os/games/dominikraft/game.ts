@@ -24,6 +24,9 @@ import type { CreatureView } from './creatures/types'
 import type { Bag } from './core/inventory'
 import type { Character, Common, Save } from './people'
 import { Person } from './person'
+import { drive, type Moved } from './core/pistons'
+import { DX, DY, DZ } from './core/simulation'
+import { blocked } from './core/physics'
 import type { HorseKind } from './horse'
 
 /** A mount somebody may sit on: where it is and what it is. */
@@ -148,6 +151,12 @@ export class Game {
         this.entities.prime(center({x,y,z}))
       },
       note:(x,y,z,pitch,sound)=>this.effect({kind:'note',id:noteCode(pitch,sound),at:center({x,y,z})}),
+      piston:(x,y,z,out)=>{
+        const r=drive(this.world,x,y,z,out)
+        if (!r) return
+        this.shove(r)
+        this.effect({kind:'door',id:B.piston,at:center({x,y,z})})
+      },
     }
     if (!info.building) this.world.dislodged=(x,y,z,id,m)=>{
       for (const s of loot(id,m,0,Math.random,true)) this.entities.drop(s,center({x,y,z}))
@@ -161,6 +170,26 @@ export class Game {
     if (this.creatures?.someBody?.(inside)) return true
     if (wood) for (const e of this.entities.all) if ((e.kind==='item' || e.kind==='arrow') && inside(e.p)) return true
     return false
+  }
+  /** What stands in a cell a piston just filled moves one block along; nobody ends inside a block. */
+  private shove({d,cells}:Moved) {
+    const w=this.world,e=1e-6
+    const nudge=(b:Body)=>{
+      const r=b.width/2
+      if (!cells.some(([x,y,z])=>b.x+r>x+e && b.x-r<x+1-e && b.y+b.height>y+e && b.y<y+1-e && b.z+r>z+e && b.z-r<z+1-e)) return false
+      // Pushed, else pushed and higher; failing that, up from where it stands.
+      for (const s of [1,0]) for (let up=0;up<9;up++) {
+        const t={...b,x:b.x+DX[d]*s,y:b.y+DY[d]*s+up,z:b.z+DZ[d]*s}
+        if (t.y+t.height<128 && t.y>=0 && w.loaded(Math.floor(t.x),Math.floor(t.z)) && !blocked(w,t)) {
+          Object.assign(b,{x:t.x,y:t.y,z:t.z,fall:0})
+          return true
+        }
+      }
+      return false
+    }
+    for (const p of this.people.values()) if (!p.data.body.death) nudge(p.player)
+    this.creatures?.someBody?.(b=>{ nudge(b); return false })
+    for (const t of this.entities.all) if (nudge(t.p) && t.stuck) t.stuck={x:t.stuck.x+DX[d],y:t.stuck.y+DY[d],z:t.stuck.z+DZ[d]}
   }
   /** Wakes the plate under each body that is not yet pressed. One get per body. */
   private stepOn() {
