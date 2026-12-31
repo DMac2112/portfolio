@@ -69,7 +69,7 @@ export interface View {
   milestones?:string[]
   riding?:boolean
   home?:{x:number;z:number} // where the world begins: compasses point there
-  map?:{n:number;version:number;ox:number;oz:number} // the map in the selected slot
+  map?:{n:number;version:number;ox:number;oz:number;pixels?:Uint8Array} // the map in the selected slot; pixels only when they changed
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   grounded:boolean; sneaking:boolean; glow:[number,number]
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number

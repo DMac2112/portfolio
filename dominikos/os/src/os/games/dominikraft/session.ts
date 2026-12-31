@@ -11,6 +11,8 @@ import { I, ITEMS } from './core/items'
 import type { Sprite } from './entities'
 import { CameraMotion, Playback, Stroke, pickupPosition } from './feel'
 import { Renderer } from './render'
+import type { MapFrame } from './render/maps'
+import { MAP_SIZE } from './core/maps'
 import { clockFrame, compassFrame, dials, wantsDial } from './render/dial'
 
 import type { Happening, Line } from './net/line'
@@ -48,6 +50,8 @@ export class Session {
   private lastFinger = ''
   private lastDebug = 0
   private rainSound = 0
+  /** The pixels of the map in the hand, as last sent by the game. */
+  private mapPixels?: { n: number; version: number; px: Uint8Array }
   private frames = 0
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   debug = false
@@ -149,6 +153,8 @@ export class Session {
         this.input.yaw=r.yaw
         this.input.pitch=r.pitch
         this.input.slot=r.view.selected
+        this.mapPixels=undefined
+        this.keepMap(r.view)
         this.view=r.view
         this.playback=new Playback(r.view)
         this.updateHud()
@@ -161,6 +167,7 @@ export class Session {
         else if (r.view.swap && !this.view?.swap) this.event('swap')
         else if (r.view.bag && !this.view?.bag) this.event('bag')
         else if ((!r.view.bag && this.view?.bag || !r.view.swap && this.view?.swap) && !this.input.playing) this.event('pause')
+        this.keepMap(r.view)
         if (r.type==='view') this.playback?.push(r.view)
         else this.playback?.replace(r.view)
         this.view=r.view
@@ -176,6 +183,24 @@ export class Session {
       case 'error': this.settle(false); this.making.forEach(d=>d(false)); this.event(r.type); break
       case 'opened': this.making.forEach(d=>d(true)); break
     }
+  }
+
+  private keepMap(v:View) {
+    const m=v.map
+    if (m?.pixels) this.mapPixels={n:m.n,version:m.version,px:m.pixels}
+  }
+  /** The map in the hand with an arrow for each person on it, or nothing while the pixels are not here yet. */
+  private mapFrame(v:View,eye:{x:number;z:number},yaw:number):MapFrame|undefined {
+    const m=v.map, p=this.mapPixels
+    if (!m || !p || p.n!==m.n) return undefined
+    const marks:MapFrame['marks']=[]
+    const mark=(x:number,z:number,turn:number,you:boolean)=>{
+      const mx=x-m.ox, mz=z-m.oz
+      if (mx>=0 && mz>=0 && mx<MAP_SIZE && mz<MAP_SIZE) marks.push({x:mx,z:mz,yaw:turn,you})
+    }
+    for (const q of v.others) mark(q.body.x,q.body.z,q.body.yaw,false)
+    mark(eye.x,eye.z,yaw,true)
+    return {n:p.n,version:p.version,pixels:p.px,marks}
   }
   private updateHud() {
     if (!this.view || !this.info.id) return
@@ -349,6 +374,7 @@ export class Session {
         this.rainSound=.82
       }
     } else this.rainSound=0
+    const map=title?undefined:this.mapFrame(v,eye,yaw)
     this.renderer.draw({
       eye,yaw,pitch,camera:mode,cameraPos,cameraYaw,cameraPitch,playerBody,previousPlayerBody,people,previousPeople,weather,
       creatures:v.creatures,previousCreatures:old.creatures,mix:t,
@@ -356,7 +382,7 @@ export class Session {
       fov:title ? 68 : this.options.angle*zoom,distance:this.radius,
       time:this.time,day:title ? .115 : v.day,underwater:!title && (mode?v.cameraUnderwater:v.underwater),
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,
-      held,hand:this.hand,home:v.home,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
+      held,hand:this.hand,home:v.home,map,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
     })
     if (this.debug) {
       this.frames++

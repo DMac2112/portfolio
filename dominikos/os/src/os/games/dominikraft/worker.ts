@@ -16,8 +16,19 @@ let game:Game, local:Person, stream:Stream, radius:number
 function focus() {
   stream.focus(Array.from(game.people.values(),p=>({x:p.player.x,z:p.player.z,radius,local:p===local})))
 }
-/** Tells the view where the world begins (a compass points there): the friend's game has its own copy of the start. */
-const homed=(v:View,g?:Game)=>{ if (g) v.home={x:g.spawn.x,z:g.spawn.z}; return v }
+let sentMap={n:-1,version:-1,at:0}
+/** Tells the view where the world begins (a compass points there) and, now and then, the pixels of the map in the hand. */
+const homed=(v:View,g?:Game,fresh=false)=>{
+  if (!g) return v
+  v.home={x:g.spawn.x,z:g.spawn.z}
+  if (fresh) sentMap={n:-1,version:-1,at:0}
+  const m=v.map, now=performance.now()
+  if (m && (m.n!==sentMap.n || (m.version!==sentMap.version && now-sentMap.at>400))) {
+    const px=g.maps.get(m.n)?.px
+    if (px) { m.pixels=px.slice(); sentMap={n:m.n,version:m.version,at:now} }
+  }
+  return v
+}
 let active=true, ready=false, stopped=false
 let lock:WorldLock | undefined
 let opening:Promise<void>
@@ -51,7 +62,7 @@ async function start(job:Extract<Job,{type:'start'}>) {
   stream = new Stream(game.world,job.ports,new Map(),send,()=>{
     if (ready) return
     ready=true
-    send({type:'ready',view:homed(game.view(local.id),game),yaw:local.state.yaw,pitch:local.state.pitch})
+    send({type:'ready',view:homed(game.view(local.id),game,true),yaw:local.state.yaw,pitch:local.state.pitch})
   },saved?.areas ?? areasFor(job.info.id))
   stream.enable(active)
   focus()
@@ -235,7 +246,7 @@ function network(data:Job) {
       },()=>{
         if (ready || c!==connection) return
         ready=true
-        send({type:'ready',view:homed(room.view(),room.friend?.game??game),yaw:local.state.yaw,pitch:local.state.pitch})
+        send({type:'ready',view:homed(room.view(),room.friend?.game??game,true),yaw:local.state.yaw,pitch:local.state.pitch})
         room.entered()
       },room.friend.areas)
       focus()
@@ -284,7 +295,7 @@ function network(data:Job) {
     if (data.type==='swap') room.friend!.swap(data.action,data.index)
     if (data.type==='camera') {
       local.cycleCamera()
-      send({type:'refresh',view:homed(room.view(),room.friend?.game??game)})
+      send({type:'refresh',view:homed(room.view(),room.friend?.game??game,true)})
     }
   }
   return true
@@ -331,7 +342,7 @@ function handle(data:Job) {
     case 'camera':
       if (!ready) return
       local.cycleCamera()
-      send({type:'refresh',view:homed(game.view(local.id),game)})
+      send({type:'refresh',view:homed(game.view(local.id),game,true)})
       break
     case 'bag':
       if (!ready) return

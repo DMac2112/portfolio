@@ -63,7 +63,7 @@ export async function checkGame(building=true) {
     const draw=renderer=new Renderer(canvas)
     const gl=canvas.getContext('webgl2')!
     function frame(view:View) {
-      draw.draw({...view,yaw:0,pitch:-.25,time:1,fov:70,distance:2,held:view.slots[0],swing:0})
+      draw.draw({...view,map:undefined,yaw:0,pitch:-.25,time:1,fov:70,distance:2,held:view.slots[0],swing:0})
       const error=gl.getError()
       if (error!==gl.NO_ERROR) throw new Error('WebGL error '+error)
     }

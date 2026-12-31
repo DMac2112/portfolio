@@ -120,7 +120,8 @@ export class MapRenderer {
     gl.uniform1i(u.mode, 3)
     for (const m of f.marks) for (const outline of [true, false]) {
       const s = (m.you ? 7 : 6) * (outline ? 1.45 : 1)
-      gl.uniform3f(u.colour, ...(outline ? [0, 0, 0] as const : m.you ? [.95, .12, .1] as const : [.1, .45, 1] as const))
+      const [cr, cg, cb] = outline ? [0, 0, 0] : m.you ? [.95, .12, .1] : [.1, .45, 1]
+      gl.uniform3f(u.colour, cr, cg, cb)
       gl.uniform2f(u.at, r[0] + (r[2] - r[0]) * m.x / MAP_SIZE, r[3] - (r[3] - r[1]) * m.z / MAP_SIZE)
       gl.uniform2f(u.span, s * 2 / width, s * 2 / height)
       gl.uniform1f(u.turn, m.yaw)
