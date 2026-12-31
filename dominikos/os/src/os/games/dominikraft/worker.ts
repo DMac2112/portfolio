@@ -348,18 +348,18 @@ function handle(data:Job) {
       if (!ready) return
       local.life.action(data.action)
       if (data.action.kind==='respawn') focus()
-      send({type:'refresh',view:game.view(local.id)})
+      send({type:'refresh',view:homed(game.view(local.id),game)})
       break
     case 'swap':
       if (!ready) return
       if (data.action==='close') local.closeSwap()
       else if (data.index!==undefined) local.doSwap(data.index)
-      send({type:'refresh',view:game.view(local.id)})
+      send({type:'refresh',view:homed(game.view(local.id),game)})
       break
     case 'tick':
       if (!active || !ready) return
       game.tick({[local.id]:data.controls})
-      send({type:'view',view:game.view(local.id)})
+      send({type:'view',view:homed(game.view(local.id),game)})
       focus()
       stream.schedule()
   }

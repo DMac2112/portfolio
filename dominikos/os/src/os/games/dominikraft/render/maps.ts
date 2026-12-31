@@ -32,6 +32,7 @@ void main() {
 `
 const FS = `#version 300 es
 precision mediump float;
+precision highp int; // mode is shared with the vertex shader, so both must agree
 uniform int mode;
 uniform sampler2D picture;
 uniform vec3 colour;
@@ -92,7 +93,7 @@ export class MapRenderer {
   static place(width: number, height: number): [number, number, number, number] {
     const side = Math.min(height * .62, width * .8)
     const w = 2 * side / width, h = 2 * side / height
-    const cx = -.14, cy = -.12
+    const cx = -.14, cy = -.05
     return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
   }
 
