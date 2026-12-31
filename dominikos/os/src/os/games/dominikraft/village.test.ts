@@ -329,14 +329,14 @@ describe('C. Villages, villagers, swaps, and performance', () => {
       generateChunk(716, i, 0, 2)
     }
 
-    const N = 128
-    const t1 = performance.now()
-    for (let i = 0; i < N; i++) generateChunk(1837791561, (i % 16) - 8, Math.floor(i / 16) - 4, 1)
-    const v1Ms = (performance.now() - t1) / N
-
-    const t2 = performance.now()
-    for (let i = 0; i < N; i++) generateChunk(1837791561, (i % 16) - 8, Math.floor(i / 16) - 4, 2)
-    const v2Ms = (performance.now() - t2) / N
+    // The fastest of five turns each, taken in turns: whatever else the machine does slows single turns only.
+    const N = 128, best = [Infinity, Infinity]
+    for (let turn = 0; turn < 10; turn++) {
+      const t = performance.now()
+      for (let i = 0; i < N; i++) generateChunk(1837791561, (i % 16) - 8, Math.floor(i / 16) - 4, 1 + turn % 2)
+      best[turn % 2] = Math.min(best[turn % 2], (performance.now() - t) / N)
+    }
+    const [v1Ms, v2Ms] = best
 
     const overheadPct = ((v2Ms - v1Ms) / v1Ms) * 100
     console.log(`Chunk gen (N=${N}): v1=${v1Ms.toFixed(4)}ms v2=${v2Ms.toFixed(4)}ms delta=${overheadPct.toFixed(1)}%`)
