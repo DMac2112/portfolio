@@ -140,6 +140,7 @@ export function board(p: Person, id: number) {
   const src = p.game.mounts ?? p.creatures
   const m = src?.peek?.(id)
   if (!m || !mountable(m.kind)) return false
+  if (src!.rolling?.(id)) return true
   const size = MOUNTS[m.kind]
   if (blocked(p.world, body({ x: m.x, y: m.y, z: m.z }, size.width, size.height))) {
     p.notice('No room to sit here.')

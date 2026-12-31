@@ -38,6 +38,8 @@ export interface Mounts {
   peek?(id:number):Mount|null|undefined
   take?(id:number):boolean
   isChest?(id:number):boolean
+  /** The friend: this mount is rolling, so only the host can say where it was caught. */
+  rolling?(id:number):boolean
 }
 export interface Creatures extends Mounts {
   someBody?(test:(body:Body)=>boolean,mountsOnly?:boolean):boolean

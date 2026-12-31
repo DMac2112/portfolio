@@ -272,6 +272,12 @@ export class Friend extends Link {
       },
       isChest:id=>this.free().some(c=>c.id===id && c.kind==='chest_cart'),
       take:()=>true,
+      rolling:id=>{
+        // Scenes come only when something changes: two close, fresh ones that differ mean it is moving now.
+        const a=this.previous,b=this.scene,p=a?.creatures.find(c=>c.id===id),q=b?.creatures.find(c=>c.id===id)
+        if (!p || !q || b!.tick-a!.tick>4 || this.now()-this.arrived>250) return false
+        return Math.hypot(q.x-p.x,q.z-p.z)>.02*(b!.tick-a!.tick)
+      },
     }
   }
   private fade() { return Math.max(0,1-(this.now()-this.corrected)/150) }

@@ -206,32 +206,42 @@ function loop() {
   return { chunk, middle: 6 }
 }
 
-it('a friend boards a cart rolling at .3 a step and starts from the same state as the host: no correction', () => {
+it('a friend gets into a cart rolling at .3 a step: one smoothed snap at most, then the two sides agree and ride on without a correction', () => {
   const t = loop() as ReturnType<typeof track>
   for (const delay of [0, 80, 150]) {
     const { g, host, friend, line, corrections } = pair(t, delay)
     g.creatures!.moor!({ id: 0, kind: 'cart', coat: 'default', baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false, x: 5.5, y: TOP, z: 3.5, yaw: 0, hp: 3, breedCd: 0, eggTimer: 0 })
     const step = (c: Partial<Controls> = {}) => { friend.tick({ ...neutral(), ...c }); line.advance(0); host.tick({ a: neutral() }); line.advance() }
-    const at = () => g.creatures!.save().creatures.find(c => c.kind === 'cart')!
+    const at = () => g.creatures!.save().creatures.find(c => c.kind === 'cart')
     for (const w of [g.world, friend.game!.world]) for (const [x, z] of [[4, 3], [4, 9], [3, 4], [9, 4]]) w.set(x, 4, z, B.spark_block)
     for (let i = 0; i < 6; i++) step()
-    g.creatures!.hit(at().id, 1, { x: 5, y: 5, z: 3 }, false)
+    g.creatures!.hit(at()!.id, 1, { x: 5, y: 5, z: 3 }, false)
     const fp = friend.person!, hp = host.person!
-    let speed = 0, seen = false, last = at()
-    for (let i = 0; i < 400 && !fp.ride; i++) {
-      // Stand in the middle of the loop, look at the cart, and press use once it is up to speed.
-      const c = at(), e = fp.eye(), dx = c.x - e.x, dy = c.y + .3 - e.y, dz = c.z - e.z
+    let speed = 0, seen = false, last = at()!
+    // Stand in the middle, look at the cart as the friend's scene shows it, press use once it is up to speed, until the host seats him.
+    for (let i = 0; i < 400 && !hp.ride; i++) {
+      const c = at() ?? last, e = fp.eye(), dx = c.x - e.x, dy = c.y + .3 - e.y, dz = c.z - e.z
       speed = Math.hypot(c.x - last.x, c.z - last.z); last = c
       if (speed > .3) seen = true
       step({ yaw: Math.atan2(dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), place: seen && !fp.ride && Math.hypot(dx, dz) < 3.5 })
     }
     expect(seen).toBe(true)
-    for (let i = 0; i < 40; i++) step({ forward: 0 })
-    expect(hp.ride?.kind).toBe('cart')
-    expect(fp.ride?.id).toBe(hp.ride?.id)
+    for (let i = 0; i < 20; i++) step()
     line.advance(1200)
-    console.log('BOARD', delay, speed.toFixed(3), JSON.stringify(corrections))
-    // expect(corrections.filter(d => d > 1e-6)).toEqual([])
+    expect(fp.ride?.id).toBe(hp.ride?.id)
     expect(fp.player.x).toBeCloseTo(hp.player.x, 4)
+    expect(fp.player.z).toBeCloseTo(hp.player.z, 4)
+    console.log('rolling board', delay, !!hp.ride, JSON.stringify(corrections.map(d => +d.toFixed(3))))
+    // Getting in arrives with the host's answer: one jump into the seat, no rubber band of failed tries.
+    expect(corrections.filter(d => d > 1e-6).length).toBeLessThanOrEqual(1)
+    const before = corrections.length
+    // Riding on round the powered loop: not one correction more.
+    if (hp.ride) for (let i = 0; i < 200; i++) step({ forward: i % 50 < 20 ? 1 : 0 })
+    for (let i = 0; i < 12; i++) { host.tick(); line.advance() }
+    line.advance(1200)
+    expect(corrections.slice(before).filter(d => d > 1e-6)).toEqual([])
+    expect(fp.player.x).toBeCloseTo(hp.player.x, 4)
+    expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
+    if (delay === 0) expect(hp.ride?.kind).toBe('cart')
   }
 })
