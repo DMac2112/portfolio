@@ -272,6 +272,7 @@ export class Person {
     const view:View={others:[],grounded:this.player.grounded,sneaking:this.sneak,glow,eye,hit,target:hit ? this.world.get(hit.x,hit.y,hit.z) : 0,
       meta:hit ? this.world.meta(hit.x,hit.y,hit.z) : 0,slots,counts,selected,flying,bob:this.bob,sprint:this.sprint,cracks:this.cracks,
       day:(.18+this.world.time/24000)%1, underwater, camera, cameraDist:cam.distance, cameraUnderwater}
+    if (this.ride) view.riding=true
     if (full) {
       if (!this.info.building) {
         view.status=status(this.data,underwater)
@@ -379,6 +380,7 @@ export class Person {
     if (end==='throw') { this.notice('The horse threw you off.'); dismount(this,true,SHOCK) }
     else if (end==='tame') {
       this.notice('The horse trusts you now.')
+      this.milestones?.onTame('horse')
       if (!predict || feedback) this.sound({kind:'love',id:0,at:{x:this.player.x,y:this.player.y+1.5,z:this.player.z}})
     }
   }

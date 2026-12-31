@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { B } from './core/blocks'
 import { Chunk } from './core/chunk'
 import { I, stack } from './core/items'
-import { MILESTONES } from './core/milestones'
+import { MILESTONES, MilestoneTracker } from './core/milestones'
 import { solo } from './solo.test-helper'
 import { neutral, type Effect } from './game'
 import { wildlife } from './wildlife'
@@ -124,5 +124,40 @@ describe('D. Survival milestones', () => {
     // Saved with the world and restored without re-firing levelup
     const copy = solo(info, spawn, structuredClone(g.game.snapshot()))
     expect(copy.milestones!.list()).toEqual(g.milestones!.list())
+  })
+})
+
+describe('boat, horse and map goals', () => {
+  const tracker = (saved?: { done: string[] }) => {
+    const got: string[] = []
+    return { got, t: new MilestoneTracker(saved, (id) => got.push(id)) }
+  }
+  it('are appended after the old ones', () => {
+    const ids = MILESTONES.map((m) => m.id)
+    expect(ids.slice(-4)).toEqual(['sail', 'tame_horse', 'long_ride', 'make_map'])
+    expect(ids[0]).toBe('first_log')
+    expect(ids[ids.indexOf('soft_landing') + 1]).toBe('sail')
+  })
+  it('unlock from sailing, taming, riding and a map in the bag', () => {
+    const { t, got } = tracker()
+    for (let i = 0; i < 60; i++) t.onRide({ kind: 'boat' }, i * 0.25, 0)
+    expect(got).toEqual([])
+    for (let i = 0; i < 80; i++) t.onRide({ kind: 'boat' }, i * 0.25, 0)
+    expect(got).toEqual(['sail'])
+    t.onRide(undefined, 0, 0)
+    t.onTame('horse')
+    for (let i = 0; i < 400; i++) t.onRide({ kind: 'horse', horse: { saddle: false } }, i * 0.5, 0)
+    expect(t.has('long_ride')).toBe(false)
+    t.onRide(undefined, 0, 0)
+    for (let i = 0; i < 210; i++) t.onRide({ kind: 'horse', horse: { saddle: true } }, i * 0.5, 0)
+    expect(t.has('long_ride')).toBe(true)
+    t.checkBag([{ id: I.map, count: 1, wear: 3 }], [])
+    expect(got).toEqual(['sail', 'tame_horse', 'long_ride', 'make_map'])
+  })
+  it('old saved goals load unchanged', () => {
+    const { t, got } = tracker({ done: ['first_log', 'soft_landing', 'nonsense'] })
+    expect(t.list()).toEqual(['first_log', 'soft_landing'])
+    expect(t.has('sail')).toBe(false)
+    expect(got).toEqual([])
   })
 })

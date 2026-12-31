@@ -31,6 +31,10 @@ export const optionsLine = (f: Pick<PhoneFacts, 'page' | 'iPhone' | 'homeScreen'
 /** DominikOS on a phone offers the page of its own. */
 export const playLink = (f: Pick<PhoneFacts, 'page' | 'touch'>): boolean => !f.page && f.touch
 
+/** The second touch button next to jump: Get off while riding (it is sneak, as on the keyboard), Fly down while flying. */
+export const sideButton = (f: { riding: boolean; flying: boolean }): 'Get off' | 'Fly down' | undefined =>
+  f.riding ? 'Get off' : f.flying ? 'Fly down' : undefined
+
 export const tipSeen = (): boolean => {
   try { return localStorage.getItem(TIP_KEY) === '1' } catch { return false }
 }

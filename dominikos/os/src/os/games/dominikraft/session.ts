@@ -22,7 +22,7 @@ type Happen=(h:Happening)=>void
 export interface Options { distance:number; angle:number; sway:boolean; invert:boolean; sound:boolean; music:boolean }
 export const preview:Info = {id:'',name:'',seed:2112,building:true,updated:0}
 export type Event = Action|'bag'|'swap'|'dead'|'ready'|'finished'|'saved'|'failed'|'error'|'busy'|'moved'
-export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'> & {lookHint?:boolean; finger?:{x:number;y:number;progress:number}}
+export type Hud = Pick<View,'slots'|'counts'|'selected'|'flying'|'status'|'bag'|'swap'|'notice'|'camera'|'milestones'|'riding'> & {lookHint?:boolean; finger?:{x:number;y:number;progress:number}}
 
 export class Session {
   readonly input: Input
@@ -180,12 +180,12 @@ export class Session {
   private updateHud() {
     if (!this.view || !this.info.id) return
     this.dialed=wantsDial(this.view)
-    const {slots,counts,flying,status,bag,swap,notice,camera,milestones}=this.view
+    const {slots,counts,flying,status,bag,swap,notice,camera,milestones,riding}=this.view
     const selected=this.input.slot, lookHint=this.input.lookHint
-    const key=[...slots,...counts,selected,+lookHint,+flying,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')+(swap?JSON.stringify(swap):'')
+    const key=[...slots,...counts,selected,+lookHint,+flying,+!!riding,notice,camera,milestones?.length??0].join(',')+(status?JSON.stringify(status):'')+(bag?JSON.stringify(bag):'')+(swap?JSON.stringify(swap):'')
     if (key===this.lastHud) return
     this.lastHud=key
-    this.base={lookHint,slots,counts,selected,flying,status,bag,swap,notice,camera,milestones}
+    this.base={lookHint,slots,counts,selected,flying,riding,status,bag,swap,notice,camera,milestones}
     this.hud(this.base)
     this.lastFinger=''
   }

@@ -66,6 +66,7 @@ export interface View {
   charge?:number; status?:ReturnType<typeof status>; bag?:Bag; swap?:SwapView; sprites?:Sprite[]; creatures?:CreatureView[]; notice?:string
   camera:CameraMode; cameraDist:number; cameraUnderwater:boolean; playerBody?:CreatureView; weather?:WeatherFrame
   milestones?:string[]
+  riding?:boolean
   home?:{x:number;z:number} // where the world begins: compasses point there
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   grounded:boolean; sneaking:boolean; glow:[number,number]
@@ -238,6 +239,7 @@ export class Game {
       if (p.active && p.milestones) {
         const {pack,armour}=p.data.bag
         p.milestones.checkTick((.18+w.time/24000)%1,p.player,pack,armour,this.creatureViews())
+        p.milestones.onRide(p.ride,p.player.x,p.player.z)
       }
     }
   }

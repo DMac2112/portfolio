@@ -44,6 +44,10 @@ export const MILESTONES: readonly Milestone[] = [
   { id: 'bite', name: 'Bite on the Line', line: 'Catch a fish.', icon: 'silverfin' },
   { id: 'seven_slices', name: 'Seven Slices', line: 'Eat a slice of cake.', icon: 'cake' },
   { id: 'soft_landing', name: 'Soft Landing', line: 'Land on hay after a long fall.', icon: 'hay' },
+  { id: 'sail', name: 'Smooth Sailing', line: 'Sail a boat across the water.', icon: 'oak_boat' },
+  { id: 'tame_horse', name: 'Horse Sense', line: 'Win the trust of a wild horse.', icon: 'saddle' },
+  { id: 'long_ride', name: 'Long Ride', line: 'Ride a saddled horse 100 blocks.', icon: 'saddle' },
+  { id: 'make_map', name: 'Cartographer', line: 'Make a map.', icon: 'map' },
 ] as const
 
 const VALID = new Set(MILESTONES.map((m) => m.id))
@@ -56,6 +60,9 @@ export class MilestoneTracker {
   private sawNight = false
   private ladderTop = NaN
   private ticks = 0
+  private rideAt: [number, number] | undefined
+  private sailed = 0
+  private ridden = 0
   private cachedList: string[] = []
 
   constructor(saved: MilestoneState | undefined, private readonly onUnlock: (id: string) => void) {
@@ -99,6 +106,7 @@ export class MilestoneTracker {
       else if (id === I.milk_bucket) this.unlock('milk')
       else if (id === I.diamond) this.unlock('diamond')
       else if (id === I.obsidian) this.unlock('obsidian')
+      else if (id === I.map) this.unlock('make_map')
       if (PICKAXES.has(id)) this.unlock('first_pickaxe')
       if (DIAMOND_GEAR.has(id)) this.unlock('diamond_tool')
     }
@@ -151,10 +159,21 @@ export class MilestoneTracker {
     }
   }
 
+  /** Once a tick with the rider's mount (or nothing): boats count the distance sailed, saddled horses the distance ridden. */
+  onRide(ride: { kind: string; horse?: { saddle: boolean } } | undefined, x: number, z: number): void {
+    const was = this.rideAt
+    if (!ride) { this.rideAt = undefined; return }
+    this.rideAt = [x, z]
+    if (!was) return
+    const d = Math.hypot(x - was[0], z - was[1])
+    if (d > 4) return
+    if (ride.kind === 'boat') { this.sailed += d; if (this.sailed >= 10) this.unlock('sail') }
+    else if (ride.horse?.saddle) { this.ridden += d; if (this.ridden >= 100) this.unlock('long_ride') }
+  }
   onSleep(): void { this.unlock('sleep') }
   onShear(): void { this.unlock('shears') }
   onMilk(): void { this.unlock('milk') }
-  onTame(kind: string): void { if (kind === 'dog') this.unlock('tame_dog') }
+  onTame(kind: string): void { if (kind === 'dog') this.unlock('tame_dog'); else if (kind === 'horse') this.unlock('tame_horse') }
   onBowHit(distance: number): void { if (distance >= 20) this.unlock('long_shot') }
   onFizzlerBlast(hurtPlayer: boolean, distance: number): void {
     if (!hurtPlayer && distance <= 12) this.unlock('fizzler_dodge')

@@ -4,6 +4,7 @@ import type { Input } from '../input'
 import type { Hud } from '../session'
 import { BlockIcon, Glyph, Wear } from './Blocks'
 import { Pad, type Cell } from './holds'
+import { sideButton } from './phone'
 import './touch.css'
 
 const NAMES:Record<Cell,[string,string]>={
@@ -57,17 +58,18 @@ function Hold({pad,code,label,glyph,className}:{pad:Pad;code:string;label:string
 }
 
 /** Jump bottom right. While flying it climbs, and a second button goes down. */
-function Jump({pad,flying}:{pad:Pad;flying:boolean}) {
+function Jump({pad,flying,riding}:{pad:Pad;flying:boolean;riding:boolean}) {
+  const side=sideButton({riding,flying})
   return <>
-    {flying && <Hold pad={pad} code="ShiftLeft" label="Fly down" glyph="pad_down" className="dk-fly"/>}
-    <Hold pad={pad} code="Space" label={flying?'Fly up':'Jump'} glyph={flying?'pad_up':'pad_jump'} className="dk-jump"/>
+    {side && <Hold pad={pad} code="ShiftLeft" label={side} glyph="pad_down" className="dk-fly"/>}
+    <Hold pad={pad} code="Space" label={flying && !riding?'Fly up':'Jump'} glyph={flying && !riding?'pad_up':'pad_jump'} className="dk-jump"/>
   </>
 }
 
 /** The arrows bottom left, jump bottom right. */
-export function Controls({input,flying}:{input:Input;flying:boolean}) {
+export function Controls({input,flying,riding=false}:{input:Input;flying:boolean;riding?:boolean}) {
   const pad=usePad(input)
-  return <><Arrows pad={pad}/><Jump pad={pad} flying={flying}/></>
+  return <><Arrows pad={pad}/><Jump pad={pad} flying={flying} riding={riding}/></>
 }
 
 const HOLD_MS=1000

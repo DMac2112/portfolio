@@ -16,11 +16,14 @@ function anchor(key: string) {
 }
 
 /** Name filter for the creative list. A search looks through blocks and items together, so "dye" finds the dyes. */
+/** The filled map comes only from an empty one, never from the list. */
+const offered = (t: Item) => t.id >= 256 && !t.block && t.key !== 'map'
+
 export function findPieces(query: string, items: boolean): Item[] {
   const q = query.trim().toLowerCase()
-  const pool = items ? ITEMS.filter(t => t.id >= 256 && !t.block) : blockList()
+  const pool = items ? ITEMS.filter(offered) : blockList()
   if (!q) return pool
-  const all = [...blockList(), ...ITEMS.filter(t => t.id >= 256 && !t.block)]
+  const all = [...blockList(), ...ITEMS.filter(offered)]
   return all.filter(t => t.name.toLowerCase().includes(q))
 }
 

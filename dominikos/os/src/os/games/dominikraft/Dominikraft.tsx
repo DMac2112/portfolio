@@ -323,7 +323,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
           :<Bar hud={hud} select={select}/>}
       </div>
       {touch && <>
-        <Controls input={session.current.input} flying={!!hud.flying}/>
+        <Controls input={session.current.input} flying={!!hud.flying} riding={!!hud.riding}/>
         <Ring finger={hud.finger}/>
         <div className="dk-tools">
           {showFullscreenButton({page:__PAGE__,touch,canFullscreen:canFullscreen(),fullscreen:isFullscreen()}) && <FullscreenButton/>}

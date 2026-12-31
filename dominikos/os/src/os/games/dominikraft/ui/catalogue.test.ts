@@ -37,4 +37,16 @@ describe('building list and search', () => {
     for (const w of ['Pink dye', 'Pink wool', 'Pink glass', 'Pink glass pane', 'Pink carpet', 'Sunset hill picture'])
       expect(recipes.some(r => ITEMS[r.result.id].name === w), w).toBe(true)
   })
+  it('offers boats, saddle, compass, clock, paper and empty map but not the filled map', () => {
+    const items = findPieces('', true).map(t => t.name)
+    expect(items).toEqual(expect.arrayContaining(['Oak boat', 'Birch boat', 'Spruce boat', 'Saddle', 'Compass', 'Clock', 'Paper', 'Empty map']))
+    expect(items).not.toContain('Map')
+    expect(findPieces('map', false).map(t => t.name)).toEqual(['Empty map'])
+    expect(ITEMS[I.map].name).toBe('Map')
+  })
+  it('the recipe book lists boats, saddle, compass, clock, paper and empty map', () => {
+    for (const w of ['Oak boat', 'Birch boat', 'Spruce boat', 'Saddle', 'Compass', 'Clock', 'Paper', 'Empty map'])
+      expect(recipes.some(r => ITEMS[r.result.id].name === w), w).toBe(true)
+    expect(recipes.some(r => r.result.id === I.map)).toBe(false)
+  })
 })
