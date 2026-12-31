@@ -23,6 +23,8 @@ export interface CreatureView {
   above?:number                  // blocks of air under the feet, so the shadow stays on the ground
   holding?:boolean               // something in the hand: the arm sits a little forward
   mini?:boolean                  // miniature turning creature inside a dungeon cage
+  seated?:boolean                // player riding: the figure sits
+  saddle?:boolean                // horse wears a saddle
 }
 
 export interface PlayerInfo {

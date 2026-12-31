@@ -43,6 +43,8 @@ export const CREATURE_NAMES = [
   'cave_spider',
   'fizzler',
   'villager',
+  'boat',
+  'horse',
 ] as const
 
 export type CreatureName = (typeof CREATURE_NAMES)[number]
@@ -56,6 +58,8 @@ export const COAT_VARIANTS: Partial<Record<CreatureName, readonly string[]>> = {
   goat: ['white', 'cream', 'grey', 'brown'],
   chicken: ['white', 'brown', 'speckled', 'black'],
   villager: ['farmer', 'smith', 'librarian', 'shepherd'],
+  boat: ['oak', 'birch', 'spruce'],
+  horse: ['chestnut', 'dapple', 'dun', 'piebald'],
 }
 
 function box(
