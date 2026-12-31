@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { B, CROP_TILE, faceTile, kindMeta } from './core/blocks'
-import { Chunk, index } from './core/chunk'
+import { Chunk, index, VOLUME } from './core/chunk'
 import { CROPS } from './core/families'
 import { ITEMS, stack } from './core/items'
 import { meshChunk } from './core/mesh'
@@ -114,9 +114,16 @@ describe('bytes nobody has seen yet', () => {
   })
 })
 
-it.each([[B.crops,8],[B.crops,80],[B.hay,1],[B.cake,7]])('rejects invalid farm state %i/%i', (id,m)=>{
+it.each([[B.crops,8,0],[B.crops,13,5],[B.crops,80,0],[B.hay,1,0],[B.cake,7,0]])('an area with a strange farm value %i/%i opens, the value becomes %i', (id,m,plain)=>{
   const {c}=everything()
   c.ids[0]=id
   c.meta[0]=m
-  expect(()=>decodeChunks(encodeChunks([c]))).toThrow()
+  const raw=new Uint8Array(18+2*VOLUME), short=encodeChunks([c])
+  raw.set(short.subarray(0,18)); raw[16]=raw[17]=0; raw.set(c.ids,18); raw.set(c.meta,18+VOLUME)
+  for (const bytes of [short,raw]) {
+    const [back]=decodeChunks(bytes)
+    expect([back.ids[0],back.meta[0]]).toEqual([id,plain])
+    back.meta[0]=m
+    expect(same(back,c)).toBe(true)
+  }
 })

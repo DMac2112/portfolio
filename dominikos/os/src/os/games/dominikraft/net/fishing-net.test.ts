@@ -121,8 +121,9 @@ it('carries a float as a sprite with its owner and nothing else new',()=>{
   expect(()=>encode({...m,sprites:[{...sprite,kind:'boat' as never}]} as Message)).toThrow()
 })
 
-it('rejects invalid crop stages in live edits',()=>{
-  expect(()=>encode({kind:'blocks',seq:1,blocks:[{x:0,y:5,z:0,id:B.crops,meta:8}]})).toThrow()
+it('a strange crop value in a live edit arrives as a plain one and does not end the line',()=>{
+  const m=decode(encode({kind:'blocks',seq:1,blocks:[{x:0,y:5,z:0,id:B.crops,meta:13}]})) as Extract<Message,{kind:'blocks'}>
+  expect(m.blocks.map(b=>[b.id,b.meta])).toEqual([[B.crops,5]])
 })
 it.each([[I.stick,-1],[I.fishing_rod,0],[I.fishing_rod,undefined]])('rejects impossible float item or owner %i/%s',(id,of)=>{
   expect(()=>encode({kind:'scene',seq:1,tick:1,others:[],creatures:[],sprites:[

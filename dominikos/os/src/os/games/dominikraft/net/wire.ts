@@ -9,7 +9,7 @@ import type { ExperienceState } from '../core/experience'
 import type { CreatureView } from '../creatures/types'
 import type { Sprite } from '../entities'
 import { decodeChunks } from '../core/save'
-import { BLOCKS, validFarmMeta } from '../core/blocks'
+import { BLOCKS, farmMeta } from '../core/blocks'
 import { I, ITEMS, wearLimit, type Stack } from '../core/items'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
@@ -557,7 +557,7 @@ const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; ho
 function validate(m: Message) {
   switch (m.kind) {
     case 'blocks':
-      if (m.blocks.some(b=>!validFarmMeta(b.id,b.meta))) fail()
+      for (const b of m.blocks) b.meta=farmMeta(b.id,b.meta)
       break
     case 'swap':
       if ((m.action !== 'trade' && m.action !== 'close') || (m.action === 'trade' && m.index === undefined) || (m.action === 'close' && m.index !== undefined)) fail()
