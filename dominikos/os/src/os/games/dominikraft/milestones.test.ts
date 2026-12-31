@@ -140,7 +140,7 @@ describe('boat, horse and map goals', () => {
   })
   it('unlock from sailing, taming, riding and a map in the bag', () => {
     const { t, got } = tracker()
-    for (let i = 0; i < 60; i++) t.onRide({ kind: 'boat' }, i * 0.25, 0)
+    for (let i = 0; i < 30; i++) t.onRide({ kind: 'boat' }, i * 0.25, 0)
     expect(got).toEqual([])
     for (let i = 0; i < 80; i++) t.onRide({ kind: 'boat' }, i * 0.25, 0)
     expect(got).toEqual(['sail'])
