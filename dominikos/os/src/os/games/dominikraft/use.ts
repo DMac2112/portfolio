@@ -1,5 +1,6 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
 import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
+import { FEED } from './horse'
 import { board, launch, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
@@ -35,7 +36,7 @@ export class Use {
     this.last=key
     if (this.delay) this.delay--
     // An empty hand, or one that holds nothing with a use of its own, climbs into a mount; sneaking builds as usual.
-    if (c.place && !c.sneak && !this.delay && target!==undefined && !g.ride && !label(s.id) && !g.state.flying && board(g,target)) {
+    if (c.place && !c.sneak && !this.delay && target!==undefined && !g.ride && !label(s.id) && s.id!==I.saddle && !Object.hasOwn(FEED,ITEMS[s.id].key) && !g.state.flying && board(g,target)) {
       this.delay=RIDE_DELAY
       this.charge=0
       return true

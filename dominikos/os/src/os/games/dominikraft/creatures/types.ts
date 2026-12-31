@@ -25,6 +25,7 @@ export interface CreatureView {
   mini?:boolean                  // miniature turning creature inside a dungeon cage
   seated?:boolean                // player riding: the figure sits
   saddle?:boolean                // horse wears a saddle
+  horse?:{ spd:number; jmp:number; max:number; temper:number; hp:number } // what a rider needs to know of it
 }
 
 export interface PlayerInfo {

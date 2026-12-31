@@ -57,7 +57,7 @@ function sweep(w:Reader,b:Body,a:number,d:number,feet=b.y) {
   return d
 }
 
-function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean) {
+function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boolean,lift=.6) {
   const prop=a===0 ? 'x' : 'z', start=b[prop], y=b.y
   // Clip before step-up and sneak tests. Snap to the exact face on contact
   // so repeated input can't accumulate rounding error or interrupt sliding.
@@ -72,7 +72,7 @@ function horizontal(w:Reader,b:Body,a:0|2,delta:number,canStep:boolean,sneak:boo
   }
   let d=sweep(w,b,a,delta)
   if (canStep && d!==delta) {
-    b.y+=sweep(w,b,1,.6)
+    b.y+=sweep(w,b,1,lift)
     const high=sweep(w,b,a,delta,y)
     if (Math.abs(high)>Math.abs(d)) d=high
     else b.y=y
@@ -137,12 +137,13 @@ export const SHADOW_DROP = 6
 export const airBelow = (w:Reader,b:Body) => b.grounded || b.water ? 0 : -sweep(w,b,1,-SHADOW_DROP)
 
 /** Feet-centred position. Move by a displacement, returning actual travel and landed height. */
-export function move(w:Reader,b:Body,delta:Vec3,sneak=false) {
+/** `lift` is the tallest step the body walks up. */
+export function move(w:Reader,b:Body,delta:Vec3,sneak=false,lift=.6) {
   const {x,y,z}=b, dy=sweep(w,b,1,delta.y)
   b.y+=dy
   const supported=delta.y<=0 && sweep(w,b,1,-.0001)>-.0001
-  const side=horizontal(w,b,0,delta.x,supported,sneak)
-  const end=horizontal(w,b,2,delta.z,supported,sneak)
+  const side=horizontal(w,b,0,delta.x,supported,sneak,lift)
+  const end=horizontal(w,b,2,delta.z,supported,sneak,lift)
   b.grounded=sweep(w,b,1,-.0001)>-.0001
   environment(w,b)
   b.fall+=Math.max(0,y-b.y)

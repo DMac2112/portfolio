@@ -147,3 +147,84 @@ it('does not let the friend sit on a boat the host rides, and draws it under the
   expect(seen.creatures!.filter(c => c.kind === 'boat')).toHaveLength(1)
   expect(seen.others[0].body).toMatchObject({ seated: true })
 })
+
+/** A horse standing on the land beside the lake, for as long as it is left alone. */
+const horseAt = (x: number, z: number, tame: boolean, stay = 5000) => ({ id: 0, kind: 'horse' as const, coat: 'dapple', baby: false, babyTicks: 0, tame, sitting: false, sheared: false,
+  x, y: 5, z, yaw: 0, hp: 20, breedCd: 0, eggTimer: 0, horse: { spd: 104, jmp: 31, max: 22, temper: tame ? 100 : 0, saddle: tame, stay } })
+const horsesIn = (g: Game) => g.creatures!.save().creatures.filter(c => c.kind === 'horse').length + [...g.people.values()].filter(p => p.ride).length
+
+for (const [tame, seed, cycle, delay] of [[true, 12, 100, 80], [true, 29, 100, 150], [false, 8, 130, 80], [false, 57, 130, 150], [false, 3, 130, 0]] as const)
+  it(`the friend mounts, rides, is ${tame ? 'carried and set down' : 'thrown by the untamed horse'} and mounts again with the host for 2000 random steps (seed ${seed}, ${delay} ms), only the rounding of the line`, () => {
+    const { g, host, friend, line, corrections } = pair(delay)
+    g.creatures!.moor!(horseAt(8.5, 14.5, tame))
+    for (let i = 0; i < 12; i++) { friend.tick(neutral()); line.advance(0); host.tick({ a: neutral() }); line.advance() }
+    const rnd = random(seed)
+    const pick = (n: number) => Math.floor(rnd() * n)
+    let rides = 0, offs = 0, thrown = 0, was = false, riding = 0, moved = 0, jumps = 0
+    for (let i = 0; i < 2000; i++) {
+      const phase = i % cycle, p = host.person!, fp = friend.person!
+      const stood = g.creatures!.save().creatures.find(b => b.kind === 'horse')
+      let c: Partial<Controls> = {}
+      // Between rides the horse is put back as it was: nobody rides it, so nothing is lost.
+      if (phase === cycle - 14 && stood && !p.ride && !fp.ride) {
+        g.creatures!.take!(stood.id)
+        g.creatures!.moor!({ ...stood, tame, x: 8.5, y: 5, z: 14.5, hp: 20, horse: { ...stood.horse!, temper: tame ? 100 : 0, saddle: tame, stay: 5000 } })
+      }
+      if (phase < 40) {
+        if (stood && !fp.ride) {
+          const e = fp.eye(), dx = stood.x - e.x, dy = stood.y + 1 - e.y, dz = stood.z - e.z
+          const near = Math.hypot(dx, dz) < 2.4
+          c = { yaw: Math.atan2(dx, -dz), pitch: near ? Math.atan2(dy, Math.hypot(dx, dz)) : 0, forward: near ? 0 : 1, place: near }
+        }
+      } else if (phase < 80) {
+        c = { forward: pick(3) - 1, right: pick(3) - 1, yaw: (pick(16) - 8) * .4, jump: rnd() < .12, place: rnd() < .03 }
+        if (phase % 17 === 0) c.pitch = (rnd() - .5) * 2
+        // On foot, keep off the lake: walking in water has its own rounding, and is the walking test's to prove.
+        if (!fp.ride && fp.player.z < 11) c = { forward: 1, yaw: Math.PI }
+      } else if (phase < 84) c = { sneak: true }
+      friend.tick({ ...neutral(), ...c })
+      line.advance(0)
+      host.tick({ a: neutral() })
+      line.advance()
+      expect(horsesIn(g)).toBe(1)
+      const now = !!p.ride
+      if (now && !was) rides++
+      if (!now && was) { offs++; if (!c.sneak) thrown++ }
+      if (now) { riding++; if (fp.ride?.horse?.charge) jumps++; if (Math.hypot(p.player.x - 8.5, p.player.z - 14.5) > 3) moved++ }
+      was = now
+    }
+    for (let i = 0; i < 24; i++) { host.tick(); line.advance() }
+    line.advance(1200)
+    const real = corrections.filter(d => d > 1e-6)
+    console.log('horse proof', JSON.stringify({ tame, seed, rides, offs, thrown, riding, moved, jumps, corrections: corrections.length, real: real.length, max: Math.max(0, ...corrections) }))
+    expect(rides).toBeGreaterThan(8)
+    expect(offs).toBeGreaterThan(8)
+    if (tame) { expect(riding).toBeGreaterThan(300); expect(moved).toBeGreaterThan(50); expect(jumps).toBeGreaterThan(5) }
+    else { expect(thrown).toBeGreaterThan(8) }
+    expect(real).toEqual([])
+    expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
+    expect(friend.person!.ride?.id).toBe(host.person!.ride?.id)
+    expect(friend.person!.ride?.horse).toEqual(host.person!.ride?.horse)
+    expect(friend.person!.player.x).toBeCloseTo(host.person!.player.x, 4)
+    expect(friend.person!.player.z).toBeCloseTo(host.person!.player.z, 4)
+  }, 120000)
+
+it('sends the riding state of a horse: motion, character and what a rider needs to know of the horse in the scene, and bad values are refused', () => {
+  const { host, line, g } = pair()
+  g.creatures!.moor!(horseAt(8.5, 14.5, true))
+  const p = host.person!
+  const ride = { id: 5, kind: 'horse' as const, coat: 'dun', hp: 17, horse: { spd: 95, jmp: 25, max: 18, temper: 40, tame: true, saddle: true, charge: 3, rode: 7 } }
+  p.mounted(ride, { x: 8.5, y: 5, z: 14.5 }, 1)
+  const m = p.motion()
+  const state = { kind: 'state' as const, seq: 1, ack: 1, tick: 1, time: 1, motion: m }
+  expect((decode(encode(state)) as typeof state).motion.ride).toEqual(ride)
+  for (const bad of [{ ...ride, hp: undefined }, { ...ride, horse: undefined }, { ...ride, horse: { ...ride.horse, spd: 60 } }, { ...ride, horse: { ...ride.horse, charge: 99 } },
+    { ...ride, kind: 'boat', coat: 'oak' }, { ...ride, hp: 99 }])
+    expect(() => encode({ ...state, motion: { ...m, ride: bad as never } })).toThrow()
+  const view = { ...p.other().body, kind: 'horse' as const, coat: 'dun', saddle: true as const, horse: { spd: 95, jmp: 25, max: 18, temper: 40, hp: 17 } }
+  const scene = { kind: 'scene' as const, seq: 2, tick: 1, others: [], creatures: [view], sprites: [] }
+  expect(decode(encode(scene))).toMatchObject({ creatures: [{ saddle: true, horse: view.horse }] })
+  expect(() => encode({ ...scene, creatures: [{ ...view, kind: 'boat' as const, coat: 'oak' }] })).toThrow()
+  expect(() => encode({ ...scene, creatures: [{ ...view, horse: { ...view.horse, spd: 5 } }] })).toThrow()
+  expect(line).toBeTruthy()
+})

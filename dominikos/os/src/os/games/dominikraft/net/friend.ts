@@ -262,7 +262,10 @@ export class Friend extends Link {
       }),eye,dir,reach),
       peek:id=>{
         const c=this.free().find(c=>c.id===id && mountable(c.kind))
-        return c && {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:4}
+        if (!c || c.baby) return null
+        const h=c.horse
+        return {id,kind:c.kind,coat:c.coat,x:c.x,y:c.y,z:c.z,yaw:c.yaw,hp:h?.hp??4,
+          ...h && {horse:{spd:h.spd,jmp:h.jmp,max:h.max,temper:h.temper,tame:c.tame,saddle:!!c.saddle}}}
       },
       take:()=>true,
     }

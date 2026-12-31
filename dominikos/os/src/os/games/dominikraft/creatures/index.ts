@@ -27,6 +27,7 @@ import {
 import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
 import { glide } from '../ride'
+import { FEED, GOLDEN_FOOD, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 export { CREATURE_SPECS, DAY_KINDS, DARK_KINDS, LIVE_KINDS } from './spec'
@@ -42,6 +43,11 @@ const BOW_TICKS = 40 // 2 seconds
 const MAX_PASSIVE_NEAR = 12
 const MAX_BREED_PASSIVE = 24
 const MAX_TOTAL_PASSIVE = 48
+/** Horses are rare: a roll every five seconds of daylight, at most two near a player. */
+const HORSE_CHANCE = 0.02
+const HORSE_NEAR = 2
+const HORSE_ALL = 8
+const HORSE_IDS = 500_000_000
 const PI = Math.PI
 const TWO_PI = PI * 2
 
@@ -68,6 +74,7 @@ export interface SavedCreature {
   villageCenter?: { x: number; z: number }
   swapDay?: number
   swapUses?: number[]
+  horse?: SavedHorse
 }
 
 export interface SavedCreatures {
@@ -150,6 +157,7 @@ interface Entity {
   patience?: number
   swapDay: number
   swapUses: number[]
+  horse?: Required<SavedHorse>
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -340,7 +348,9 @@ function doorstep(home: Vec3, door: Vec3): Vec3 {
 }
 
 export class Creatures {
-  private readonly rng: () => number
+  /** What the rest uses. Horses draw from their own, so they never change what other animals do. */
+  private rng: () => number
+  private readonly horseRng: () => number
   private readonly entities: Entity[] = []
   someBody(test:(b:Body)=>boolean) {
     return this.entities.some(e=>!e.dying && test(e.body))
@@ -350,6 +360,7 @@ export class Creatures {
   private readonly villages = new Map<string, VillagePlan>()
   private currentDayNum = 0
   private nextId = 1
+  private horseId = HORSE_IDS
   private ticks = 0
   private playerMotion = new Map<string,{pos:Vec3; still:number}>()
   private currentTarget?: string
@@ -364,10 +375,18 @@ export class Creatures {
     saved?: unknown,
   ) {
     this.rng = random(seed ^ 0x4b1d9e3)
+    this.horseRng = random(seed ^ 0x6a3f21d)
     if (saved) this.restore(saved)
   }
 
-  private createEntity(
+  private createEntity(kind: LiveCreature, pos: Vec3, opts?: Parameters<Creatures['build']>[2]): Entity {
+    if (kind !== 'horse' || this.rng === this.horseRng) return this.build(kind, pos, opts)
+    const keep = this.rng
+    this.rng = this.horseRng
+    try { return this.build(kind, pos, opts) } finally { this.rng = keep }
+  }
+
+  private build(
     kind: LiveCreature,
     pos: Vec3,
     opts?: {
@@ -389,15 +408,20 @@ export class Creatures {
       villageCenter?: { x: number; z: number }
       swapDay?: number
       swapUses?: number[]
+      horse?: Partial<SavedHorse>
     },
   ): Entity {
     const spec = CREATURE_SPECS[kind]
-    const id = opts?.id ?? this.nextId++
-    if (id >= this.nextId) this.nextId = id + 1
+    // Horses count from their own number, so the ids of the other animals stay what they would be without them.
+    const id = opts?.id ?? (kind === 'horse' ? this.horseId++ : this.nextId++)
+    if (kind === 'horse' && id >= HORSE_IDS) { if (id >= this.horseId) this.horseId = id + 1 }
+    else if (id >= this.nextId) this.nextId = id + 1
     const baby = opts?.baby ?? false
     const scale = baby ? spec.babyScale : 1
     const tame = opts?.tame ?? false
-    const maxHp = tame && spec.tameHp ? spec.tameHp : spec.hp
+    const horse = kind === 'horse' ? rollHorse(this.rng, opts?.horse) : undefined
+    if (horse && tame && horse.temper < TAME_AT) horse.temper = TAME_AT
+    const maxHp = horse ? horse.max : tame && spec.tameHp ? spec.tameHp : spec.hp
     const b = body({ x: pos.x, y: pos.y, z: pos.z }, spec.width * scale, spec.height * scale)
     const coat = opts?.coat && spec.coats.includes(opts.coat) ? opts.coat : pickCoat(kind, this.rng)
     const e: Entity = {
@@ -412,7 +436,7 @@ export class Creatures {
       headPitch: 0,
       walk: 0,
       speed: 0,
-      hp: opts?.hp !== undefined ? clamp(opts.hp, 1, maxHp) : maxHp,
+      hp: opts?.hp !== undefined ? clamp(horse ? Math.round(opts.hp) : opts.hp, 1, maxHp) : maxHp,
       maxHp,
       baby,
       babyTicks: baby ? (opts?.babyTicks ?? BABY_GROW_TICKS) : 0,
@@ -465,6 +489,7 @@ export class Creatures {
       villageCenter: opts?.villageCenter ? { ...opts.villageCenter } : undefined,
       swapDay: opts?.swapDay ?? 0,
       swapUses: swapUses(opts?.swapUses),
+      horse,
     }
     this.entities.push(e)
     this.byId.set(e.id, e)
@@ -547,6 +572,7 @@ export class Creatures {
         villageCenter: item.villageCenter,
         swapDay: typeof item.swapDay === 'number' ? item.swapDay : undefined,
         swapUses: Array.isArray(item.swapUses) ? item.swapUses : undefined,
+        horse: item.horse && typeof item.horse === 'object' ? item.horse : undefined,
       })
     }
   }
@@ -574,6 +600,7 @@ export class Creatures {
       ...(e.villageKey ? { villageKey: e.villageKey } : {}),
       ...(e.villageCenter ? { villageCenter: e.villageCenter } : {}),
       ...(e.kind === 'villager' ? { swapDay: e.swapDay, swapUses: [...e.swapUses] } : {}),
+      ...(e.horse ? { horse: { ...e.horse } } : {}),
     }
   }
 
@@ -589,20 +616,26 @@ export class Creatures {
   /** Somebody may sit on this: where it is, without taking it. */
   peek(id: number): Mount | null {
     const e = this.byId.get(id)
-    return e && !e.dying && e.spec.role === 'object' ? { id, kind: e.kind, coat: e.coat, x: e.body.x, y: e.body.y, z: e.body.z, yaw: e.yaw, hp: e.hp } : null
+    if (!e || e.dying || !(e.spec.role === 'object' || e.horse && !e.baby)) return null
+    const h = e.horse
+    return { id, kind: e.kind, coat: e.coat, x: e.body.x, y: e.body.y, z: e.body.z, yaw: e.yaw, hp: e.hp,
+      ...h && { horse: { spd: h.spd, jmp: h.jmp, max: h.max, temper: h.temper, tame: e.tame, saddle: h.saddle } } }
   }
   /** A rider takes the mount out of the list, so nobody else can. */
   take(id: number): boolean {
     const e = this.byId.get(id)
-    if (!e || e.dying || e.spec.role !== 'object') return false
+    if (!e || e.dying || !(e.spec.role === 'object' || e.horse && !e.baby)) return false
     this.removeEntity(e)
     return true
   }
   /** Put a mount back where its rider left it. An id still in use gets a new one: nothing is lost. */
   moor(s: SavedCreature): boolean {
     if (!isLiveCreature(s.kind)) return false
-    const e = this.createEntity(s.kind, s, { id: s.id > 0 && !this.byId.has(s.id) ? s.id : undefined, coat: s.coat, yaw: s.yaw, hp: s.hp })
+    const e = this.createEntity(s.kind, s, { id: s.id > 0 && !this.byId.has(s.id) ? s.id : undefined, coat: s.coat, yaw: s.yaw, hp: s.hp,
+      tame: s.tame, horse: s.horse })
     e.loaded = true
+    // A horse that died under its rider dies where it stands, and drops what it wore.
+    if (e.horse && !(s.hp > 0)) { e.hp = 0; e.dying = true }
     return true
   }
 
@@ -632,6 +665,8 @@ export class Creatures {
       sky: e.sky,
       block: e.block,
       above: this.ground ? airBelow(this.ground, e.body) : 0,
+      ...(e.horse ? { horse: { spd: e.horse.spd, jmp: e.horse.jmp, max: e.horse.max, temper: e.horse.temper, hp: Math.max(0, Math.round(e.hp)) },
+        ...(e.horse.saddle ? { saddle: true } : {}) } : {}),
     }))
   }
 
@@ -671,6 +706,7 @@ export class Creatures {
     }
 
     if (e.spec.role === 'passive') {
+      if (e.horse) e.horse.stay = 0
       if (!e.tame) e.panicTicks = PANIC_TICKS
       e.panicFrom = { x: from.x, y: from.y, z: from.z }
       e.grazeTicks = 0
@@ -733,6 +769,8 @@ export class Creatures {
       }
       return { used: false }
     }
+
+    if (e.horse) return this.useHorse(e, item, pos)
 
     // Dye a sheep: it takes the colour, one dye is used
     if (e.kind === 'sheep' && item.endsWith('_dye')) {
@@ -807,13 +845,112 @@ export class Creatures {
     return { used: false }
   }
 
+  /** Feeding and saddling a horse. An untamed one gets used to food, a tame one wears a saddle and breeds on golden food. */
+  private useHorse(e: Entity, item: string, pos: Vec3): { used: boolean; consume?: boolean } {
+    const h = e.horse!, food = Object.hasOwn(FEED, item)
+    if (e.baby) {
+      if (!food && !GOLDEN_FOOD.includes(item) || e.babyTicks <= 0) return { used: false }
+      e.babyTicks = Math.max(0, e.babyTicks - 600)
+      this.hooks.sound('eat', pos, 0.6)
+      return { used: true, consume: true }
+    }
+    if (!e.tame) {
+      if (!food) return { used: false }
+      h.temper = Math.min(TAME_AT, h.temper + FEED[item])
+      if (h.temper >= TAME_AT) { e.tame = true; e.panicTicks = 0; this.hooks.love?.(pos) }
+      this.hooks.sound('eat', pos, 0.6)
+      return { used: true, consume: true }
+    }
+    if (item === 'saddle') {
+      if (h.saddle) return { used: false }
+      h.saddle = true
+      this.hooks.sound('eat', pos, 0.6)
+      return { used: true, consume: true }
+    }
+    if (GOLDEN_FOOD.includes(item)) {
+      if (e.breedCd > 0 || e.loveTicks > 0 || this.atBreedLimit(e.body)) return { used: false }
+      e.loveTicks = 600
+      this.hooks.love?.(pos)
+      this.hooks.sound('eat', pos, 0.6)
+      return { used: true, consume: true }
+    }
+    if (food && e.hp < e.maxHp) {
+      e.hp = Math.min(e.maxHp, e.hp + 4)
+      this.hooks.sound('eat', pos, 0.6)
+      return { used: true, consume: true }
+    }
+    return { used: false }
+  }
+
+  /** Open grass: nothing taller than a few blocks within four, so no woods and no roofs. Returns the ground height. */
+  private openGrass(world: World, wx: number, wz: number): number | null {
+    if (!world.loaded(wx, wz)) return null
+    const wy = world.height(wx, wz)
+    if (wy < 2 || wy >= 120 || world.get(wx, wy - 1, wz) !== B.grass) return null
+    for (let dx = -4; dx <= 4; dx += 2) for (let dz = -4; dz <= 4; dz += 2) {
+      if (!world.loaded(wx + dx, wz + dz)) return null
+      const h = world.height(wx + dx, wz + dz)
+      if (Math.abs(h - wy) > 2) return null
+      const top = BLOCKS[world.get(wx + dx, h - 1, wz + dz)].key
+      if (top.includes('leaves') || top.includes('log') || top === 'water' || top === 'lava') return null
+    }
+    return wy
+  }
+
+  private placeHorse(world: World, wx: number, wy: number, wz: number): void {
+    const horse = this.createEntity('horse', { x: wx + 0.5, y: wy, z: wz + 0.5 })
+    if (world.wall) confine(world.wall, horse.body, horse.body.width / 2)
+    const light = readLight(world, horse.body.x, horse.body.y, horse.body.z)
+    horse.sky = light.sky
+    horse.block = light.block
+  }
+
+  /** A few chunks of a new world start with a horse, as with the other animals, but far fewer. */
+  private horseHerd(world: World, cx: number, cz: number, exclusions: Vec3[]): void {
+    const h = hash(this.seed, cx, cz, 0x686f72)
+    if (h % 100 >= 6) return
+    const rng = random(h ^ 0x2f9be6cb)
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const wx = cx * 16 + 2 + Math.floor(rng() * 12), wz = cz * 16 + 2 + Math.floor(rng() * 12)
+      const wy = this.openGrass(world, wx, wz)
+      if (wy === null || exclusions.some((p) => Math.hypot(wx + 0.5 - p.x, wz + 0.5 - p.z) < 20)) continue
+      if (readLight(world, wx, wy, wz).sky < 9 || !isCellSafe(world, wx, wy, wz, 2, false)) continue
+      this.placeHorse(world, wx, wy, wz)
+      return
+    }
+  }
+
+  /** Now and then, in daylight on open grass a little way off, a horse turns up. */
+  private maybeHorse(world: World, player: PlayerInfo, players: PlayerInfo[], daylight: number): void {
+    if (this.horseRng() >= HORSE_CHANCE) return
+    let near = 0, all = 0
+    for (const e of this.entities) {
+      if (e.kind !== 'horse' || e.dying) continue
+      all++
+      if (distXZ(e.body, player.body) <= 96) near++
+    }
+    if (near >= HORSE_NEAR || all >= HORSE_ALL) return
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const angle = this.horseRng() * TWO_PI, dist = 24 + this.horseRng() * 24
+      const wx = Math.floor(player.body.x + Math.cos(angle) * dist), wz = Math.floor(player.body.z + Math.sin(angle) * dist)
+      if (players.some((p) => Math.hypot(wx + 0.5 - p.body.x, wz + 0.5 - p.body.z) < 20)) continue
+      const wy = this.openGrass(world, wx, wz)
+      if (wy === null) continue
+      const light = readLight(world, wx, wy, wz)
+      if (Math.max(light.sky * daylight, light.block) < 9 || !isCellSafe(world, wx, wy, wz, 2, false)) continue
+      this.placeHorse(world, wx, wy, wz)
+      return
+    }
+  }
+
   herd(world: World, cx: number, cz: number, exclusions:Vec3[] = []): void {
+    this.horseHerd(world, cx, cz, exclusions)
     const center = { x: cx * 16 + 8, y: 64, z: cz * 16 + 8 }
     let localPassive = 0
     for (const e of this.entities) {
-      if (e.spec.role === 'passive' && e.kind !== 'villager' && distXZ(e.body, center) <= 96) localPassive++
+      if (e.spec.role === 'passive' && e.kind !== 'villager' && e.kind !== 'horse' && distXZ(e.body, center) <= 96) localPassive++
     }
-    const totalPassive = this.entities.filter(e => e.spec.role === 'passive' && e.kind !== 'villager' && !e.dying).length
+    const totalPassive = this.entities.filter(e => e.spec.role === 'passive' && e.kind !== 'villager' && e.kind !== 'horse' && !e.dying).length
     if (localPassive >= MAX_PASSIVE_NEAR || (exclusions.length > 0 && totalPassive >= MAX_PASSIVE_NEAR)) return
 
     const chunkHash = hash(this.seed, cx, cz, 0x51a7)
@@ -910,7 +1047,9 @@ export class Creatures {
       const target = (visible.length ? visible : candidates).reduce((a,b) => distXZ(e.body,a.body) <= distXZ(e.body,b.body) ? a : b)
       this.currentTarget = target.id
       this.playerStillTicks = this.playerMotion.get(target.id ?? String(players.indexOf(target)))?.still ?? 0
-      this.tickEntity(e, world, target, daylight, day, raining, capybaras, cats, lovers, shamblers)
+      const keep = this.rng
+      if (e.kind === 'horse') this.rng = this.horseRng
+      try { this.tickEntity(e, world, target, daylight, day, raining, capybaras, cats, lovers, shamblers) } finally { this.rng = keep }
     }
   }
 
@@ -1015,7 +1154,7 @@ export class Creatures {
         continue
       }
       if (d <= 64) {
-        if (e.spec.role === 'passive' && e.kind !== 'villager') passiveNear++
+        if (e.spec.role === 'passive' && e.kind !== 'villager' && e.kind !== 'horse') passiveNear++
         else if (e.spec.role === 'hostile') hostileNear++
       }
     }
@@ -1043,6 +1182,8 @@ export class Creatures {
         break
       }
     }
+
+    if (this.ticks % 100 === 0 && daylight > 0.5) this.maybeHorse(world, player, players, daylight)
 
     // Dark / night hostile spawning: light <= 7, 20..48 blocks away, never in sight closer than 20
     if (this.limit > 0 && hostileNear < this.limit && this.ticks % 20 === 0) {
@@ -1559,6 +1700,12 @@ export class Creatures {
         const steer = this.steerTo(e, world, player.body, followSpeed)
         return { ...steer, highJump: false }
       }
+    }
+
+    // A horse got off from stands where it is
+    if (e.horse && e.horse.stay > 0) {
+      e.horse.stay--
+      return { moveX: 0, moveZ: 0, speed: 0, jump: false, highJump: false }
     }
 
     // 6. Species-specific character behaviours
@@ -2126,6 +2273,7 @@ export class Creatures {
       baby: true,
       babyTicks: BABY_GROW_TICKS,
       tame: a.tame || b.tame,
+      ...(a.horse && b.horse ? { horse: foalOf(a.horse, b.horse, this.rng) } : {}),
     })
     pushOutOfSolid(world, child.body)
     child.sky = a.sky
@@ -2192,6 +2340,7 @@ export class Creatures {
   private emitDrops(e: Entity): void {
     if (e.baby) return
     const pos = { x: e.body.x, y: e.body.y + 0.3, z: e.body.z }
+    if (e.horse?.saddle) this.hooks.drop('saddle', 1, pos)
     if (e.spec.role === 'object') {
       this.hooks.drop(`${e.coat}_${e.kind}`, 1, pos)
       return

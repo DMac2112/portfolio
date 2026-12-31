@@ -22,9 +22,10 @@ import type { CreatureView } from './creatures/types'
 import type { Bag } from './core/inventory'
 import type { Character, Common, Save } from './people'
 import { Person } from './person'
+import type { HorseKind } from './horse'
 
 /** A mount somebody may sit on: where it is and what it is. */
-export interface Mount { id:number; kind:string; coat:string; x:number; y:number; z:number; yaw:number; hp:number }
+export interface Mount { id:number; kind:string; coat:string; x:number; y:number; z:number; yaw:number; hp:number; horse?:HorseKind }
 /** What riding needs to know about the creatures. The host has the creatures; the friend reads its scene. */
 export interface Mounts {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined

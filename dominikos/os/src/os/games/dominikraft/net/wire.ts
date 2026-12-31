@@ -16,6 +16,7 @@ import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/skins'
 import { cleanName } from '../trust'
 import { mountable } from '../ride'
+import { HEALTH, JUMP, MAX_CHARGE, SPEED, TAME_AT, goodHorse } from '../horse'
 
 export type Input = Controls & { point?: { yaw: number; pitch: number } }
 export type Motion = ReturnType<import('../person').Person['motion']>
@@ -271,6 +272,10 @@ const vitals = obj({
 })
 const xp = obj({ level: u32, points: u32 })
 const mount = { id: u32, kind: short, coat: short }
+const horseView = obj({ spd: int(1, SPEED[0], SPEED[1]), jmp: int(1, JUMP[0], JUMP[1]), max: int(1, HEALTH[0], HEALTH[1]),
+  temper: int(1, 0, TAME_AT), hp: int(1, 0, HEALTH[1]) })
+const horseRide = obj({ spd: int(1, SPEED[0], SPEED[1]), jmp: int(1, JUMP[0], JUMP[1]), max: int(1, HEALTH[0], HEALTH[1]),
+  temper: int(1, 0, TAME_AT), tame: bool, saddle: bool, charge: int(1, 0, MAX_CHARGE), rode: u8 })
 const character = obj({
   name: text,
   seen: f64,
@@ -285,7 +290,7 @@ const character = obj({
   fall: opt(pos),
   velocityY: opt(pos),
   camera: opt(int(1, 0, 2)),
-  ride: opt(obj({ ...mount, hp: int(2, 1, 1000) })),
+  ride: opt(obj({ ...mount, hp: int(2, 1, 1000), horse: opt(horseRide) })),
   milestones: opt(obj({ done: list(short, 256), sawNight: opt(bool) })),
   survival: opt(obj({ bag, body: vitals, xp, spawn: vec })),
 })
@@ -345,7 +350,7 @@ const motion = obj(
     ['selected', int(1, 0, 8)],
     ...['grounded', 'water', 'ladder', 'sneak', 'flying', 'sprint'].map((k) => [k, bool]),
     ['cracking', short],
-    ['ride', opt(obj(mount))],
+    ['ride', opt(obj({ ...mount, hp: opt(int(2, 0, 1000)), horse: opt(horseRide) }))],
   ]),
 )
 const unit = int(1, 0, 1, 255),
@@ -385,6 +390,7 @@ const creature: Schema = {
       'mini',
       'seated',
       'saddle',
+      'horse',
     ]
     if (Object.keys(v).some((k) => !allowed.includes(k))) return fail()
     i32.write(w, v.id)
@@ -409,6 +415,10 @@ const creature: Schema = {
     if (v.swing !== undefined) flags |= 1 << 10
     if (v.armour !== undefined) flags |= 1 << 11
     if (v.above !== undefined) flags |= 1 << 12
+    if (v.horse !== undefined) {
+      if (v.kind !== 'horse') return fail()
+      flags |= 1 << 15
+    }
     u16.write(w, flags)
     for (const k of ['x', 'y', 'z']) pos.write(w, v[k])
     for (const k of ['yaw', 'headYaw', 'headPitch']) {
@@ -422,6 +432,7 @@ const creature: Schema = {
     if (v.swing !== undefined) unit.write(w, v.swing)
     if (v.armour !== undefined) list(short, 4).write(w, v.armour)
     if (v.above !== undefined) pos.write(w, v.above)
+    if (v.horse !== undefined) horseView.write(w, v.horse)
   },
   read(r) {
     const id = i32.read(r),
@@ -429,7 +440,6 @@ const creature: Schema = {
       coat = coats(kind)[u8.read(r)]
     if (!kind || !coat) return fail()
     const flags = u16.read(r)
-    if (flags & 0x8000) return fail()
     const v: Record<string, unknown> = { id, kind, coat }
     for (const [i, k] of ['baby', 'tame', 'sitting', 'sheared'].entries()) v[k] = !!(flags & (1 << i))
     for (const [i, k] of ['sneaking', 'holding', 'mini'].entries()) {
@@ -447,6 +457,10 @@ const creature: Schema = {
     if (flags & (1 << 10)) v.swing = unit.read(r)
     if (flags & (1 << 11)) v.armour = list(short, 4).read(r)
     if (flags & (1 << 12)) v.above = pos.read(r)
+    if (flags & (1 << 15)) {
+      if (kind !== 'horse') return fail()
+      v.horse = horseView.read(r)
+    }
     return v
   },
 }
@@ -532,8 +546,9 @@ function validBag(b: Bag) {
     (!b.kiln || b.kiln.slots.length === 3)
   )
 }
-const goodMount = (r?: { id: number; kind: string; coat: string }) =>
-  !r || (mountable(r.kind) && r.id >= 1 && r.id < 1e9 && isLiveCreature(r.kind) && CREATURE_SPECS[r.kind].coats.includes(r.coat))
+const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; horse?: unknown }) =>
+  !r || (mountable(r.kind) && r.id >= 1 && r.id < 1e9 && isLiveCreature(r.kind) && CREATURE_SPECS[r.kind].coats.includes(r.coat) &&
+    (r.kind === 'horse' ? !!goodHorse(r.horse) && r.hp !== undefined && r.hp <= HEALTH[1] : r.horse === undefined))
 function validate(m: Message) {
   switch (m.kind) {
     case 'blocks':

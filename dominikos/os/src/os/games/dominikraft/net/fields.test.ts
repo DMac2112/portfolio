@@ -30,7 +30,7 @@ function pair(user='Friend',world:Info={...info}) {
 
 it('sends every field of a world and a character',()=>{
   const character:Required<Omit<Character,'survival'>>={name:long,seen:1700000000000,position:{x:1,y:2,z:3},yaw:1,pitch:.5,flying:false,
-    selected:3,slots:Array(9).fill(0),counts:Array(9).fill(0),sneaking:true,fall:2,velocityY:-1,camera:1,ride:{id:7,kind:'boat',coat:'birch',hp:3},
+    selected:3,slots:Array(9).fill(0),counts:Array(9).fill(0),sneaking:true,fall:2,velocityY:-1,camera:1,ride:{id:7,kind:'horse',coat:'dun',hp:3,horse:{spd:95,jmp:25,max:18,temper:40,tame:true,saddle:true,charge:3,rode:7}},
     milestones:{done:['a'],sawNight:true}}
   const weather={active:false,timer:9,strength:0,thunderTimer:9,flash:0}
   const start:Required<Extract<Message,{kind:'start'}>>={kind:'start',seq:1,build:__GAME__,hostName:'Host',info,spawn:{x:8.5,y:5,z:8.5},id:'friend',character,time:9,weather}
@@ -83,9 +83,9 @@ it('refuses a duplicate name without changing the host player',()=>{
 
 it('sends every field of a creature, a mount and a seated body',()=>{
   // `Required`: a new CreatureView field stops this file from compiling until the wire carries it.
-  const view:Required<CreatureView>={id:-5,kind:'boat',coat:'spruce',baby:true,tame:true,sitting:true,sheared:true,x:1.5,y:2.25,z:3.75,
+  const view:Required<CreatureView>={id:-5,kind:'horse',coat:'dapple',baby:true,tame:true,sitting:true,sheared:true,x:1.5,y:2.25,z:3.75,
     yaw:1,headYaw:.5,headPitch:-.5,walk:3,speed:1,hurt:0,death:0,fuse:0,pose:1,sky:12,block:3,swing:1,armour:['iron_helmet'],
-    sneaking:true,above:2,holding:true,mini:false,seated:true,saddle:true}
+    sneaking:true,above:2,holding:true,mini:false,seated:true,saddle:true,horse:{spd:100,jmp:30,max:20,temper:50,hp:18}}
   const scene:Extract<Message,{kind:'scene'}>={kind:'scene',seq:1,tick:2,others:[],creatures:[view],sprites:[]}
   const back=decode(encode(scene)) as typeof scene
   expect(back.creatures[0]).toEqual(view)

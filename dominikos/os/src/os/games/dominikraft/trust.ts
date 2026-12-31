@@ -5,6 +5,7 @@ import { SIZE, VOLUME, HEIGHT } from './core/chunk'
 import { initialExperience } from './core/experience'
 import { CREATURE_SPECS, isLiveCreature } from './creatures/spec'
 import { mountable } from './ride'
+import { HEALTH, JUMP, SPEED, STAY, TAME_AT, goodHorse } from './horse'
 import type { Info } from './game'
 import type { Character, Common } from './people'
 
@@ -202,7 +203,9 @@ export function cleanCharacter(v: unknown): Character {
       ) {
         const coat = text(get(r, 'coat'), 64),
           coats = CREATURE_SPECS[kind].coats
-        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, 1000) }
+        const horse = kind === 'horse' ? goodHorse(get(r, 'horse')) : undefined
+        if (kind === 'horse' && !horse) throw Error('Invalid horse')
+        out.ride = { id, kind: kind as 'boat', coat: coats.includes(coat) ? coat : coats[0], hp: integer(hp, 1, 1000), ...horse && { horse } }
       }
     } catch { /* walks */ }
   }
@@ -337,6 +340,18 @@ export function cleanCommon(v: unknown): Common {
         hp: num(get(s, 'hp'), 0, MAX),
         breedCd: num(get(s, 'breedCd'), 0, MAX),
         eggTimer: num(get(s, 'eggTimer'), 0, MAX),
+      }
+      if (kind === 'horse' && present(s, 'horse')) {
+        // Out of range values are put back inside, so a horse is never lost to a bad number.
+        const h = obj(get(s, 'horse'))
+        a.horse = {
+          spd: integer(get(h, 'spd'), SPEED[0], SPEED[1], SPEED[0]),
+          jmp: integer(get(h, 'jmp'), JUMP[0], JUMP[1], JUMP[0]),
+          max: integer(get(h, 'max'), HEALTH[0], HEALTH[1], HEALTH[0]),
+          temper: integer(get(h, 'temper'), 0, TAME_AT),
+          saddle: bool(get(h, 'saddle')),
+          stay: integer(get(h, 'stay'), 0, STAY),
+        }
       }
       if (present(s, 'home')) a.home = vec(get(s, 'home'))
       if (present(s, 'door')) a.door = vec(get(s, 'door'))

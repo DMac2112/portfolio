@@ -4,16 +4,18 @@ import { blocked, body, move, type Body } from './core/physics'
 import { boxes } from './core/shapes'
 import type { World } from './core/world'
 import type { SavedCreature } from './creatures'
+import { STAY, type HorseRide } from './horse'
 import type { Person } from './person'
 
 const STEP = 1 / 20
 const grid = (v: number) => Math.round(v * 1024) / 1024
 
 /** What a rider carries on the person: the mount leaves the creature list while somebody sits on it. */
-export interface Ride { id: number; kind: 'boat' | 'horse'; coat: string; hp: number }
+export interface Ride { id: number; kind: 'boat' | 'horse'; coat: string; hp: number; horse?: HorseRide }
 /** Body of rider and mount together, and where the eye and the seat sit above the mount's feet. */
 export const MOUNTS: Record<string, { width: number; height: number; eye: number; seat: number }> = {
   boat: { width: 1.375, height: 1.95, eye: 1.85, seat: 0.4 },
+  horse: { width: 1.2, height: 2.4, eye: 2.4, seat: 1.05 },
 }
 export const mountable = (kind: string) => Object.hasOwn(MOUNTS, kind)
 export const RIDE_DELAY = 10
@@ -24,7 +26,7 @@ const FLOW = 0.04
 const DRAFT = 0.125
 const HORIZONTAL: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]]
 
-function wet(w: Reader, b: Body) {
+export function wet(w: Reader, b: Body) {
   const x = Math.floor(b.x), z = Math.floor(b.z)
   let y = Math.floor(b.y + 0.05)
   if (w.get(x, y, z) !== B.water) return null
@@ -100,19 +102,22 @@ export function spot(w: World, at: Vec3, yaw: number, half: number): Vec3 | unde
 }
 
 /** The record a mount goes back into the creature list with. Where it stands is kept on the 1/1024 grid, as the friend sees it. */
-export function record(r: Ride, at: Vec3, yaw: number): SavedCreature {
-  return { id: r.id, kind: r.kind, coat: r.coat, baby: false, babyTicks: 0, tame: false, sitting: false, sheared: false,
-    x: grid(at.x), y: grid(at.y), z: grid(at.z), yaw, hp: r.hp, breedCd: 0, eggTimer: 0 }
+export function record(r: Ride, at: Vec3, yaw: number, stay = 0): SavedCreature {
+  const h = r.horse
+  return { id: r.id, kind: r.kind, coat: r.coat, baby: false, babyTicks: 0, tame: !!h?.tame, sitting: false, sheared: false,
+    x: grid(at.x), y: grid(at.y), z: grid(at.z), yaw, hp: r.hp, breedCd: 0, eggTimer: 0,
+    ...h && { horse: { spd: h.spd, jmp: h.jmp, max: h.max, temper: h.temper, saddle: h.saddle, stay } } }
 }
 
 /** Get off. Voluntary with nowhere to stand: stay on. Forced (death, leaving): never refused, never lost. */
-export function dismount(p: Person, forced: boolean) {
+/** A horse that was got off from stands where it is for `stay` ticks; one that threw its rider may go at once. */
+export function dismount(p: Person, forced: boolean, stay = STAY) {
   const r = p.ride
   if (!r) return true
   const at = { x: p.player.x, y: p.player.y, z: p.player.z }
   const out = spot(p.world, at, p.state.yaw, MOUNTS[r.kind].width / 2)
   if (!out && !forced) { p.notice('No room to get off here.'); return false }
-  const back = record(r, at, p.mountYaw)
+  const back = record(r, at, p.mountYaw, stay)
   if (p.creatures && !p.creatures.moor?.(back)) return false
   p.dismounted(out ?? at)
   return true
@@ -129,7 +134,7 @@ export function board(p: Person, id: number) {
     return true
   }
   if (!src!.take?.(id)) return false
-  p.mounted({ id, kind: m.kind as Ride['kind'], coat: m.coat, hp: m.hp }, m, m.yaw)
+  p.mounted({ id, kind: m.kind as Ride['kind'], coat: m.coat, hp: m.hp, ...m.horse && { horse: { ...m.horse, charge: 0, rode: 0 } } }, m, m.yaw)
   return true
 }
 

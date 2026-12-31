@@ -7,6 +7,7 @@ import { cameraLabel, cycleCameraMode, resolveCamera, type CameraMode } from './
 import { ROOF_RADIUS, ROOF_SPAN } from './render/weather'
 import { airBelow, body, canStand, move, physicsTick, type Body } from './core/physics'
 import { MOUNTS, RIDE_DELAY, dismount, glide, mountable, type Ride } from './ride'
+import { SHOCK, fallHurt, gallop, goodHorse, temper } from './horse'
 import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
@@ -79,9 +80,10 @@ export class Person {
     const r=saved?.ride
     // A boat that is also in the world's list is not ridden twice: the one in the list stays.
     if (r && mountable(r.kind) && !game.info.building && !game.savedCreatures?.creatures?.some(c=>c?.id===r.id)) {
-      this.ride={id:r.id,kind:r.kind,coat:r.coat,hp:r.hp}
-      Object.assign(this.player,{width:MOUNTS[r.kind].width,height:MOUNTS[r.kind].height})
+      const horse=r.kind==='horse' ? goodHorse(r.horse) : undefined
+      if (r.kind!=='horse' || horse) this.ride={id:r.id,kind:r.kind,coat:r.coat,hp:r.hp,...horse && {horse}}
     }
+    if (this.ride) Object.assign(this.player,{width:MOUNTS[this.ride.kind].width,height:MOUNTS[this.ride.kind].height})
     // Older saves lack posture. Start low until the first loaded tick checks headroom.
     this.sneak = !this.ride && (saved?.sneaking ?? !!saved)
     if (this.sneak) this.player.height = 1.5
@@ -169,7 +171,7 @@ export class Person {
     const {x,y,z}=this.player
     const saved:Character={...this.state,seen,position:{x,y,z},sneaking:this.player.height<1.8,
       fall:this.player.fall,velocityY:this.velocity.y,milestones:this.milestones?.save()}
-    if (this.ride) saved.ride={...this.ride}
+    if (this.ride) saved.ride={...this.ride,...this.ride.horse && {horse:{...this.ride.horse}}}
     else delete saved.ride
     if (!this.info.building) {
       // The station lives in the world. Only the cursor and crafting grid travel with the character.
@@ -207,9 +209,9 @@ export class Person {
     const r=this.ride!,{x,y,z}=this.player
     const ix=Math.floor(x), iy=Math.max(0,Math.min(127,Math.floor(y+1))), iz=Math.floor(z)
     const ch=this.world.chunkAt(ix,iz), ci=index(ix,iy,iz)
-    return {id:r.id,kind:r.kind,coat:r.coat,baby:false,tame:false,sitting:false,sheared:false,x,y,z,yaw:this.bodyYaw,
+    return {id:r.id,kind:r.kind,coat:r.coat,baby:false,tame:!!r.horse?.tame,sitting:false,sheared:false,x,y,z,yaw:this.bodyYaw,
       headYaw:0,headPitch:0,walk:this.walkDist,speed:this.walkSpeed,hurt:0,death:0,fuse:0,pose:0,
-      sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,above:0}
+      sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,above:0,...r.horse?.saddle && {saddle:true}}
   }
   /** Sit down on a mount at `at`: the body takes its size, the mount is part of the rider from here on. */
   mounted(r:Ride,at:Vec3,yaw:number) {
@@ -336,13 +338,15 @@ export class Person {
       wx:this.walkVelocity.x,wz:this.walkVelocity.z,ix:this.life.impulse.x,iz:this.life.impulse.z,
       sneak:this.sneak,sprint:this.sprint,cracks:this.cracks,cracking:this.cracking,delay:this.delay,
       attack:this.attack,bob:this.bob,swing:this.swing,stride:this.stride,bodyYaw:this.bodyYaw,
-      walkDist:this.walkDist,walkSpeed:this.walkSpeed,ride:this.ride && {id:this.ride.id,kind:this.ride.kind,coat:this.ride.coat},
+      walkDist:this.walkDist,walkSpeed:this.walkSpeed,
+      ride:this.ride && {id:this.ride.id,kind:this.ride.kind,coat:this.ride.coat,...this.ride.horse && {hp:this.ride.hp,horse:{...this.ride.horse}}},
       ...this.use.checkpoint()}
   }
   restore(m:ReturnType<Person['motion']>) {
     const {x,y,z,grounded,water,ladder,fall,yaw,pitch,selected,flying}=m
     const was=this.ride,mount=m.ride && mountable(m.ride.kind) ? m.ride : undefined
-    this.ride=mount && {...mount,kind:mount.kind as Ride['kind'],hp:was?.id===mount.id ? was.hp : 4}
+    this.ride=mount && {id:mount.id,kind:mount.kind as Ride['kind'],coat:mount.coat,hp:mount.hp ?? (was?.id===mount.id ? was.hp : 4),
+      ...mount.horse && {horse:{...mount.horse}}}
     const size=this.ride ? MOUNTS[this.ride.kind] : {width:.6,height:m.sneak?1.5:1.8}
     Object.assign(this.player,{x,y,z,grounded,water,ladder,fall,width:size.width,height:size.height})
     Object.assign(this.state,{position:{x,y,z},yaw,pitch,selected,flying})
@@ -360,6 +364,23 @@ export class Person {
     this.sprint=false
     const travel=glide(this.world,this.player,this.velocity,this.walkVelocity,sin*c.forward+cos*c.right,sin*c.right-cos*c.forward,true)
     return {travel,jumped:false}
+  }
+  private canter(c:Controls) {
+    this.sprint=false
+    return {travel:gallop(this.world,this.player,this.velocity,this.walkVelocity,this.ride!.horse!,c),jumped:false}
+  }
+  /** Falls hurt the horse, an untamed one gets used to the rider or throws him, and one that is dead lets him down. */
+  private horseTick(travel:{landed:number},predict:boolean,feedback:boolean) {
+    const r=this.ride!,h=r.horse!
+    r.hp-=fallHurt(travel.landed)
+    travel.landed=0
+    if (r.hp<=0) { this.notice('Your horse has died.'); dismount(this,true,0); return }
+    const end=temper(h)
+    if (end==='throw') { this.notice('The horse threw you off.'); dismount(this,true,SHOCK) }
+    else if (end==='tame') {
+      this.notice('The horse trusts you now.')
+      if (!predict || feedback) this.sound({kind:'love',id:0,at:{x:this.player.x,y:this.player.y+1.5,z:this.player.z}})
+    }
   }
   private walk(c:Controls) {
     const p = this.player, s = this.state, v = this.velocity, w = this.world, vital=this.data.body
@@ -419,7 +440,8 @@ export class Person {
       if (canStand(w, p, 1.8)) { p.height = 1.8; this.sneak = false }
       else this.sneak = true
     } else this.sneak = false
-    const {travel,jumped}=this.ride ? this.sail(c) : this.walk(c)
+    const {travel,jumped}=this.ride ? this.ride.horse ? this.canter(c) : this.sail(c) : this.walk(c)
+    if (this.ride?.horse) this.horseTick(travel,predict,feedback)
     if (travel.touched && !this.touchedWall) {
       this.touchedWall=true
       this.notice('The wall keeps this world safe in here. To go on, press Esc and keep the world as a file.')
