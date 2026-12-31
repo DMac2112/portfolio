@@ -9,9 +9,10 @@
 // B: tint 25..26 (0 none, 1 grass, 2 leaves, 3 water), face shade 27..30 / 10.
 // B: bit 31 = composite grass_side_overlay with grass tint over untinted base.
 // Add chunk origin (cx*16,0,cz*16) after unpacking A. No index buffer.
-import { B, BLOCKS, EMIT, OPAQUE, POT_PLANTS, TILE, FAMILY, faceTile } from './blocks'
+import { B, BLOCKS, FACING, OPAQUE, POT_PLANTS, TILE, FAMILY, emission, faceTile } from './blocks'
 import { Chunk } from './chunk'
 import { boxes, FULL } from './shapes'
+import { dustJoins } from './signal'
 
 export interface Mesh { solid:Uint32Array; cutout:Uint32Array; transparent:Uint32Array }
 class Buffer {
@@ -39,7 +40,7 @@ class Buffer {
 const normal=[0,1,2,0,2,3], flipped=[0,1,3,1,2,3]
 const layers=[new Buffer(),new Buffer(),new Buffer()]
 const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.coloured_glass || b.id===B.glass_pane || b.id===B.coloured_pane || b.id===B.ice ?
-  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','picture','torch','fence','gate','pane','lantern','pot'].includes(b.shape) ? 1 : 0)
+  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','picture','torch','fence','gate','pane','lantern','pot','dust','lever','button','plate','repeater','head'].includes(b.shape) ? 1 : 0)
 // Glass and panes share cell borders: no seam faces between them. 1 pane, 2 glass cube. Two glass cubes of
 // different ids or kinds keep their faces: they differ in colour.
 const paney=Uint8Array.from(BLOCKS,b=>b.shape==='pane' ? 1 : b.id===B.glass || b.id===B.coloured_glass ? 2 : 0)
@@ -95,7 +96,7 @@ function face(p:number,origin:number,f:number,plane:number,
   const overlay=id===B.grass && axis!==1 && !snowy
   const color=id===B.grass && f!==3 ? 0 : tint[id]
   const base=(skin<0 ? faceTile(id,meta[p],f,snowy) : skin) | (fit<0 ? f : fit)<<8 | color<<25 | shade[f]<<27 | (+overlay<<31)
-  const source=Math.max(EMIT[id],light[p]), planeOrigin=origin+(plane<<shifts[axis])
+  const source=Math.max(emission(id,meta[p]),light[p]), planeOrigin=origin+(plane<<shifts[axis])
   for (let k=0;k<4;k++) {
     const right=(k===1 || k===2)===(uSign[f]>0), high=(k>=2)===(vSign[f]>0)
     const a=inset ? q : q+(right ? stride[u] : -stride[u]), b=inset ? q : q+(high ? stride[v] : -stride[v])
@@ -172,8 +173,30 @@ function geometry(p:number) {
   if ((id===B.water || id===B.lava) && ids[p+324]===id) return FULL
   return boxes(id,meta[p])
 }
+// Dust: a dot, plus an arm toward each join. One join draws the line straight through.
+// Arms are cut out of the plus painted in the tile, so the picture lands where it belongs.
+let at=0
+const around={get:(x:number,y:number,z:number)=>ids[at+x+z*18+y*324], meta:(x:number,y:number,z:number)=>meta[at+x+z*18+y*324]}
+const ARMS=[[7,9,0,6],[10,16,7,9],[7,9,10,16],[0,6,7,9]]
+function dust(p:number,origin:number) {
+  at=p
+  const j=dustJoins(around,0,0,0)
+  skin=meta[p]&15 ? TILE.spark_dust_on : TILE.spark_dust
+  face(p,origin,3,1,6,10,6,10)
+  const flat=j&15, line=[1,2,4,8].includes(flat) ? flat|(flat<<2|flat>>2)&15 : flat
+  for (let d=0;d<4;d++) {
+    if (line>>d&1) { const [x0,x1,z0,z1]=ARMS[d]; face(p,origin,3,1,x0,x1,z0,z1) }
+    if (j>>(4+d)&1) {
+      // Up the wall of the side the dust climbs.
+      const f=FACING[d]^1, plane=FACING[d]&1 ? 15 : 1
+      face(p,origin,f,plane,7,9,0,16)
+    }
+  }
+  skin=-1
+}
 function block(p:number,origin:number) {
   const id=ids[p], shape=BLOCKS[id].shape
+  if (shape==='dust') return dust(p,origin)
   const parts=shape==='cube' ? FULL : geometry(p)
   if (shape==='cross') {
     cross(p,origin,parts[4])
@@ -200,6 +223,7 @@ function block(p:number,origin:number) {
   for (let j=0;j<parts.length;j+=6) for (let f=0;f<6;f++) {
     const plane=parts[j+(f>>1)+(f&1 ? 3 : 0)], u=us[f], v=vs[f]
     if (cake) skin=f===0 && meta[p] ? TILE.cake_inner : -1
+    else if (shape==='lever') skin=j ? TILE.oak_planks : TILE.cobblestone
     let mask:Uint8Array|undefined, touch=plane
     if (plane===(f&1 ? 16 : 0)) {
       const q=p+offset[f], n=ids[q]

@@ -624,3 +624,23 @@ describe('colour, glass, picture and dye art', () => {
     expect(ITEM_NAMES.some(n => n.endsWith('_dye'))).toBe(false)
   })
 })
+
+describe('spark, door, piston and dispenser tiles', () => {
+  const names = ['spark_dust', 'spark_dust_on', 'lever', 'spark_torch', 'spark_torch_off', 'spark_block', 'smooth_stone', 'repeater',
+    'repeater_on', 'spark_lamp', 'spark_lamp_lit', 'iron_door_lower', 'iron_door_upper', 'iron_trapdoor', 'note_block', 'piston_side',
+    'piston_bottom', 'piston_top', 'piston_top_sticky', 'piston_inner', 'dispenser_front', 'dispenser_front_vertical']
+  it('paints all of them with something in them, and no two alike', () => {
+    const seen = new Set<string>()
+    for (const n of names) {
+      const b = paintTile(n)
+      expect(b.length, n).toBe(1024)
+      expect([...b].filter((v, i) => i % 4 === 3 && v === 255).length, n).toBeGreaterThan(20)
+      seen.add(bufKey(b))
+    }
+    expect(seen.size).toBe(names.length)
+  })
+  it('lets the dust, lever and torches be see-through, and the others stay solid', () => {
+    for (const n of ['spark_dust', 'spark_dust_on', 'lever', 'spark_torch', 'spark_torch_off']) expect(CUTOUT_TILES.has(n), n).toBe(true)
+    for (const n of names.slice(5, 7)) expect(CUTOUT_TILES.has(n), n).toBe(false)
+  })
+})

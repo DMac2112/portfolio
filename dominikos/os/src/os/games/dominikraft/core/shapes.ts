@@ -1,4 +1,5 @@
 import { B, BLOCKS, FACING, SOLID } from './blocks'
+import { attach, facing6 } from './signal'
 
 // Groups of six: minimum xyz, maximum xyz, in sixteenths. Shared immutable geometry.
 export const FULL=Uint8Array.of(0,0,0,16,16,16)
@@ -84,6 +85,45 @@ function build(id:number,m:number) {
         a[4]=13
       }
       return a
+    }
+    case 'dust': return Uint8Array.of(0,0,0,16,1,16)
+    case 'lever': {
+      // Plate on the side it hangs on, then a stick that leans one way when on.
+      const s=attach(m), a=s>>1, o=s&1 ? 13 : 0, w=a===0 ? 2 : 0, n=a===1 ? 2 : 1, t=a===1 ? 0 : 1
+      const plate=[0,0,0,0,0,0], stick=[0,0,0,0,0,0]
+      plate[a]=o; plate[a+3]=o+3
+      plate[w]=4; plate[w+3]=12; plate[n]=5; plate[n+3]=11
+      stick[a]=s&1 ? 6 : 3; stick[a+3]=stick[a]+7
+      for (const k of [0,1,2]) if (k!==a) { stick[k]=7; stick[k+3]=9 }
+      stick[t]=m&8 ? 8 : 3; stick[t+3]=stick[t]+5
+      return Uint8Array.from([...plate,...stick])
+    }
+    case 'button': {
+      const s=attach(m), a=s>>1, d=m&8 ? 1 : 2, w=a===0 ? 2 : 0, n=a===1 ? 2 : 1
+      const b=[0,0,0,0,0,0]
+      b[a]=s&1 ? 16-d : 0; b[a+3]=b[a]+d
+      b[w]=5; b[w+3]=11; b[n]=6; b[n+3]=10
+      return Uint8Array.from(b)
+    }
+    case 'plate': return Uint8Array.of(1,0,1,15,m&1 ? 1 : 2,15)
+    case 'repeater': {
+      // Slab and two posts along the facing; the back post slides with the delay.
+      const d=FACING[m&3], x=d>>1===0, pos=d&1
+      const post=(t0:number)=>{ const t=pos ? [t0,t0+2] : [14-t0,16-t0]; return x ? [t[0],2,7,t[1],6,9] : [7,2,t[0],9,6,t[1]] }
+      return Uint8Array.from([0,0,0,16,2,16,...post(12),...post(2+2*((m>>2)&3))])
+    }
+    case 'piston': {
+      if (!(m&8)) return FULL
+      const f=facing6(m), a=f>>1, b=FULL.slice()
+      b[a+(f&1 ? 3 : 0)]=f&1 ? 12 : 4
+      return b
+    }
+    case 'head': {
+      const f=facing6(m), a=f>>1, p=FULL.slice(), rod=FULL.slice()
+      for (const k of [0,1,2]) if (k!==a) { rod[k]=6; rod[k+3]=10 }
+      p[a]=f&1 ? 12 : 0; p[a+3]=f&1 ? 16 : 4
+      rod[a]=f&1 ? 0 : 4; rod[a+3]=f&1 ? 12 : 16
+      return Uint8Array.from([...p,...rod])
     }
     case 'cross': return Uint8Array.of(2,0,2,14,id===B.wheat ? 2+2*(m&7) : 14,14)
     default: return FULL

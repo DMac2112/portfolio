@@ -106,6 +106,25 @@ for (const [color,flower] of Object.entries({red:'poppy',yellow:'dandelion',blue
   mix(color+'_wool',1,'white_wool',flower)
 mix('orange_wool',1,'white_wool','poppy','dandelion')
 mix('purple_wool',1,'white_wool','poppy','cornflower')
+// Signals: our own recipes. Dust comes from things every world has.
+mix('spark_dust',2,'flint','coal')
+add('spark_block',1,'ddd/ddd/ddd',{d:'spark_dust'})
+mix('spark_dust',9,'spark_block')
+add('lever',1,'s/c',{c:'cobblestone'})
+add('stone_button',1,'s',{s:'stone'})
+add('wood_button',1,'p')
+add('stone_plate',1,'ss',{s:'stone'})
+add('wood_plate',1,'pp')
+add('spark_torch',1,'d/s',{d:'spark_dust'})
+add('repeater',1,'tdt/sss',{t:'spark_torch',d:'spark_dust',s:'stone'})
+add('spark_lamp',1,' d /dld/ d ',{d:'spark_dust',l:'lamp'})
+add('iron_door',3,'ii/ii/ii',{i:'iron_ingot'})
+add('iron_trapdoor',1,'ii/ii',{i:'iron_ingot'})
+add('note_block',1,'ppp/pdp/ppp',{d:'spark_dust'})
+add('piston',1,'ppp/cic/cdc',{c:'cobblestone',i:'iron_ingot',d:'spark_dust'})
+// Sugar makes it cling.
+mix('sticky_piston',1,'sugar','piston')
+add('dispenser',1,'ccc/cbc/cdc',{c:'cobblestone',b:'bow',d:'spark_dust'})
 
 function fits(r:Recipe,grid:Stack[],size:number) {
   if (r.width>size || r.height>size) return false

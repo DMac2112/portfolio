@@ -40,6 +40,11 @@ export const CUTOUT_TILES: ReadonlySet<string> = new Set([
   'spruce_sapling',
   'glass',
   'torch',
+  'spark_dust',
+  'spark_dust_on',
+  'lever',
+  'spark_torch',
+  'spark_torch_off',
   'ladder',
   'oak_door_upper',
   'birch_door_upper',
@@ -2497,6 +2502,140 @@ function paintPicture(c: Canvas16, name: string): void {
     c.shade(2, 2 + i, -14)
   }
 }
+
+// Spark blocks, doors and pistons. Own ember palette: dull red when off, coppery orange when on.
+const EMBER = [[[70, 26, 26], [104, 40, 34], [132, 56, 40]], [[206, 84, 34], [244, 134, 52], [255, 200, 120]]] as readonly (readonly RGB[])[]
+const EMBCOPPER: RGB = [168, 98, 56]
+const IRONGREY: readonly RGB[] = [[150, 153, 160], [178, 181, 188], [203, 206, 212]]
+const SPARKDARK: RGB = [36, 38, 44]
+
+function paintSparkDust(c: Canvas16, on: number): void {
+  // A plus with a dot: the mesh cuts out the arms it needs.
+  const r = EMBER[on]
+  c.clear()
+  for (let i = 0; i < SIZE; i++) for (const k of [7, 8]) {
+    const col = r[(i * 5 + k) % 7 < 2 ? 2 : 1]
+    c.set(k, i, col)
+    c.set(i, k, col)
+  }
+  c.rect(6, 6, 4, 4, r[1]).rect(7, 7, 2, 2, r[2])
+  for (const [x, y] of [[6, 6], [9, 6], [6, 9], [9, 9]]) c.set(x, y, r[0], 0)
+}
+function paintLever(c: Canvas16): void {
+  c.clear()
+  c.rect(3, 12, 10, 4, PAL.stone[0]).rect(4, 12, 8, 3, PAL.stone[2]).bevel(3, 12, 10, 4)
+  c.line(6, 12, 10, 4, PAL.oak[1]).line(7, 12, 11, 4, PAL.oak[0])
+  c.rect(10, 1, 3, 3, EMBER[1][0]).set(10, 1, EMBER[1][2])
+}
+function paintSparkTorch(c: Canvas16, on: number): void {
+  c.clear()
+  for (let y = 7; y < SIZE; y++) {
+    c.set(7, y, y % 3 ? [112, 66, 44] : EMBCOPPER)
+    c.set(8, y, [84, 48, 34])
+  }
+  const h = on ? [[255, 238, 196], EMBER[1][2], EMBER[1][1], EMBER[1][0]] : [[104, 82, 78], [88, 58, 54], [72, 44, 42], [58, 36, 36]]
+  for (const [x, y, i] of [[7, 3, 0], [7, 4, 1], [8, 4, 2], [7, 5, 2], [8, 5, 3], [7, 6, 3], [8, 6, 3]]) c.set(x, y, h[i] as RGB)
+}
+function paintSparkBlock(c: Canvas16): void {
+  const [d, m] = EMBER[0], [hot, glow] = EMBER[1]
+  c.fill(d).softNoise(931, 6).rect(1, 1, 14, 14, m).rect(2, 2, 12, 12, d)
+  c.hline(2, 8, 12, EMBCOPPER).vline(8, 2, 12, EMBCOPPER).rect(6, 6, 4, 4, hot).rect(7, 7, 2, 2, glow)
+  for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) c.set(x, y, EMBCOPPER)
+  c.bevel(0, 0, 16, 16)
+}
+function paintSmoothStone(c: Canvas16): void {
+  c.fill(PAL.stone[2]).softNoise(707, 4).bevel(0, 0, 16, 16, 10, -14)
+}
+function paintRepeater(c: Canvas16, on: number): void {
+  paintSmoothStone(c)
+  c.rect(6, 1, 4, 14, PAL.stone[0]).bevel(6, 1, 4, 14, -8, 10)
+  const a = EMBER[on][on ? 1 : 2]
+  for (let i = 0; i < 4; i++) c.hline(7 - i, 3 + i, 2 + 2 * i, a)
+  c.rect(7, 8, 2, 4, a)
+  for (const y of [13, 14]) c.hline(7, y, 2, EMBER[on][0])
+}
+function paintSparkLamp(c: Canvas16, on: number): void {
+  const frame: RGB = [92, 58, 42], pane: RGB[] = on ? [[255, 214, 120], [255, 240, 190]] : [[78, 38, 36], [96, 48, 44]]
+  c.fill(frame).softNoise(941, 4)
+  for (const [x, y] of [[2, 2], [9, 2], [2, 9], [9, 9]]) c.rect(x, y, 5, 5, pane[0]).rect(x + 1, y + 1, 3, 3, pane[1])
+  c.bevel(0, 0, 16, 16, 12, -18)
+}
+function paintIron(c: Canvas16, seed: number): void {
+  c.fill(IRONGREY[1]).softNoise(seed, 5).bevel(0, 0, 16, 16, 16, -22).bevel(2, 2, 12, 12, -10, 12)
+}
+function paintIronDoor(c: Canvas16, upper: boolean): void {
+  paintIron(c, 951 + +upper)
+  if (upper) c.rect(4, 3, 8, 4, SPARKDARK).bevel(4, 3, 8, 4, -14, 14).hline(4, 5, 8, IRONGREY[0])
+  else c.rect(11, 6, 2, 3, SPARKDARK).hline(11, 6, 2, EMBCOPPER)
+  for (const y of upper ? [10] : [3, 12]) c.rect(0, y, 2, 3, SPARKDARK)
+  for (const [x, y] of upper ? [[12, 11], [4, 11]] : [[4, 4], [4, 11]]) c.set(x, y, IRONGREY[2])
+}
+function paintIronTrapdoor(c: Canvas16): void {
+  paintIron(c, 953)
+  c.hline(2, 8, 12, IRONGREY[0]).vline(8, 2, 12, IRONGREY[0]).rect(6, 6, 4, 4, SPARKDARK).bevel(6, 6, 4, 4, -12, 14)
+  for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) c.set(x, y, IRONGREY[2])
+}
+function paintNoteBlock(c: Canvas16): void {
+  paintPlanks(c, PAL.oak, 961)
+  c.rect(3, 3, 10, 10, PAL.oakBark[1]).bevel(3, 3, 10, 10, -14, 16)
+  const n: RGB = [238, 206, 140]
+  c.rect(5, 9, 3, 2, n).vline(7, 4, 6, n).set(8, 4, n).set(9, 5, n).set(8, 5, EMBCOPPER)
+}
+function paintPistonSide(c: Canvas16): void {
+  paintStoneBase(c, 811)
+  c.rect(0, 0, 16, 4, PAL.oak[1]).hline(0, 0, 16, PAL.oak[3]).hline(0, 3, 16, PAL.oak[0])
+  for (const x of [3, 8, 13]) c.vline(x, 1, 2, PAL.oak[2])
+  c.hline(0, 4, 16, PAL.stone[0]).hline(0, 11, 16, PAL.stone[0])
+  for (const x of [3, 12]) c.set(x, 8, PAL.stone[3])
+}
+function paintPistonBottom(c: Canvas16): void {
+  paintStoneBase(c, 812)
+  c.rect(5, 5, 6, 6, PAL.stone[0]).rect(6, 6, 4, 4, PAL.stone[1]).bevel(0, 0, 16, 16)
+}
+function paintPistonTop(c: Canvas16, sticky: boolean): void {
+  paintPlanks(c, PAL.oak, 813)
+  c.bevel(0, 0, 16, 16, 16, -24)
+  c.rect(3, 3, 10, 10, sticky ? [92, 150, 70] : PAL.oak[1]).bevel(3, 3, 10, 10, -12, 14)
+  if (sticky) c.rect(5, 5, 3, 2, [150, 204, 112]).rect(9, 9, 2, 2, [64, 112, 52])
+  for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]]) c.set(x, y, PAL.oakBark[0])
+}
+function paintPistonInner(c: Canvas16): void {
+  c.fill([46, 48, 54]).softNoise(814, 5).rect(2, 2, 12, 12, [34, 36, 40]).bevel(2, 2, 12, 12, -10, 14).bevel(0, 0, 16, 16, -8, 12)
+}
+function paintDispenser(c: Canvas16, vertical: boolean): void {
+  paintStoneBase(c, 815)
+  c.bevel(0, 0, 16, 16)
+  if (vertical) {
+    c.rect(5, 3, 6, 10, SPARKDARK).rect(3, 5, 10, 6, SPARKDARK).rect(5, 5, 6, 6, [14, 14, 18]).bevel(3, 3, 10, 10, -6, 10)
+  } else {
+    c.rect(3, 5, 10, 6, SPARKDARK).rect(4, 7, 8, 3, [14, 14, 18]).hline(3, 5, 10, PAL.stone[0]).hline(3, 11, 10, PAL.stone[3])
+  }
+  for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) c.set(x, y, vertical ? PAL.stone[3] : EMBCOPPER)
+}
+Object.assign(PAINTERS, {
+  spark_dust: (c: Canvas16) => paintSparkDust(c, 0),
+  spark_dust_on: (c: Canvas16) => paintSparkDust(c, 1),
+  lever: paintLever,
+  spark_torch: (c: Canvas16) => paintSparkTorch(c, 1),
+  spark_torch_off: (c: Canvas16) => paintSparkTorch(c, 0),
+  spark_block: paintSparkBlock,
+  smooth_stone: paintSmoothStone,
+  repeater: (c: Canvas16) => paintRepeater(c, 0),
+  repeater_on: (c: Canvas16) => paintRepeater(c, 1),
+  spark_lamp: (c: Canvas16) => paintSparkLamp(c, 0),
+  spark_lamp_lit: (c: Canvas16) => paintSparkLamp(c, 1),
+  iron_door_lower: (c: Canvas16) => paintIronDoor(c, false),
+  iron_door_upper: (c: Canvas16) => paintIronDoor(c, true),
+  iron_trapdoor: paintIronTrapdoor,
+  note_block: paintNoteBlock,
+  piston_side: paintPistonSide,
+  piston_bottom: paintPistonBottom,
+  piston_top: (c: Canvas16) => paintPistonTop(c, false),
+  piston_top_sticky: (c: Canvas16) => paintPistonTop(c, true),
+  piston_inner: paintPistonInner,
+  dispenser_front: (c: Canvas16) => paintDispenser(c, false),
+  dispenser_front_vertical: (c: Canvas16) => paintDispenser(c, true),
+})
 
 for (const col of COLOUR_NAMES) {
   PAINTERS[`${col}_glass`] = c => paintStainedGlass(c, col)

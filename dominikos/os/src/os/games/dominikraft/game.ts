@@ -1,4 +1,5 @@
-import { B, isDoor } from './core/blocks'
+import { B, isDoor, kind } from './core/blocks'
+import { noteCode } from './core/notes'
 import type { Vec3 } from './core/chunk'
 import { random } from './core/noise'
 import { initialWeather, tickWeather, type WeatherState } from './core/weather'
@@ -139,9 +140,41 @@ export class Game {
     this.cageRng=random(info.seed ^ (time + 0x51a7))
     this.things={entities:saved?.things?.entities??[],chests:saved?.things?.chests??{},kilns:saved?.things?.kilns??{}}
     this.entities=new Entities(this,this.things.entities)
+    this.world.signals={
+      pressing:(x,y,z,wood)=>this.pressed(x,y,z,wood),
+      ignite:(x,y,z)=>{
+        if (this.world.get(x,y,z)!==B.tnt) return
+        this.world.set(x,y,z,0)
+        this.entities.prime(center({x,y,z}))
+      },
+      note:(x,y,z,pitch,sound)=>this.effect({kind:'note',id:noteCode(pitch,sound),at:center({x,y,z})}),
+    }
     if (!info.building) this.world.dislodged=(x,y,z,id,m)=>{
       for (const s of loot(id,m,0,Math.random,true)) this.entities.drop(s,center({x,y,z}))
     }
+  }
+
+  /** Somebody (or, for a wooden plate, something) stands in this cell. */
+  private pressed(x:number,y:number,z:number,wood:boolean) {
+    const inside=(b:Body)=>Math.floor(b.x)===x && Math.floor(b.z)===z && Math.floor(b.y+.01)===y
+    for (const p of this.people.values()) if (!p.data.body.death && inside(p.player)) return true
+    if (this.creatures?.someBody?.(inside)) return true
+    if (wood) for (const e of this.entities.all) if ((e.kind==='item' || e.kind==='arrow') && inside(e.p)) return true
+    return false
+  }
+  /** Wakes the plate under each body that is not yet pressed. One get per body. */
+  private stepOn() {
+    const w=this.world
+    const look=(b:Body,thing:boolean)=>{
+      const x=Math.floor(b.x),y=Math.floor(b.y+.01),z=Math.floor(b.z)
+      if (w.get(x,y,z)!==B.pressure_plate) return false
+      const m=w.meta(x,y,z)
+      if (!(m&1) && (!thing || kind(m)&1)) w.wake(x,y,z)
+      return false
+    }
+    for (const p of this.people.values()) if (!p.data.body.death) look(p.player,false)
+    this.creatures?.someBody?.(b=>look(b,false))
+    for (const e of this.entities.all) if (e.kind==='item' || e.kind==='arrow') look(e.p,true)
   }
 
   join(id:string,name:string,saved?:Character,visitor=false) {
@@ -244,6 +277,7 @@ export class Game {
       for (const p of this.people.values()) if (!p.data.body.death)
         tickCages(w,this.info.seed,p.player,daylight,timers,spawner,this.cageRng)
     }
+    this.stepOn()
     w.tick(3,raining)
     for (const p of this.people.values()) {
       p.life.sync()

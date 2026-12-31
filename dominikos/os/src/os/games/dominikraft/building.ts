@@ -1,4 +1,5 @@
-import { B, BLOCKS, FACING, FAMILY, POT_PLANTS, SOLID, isDoor, kindMeta } from './core/blocks'
+import { B, BLOCKS, FACING, FAMILY, OPAQUE, POT_PLANTS, SOLID, isDoor, kindMeta } from './core/blocks'
+import { play } from './core/signal'
 import { FAMILIES } from './core/families'
 import { CROP_OF, ITEMS } from './core/items'
 import { HEIGHT, type Vec3 } from './core/chunk'
@@ -42,6 +43,11 @@ export function destroy(w: World, {x,y,z}: Vec3) {
   w.set(x,y,z,0)
 }
 
+/** Iron doors and trapdoors answer to signals only. */
+export const byHand=(id:number)=>id!==B.iron_door && id!==B.iron_trapdoor
+/** Blocks a click works, not builds on. */
+export const clicks=(id:number)=>id===B.lever || id===B.button || id===B.repeater || id===B.note_block
+
 export function toggleDoor(w:World,at:Vec3,id:number,m:number,p?:Body) {
   const {x,y,z}=at, other=otherHalf(w,x,y,z,id)
   const blocked=(cell:Vec3,next:number)=>p && intersects(p,cell,id,next) || w.occupied?.(cell,id,next)
@@ -50,11 +56,20 @@ export function toggleDoor(w:World,at:Vec3,id:number,m:number,p?:Body) {
   return w.set(x,y,z,id,m^8)
 }
 
-export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, sneak: boolean) {
+export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, sneak: boolean, pitch = 0) {
   let {x,y,z} = hit
   const target = w.get(x,y,z), current = w.meta(x,y,z)
   const kind=BLOCKS[target]?.shape
-  if (!sneak && (kind==='trapdoor' || kind==='gate')) {
+  if (!sneak && clicks(target)) {
+    if (target===B.lever) return w.set(x,y,z,target,current^8)
+    if (target===B.button) return !(current&8) && w.set(x,y,z,target,current|8)
+    if (target===B.repeater) return w.set(x,y,z,target,(current&~12)|((((current>>2)&3)+1)&3)<<2)
+    const at=(current&31)>=24 ? 0 : (current&31)+1
+    if (!w.set(x,y,z,target,at|(current&32))) return false
+    play(w,x,y,z)
+    return true
+  }
+  if (!sneak && (kind==='trapdoor' && byHand(target) || kind==='gate')) {
     // Opening swings the gate away from whoever opens it.
     let next = current ^ 8
     if (kind==='gate' && !(current & 8)) {
@@ -84,7 +99,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     // A seed or root goes on farmland with air above; anywhere else it is eaten or thrown, not placed.
     return target === B.farmland && !w.get(x,y+1,z) && w.set(x,y+1,z,B.crops,kindMeta(CROP_OF[id]))
   }
-  if (!sneak && isDoor(target)) return toggleDoor(w,hit,target,current,p)
+  if (!sneak && isDoor(target) && byHand(target)) return toggleDoor(w,hit,target,current,p)
   // A held family item (coloured glass) places its block with the kind in meta bits 4-7.
   let kindBits=0
   if (id>=256) {
@@ -130,6 +145,19 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
     } else if (shape === 'torch' || shape === 'ladder') {
       if (n.y ? face===2 || shape==='ladder' || !rests(-1) : !carries(target,current,face)) return false
       meta = n.y ? 0 : shape === 'torch' ? FACING.indexOf(face^1)+1 : FACING.indexOf(face)
+    } else if (shape === 'lever' || shape === 'button') {
+      // Hangs on the face clicked: meta holds the side its support is on.
+      if (!carries(w.get(x-n.x,y-n.y,z-n.z),w.meta(x-n.x,y-n.y,z-n.z),face)) return false
+      meta = face^1
+    } else if (id === B.spark_dust || shape === 'plate' || shape === 'repeater') {
+      if (OPAQUE[w.get(x,y-1,z)] !== 1) return false
+      if (shape === 'repeater') meta = facing
+    } else if (shape === 'piston' || id === B.dispenser) {
+      // The front faces the builder: up or down when the builder looks steeply that way.
+      const look = Math.sin(pitch)
+      meta = look > .8 ? 2 : look < -.8 ? 3 : FACING[facing]^1
+    } else if (shape === 'head') {
+      return false
     } else if (shape === 'picture') {
       // Hung on a full side face only, never on top or bottom.
       if (n.y || !carries(target,current,face)) return false

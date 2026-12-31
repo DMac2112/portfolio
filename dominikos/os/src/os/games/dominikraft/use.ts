@@ -4,12 +4,12 @@ import { FEED } from './horse'
 import { board, launch, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
 import { randomTick } from './core/simulation'
-import { otherHalf, place } from './building'
+import { byHand, clicks, otherHalf, place } from './building'
 import { center } from './entities'
 import type { Person } from './person'
 import type { Controls, View } from './game'
 
-const toggles=(id:number)=>isDoor(id) || BLOCKS[id]?.shape==='trapdoor' || BLOCKS[id]?.shape==='gate'
+const toggles=(id:number)=>byHand(id) && (isDoor(id) || BLOCKS[id]?.shape==='trapdoor' || BLOCKS[id]?.shape==='gate')
 export function label(id:number) {
   if (ITEMS[id].food) return 'Eat'
   if (id===I.milk_bucket) return 'Drink'
@@ -48,7 +48,7 @@ export class Use {
       if (s.id===I.fishing_rod || s.id===I.empty_map) return true
       if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id)) &&
           (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
-        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) {
+        if (place(g.world,g.player,h,s.id,c.yaw,c.sneak,c.pitch)) {
           this.delay=4
           if (feedback) g.sound({kind:'place',id:s.id})
         }
@@ -123,6 +123,11 @@ export class Use {
       }
       if (id===B.wall_picture) {
         if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'place',id})
+        this.delay=4
+        return true
+      }
+      if (clicks(id)) {
+        if (place(g.world,g.player,h,0,c.yaw,false)) g.sound({kind:'click',id,at:center(h)})
         this.delay=4
         return true
       }
@@ -216,7 +221,7 @@ export class Use {
       life.replace(s,I.bucket)
       g.sound({kind:'splash',id})
       return true
-    } else if (!place(w,g.player,h,held,c.yaw,c.sneak)) return false
+    } else if (!place(w,g.player,h,held,c.yaw,c.sneak,c.pitch)) return false
     g.sound({kind:'place',id:held})
     life.spend(s)
     return true

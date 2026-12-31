@@ -249,6 +249,15 @@ export function faceTile(id: number, meta: number, f: number, snowy = false) {
   if (FAMILY[id]) return FAMILY_TILE[id * 16 + ((meta >> 4) & 15)]
   const t = BLOCKS[id].tiles
   if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
+  if (id === B.spark_lamp) return meta & 1 ? TILE.spark_lamp_lit : t[0]
+  if (id === B.spark_torch) return meta & 8 ? TILE.spark_torch_off : t[0]
+  if (id === B.repeater) return f === 3 ? (meta & 16 ? TILE.repeater_on : t[3]) : t[0]
+  if (id === B.piston || id === B.sticky_piston) {
+    if (f === (meta & 7)) return meta & 8 ? TILE.piston_inner : t[4]
+    return f === ((meta & 7) ^ 1) ? TILE.piston_bottom : TILE.piston_side
+  }
+  if (id === B.piston_head) return f === (meta & 7) ? (meta & 8 ? TILE.piston_top_sticky : TILE.piston_top) : TILE.piston_side
+  if (id === B.dispenser) return f === (meta & 7) ? ((meta & 7) >> 1 === 1 ? TILE.dispenser_front_vertical : t[4]) : f >> 1 === 1 ? TILE.furnace_top : TILE.furnace_side
   if (id === B.wheat) return TILE.wheat_0 + (meta & 7)
   if (id === B.crops) return CROP_TILE[meta]
   if (meta & 4 && BLOCKS[id].shape === 'door') return TILE[BLOCKS[id].key + '_upper']

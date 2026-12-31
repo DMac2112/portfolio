@@ -179,7 +179,7 @@ it('lists every block once in the building list, new ones beside their material,
   const list = blockList()
   expect(new Set(list.map(t => t.id)).size).toBe(list.length)
   expect(list.some(t => t.id === B.crops)).toBe(false)
-  expect(list.length).toBe(BLOCKS.length - 2 + 15 + 7 + 15 + 15 + 7) // coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, pictures 8, one block id each
+  expect(list.length).toBe(BLOCKS.length - 2 + 15 + 7 + 15 + 15 + 7 + 1) // signals: button and plate have 2 kinds, the piston head is never listed; coloured glass 16 kinds, new wool 8, coloured panes 16, carpets 16, pictures 8, one block id each
   const at = (k: string) => list.findIndex(t => t.key === k)
   expect(at('birch_slab')).toBe(at('birch_planks') + 1)
   expect(at('oak_fence_gate')).toBeGreaterThan(at('oak_planks'))

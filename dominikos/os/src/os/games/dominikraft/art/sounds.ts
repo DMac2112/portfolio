@@ -2,6 +2,7 @@
 // Zero audio files, zero external packages — pure runtime synthesis sharing DominikOS's AudioContext.
 
 import { ac as getDefaultAudioContext } from '../../../sound'
+import { noteOf } from '../core/notes'
 
 export const MAX_VOICES = 12
 
@@ -17,6 +18,7 @@ export type SoundMaterial =
   | 'snow'
 
 export type SoundKind =
+  | 'note'
   | 'step'
   | 'dig'
   | 'break'
@@ -81,6 +83,7 @@ export const CREATURE_VOICES: readonly string[] = [
 ] as const
 
 export const SOUND_KINDS: readonly SoundKind[] = [
+  'note',
   'step',
   'dig',
   'break',
@@ -942,6 +945,17 @@ function synthSound(s: VoiceSynth, kind: SoundKind, rawMaterial?: string): void 
       const f = ORB_NOTES[orbPitchSeq++ % ORB_NOTES.length] * (0.97 + ((orbPitchSeq * 37) % 13) * 0.005)
       s.osc(0, 'sine', f, f * 1.04, 0.13, 0.14)
       s.osc(0.012, 'triangle', f * 1.5, f * 1.52, 0.09, 0.045)
+      break
+    }
+    case 'note': {
+      // Material carries the note code: voice * 32 + pitch.
+      const { voice, pitch } = noteOf(Number(rawMaterial) || 0)
+      const f = (voice === 'bass' ? 110 : voice === 'drum' ? 70 : 262) * 2 ** (pitch / 12)
+      if (voice === 'drum') { s.osc(0, 'sine', f * 2, f, 0.14, 0.3); break }
+      if (voice === 'snare') { s.noise(0, 0.12, 0.2, 'bandpass', 2400, 1800, 1.4, 0.002); s.osc(0, 'triangle', f, f, 0.06, 0.1); break }
+      if (voice === 'click') { s.osc(0, 'square', f * 2, f * 2, 0.03, 0.12); break }
+      s.osc(0, voice === 'bell' ? 'sine' : 'triangle', f, f, voice === 'bell' ? 0.5 : 0.25, 0.22)
+      if (voice === 'bell') s.osc(0, 'sine', f * 2.76, f * 2.76, 0.2, 0.06)
       break
     }
     case 'click':

@@ -10,6 +10,9 @@ function anchor(key: string) {
   if (key === 'wall_picture') return 'ladder'
   if (key === 'hay' || key === 'cake') return 'wheat'
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
+  if (key === 'iron_door' || key === 'iron_trapdoor') return 'iron_bars'
+  if (key === 'piston' || key === 'sticky_piston' || key === 'dispenser') return 'furnace'
+  if (/^(spark_|lever|button|pressure_plate|repeater|note_block)/.test(key)) return 'tnt'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'
   return m === 'stone_brick' ? 'stone_bricks' : m === 'brick' ? 'bricks' : m
@@ -31,7 +34,7 @@ export function findPieces(query: string, items: boolean): Item[] {
 export function blockList(): Item[] {
   const list = BLOCKS.filter(b => b.id && b.id <= B.cage).map(b => b.id)
   // The crop block is only ever planted from a seed, never held, so it is not offered.
-  for (const b of BLOCKS.filter(b => b.id > B.cage && b.id !== B.crops)) {
+  for (const b of BLOCKS.filter(b => b.id > B.cage && b.id !== B.crops && b.id !== B.piston_head)) {
     const a = B[anchor(b.key)]
     let at = list.indexOf(a)
     while (list[at + 1] > B.cage) at++

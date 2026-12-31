@@ -49,7 +49,7 @@ export function paintHand(): Uint8ClampedArray[] {
 }
 /** The block an item id stands for: itself below 256, the family block for a kind's item, else 0. */
 export const blockOf = (id: number) => id >= 256 ? ITEMS[id]?.block ?? 0 : id
-export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'picture', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot'].includes(BLOCKS[blockOf(id)]?.shape)
+export const flat = (id: number) => id >= 256 && !blockOf(id) || ['cross', 'ladder', 'picture', 'door', 'trapdoor', 'fence', 'gate', 'pane', 'lantern', 'pot', 'dust', 'lever', 'button', 'plate'].includes(BLOCKS[blockOf(id)]?.shape)
 
 /** See-through things on the dark of a slot: dense enough to show their colour. */
 export function denser(pixels: Uint8ClampedArray) {
@@ -111,7 +111,7 @@ export { B, I, ITEMS }
 export type Grip = 'tool' | 'palm' | 'pinch' | 'torch' | 'bow' | 'empty'
 export function gripFor(id: number): Grip {
   if (!id) return 'empty'
-  if (id === B.torch) return 'torch'
+  if (id === B.torch || id === B.spark_torch) return 'torch'
   if (id === I.bow) return 'bow'
   if (id === I.fishing_rod) return 'tool'
   if (blockOf(id) && BLOCKS[blockOf(id)].shape !== 'cross') return 'palm'

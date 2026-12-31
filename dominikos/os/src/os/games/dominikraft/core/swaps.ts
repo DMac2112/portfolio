@@ -47,6 +47,7 @@ export const TRADE_OFFERS: Record<VillagerTrade, readonly SwapOffer[]> = {
     { give: 'coal', giveCount: 6, get: 'iron_ingot', getCount: 1 },
     { give: 'iron_ingot', giveCount: 4, get: 'iron_pickaxe', getCount: 1 },
     { give: 'iron_ingot', giveCount: 24, get: 'diamond', getCount: 1 },
+    { give: 'gold_ingot', giveCount: 3, get: 'spark_dust', getCount: 2 },
   ],
   librarian: [
     { give: 'oak_planks', giveCount: 6, get: 'bookshelf', getCount: 1 },

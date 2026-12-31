@@ -4,7 +4,7 @@ import { Chunk, index } from './chunk'
 import { meshChunk } from './mesh'
 import { body, move, physicsTick } from './physics'
 import { raycast } from './ray'
-import { boxes, carries } from './shapes'
+import { FULL, boxes, carries } from './shapes'
 import { World } from './world'
 
 const zero={x:0,y:0,z:0}
@@ -59,6 +59,7 @@ it('culls coincident liquid faces and emits positive geometry for every shape',(
   w.set(1,1,1,0)
   w.set(2,1,1,0)
   for (const b of BLOCKS.slice(1)) {
+    if (b.shape==='dust') continue // one flat face
     const i=index(4,4,4)
     c.ids[i]=b.id
     c.meta[i]=b.id===B.water ? 7 : 0
@@ -198,4 +199,40 @@ it('a cake is 14 wide, half a block high, and each bite takes 2/16 from the west
   expect(fresh.length).toBe(72)
   expect(faceTiles(0).filter(t=>(t&255)===TILE.cake_inner).length).toBe(0)
   expect(faceTiles(2).filter(t=>(t&255)===TILE.cake_inner)).toEqual([TILE.cake_inner])
+})
+
+it('signal shapes: dust is flat, a pressed plate lies lower, an out piston loses 4 of its depth, a head points to its facing',()=>{
+  expect([...boxes(B.spark_dust,3)]).toEqual([0,0,0,16,1,16])
+  expect(boxes(B.pressure_plate,1)[4]).toBeLessThan(boxes(B.pressure_plate,0)[4])
+  expect(boxes(B.button,8)[3+(0>>1)]-boxes(B.button,8)[0]).toBeLessThan(boxes(B.button,0)[3]-boxes(B.button,0)[0])
+  expect([...boxes(B.piston,1)]).toEqual([...FULL])
+  expect([...boxes(B.piston,8|1)]).toEqual([0,0,0,12,16,16])
+  expect([...boxes(B.piston,8|4)]).toEqual([0,0,4,16,16,16])
+  expect([...boxes(B.piston_head,1).slice(0,6)]).toEqual([12,0,0,16,16,16])
+  expect([...boxes(B.piston_head,4).slice(0,6)]).toEqual([0,0,0,16,16,4])
+  expect(boxes(B.piston_head,5).length).toBe(12)
+  for (const id of [B.spark_dust,B.lever,B.button,B.pressure_plate]) expect(BLOCKS[id].solid).toBe(false)
+})
+it('a lever hangs on the side its meta names and its stick leans when on',()=>{
+  const off=boxes(B.lever,0), on=boxes(B.lever,8)
+  expect(off.slice(0,6)[0]).toBe(0)
+  expect(boxes(B.lever,1)[0]).toBe(13)
+  expect(boxes(B.lever,2)[1]).toBe(0)
+  expect(boxes(B.lever,3)[1]).toBe(13)
+  expect(on[7]).toBeGreaterThan(off[7])
+})
+it('dust meshes in the lit tile only when it has strength, and the repeater posts follow the delay',()=>{
+  const w=setup()
+  w.set(4,10,4,B.stone)
+  w.set(4,11,4,B.spark_dust,5)
+  const tiles=()=>{
+    const a=meshChunk(w.load(0,0)).cutout, t=new Set<number>()
+    for (let i=0;i<a.length;i+=12) t.add(a[i+1]&255)
+    return t
+  }
+  expect(tiles().has(TILE.spark_dust_on)).toBe(true)
+  w.set(4,11,4,B.spark_dust,0)
+  expect(tiles().has(TILE.spark_dust_on)).toBe(false)
+  expect(tiles().has(TILE.spark_dust)).toBe(true)
+  expect(boxes(B.repeater,0)[14]).not.toBe(boxes(B.repeater,12)[14])
 })
