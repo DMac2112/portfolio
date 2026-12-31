@@ -49,7 +49,7 @@ const adjust = (m: Map<string, number>, key: string, by: number) => {
   else m.delete(key)
 }
 const FIXED = ['obsidian', 'bedrock', 'chest', 'furnace', 'dispenser', 'bed', 'cage', 'piston_head'].map(k => B[k])
-const SOFT = ['cross', 'torch', 'dust', 'lever', 'button', 'plate', 'carpet', 'layer', 'ladder', 'picture', 'lantern', 'pot', 'cake', 'door', 'repeater', 'liquid']
+const SOFT = ['cross', 'torch', 'dust', 'rail', 'lever', 'button', 'plate', 'carpet', 'layer', 'ladder', 'picture', 'lantern', 'pot', 'cake', 'door', 'repeater', 'liquid']
 const isPiston = (id: number) => id === B.piston || id === B.sticky_piston
 const fixed = (id: number, m: number) => FIXED.includes(id) || isPiston(id) && !!(m & 8)
 const soft = (id: number) => SOFT.includes(BLOCKS[id].shape)

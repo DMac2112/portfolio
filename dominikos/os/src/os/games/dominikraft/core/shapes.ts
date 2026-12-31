@@ -1,5 +1,6 @@
 import { B, BLOCKS, FACING, SOLID } from './blocks'
 import { attach, facing6 } from './signal'
+import { RAIL_LIFT, railShape } from './rails'
 
 // Groups of six: minimum xyz, maximum xyz, in sixteenths. Shared immutable geometry.
 export const FULL=Uint8Array.of(0,0,0,16,16,16)
@@ -86,6 +87,11 @@ function build(id:number,m:number) {
       }
       return a
     }
+    case 'rail': {
+      // A thin mat for the pointer; a slope's box stands higher, and none of it stops a body.
+      const s=railShape(id,m)
+      return Uint8Array.of(0,0,0,16,s>1 && s<6 ? 12 : RAIL_LIFT+1,16)
+    }
     case 'dust': return Uint8Array.of(0,0,0,16,1,16)
     case 'lever': {
       // Plate on the side it hangs on, then a stick that leans one way when on.
@@ -156,6 +162,7 @@ function buildTall(id:number,m:number) {
     for (let d=0;d<4;d++) if (m>>d&1) a.push(...arm(d,0,24,7,9))
     return Uint8Array.from(a)
   }
+  if (shape==='rail') return empty
   if (shape==='gate') return m&8 ? empty : m&1 ? Uint8Array.of(6,0,0,10,24,16) : Uint8Array.of(0,0,6,16,24,10)
   return boxes(id,m)
 }

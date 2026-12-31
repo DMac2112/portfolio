@@ -8,7 +8,7 @@ import type { World } from './world'
 
 export const PUSH_LIMIT=12
 /** Shapes that break (and drop) when a piston runs into them. */
-const SOFT=new Set(['cross','torch','dust','lever','button','plate','carpet','layer','ladder','picture','lantern',
+const SOFT=new Set(['cross','torch','dust','rail','lever','button','plate','carpet','layer','ladder','picture','lantern',
   'pot','cake','door','repeater','liquid'])
 const HARD=new Set([B.obsidian,B.bedrock,B.chest,B.furnace,B.dispenser,B.bed,B.cage,B.piston_head])
 const isPiston=(id:number)=>id===B.piston || id===B.sticky_piston

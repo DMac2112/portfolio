@@ -12,6 +12,7 @@ function anchor(key: string) {
   if (key === 'lantern' || key === 'flower_pot') return 'torch'
   if (key === 'iron_door' || key === 'iron_trapdoor') return 'iron_bars'
   if (key === 'piston' || key === 'sticky_piston' || key === 'dispenser') return 'furnace'
+  if (/rail$/.test(key)) return 'ladder'
   if (/^(spark_|lever|button|pressure_plate|repeater|note_block)/.test(key)) return 'tnt'
   const m = key.replace(/_(slab|stairs|door|trapdoor|fence_gate|fence)$/, '')
   if (/^(oak|birch|spruce)$/.test(m)) return m + '_planks'

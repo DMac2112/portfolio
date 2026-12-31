@@ -13,6 +13,7 @@ import { B, BLOCKS, FACING, OPAQUE, POT_PLANTS, TILE, FAMILY, emission, faceTile
 import { Chunk } from './chunk'
 import { boxes, FULL } from './shapes'
 import { dustJoins } from './signal'
+import { RAIL_LIFT, railExits, railShape } from './rails'
 
 export interface Mesh { solid:Uint32Array; cutout:Uint32Array; transparent:Uint32Array }
 class Buffer {
@@ -40,7 +41,7 @@ class Buffer {
 const normal=[0,1,2,0,2,3], flipped=[0,1,3,1,2,3]
 const layers=[new Buffer(),new Buffer(),new Buffer()]
 const layer=Uint8Array.from(BLOCKS,b=>b.shape==='liquid' || b.id===B.glass || b.id===B.coloured_glass || b.id===B.glass_pane || b.id===B.coloured_pane || b.id===B.ice ?
-  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','picture','torch','fence','gate','pane','lantern','pot','dust','lever','button','plate','repeater','head'].includes(b.shape) ? 1 : 0)
+  2 : b.tint==='leaves' || b.id===B.cage || ['cross','door','trapdoor','ladder','picture','torch','fence','gate','pane','lantern','pot','dust','lever','button','plate','repeater','head','rail'].includes(b.shape) ? 1 : 0)
 // Glass and panes share cell borders: no seam faces between them. 1 pane, 2 glass cube. Two glass cubes of
 // different ids or kinds keep their faces: they differ in colour.
 const paney=Uint8Array.from(BLOCKS,b=>b.shape==='pane' ? 1 : b.id===B.glass || b.id===B.coloured_glass ? 2 : 0)
@@ -194,9 +195,25 @@ function dust(p:number,origin:number) {
   }
   skin=-1
 }
+// A rail is one flat quad just above the floor; a slope runs from the low edge to a block higher at the high edge.
+// The picture runs north-south, so it turns a quarter for east-west and for each curve.
+const FLOOR=[[0,16],[16,16],[16,0],[0,0]] // x,z of the four corners, as corners 0..3 of a top face
+const TURNS=[0,1,2,3,4,5,6,7,8,9].map(s=>s===1 || s===2 || s===3 ? 1 : s===7 ? 1 : s===8 ? 2 : s===9 ? 3 : 0)
+function rail(p:number,origin:number) {
+  const id=ids[p], s=railShape(id,meta[p]), {exits,up}=railExits(s), turn=TURNS[s]
+  attr.fill(faceTile(id,meta[p],3) | 6<<8 | sky[p]<<15 | light[p]<<21 | 10<<27)
+  const high=up===-1 ? null : exits[up]
+  for (let i=0;i<4;i++) {
+    const [x,z]=FLOOR[i]
+    const rise=high && (high[0] ? (x===16)===(high[0]>0) : (z===16)===(high[1]>0)) ? 16 : 0
+    pos[i]=(origin+pack(x,RAIL_LIFT+rise,z)) | ((i+turn)&3)<<30
+  }
+  layers[1].quad(pos,attr,false)
+}
 function block(p:number,origin:number) {
   const id=ids[p], shape=BLOCKS[id].shape
   if (shape==='dust') return dust(p,origin)
+  if (shape==='rail') return rail(p,origin)
   const parts=shape==='cube' ? FULL : geometry(p)
   if (shape==='cross') {
     cross(p,origin,parts[4])

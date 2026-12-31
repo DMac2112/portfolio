@@ -2,7 +2,7 @@ import { CROPS, FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
   'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture' | 'cake' |
-  'dust' | 'lever' | 'button' | 'plate' | 'repeater' | 'piston' | 'head'
+  'dust' | 'lever' | 'button' | 'plate' | 'repeater' | 'piston' | 'head' | 'rail'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -203,6 +203,11 @@ tile('piston_inner')
 define('piston_head', 1.5, 'stone','pickaxe', { shape: 'head', opaque: false, absorption: 0, drop: null }, 'piston_side', 'piston_side', 'piston_top', 'piston_top')
 define('dispenser', 3.5, 'stone','pickaxe', { minLevel: 1 }, 'furnace_side', 'furnace_top', 'furnace_top', 'dispenser_front')
 tile('dispenser_front_vertical')
+// Rails, blocks 123-125. Meta layouts are in core/rails.ts.
+define('rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'rail')
+define('driving_rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'driving_rail')
+define('feeling_rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'feeling_rail')
+for (const t of ['rail_curved','driving_rail_on','feeling_rail_on']) tile(t)
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
 export const FAMILY = new Uint8Array(BLOCKS.length)
@@ -258,6 +263,8 @@ export function faceTile(id: number, meta: number, f: number, snowy = false) {
   }
   if (id === B.piston_head) return f === (meta & 7) ? (meta & 8 ? TILE.piston_top_sticky : TILE.piston_top) : TILE.piston_side
   if (id === B.dispenser) return f === (meta & 7) ? ((meta & 7) >> 1 === 1 ? TILE.dispenser_front_vertical : t[4]) : f >> 1 === 1 ? TILE.furnace_top : TILE.furnace_side
+  if (id === B.rail) return (meta & 15) > 5 && (meta & 15) < 10 ? TILE.rail_curved : t[0]
+  if (id === B.driving_rail || id === B.feeling_rail) return meta & 8 ? TILE[BLOCKS[id].key + '_on'] : t[0]
   if (id === B.wheat) return TILE.wheat_0 + (meta & 7)
   if (id === B.crops) return CROP_TILE[meta]
   if (meta & 4 && BLOCKS[id].shape === 'door') return TILE[BLOCKS[id].key + '_upper']

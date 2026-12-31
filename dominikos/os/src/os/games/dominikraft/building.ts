@@ -7,6 +7,7 @@ import { ladderHatch, type Body } from './core/physics'
 import type { Hit } from './core/ray'
 import { carries, hitBoxes } from './core/shapes'
 import { joins } from './core/joins'
+import { lay, type Laid } from './core/rails'
 import type { World } from './core/world'
 
 export function intersects(p: Body, at: Vec3, id: number, meta: number) {
@@ -132,6 +133,7 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
   const rests = (dy:number) => carries(w.get(x,y+dy,z),w.meta(x,y+dy,z),dy>0 ? 2 : 3)
   let meta = 0
   let second: Vec3 | undefined
+  let laid: Laid | undefined
   if (shape === 'slab' && w.get(x,y,z) === id && (merge || !!(w.meta(x,y,z)&4) !== up)) {
     id = fullSlab.get(id)!
   } else {
@@ -149,6 +151,9 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
       // Hangs on the face clicked: meta holds the side its support is on.
       if (!carries(w.get(x-n.x,y-n.y,z-n.z),w.meta(x-n.x,y-n.y,z-n.z),face)) return false
       meta = face^1
+    } else if (shape === 'rail') {
+      if (OPAQUE[w.get(x,y-1,z)] !== 1) return false
+      meta = (laid = lay(w,x,y,z,id,facing)).meta
     } else if (id === B.spark_dust || shape === 'plate' || shape === 'repeater') {
       if (OPAQUE[w.get(x,y-1,z)] !== 1) return false
       if (shape === 'repeater') meta = facing
@@ -184,5 +189,8 @@ export function place(w: World, p: Body, hit: Hit, id: number, yaw: number, snea
   if (FAMILY[id]) meta=(meta&15)|kindBits
   if (SOLID[id] && (occupied({x,y,z},meta) || (second && occupied(second,meta|4)))) return false
   if (second) w.set(second.x,second.y,second.z,id,meta|4)
-  return w.set(x,y,z,id,meta)
+  if (!w.set(x,y,z,id,meta)) return false
+  // The neighbours turn after the rail is down, so every step runs on the one place path.
+  for (const [a,b,c,m] of laid?.turns ?? []) w.set(a,b,c,w.get(a,b,c),m)
+  return true
 }

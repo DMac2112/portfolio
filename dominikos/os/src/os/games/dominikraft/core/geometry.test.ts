@@ -59,7 +59,7 @@ it('culls coincident liquid faces and emits positive geometry for every shape',(
   w.set(1,1,1,0)
   w.set(2,1,1,0)
   for (const b of BLOCKS.slice(1)) {
-    if (b.shape==='dust') continue // one flat face
+    if (b.shape==='dust' || b.shape==='rail') continue // one flat face
     const i=index(4,4,4)
     c.ids[i]=b.id
     c.meta[i]=b.id===B.water ? 7 : 0
