@@ -47,12 +47,16 @@ function Arrows({pad}:{pad:Pad}) {
 }
 
 function Hold({pad,code,label,glyph,className}:{pad:Pad;code:string;label:string;glyph:string;className:string}) {
-  const lift=(e:PointerEvent)=>pad.release(e.pointerId)
+  const held=useRef(new Set<number>())
+  const lift=(e:PointerEvent)=>{ held.current.delete(e.pointerId); pad.release(e.pointerId) }
+  // Get off goes away under the finger: its key must not stay down.
+  useEffect(()=>()=>{ for (const id of held.current) pad.release(id) },[pad])
   return <span role="button" aria-label={label} aria-pressed={pad.pressed(code)} className={'dk-pb '+className}
     onPointerDown={e=>{
       if (e.pointerType==='mouse' && e.button!==0) return
       e.preventDefault()
       try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
+      held.current.add(e.pointerId)
       pad.press(e.pointerId,code)
     }} onPointerUp={lift} onPointerCancel={lift} onLostPointerCapture={lift}><Glyph name={glyph}/></span>
 }
