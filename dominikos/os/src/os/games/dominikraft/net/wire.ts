@@ -15,6 +15,7 @@ import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/skins'
 import { cleanName } from '../trust'
+import { MAX_MAPS, unpack } from '../core/maps'
 import { mountable } from '../ride'
 import { HEALTH, JUMP, MAX_CHARGE, SPEED, TAME_AT, goodHorse } from '../horse'
 
@@ -52,6 +53,7 @@ export type Message = Base &
     | { kind: 'storage'; station: string; chest?: Bag['chest']; kiln?: Bag['kiln'] }
     | { kind: 'health'; body: Vitals; xp: ExperienceState; spawn: Vec3 }
     | { kind: 'goals'; goals: string[] }
+    | { kind: 'map'; n: number; x: number; z: number; data: Uint8Array }
     | {
         kind: 'scene'
         tick: number
@@ -522,6 +524,8 @@ const schemas: Record<string, Schema> = {
     creatures: list(creature, 128),
     sprites: list(sprite, 256),
   }),
+  // Appended last: the number of every kind above stays as it was.
+  map: obj({ n: int(1, 0, MAX_MAPS - 1), x: i32, z: i32, data: bytes }),
 }
 function canonical(s: string, n: number) {
   const parts = s.split(',')
@@ -563,6 +567,9 @@ function validate(m: Message) {
       break
     case 'effects':
       if (m.effects.some(e => (e.pickup && (e.pickup.kind !== 'item' || !ITEMS[e.pickup.id])) || !['step','dig','break','place','pickup','eat','hurt','fall','splash','swim','door','chest','bow','hit','fuse','explosion','levelup','orb','click','rain','thunder','slash','cow','pig','sheep','chicken','goat','capybara','cat','dog','shambler','bone_archer','cave_spider','fizzler','villager','love'].includes(e.kind))) fail()
+      break
+    case 'map':
+      if (!unpack(m.data)) fail()
       break
     case 'refused':
       if (m.why !== 'name' && m.why !== 'version') fail()

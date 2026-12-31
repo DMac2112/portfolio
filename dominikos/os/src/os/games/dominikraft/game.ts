@@ -8,6 +8,7 @@ import type { Hit } from './core/ray'
 import { extendWall, wallFor, type Wall } from './core/wall'
 import type { SavedCreature, SavedCreatures } from './creatures'
 import { World } from './core/world'
+import { Maps } from './core/maps'
 import { generateChunk } from './core/gen'
 import { cageBreakXp, tickCages, type CageKind } from './core/dungeon'
 import type { Body } from './core/physics'
@@ -68,6 +69,7 @@ export interface View {
   milestones?:string[]
   riding?:boolean
   home?:{x:number;z:number} // where the world begins: compasses point there
+  map?:{n:number;version:number;ox:number;oz:number} // the map in the selected slot
   eye: Vec3; hit: Hit|null; target: number; meta: number; underwater: boolean; sprint: boolean; flying: boolean
   grounded:boolean; sneaking:boolean; glow:[number,number]
   day: number; cracks: number; bob: number; slots: number[]; counts: number[]; selected: number
@@ -91,6 +93,7 @@ export class Game {
   readonly entities:Entities
   readonly things:NonNullable<Common['things']>
   readonly weather:WeatherState
+  readonly maps:Maps
   readonly savedCreatures?:SavedCreatures
   creatures?:Creatures
   /** Set by a friend, which has no creatures of its own: what it saw last. */
@@ -125,6 +128,7 @@ export class Game {
     }
     const time=this.world.time=saved?.time??0
     this.savedCreatures=saved?.creatures
+    this.maps=new Maps(saved?.maps)
     this.weather=initialWeather(info.seed,saved?.weather)
     this.weatherRng=random(info.seed ^ (time + 0x2c91))
     this.cageRng=random(info.seed ^ (time + 0x51a7))
@@ -173,6 +177,7 @@ export class Game {
     for (const p of this.people.values()) people[p.name.toLowerCase()]=p.character(seen)
     const world:Common={time:this.world.time,weather:this.weather,creatures:this.creatures?.save()??this.savedCreatures}
     if (!this.info.building) world.things=this.things
+    if (this.maps.size) world.maps=this.maps.save()
     return {world,people}
   }
   creatureViews() {
@@ -222,6 +227,7 @@ export class Game {
     if (!this.info.building) {
       this.sleep()
       tickKilns(this)
+      if (this.maps.size) for (const p of this.people.values()) if (p.awake) for (const n of p.heldMaps()) this.maps.walk(w,n,p.player.x,p.player.z)
     }
     if (this.entities.all.length || this.entities.floats.size) this.entities.tick()
     this.creatures?.tick(false,raining)

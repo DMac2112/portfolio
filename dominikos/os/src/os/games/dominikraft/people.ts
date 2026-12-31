@@ -1,6 +1,7 @@
 import type { CameraMode } from './camera'
 import type { Vec3 } from './core/chunk'
 import type { MilestoneState } from './core/milestones'
+import type { SavedMap } from './core/maps'
 import type { WeatherState } from './core/weather'
 import type { SavedCreatures } from './creatures'
 import type { Info } from './game'
@@ -22,6 +23,7 @@ export interface Character {
 export interface Common {
   time:number; weather?:WeatherState; creatures?:SavedCreatures
   things?:Pick<Survival,'entities'|'chests'|'kilns'>
+  maps?:SavedMap[] // at most 64, by number
 }
 export interface Save { info:Info; world:Common; people:Record<string,Character>; chunks:Map<string,Uint8Array> }
 

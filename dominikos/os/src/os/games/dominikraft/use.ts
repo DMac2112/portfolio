@@ -45,7 +45,7 @@ export class Use {
     // have real inventory or simulation effects and must wait for the host.
     if (predict) {
       if (!c.place) { this.charge=0; return false }
-      if (s.id===I.fishing_rod) return true
+      if (s.id===I.fishing_rod || s.id===I.empty_map) return true
       if (!this.delay && h && (c.sneak || creative || ![B.chest,B.furnace,B.crafting_table,B.bed].includes(id)) &&
           (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
         if (place(g.world,g.player,h,s.id,c.yaw,c.sneak)) {
@@ -70,6 +70,10 @@ export class Use {
       return false
     }
     if (this.delay) return true
+    if (s.id===I.empty_map) {
+      if (!this.cast) { this.cast=true; g.makeMap(s); this.delay=6 }
+      return true
+    }
     if (s.id===I.fishing_rod) {
       // One press, one action: holding the button does not throw and pull in again.
       if (!this.cast) {

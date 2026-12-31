@@ -12,7 +12,7 @@ import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
 import { boxes } from './core/shapes'
-import { I, ITEMS, itemFor, stack, store, take, wear } from './core/items'
+import { I, ITEMS, itemFor, stack, store, take, wear, type Stack } from './core/items'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
 import { destroy } from './building'
@@ -144,6 +144,22 @@ export class Person {
     this.effect({kind:'pickup',id:0})
     this.milestones?.onSwap()
     return true
+  }
+  /** The numbers of the maps in the hotbar. */
+  heldMaps() {
+    const out:number[]=[]
+    for (const s of this.data.bag.pack.slice(0,9)) if (s.id===I.map && !out.includes(s.wear)) out.push(s.wear)
+    return out
+  }
+  /** An empty map in the hand becomes a map of the ground around here. */
+  makeMap(s:Stack) {
+    if (this.info.building || s.id!==I.empty_map) return
+    const n=this.game.maps.make(this.player.x,this.player.z)
+    if (n<0) { this.notice('This world has all the maps it can hold.'); return }
+    const made=stack(I.map,1,n)
+    take(s)
+    if (!s.id) Object.assign(s,made)
+    else this.life.give(made)
   }
   /** Asleep at night and still waiting: somebody else in this world is up. */
   get abed() { return this.data.body.sleep===20 && (.18+this.world.time/24000)%1>=.5 }
@@ -281,6 +297,10 @@ export class Person {
         if (this.milestones) view.milestones=this.milestones.list()
       }
       if (this.life.open) view.bag=this.data.bag
+      if (!this.info.building) {
+        const held=this.data.bag.pack[selected],m=held.id===I.map?this.game.maps.get(held.wear):undefined
+        if (m) view.map={n:held.wear,version:m.version,ox:m.ox,oz:m.oz}
+      }
       this.tradePanel(view)
       if (this.use.charge) view.charge=this.use.charge
       if (this.entities.all.length) view.sprites=this.entities.sprites(this.player)

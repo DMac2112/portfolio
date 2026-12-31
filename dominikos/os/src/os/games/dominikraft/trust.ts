@@ -1,5 +1,6 @@
 import { ITEMS, wearLimit, type Stack } from './core/items'
 import { decodeChunks } from './core/save'
+import { MAX_MAPS, blank, pack, readText, type SavedMap } from './core/maps'
 import { MILESTONES } from './core/milestones'
 import { SIZE, VOLUME, HEIGHT } from './core/chunk'
 import { initialExperience } from './core/experience'
@@ -259,6 +260,28 @@ function velocity(v: unknown) {
   const o = obj(v)
   return { x: num(get(o, 'x'), -16, 16), y: num(get(o, 'y'), -16, 16), z: num(get(o, 'z'), -16, 16) }
 }
+// A map that cannot be read is blank, never an error; numbers outside 0..63 are dropped.
+const BLANK = btoa(String.fromCharCode(...pack(blank())))
+function cleanMaps(v: unknown): SavedMap[] {
+  const seen = new Set<number>(),
+    out: SavedMap[] = []
+  for (const item of list(v, MAX_MAPS * 2)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const o = item as Record<string, unknown>,
+      n = get(o, 'n')
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= MAX_MAPS || seen.has(n)) continue
+    seen.add(n)
+    const p = get(o, 'p'),
+      ok = typeof p === 'string' && readText(p).some(Boolean)
+    out.push({
+      n,
+      x: integer(get(o, 'x'), -COORD, COORD),
+      z: integer(get(o, 'z'), -COORD, COORD),
+      p: ok ? p : BLANK,
+    })
+  }
+  return out.sort((a, b) => a.n - b.n)
+}
 export function cleanCommon(v: unknown): Common {
   const o = obj(v),
     out: Common = { time: num(get(o, 'time'), 0, MAX) }
@@ -272,6 +295,7 @@ export function cleanCommon(v: unknown): Common {
       flash: num(get(w, 'flash'), 0, 1),
     }
   }
+  if (present(o, 'maps')) out.maps = cleanMaps(get(o, 'maps'))
   if (present(o, 'things')) {
     const t = obj(get(o, 'things'))
     const entities = list(get(t, 'entities'), 4096).map((v) => {

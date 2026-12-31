@@ -3,6 +3,7 @@ import { cell, RESULT } from '../core/inventory'
 import { encodeChunks } from '../core/save'
 import { airBelow } from '../core/physics'
 import { arrival } from './arrival'
+import { pack } from '../core/maps'
 import { B } from '../core/blocks'
 import { recipes } from '../core/recipes'
 import type { Game, Controls, Effect } from '../game'
@@ -51,6 +52,7 @@ export class Host extends Link {
   private unpacked:string[]=[]
   private spare=Infinity
   private watched=0
+  private maps=new Map<number,number>()
   private ids=new WeakMap<object,number>()
   constructor(readonly game:Game,send:Send,private options:HostOptions={}) {
     super(send,options.onClosed,options.now)
@@ -299,6 +301,13 @@ export class Host extends Link {
       const stamp=JSON.stringify([others,creatures,sprites])
       if (this.sent.get('scene')!==stamp && this.write({kind:'scene',tick:this.step,others,creatures,sprites}))
         this.sent.set('scene',stamp)
+    }
+    // The maps in the friend's hotbar, one at a time and only after they changed.
+    if (!(this.step%10) && g.maps.size) for (const n of p.heldMaps()) {
+      const map=g.maps.get(n)
+      if (!map || this.maps.get(n)===map.version) continue
+      if (this.write({kind:'map',n,x:map.ox,z:map.oz,data:pack(map.px)})) this.maps.set(n,map.version)
+      break
     }
     const m=p.motion()
     // Friction can leave sub-pixel velocities for hundreds of idle ticks.

@@ -16,6 +16,7 @@ import { WeatherRenderer, type WeatherFrame } from './weather'
 import { NameRenderer, signAnchor } from './names'
 import { compassFace, clockFace, ICON, ORBS, FLAME, HEART, HAND0, FENCE0, extraIcons, iconFace, iconLayers, compassLayer, clockLayer } from './stacks'
 import { frameFor } from './dial'
+import { MapRenderer, type MapFrame } from './maps'
 import { FENCE_ICONS, I, ITEMS, blockOf, LENS, itemParts, paintFenceIcon, paintHand, type Hand } from './hand'
 
 export interface Figure { body:CreatureView; name:string; held:number }
@@ -49,6 +50,8 @@ export interface Frame {
   home?: { x: number; z: number }
   /** Sky and lamp light where the player stands, 0 to 1. */
   glow?: [number, number]
+  /** The map in the hand, held up in front of the eye. */
+  map?: MapFrame
 }
 
 type GL = WebGL2RenderingContext
@@ -120,6 +123,7 @@ export class Renderer {
   private names?:NameRenderer
   private weather?:WeatherRenderer
   private lines?:LineRenderer
+  private maps?:MapRenderer
   private gl: GL
   private shader!: WebGLProgram
   private texture!: WebGLTexture
@@ -155,6 +159,7 @@ export class Renderer {
     this.init()
     this.animals?.restore(this.gl)
     this.weather?.restore(this.gl)
+    this.maps?.restore()
     this.lines=undefined
     for (const section of this.sections.values()) section.batches = upload(this.gl, section.mesh)
     this.lost = false
@@ -227,6 +232,7 @@ export class Renderer {
     this.names?.dispose()
     this.weather?.dispose()
     this.lines?.dispose()
+    this.maps?.dispose()
     this.canvas.removeEventListener('webglcontextlost', this.onLoss)
     this.canvas.removeEventListener('webglcontextrestored', this.onRestore)
     for (const s of this.sections.values()) this.removeChunk(s.x/16, s.z/16)
@@ -564,6 +570,13 @@ export class Renderer {
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
         gl.bindVertexArray(null)
       }
+    }
+    if (frame.map && !frame.camera) {
+      this.maps ??= new MapRenderer(gl)
+      this.maps.draw(frame.map, gl.drawingBufferWidth, gl.drawingBufferHeight)
+      gl.useProgram(this.shader)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture)
     }
     if (!frame.hand || held < 0 || frame.camera) return
     gl.clear(gl.DEPTH_BUFFER_BIT)

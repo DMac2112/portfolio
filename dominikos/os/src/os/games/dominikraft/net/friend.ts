@@ -9,6 +9,7 @@ import { aimAt } from '../creatures'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { mountable } from '../ride'
 import { decodeChunks } from '../core/save'
+import { unpack } from '../core/maps'
 import { Link, name, encode, decode, type Send, type Closed, type Message, type Input } from './wire'
 
 type Scene=Extract<Message,{kind:'scene'}>
@@ -37,6 +38,7 @@ export class Friend extends Link {
   private replays=this.budget(4,50)
   private refreshes=this.budget(2,50)
   private edits=this.budget(20000,1000)
+  private mapsIn=this.budget(8,1000)
   private late=false
   hostName=''
   private swapView?:View['swap']
@@ -190,6 +192,7 @@ export class Friend extends Link {
         p.data.body=m.body; p.data.xp=m.xp; p.data.spawn=m.spawn
         return true
       case 'goals':this.goals=m.goals; return true
+      case 'map': return this.mapsIn() && g.maps.put(m.n,m.x,m.z,unpack(m.data))
       case 'storage':
         if (!Object.hasOwn(g.things.chests,m.station) && !Object.hasOwn(g.things.kilns,m.station) &&
           Object.keys(g.things.chests).length+Object.keys(g.things.kilns).length>=4096) return false
