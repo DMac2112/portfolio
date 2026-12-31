@@ -1097,7 +1097,7 @@ export class Creatures {
     // Update each entity
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i]
-      if (e.spec.role === 'object') { if (e.kind === 'boat') this.tickObject(e, world); else this.tickCart(e, world, players); continue }
+      if (e.spec.role === 'object') { this.tickObject(e, world, players); continue }
       if (e.seat) { this.tickSeated(e); continue }
       const living = players.filter(p => !p.safe)
       const candidates = living.length ? living : players
@@ -1464,54 +1464,42 @@ export class Creatures {
   }
 
   /** A boat: floats, drifts to a stop, sinks where there is no water. No mind of its own. */
-  private tickObject(e: Entity, world: World): void {
-    if (!world.loaded(Math.floor(e.body.x), Math.floor(e.body.z))) { e.loaded = false; return }
-    e.loaded = true
-    if (e.hurtTicks > 0) e.hurtTicks--
-    if (e.invulnTicks > 0) e.invulnTicks--
-    const lit = readLight(world, e.body.x, e.body.y + 0.4, e.body.z)
-    e.sky = lit.sky
-    e.block = lit.block
-    const prevX = e.body.x, prevZ = e.body.z
-    glide(world, e.body, e.vel, e.vel, 0, 0, false)
-    e.walk += Math.hypot(e.body.x - prevX, e.body.z - prevZ)
-    e.speed = clamp(Math.hypot(e.vel.x, e.vel.z) * 20 / 8, 0, 1)
-    if (e.body.y < -10) this.damageEntity(e, 100, e.body, 0, false)
-  }
-
-  /** A cart on its rails: pushed by what walks into it, boarded by an animal when it is rolling, stopped where nothing is loaded. */
-  private tickCart(e: Entity, world: World, players: PlayerInfo[]): void {
-    const b = e.body
-    if (!world.loaded(Math.floor(b.x), Math.floor(b.z))) { e.loaded = false; e.vel.x = e.vel.y = e.vel.z = 0; return }
+  /** A boat drifts; a cart rolls on its rails: pushed by what walks into it, boarded by an animal when it is rolling, stopped where nothing is loaded. */
+  private tickObject(e: Entity, world: World, players: PlayerInfo[]): void {
+    const b = e.body, boat = e.kind === 'boat'
+    if (!world.loaded(Math.floor(b.x), Math.floor(b.z))) { e.loaded = false; if (!boat) e.vel.x = e.vel.y = e.vel.z = 0; return }
     e.loaded = true
     if (e.hurtTicks > 0) e.hurtTicks--
     if (e.invulnTicks > 0) e.invulnTicks--
     const lit = readLight(world, b.x, b.y + 0.4, b.z)
     e.sky = lit.sky
     e.block = lit.block
-    const push = { x: 0, z: 0 }
-    const touch = (o: Body) => {
-      const dx = b.x - o.x, dz = b.z - o.z, r = (b.width + o.width) / 2
-      if (Math.abs(dx) >= r || Math.abs(dz) >= r || o.y >= b.y + b.height || o.y + o.height <= b.y) return false
-      const d = Math.hypot(dx, dz) || 1
-      push.x += dx / d
-      push.z += dz / d
-      return true
-    }
-    for (const p of players) touch(p.body)
-    const rolling = Math.hypot(e.vel.x, e.vel.z) > 0.05
-    for (const o of this.entities) {
-      if (o === e || o.spec.role === 'object' || o.dying || o.seat || Math.abs(o.body.x - b.x) > 1.6 || Math.abs(o.body.z - b.z) > 1.6) continue
-      if (touch(o.body) && rolling && !e.passenger && e.kind === 'cart' && this.seatable(o)) {
-        e.passenger = o.id
-        o.seat = e.id
-        o.goal = null
-        o.path = []
-      }
-    }
     const px = b.x, pz = b.z
-    roll(world, b, e.vel, push, false)
-    e.yaw = facing(e.yaw, e.vel.x, e.vel.z)
+    if (boat) glide(world, b, e.vel, e.vel, 0, 0, false)
+    else {
+      const push = { x: 0, z: 0 }
+      const touch = (o: Body) => {
+        const dx = b.x - o.x, dz = b.z - o.z, r = (b.width + o.width) / 2
+        if (Math.abs(dx) >= r || Math.abs(dz) >= r || o.y >= b.y + b.height || o.y + o.height <= b.y) return false
+        const d = Math.hypot(dx, dz) || 1
+        push.x += dx / d
+        push.z += dz / d
+        return true
+      }
+      for (const p of players) touch(p.body)
+      const rolling = Math.hypot(e.vel.x, e.vel.z) > 0.05
+      for (const o of this.entities) {
+        if (o === e || o.spec.role === 'object' || o.dying || o.seat || Math.abs(o.body.x - b.x) > 1.6 || Math.abs(o.body.z - b.z) > 1.6) continue
+        if (touch(o.body) && rolling && !e.passenger && e.kind === 'cart' && this.seatable(o)) {
+          e.passenger = o.id
+          o.seat = e.id
+          o.goal = null
+          o.path = []
+        }
+      }
+      roll(world, b, e.vel, push, false)
+      e.yaw = facing(e.yaw, e.vel.x, e.vel.z)
+    }
     e.walk += Math.hypot(b.x - px, b.z - pz)
     e.speed = clamp(Math.hypot(e.vel.x, e.vel.z) * 20 / 8, 0, 1)
     if (b.y < -10) this.damageEntity(e, 100, b, 0, false)

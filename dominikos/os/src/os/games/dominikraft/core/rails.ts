@@ -15,9 +15,10 @@ export const DRIVE_REACH = 8
 /** A feeling rail stays on this many ticks after the last time something stood on it. */
 export const FEEL_TICKS = 10
 
-export const isRail = (id: number) => id === B.rail || id === B.driving_rail || id === B.feeling_rail
+// Block ids run rail, driving rail, feeling rail.
+export const isRail = (id: number) => id >= B.rail && id <= B.feeling_rail
 /** Driving and feeling rails: straight or sloped only. */
-export const isStraightRail = (id: number) => id === B.driving_rail || id === B.feeling_rail
+export const isStraightRail = (id: number) => id > B.rail && id <= B.feeling_rail
 
 /** Shape 0-9 of a rail whatever its meta byte says. Never throws. */
 export function railShape(id: number, meta: number) {
@@ -33,26 +34,21 @@ export function railMeta(id: number, meta: number) {
 }
 
 // Sides as 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x).
+// An end is a side 0-3, plus 4 when it is the raised end of a slope.
 const SIDE: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]]
 const opposite = (d: number) => (d + 2) & 3
-interface End { d: number; up: boolean }
-const e = (d: number, up = false): End => ({ d, up })
-const ENDS: readonly (readonly [End, End])[] = [
-  [e(0), e(2)], [e(1), e(3)],
-  [e(3), e(1, true)], [e(1), e(3, true)], [e(2), e(0, true)], [e(0), e(2, true)],
-  [e(2), e(1)], [e(2), e(3)], [e(0), e(3)], [e(0), e(1)],
+const ENDS: readonly (readonly [number, number])[] = [
+  [0, 2], [1, 3], [3, 5], [1, 7], [2, 4], [0, 6], [2, 1], [2, 3], [0, 3], [0, 1],
 ]
-const find = (a: End, b: End) => ENDS.findIndex(([p, q]) =>
-  p.d === a.d && p.up === a.up && q.d === b.d && q.up === b.up || p.d === b.d && p.up === b.up && q.d === a.d && q.up === a.up)
-const hasEnd = (shape: number, d: number, up: boolean) => ENDS[shape].some(x => x.d === d && x.up === up)
+const find = (a: number, b: number) => ENDS.findIndex(([p, q]) => p === a && q === b || p === b && q === a)
 const straight = (d: number) => d & 1
 // Shape rising toward side d.
 const rising = (d: number) => [4, 2, 5, 3][d]
 
 /** The two ends of a shape as (dx,dz) pairs, and which of them (0, 1, or -1 for none) sits one block higher. */
-export function railExits(shape: number): { exits: [[number, number], [number, number]]; up: -1 | 0 | 1 } {
+export function railExits(shape: number) {
   const [a, b] = ENDS[shape >= 0 && shape <= 9 ? shape : 0]
-  return { exits: [[...SIDE[a.d]], [...SIDE[b.d]]] as [[number, number], [number, number]], up: a.up ? 0 : b.up ? 1 : -1 }
+  return { exits: [SIDE[a & 3], SIDE[b & 3]] as const, up: a > 3 ? 0 : b > 3 ? 1 : -1 }
 }
 
 export interface Grid {
@@ -61,43 +57,46 @@ export interface Grid {
   set(x: number, y: number, z: number, id: number, m?: number): boolean
   loaded(x: number, z: number): boolean
 }
-const shapeAt = (w: Grid, x: number, y: number, z: number) => {
+const shapeAt = (w: Pick<Grid, 'get' | 'meta'>, x: number, y: number, z: number) => {
   const id = w.get(x, y, z)
   return isRail(id) ? railShape(id, w.meta(x, y, z)) : -1
 }
 
-/** The rail beyond end `end` of the rail at x,y,z is joined back to it: it has an end that meets this one. */
-function joined(w: Grid, x: number, y: number, z: number, end: End) {
-  const [dx, dz] = SIDE[end.d], back = opposite(end.d)
-  const tries = end.up ? [[y + 1, false]] : [[y, false], [y - 1, true]]
-  return tries.some(([ty, up]) => {
-    const s = shapeAt(w, x + dx, ty as number, z + dz)
-    return s >= 0 && hasEnd(s, back, up as boolean)
-  })
+/**
+ * The rail that meets end `e` (0 or 1) of shape `s` at x,y,z: its x,y,z, its shape and which of its ends meets, or
+ * undefined. With `crest` a raised end also meets a rail at its own height whose end that faces back is raised.
+ */
+export function meet(w: Pick<Grid, 'get' | 'meta'>, x: number, y: number, z: number, s: number, e: number, crest = false) {
+  const end = ENDS[s][e], up = end >> 2, [dx, dz] = SIDE[end & 3], back = opposite(end & 3)
+  for (const [dy, hi] of crest || !up ? [[up, 0], [up - 1, 4]] : [[1, 0]]) {
+    const n = shapeAt(w, x + dx, y + dy, z + dz)
+    const f = n < 0 ? -1 : ENDS[n].indexOf(back + hi)
+    if (f >= 0) return [x + dx, y + dy, z + dz, n, f] as const
+  }
 }
 
-interface Link { d: number; kind: 'flat' | 'up' | 'down'; x: number; y: number; z: number; turn: number }
+// A link: side d, kind 0 flat, 1 up, 2 down, the rail there and the turn it needs.
+interface Link { d: number; kind: number; x: number; y: number; z: number; turn: number }
 /** What the rail at q must become to have end `want`: -1 as it is, -2 impossible, else the new shape. */
-function turnTo(w: Grid, x: number, y: number, z: number, want: End) {
-  const id = w.get(x, y, z), s = railShape(id, w.meta(x, y, z))
-  if (hasEnd(s, want.d, want.up)) return -1
-  const held = ENDS[s].filter(end => joined(w, x, y, z, end))
+function turnTo(w: Grid, x: number, y: number, z: number, want: number) {
+  const id = w.get(x, y, z), s = railShape(id, w.meta(x, y, z)), wd = want & 3
+  if (ENDS[s].includes(want)) return -1
+  const held = ENDS[s].filter((_, e) => meet(w, x, y, z, s, e))
   if (held.length > 1) return -2
-  if (!held.length) return want.up ? rising(want.d) : straight(want.d)
+  if (!held.length) return want > 3 ? rising(wd) : straight(wd)
   const [keep] = held
-  if (keep.up) return -2
-  if (want.up) return keep.d === opposite(want.d) ? rising(want.d) : -2
-  if (keep.d === opposite(want.d)) return straight(want.d)
+  if (keep > 3) return -2
+  if (want > 3) return keep === opposite(wd) ? rising(wd) : -2
+  if (keep === opposite(wd)) return straight(wd)
   return isStraightRail(id) ? -2 : find(keep, want)
 }
 
 function link(w: Grid, x: number, y: number, z: number, d: number): Link | null {
-  const [dx, dz] = SIDE[d], back = opposite(d)
-  const tries: [number, 'flat' | 'up' | 'down', boolean][] = [[y, 'flat', false], [y + 1, 'up', false], [y - 1, 'down', true]]
-  for (const [ty, kind, up] of tries) {
-    const a = x + dx, c = z + dz
+  const [dx, dz] = SIDE[d], a = x + dx, c = z + dz
+  for (const kind of [0, 1, 2]) {
+    const ty = y + [0, 1, -1][kind]
     if (!w.loaded(a, c) || !isRail(w.get(a, ty, c))) continue
-    const turn = turnTo(w, a, ty, c, { d: back, up })
+    const turn = turnTo(w, a, ty, c, opposite(d) + (kind > 1 ? 4 : 0))
     if (turn !== -2) return { d, kind, x: a, y: ty, z: c, turn }
   }
   return null
@@ -116,17 +115,17 @@ export function lay(w: Grid, x: number, y: number, z: number, id: number, facing
   let shape = straight(facing), chosen: Link[] = []
   const pair = pairs.find(([a, b]) => {
     const p = links[a], q = links[b]
-    return p && q && (p.kind === 'up' ? 1 : 0) + (q.kind === 'up' ? 1 : 0) < 2 &&
-      (p.kind !== 'up' && q.kind !== 'up' || opposite(a) === b)
+    return p && q && (p.kind === 1 ? 1 : 0) + (q.kind === 1 ? 1 : 0) < 2 &&
+      (p.kind !== 1 && q.kind !== 1 || opposite(a) === b)
   })
   if (pair) {
     chosen = [links[pair[0]]!, links[pair[1]]!]
-    shape = find({ d: chosen[0].d, up: chosen[0].kind === 'up' }, { d: chosen[1].d, up: chosen[1].kind === 'up' })
+    shape = find(chosen[0].d + (chosen[0].kind === 1 ? 4 : 0), chosen[1].d + (chosen[1].kind === 1 ? 4 : 0))
   } else {
     const one = links.find(l => l)
     if (one) {
       chosen = [one]
-      shape = one.kind === 'up' ? rising(one.d) : straight(one.d)
+      shape = one.kind === 1 ? rising(one.d) : straight(one.d)
     }
   }
   const turns: Laid['turns'] = []
@@ -141,9 +140,9 @@ export function lineNext(w: Grid, x: number, y: number, z: number, d: number): [
   const [dx, dz] = SIDE[d], back = opposite(d)
   for (const ty of [y, y + 1, y - 1]) {
     const id = w.get(x + dx, ty, z + dz)
-    if (isStraightRail(id) && hasEnd(railShape(id, w.meta(x + dx, ty, z + dz)), back, ty === y - 1)) return [x + dx, ty, z + dz]
+    if (isStraightRail(id) && ENDS[railShape(id, w.meta(x + dx, ty, z + dz))].includes(back + (ty < y ? 4 : 0))) return [x + dx, ty, z + dz]
   }
   return null
 }
 /** The two sides a straight rail's line runs along. */
-export const lineSides = (shape: number): [number, number] => [ENDS[shape][0].d, ENDS[shape][1].d]
+export const lineSides = (shape: number): [number, number] => [ENDS[shape][0] & 3, ENDS[shape][1] & 3]

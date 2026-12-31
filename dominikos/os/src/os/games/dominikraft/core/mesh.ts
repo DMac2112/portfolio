@@ -197,15 +197,14 @@ function dust(p:number,origin:number) {
 }
 // A rail is one flat quad just above the floor; a slope runs from the low edge to a block higher at the high edge.
 // The picture runs north-south, so it turns a quarter for east-west and for each curve.
-const FLOOR=[[0,16],[16,16],[16,0],[0,0]] // x,z of the four corners, as corners 0..3 of a top face
-const TURNS=[0,1,2,3,4,5,6,7,8,9].map(s=>s===1 || s===2 || s===3 ? 1 : s===7 ? 1 : s===8 ? 2 : s===9 ? 3 : 0)
+const TURNS=[0,1,1,1,0,0,0,1,2,3]
 function rail(p:number,origin:number) {
-  const id=ids[p], s=railShape(id,meta[p]), {exits,up}=railExits(s), turn=TURNS[s]
+  const id=ids[p], s=railShape(id,meta[p]), {exits,up}=railExits(s), turn=TURNS[s], [hx,hz]=exits[up<0 ? 0 : up]
   attr.fill(faceTile(id,meta[p],3) | 6<<8 | sky[p]<<15 | light[p]<<21 | 10<<27)
-  const high=up===-1 ? null : exits[up]
   for (let i=0;i<4;i++) {
-    const [x,z]=FLOOR[i]
-    const rise=high && (high[0] ? (x===16)===(high[0]>0) : (z===16)===(high[1]>0)) ? 16 : 0
+    // Corners 0..3 of a top face run (0,16), (16,16), (16,0), (0,0) in x,z.
+    const x=((i&1)^(i>>1))*16, z=(1-(i>>1))*16
+    const rise=up>=0 && ((hx ? x : z)===16)===(hx+hz>0) ? 16 : 0
     pos[i]=(origin+pack(x,RAIL_LIFT+rise,z)) | ((i+turn)&3)<<30
   }
   layers[1].quad(pos,attr,false)

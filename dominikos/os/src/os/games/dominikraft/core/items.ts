@@ -53,7 +53,6 @@ TRAVEL_ITEMS.forEach(([key,name,stack],k)=>{
 })
 // Piece 4: carts, fixed ids from 447. Append only.
 for (const [k,key,name] of [[0,'cart','Cart'],[1,'chest_cart','Chest cart']] as const) {
-  if (ITEMS[447+k]) throw new Error('item ids overlap the cart range')
   register(447+k,key,name)
   ITEMS[447+k].stack=1
 }

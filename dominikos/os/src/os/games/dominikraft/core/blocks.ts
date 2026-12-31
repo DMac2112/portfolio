@@ -204,9 +204,7 @@ define('piston_head', 1.5, 'stone','pickaxe', { shape: 'head', opaque: false, ab
 define('dispenser', 3.5, 'stone','pickaxe', { minLevel: 1 }, 'furnace_side', 'furnace_top', 'furnace_top', 'dispenser_front')
 tile('dispenser_front_vertical')
 // Rails, blocks 123-125. Meta layouts are in core/rails.ts.
-define('rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'rail')
-define('driving_rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'driving_rail')
-define('feeling_rail', .7, 'stone','pickaxe', { shape: 'rail', solid: false, opaque: false, absorption: 0 }, 'feeling_rail')
+for (const k of ['rail', 'driving_rail', 'feeling_rail']) define(k, .7, 'stone','pickaxe', { shape: 'rail', solid: false })
 for (const t of ['rail_curved','driving_rail_on','feeling_rail_on']) tile(t)
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */

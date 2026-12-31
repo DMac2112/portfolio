@@ -6,7 +6,7 @@ import type { World } from './core/world'
 import type { SavedCreature } from './creatures'
 import { STAY, type HorseRide } from './horse'
 import type { Person } from './person'
-import { CART, cartAt } from './cart'
+import { CART, cartAt, outside } from './cart'
 
 const STEP = 1 / 20
 const grid = (v: number) => Math.round(v * 1024) / 1024
@@ -79,10 +79,6 @@ export function glide(w: World, b: Body, v: Vec3, walk: { x: number; z: number }
   return travel
 }
 
-function outside(w: Reader, x: number, z: number, r = .3) {
-  const k = w.wall
-  return !!k && (x < k.x0 * 16 + r || x > k.x1 * 16 - r || z < k.z0 * 16 + r || z > k.z1 * 16 - r)
-}
 const ORDER = [0, 1, 7, 2, 6, 3, 5, 4]
 /** Nearest free place for a person to stand around a mount, looking toward `yaw` first. Land before water. */
 export function spot(w: World, at: Vec3, yaw: number, half: number): Vec3 | undefined {
@@ -90,7 +86,7 @@ export function spot(w: World, at: Vec3, yaw: number, half: number): Vec3 | unde
   for (const land of [true, false]) for (const ring of [half + 0.4, half + 1.2]) for (const k of ORDER) for (const up of land ? [1, 0] : [0]) {
     const a = yaw + (k * Math.PI) / 4
     Object.assign(b, { x: at.x + Math.sin(a) * ring, y: at.y + up, z: at.z - Math.cos(a) * ring, fall: 0, grounded: false })
-    if (!w.loaded(Math.floor(b.x), Math.floor(b.z)) || outside(w, b.x, b.z) || blocked(w, b)) continue
+    if (!w.loaded(Math.floor(b.x), Math.floor(b.z)) || outside(w, b.x, b.z, .3) || blocked(w, b)) continue
     if (land) {
       move(w, b, { x: 0, y: -2.5, z: 0 })
       if (!b.grounded || b.y < at.y - 1.2 || b.y > at.y + 1.05) continue

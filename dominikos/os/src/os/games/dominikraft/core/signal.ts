@@ -23,7 +23,7 @@
 //  it, never dust. A torch goes out while the block it hangs on is charged.
 import { B, BLOCKS, FACING, OPAQUE, SOLID, farmMeta, kind } from './blocks'
 import { index, type Reader } from './chunk'
-import { DRIVE_REACH, FEEL_TICKS, lineNext, lineSides, railMeta, railShape } from './rails'
+import { DRIVE_REACH, FEEL_TICKS, lineNext, isRail, lineSides, railMeta, railShape } from './rails'
 
 export interface Hooks {
   /** Somebody (stone plate) or something (wooden plate) stands on this plate. */
@@ -251,10 +251,12 @@ export function changedAt(w:Wire,x:number,y:number,z:number,id:number,old:number
 }
 /** Wakes the driving rails on the lines through x,y,z, as far as power can travel. */
 function wakeLine(w:Wire,x:number,y:number,z:number) {
-  for (let d=0;d<4;d++) {
-    let at:[number,number,number]|null=[x,y,z]
-    for (let i=0;i<DRIVE_REACH && (at=lineNext(w,at[0],at[1],at[2],d));i++) w.wake(at[0],at[1],at[2])
-  }
+  for (let d=0;d<4;d++) along(w,x,y,z,d,(a,b,c)=>w.wake(a,b,c))
+}
+/** Calls f on each straight rail up to DRIVE_REACH along side d of x,y,z, until f says yes. */
+function along(w:Wire,x:number,y:number,z:number,d:number,f:(x:number,y:number,z:number)=>unknown) {
+  let at:[number,number,number]|null=[x,y,z]
+  for (let i=0;i<DRIVE_REACH && (at=lineNext(w,at[0],at[1],at[2],d));i++) if (f(...at)) return
 }
 /** Meta a saved or sent cell may have: a byte nobody knows becomes the plain one. */
 export const cellMeta=(id:number,m:number)=>signalMeta(id,farmMeta(id,m))
@@ -285,7 +287,7 @@ export function held(w:Wire,x:number,y:number,z:number,id:number,m:number) {
   const on=(d:number)=>!w.loaded(x+DX[d],z+DZ[d]) || !!SOLID[w.get(x+DX[d],y+DY[d],z+DZ[d])]
   if (id===B.lever || id===B.button) return on(attach(m))
   if (id===B.spark_torch) return on(torchSide(m))
-  if (id===B.spark_dust || id===B.pressure_plate || id===B.repeater || id===B.rail || id===B.driving_rail || id===B.feeling_rail) return on(2) && OPAQUE[w.get(x,y-1,z)]===1
+  if (id===B.spark_dust || id===B.pressure_plate || id===B.repeater || isRail(id)) return on(2) && OPAQUE[w.get(x,y-1,z)]===1
   return true
 }
 
@@ -363,13 +365,7 @@ function drive(w:Wire,x:number,y:number,z:number,m:number) {
   let cost=1
   const fed=powered(w,x,y,z)
   let on=fed
-  if (!fed) for (const side of lineSides(railShape(B.driving_rail,m))) {
-    let at:[number,number,number]|null=[x,y,z]
-    for (let i=0;!on && i<DRIVE_REACH && (at=lineNext(w,at[0],at[1],at[2],side));i++) {
-      cost++
-      on=powered(w,at[0],at[1],at[2])
-    }
-  }
+  if (!fed) for (const side of lineSides(railShape(B.driving_rail,m))) if (!on) along(w,x,y,z,side,(a,b,c)=>(cost++,on=powered(w,a,b,c)))
   const next=(m&7)|(on ? 8 : 0)|(fed ? 16 : 0)
   if (next!==m) w.set(x,y,z,B.driving_rail,next)
   return cost
@@ -418,7 +414,7 @@ export function signalMeta(id:number,m:number) {
   if (id===B.button) return (kind(m)>1 ? 0 : m&0xf0)|attach(m)|(m&8)
   if (id===B.pressure_plate) return (kind(m)>1 ? 0 : m&0xf0)|(m&1)
   if (id===B.spark_block) return 0
-  if (id===B.rail || id===B.driving_rail || id===B.feeling_rail) return railMeta(id,m)
+  if (isRail(id)) return railMeta(id,m)
   if (id===B.iron_door || id===B.iron_trapdoor) return m&31
   if (id===B.spark_torch) return (m&7)>4 ? 0 : m&8 ? m : m&7
   if (id===B.repeater) return m&31
