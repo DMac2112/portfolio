@@ -20,7 +20,7 @@
 //  (nothing opaque above it) or one down (nothing opaque beside it), and points to what it joins.
 //  A plain block is charged by a lever or button on it, a pressed plate on it, a lit torch under it,
 //  a repeater facing it, or live dust on it or pointing into it. A charged block powers parts beside
-//  it, never dust. A torch goes out while the block it hangs on is charged.
+//  it, and dust too unless only dust charges it. A torch goes out while the block it hangs on is charged.
 import { B, BLOCKS, FACING, OPAQUE, SOLID, farmMeta, kind } from './blocks'
 import { index, type Reader } from './chunk'
 import { DRIVE_REACH, FEEL_TICKS, lineNext, isRail, meet, railMeta, railShape } from './rails'
@@ -115,8 +115,8 @@ function sourceTo(id:number,m:number,d:number) {
   return 0
 }
 
-/** A plain block here is charged. */
-export function charged(w:Reader,x:number,y:number,z:number) {
+/** A plain block here is charged (strong: by more than dust, which is what it passes on to dust). */
+export function charged(w:Reader,x:number,y:number,z:number,strong=false) {
   if (!PLAIN[w.get(x,y,z)]) return false
   for (let d=0;d<6;d++) {
     const a=x+DX[d], b=y+DY[d], c=z+DZ[d], id=w.get(a,b,c)
@@ -127,7 +127,7 @@ export function charged(w:Reader,x:number,y:number,z:number) {
     else if (id===B.feeling_rail) { if (m&8 && d===3) return true }
     else if (id===B.spark_torch) { if (!(m&8) && d===2) return true }
     else if (id===B.repeater) { if (m&16 && repeaterFace(m)===(d^1)) return true }
-    else if (isDust(id) && m&15 && (d===3 || d!==2 && points(w,a,b,c,d^1))) return true
+    else if (!strong && isDust(id) && m&15 && (d===3 || d!==2 && points(w,a,b,c,d^1))) return true
   }
   return false
 }
@@ -161,6 +161,7 @@ function input(w:Reader,x:number,y:number,z:number) {
   for (let d=0;d<6;d++) {
     const a=x+DX[d], b=y+DY[d], c=z+DZ[d], id=w.get(a,b,c)
     if (id>=B.spark_dust) best=Math.max(best,sourceTo(id,w.meta(a,b,c),d^1))
+    else if (charged(w,a,b,c,true)) return 15
   }
   return best
 }

@@ -48,7 +48,7 @@ export function quiet(w:World,b:Box,max=60) {
 }
 
 // ---- slow reference ----
-// Dust strength = max(source beside it, linked dust - 1), recomputed from 0 until nothing changes.
+// Dust strength = max(source beside it or hanging on a stone beside it, linked dust - 1), recomputed from 0 until nothing changes.
 const D=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]]
 const SIDE=[4,1,5,0] // facing index to direction, north east south west
 const k=(x:number,y:number,z:number)=>x+','+y+','+z
@@ -107,6 +107,11 @@ export class Reference {
       const a=x+dx, b=y+dy, c=z+dz, id=this.id(a,b,c)
       if ((id===B.lever || id===B.button) && this.on(a,b,c)) best=15
       if (id===B.spark_block) best=15
+      // A lever or button that hangs on this stone reaches the dust through it.
+      if (id===B.stone) for (let d=0;d<6;d++) {
+        const e=a+D[d][0], f=b+D[d][1], g=c+D[d][2], on=this.id(e,f,g)
+        if ((on===B.lever || on===B.button) && this.on(e,f,g) && attachSide(this.w.meta(e,f,g))===(d^1)) best=15
+      }
     }
     return best
   }

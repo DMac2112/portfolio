@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { B } from './blocks'
 import { Chunk } from './chunk'
+import { repeaterFace } from './signal'
 import { World } from './world'
 
 function flat() {
@@ -216,4 +217,30 @@ it('the last plate stops body checks when removed or unloaded',()=>{
   expect(w.plates).toBe(1)
   w.set(1,4,1,0)
   expect(w.plates).toBe(0)
+})
+
+it('what hangs on a block or points into it reaches the dust on the other side, dust alone does not', () => {
+  const east=[0,1,2,3].find(m=>repeaterFace(m)===1)!
+  const sources:Record<string,(w:World)=>void>={
+    lever: w=>{ w.set(-1,4,0,B.lever,1|8) },
+    button: w=>{ w.set(-1,4,0,B.button,1|8) },
+    plate: w=>{ w.set(0,5,0,B.pressure_plate,1) },
+    torch: w=>{ w.set(0,3,0,B.spark_torch,0) },
+    repeater: w=>{ w.set(-2,4,0,B.spark_block); w.set(-1,4,0,B.repeater,east) },
+  }
+  for (const [name,source] of Object.entries(sources)) {
+    const w=flat()
+    w.set(0,4,0,B.stone); w.set(1,4,0,B.spark_dust); w.set(2,4,0,B.spark_dust)
+    run(w,2)
+    expect(w.meta(1,4,0),name+' before').toBe(0)
+    source(w); run(w,4)
+    expect([w.meta(1,4,0),w.meta(2,4,0)],name).toEqual([15,14])
+    w.set(0,4,0,0); w.set(-1,4,0,0); w.set(0,5,0,0); w.set(0,3,0,0); run(w,6)
+    expect(w.meta(2,4,0),name+' after').toBe(0)
+  }
+  const w=flat()
+  w.set(-3,4,0,B.lever,2|8); w.set(-2,4,0,B.spark_dust); w.set(-1,4,0,B.spark_dust)
+  w.set(0,4,0,B.stone); w.set(1,4,0,B.spark_dust); w.set(0,4,1,B.spark_lamp)
+  run(w,4)
+  expect([w.meta(-1,4,0),w.meta(1,4,0),w.meta(0,4,1)&1]).toEqual([14,0,1])
 })
