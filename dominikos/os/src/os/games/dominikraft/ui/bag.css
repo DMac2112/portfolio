@@ -98,3 +98,12 @@
 @media (prefers-reduced-motion:reduce) {
   .dk-shine { animation:none; background-position:50% 0 }
 }
+/* The learning table: the thing and the blue stone side by side, the offers under them. */
+.dk-learn { min-height:0; align-items:flex-start }
+.dk-learn>div { display:grid; justify-items:center; gap:3px }
+.dk-learn small,.dk-offers :is(small,p) { margin:0; font-size:13px; color:var(--frost) }
+.dk-offers { display:grid; gap:5px; width:100%; align-content:start }
+.dk-offers button { display:grid; gap:1px; text-align:left; min-height:42px; padding:4px 10px 6px }
+.dk-offers button>span:first-child { font-size:13px; color:var(--sun) }
+.dk-offers button>span:last-child { font-size:15px }
+.dk-offers button:disabled { opacity:.6; cursor:default; box-shadow:none; background:#45576a }

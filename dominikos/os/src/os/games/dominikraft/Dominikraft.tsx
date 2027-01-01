@@ -401,7 +401,7 @@ function Game({active,touch:system,muted,who,onQuit,alone=false}:DominikraftProp
       </div>}
       {screen==='blocks' && hud && <Catalogue hud={hud} select={select} done={play}
         equip={id=>{session.current?.input.equip(id);play()}}/>}
-      {screen==='bag' && hud?.bag && <Inventory b={hud.bag} send={a=>session.current?.command(a)} done={play} touch={touch}/>}
+      {screen==='bag' && hud?.bag && <Inventory b={hud.bag} send={a=>session.current?.command(a)} done={play} touch={touch} level={hud.status?.level}/>}
       {screen==='swap' && hud?.swap && <Swap swap={hud.swap} onSwap={i=>session.current?.swapCommand('trade',i)} done={play}/>}
       {screen==='dead' && <div className="dk-panel">
         <h2>You died</h2><p>{hud?.status?.death}</p>

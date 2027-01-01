@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { renderPortraitPixels } from '../render/portrait'
 import { ARM, BOX, CURSOR, GRID, RESULT, cell, planFill, type Action, type Bag } from '../core/inventory'
 import { I, ITEMS, type Stack } from '../core/items'
-import { describe } from '../core/powers'
+import { B } from '../core/blocks'
+import { describe, words } from '../core/powers'
+import { priceOf } from '../core/learning'
 import { recipes } from '../core/recipes'
 import type { Hud } from '../session'
 import { Bar, BlockIcon, Shine, Wear } from './Blocks'
@@ -69,16 +71,34 @@ function Book({b,send,close}:{b:Bag;send:Send;close:()=>void}) {
     })}
   </aside>
 }
+/** The three things the learning table offers: the level, the blue stone and the first power in plain words. */
+function Offers({b,level,send,away}:{b:Bag;level:number;send:Send;away:()=>void}) {
+  const [thing,stone]=b.bench!,list=b.offers??[]
+  const hint=!thing.id?'Put something to teach in the first place and blue stone in the second.':
+    thing.powers?'It has its powers already.':!list.length?'This cannot be taught.':''
+  return <div className="dk-offers">
+    <small>Bookshelves {b.shelves??0}</small>
+    {hint?<p>{hint}</p>:list.map((o,i)=>{
+      const price=priceOf(i),need=Math.max(o.level,price)
+      const ready=stone.id===I.blue_stone && stone.count>=price && level>=need
+      return <button key={i} type="button" disabled={!ready} onFocus={away} onClick={()=>send({kind:'learn',offer:i})}>
+        <span>Level {need} · {price} blue stone</span>
+        <span>{words(o.powers[0])}{o.powers.length>1?' and '+(o.powers.length-1)+' more':''}</span>
+      </button>
+    })}
+  </div>
+}
 function Contents({s}:{s:Stack}) {
   return <><BlockIcon id={s.id}/><Wear {...s}/><Shine on={!!s.powers}/>{s.count>1 && <b>{s.count}</b>}</>
 }
 interface Gesture { at:number; start:number; right:boolean; shift:boolean; indices:number[] }
-export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;touch:boolean}) {
+export function Inventory({b,send,done,touch,level=0}:{b:Bag;send:Send;done:()=>void;touch:boolean;level?:number}) {
   const [book,setBook]=useState(false),[move,setMove]=useState(false)
   const [hover,setHover]=useState<number>(),[one,setOne]=useState(false)
   const ref=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
   const drag=useRef<Gesture>(),last=useRef({at:-2,time:0})
-  const station=b.chest?b.chest.length===9?'Dispenser':b.cart!==undefined?'Chest cart':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
+  const desk=b.desk===B.learning_table && !!b.bench
+  const station=desk?'Learning table':b.chest?b.chest.length===9?'Dispenser':b.cart!==undefined?'Chest cart':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
   const selected=hover===undefined?undefined:cell(b,hover)
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -118,7 +138,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
   function slot(i:number) {
     const s=cell(b,i)
     const empty=i>=ARM && i<GRID?['Helmet','Chestplate','Leggings','Boots'][i-ARM]:
-      b.kiln && i>=BOX?['Input','Fuel','Output'][i-BOX]:i===RESULT?'Result':'Empty'
+      b.kiln && i>=BOX?['Input','Fuel','Output'][i-BOX]:b.bench && i>=BOX?['Thing','Blue stone'][i-BOX]:i===RESULT?'Result':'Empty'
     const title=s?.id?[ITEMS[s.id].name,...describe(s)].join('\n'):empty
     return <button key={i} className="dk-cell" data-cell={i} aria-label={title} title={title}
       onFocus={()=>setHover(i)} onClick={e=>{if (!e.detail) send({kind:'click',index:i})}}
@@ -140,12 +160,14 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
     if (drag.current && i!==undefined && !drag.current.indices.includes(i)) drag.current.indices.push(i)
   }} onPointerUp={finish} onPointerCancel={()=>{drag.current=undefined}}>
     <header><h2>{station}</h2>
-      {!f && !b.chest && <button aria-pressed={book} onClick={()=>setBook(!book)}>Recipes</button>}
+      {!f && !b.chest && !desk && <button aria-pressed={book} onClick={()=>setBook(!book)}>Recipes</button>}
       <button onClick={done}>Done</button>
     </header>
     <div className="dk-bagleft">
-    <section className="dk-bench">
-      {b.chest?b.chest.length===9?grid(BOX,9,3):grid(BOX,27,9):f?<div className="dk-smelt">
+    <section className={'dk-bench'+(desk?' dk-learn':'')}>
+      {desk?<>
+        <div>{slot(BOX)}<small>Thing</small></div><span>+</span><div>{slot(BOX+1)}<small>Blue stone</small></div>
+      </>:b.chest?b.chest.length===9?grid(BOX,9,3):grid(BOX,27,9):f?<div className="dk-smelt">
         <div>{slot(BOX)}<div className="dk-flame"><i style={{height:100*f.burn/(f.duration||1)+'%'}}/></div>{slot(BOX+1)}</div>
         <div className="dk-progress"><i style={{width:f.cook/2+'%'}}/></div>{slot(BOX+2)}
       </div>:<>
@@ -153,6 +175,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
         {grid(GRID,b.grid.length,Math.sqrt(b.grid.length))}<span>➜</span>{slot(RESULT)}
       </>}
     </section>
+    {desk && <Offers b={b} level={level} send={send} away={()=>setHover(undefined)}/>}
     </div>
     <div className="dk-bagright">
     <div className="dk-pack">{grid(9,27,9)}</div>
