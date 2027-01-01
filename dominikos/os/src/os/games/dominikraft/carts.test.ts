@@ -452,3 +452,45 @@ describe('empty carts', () => {
     expect(best).toBeLessThan(1)
   })
 })
+
+describe('cart collision regressions', () => {
+  it('a bump cannot push the last cart off the end', () => {
+    const g = table(open, land(), g => row(g, 4, 12, 8))
+    moor(g, 12.5, TOP, 8.5)
+    moor(g, 12.99, TOP, 8.5)
+    run(g, {})
+    expect(carts(g).every(c => c.x < 13)).toBe(true)
+    expect(carts(g)[1].x - carts(g)[0].x).toBeCloseTo(.98)
+  })
+  it('a bad passenger number never brings animal one into a cart', () => {
+    const g = table(open, land(), g => row(g, 4, 12, 8))
+    const pig = { ...moor(g, 5, TOP, 8.5, 'pig'), id: 1 }
+    const cart = { ...moor(g, 12, TOP, 8.5), id: 2, rider: -1 }
+    const saved = cleanCommon({ time: 0, creatures: { v: 1, nextId: 3, creatures: [pig, cart] } })
+    expect(saved.creatures!.creatures[1].rider).toBeUndefined()
+  })
+})
+
+it('rolling regression: catching a cart on a powered line keeps its speed', () => {
+  const g = table(open, land(), g => {
+    for (let x = 4; x <= 14; x++) rail(g, x, 5, 8, 1, B.driving_rail)
+    g.world.set(3, 5, 8, B.stone)
+    g.world.set(6, 4, 8, B.spark_block)
+  })
+  const h = moor(g, 4.5, TOP, 8.5)
+  run(g, {}, 9)
+  const x = carts(g)[0].x
+  run(g, {})
+  const before = carts(g)[0].x
+  expect(before - x).toBeGreaterThan(.25)
+  expect(sit(me(g), h.id)).toBe(true)
+  run(g, {})
+  expect(me(g).player.x - before).toBeGreaterThan(.25)
+})
+
+it('saved cart angles stay in range for the friend even before the cart moves', () => {
+  const g = table()
+  const h = moor(g, 9.5, TOP, 8.5)
+  const k = wildlife(g, -2, { v: 1, nextId: 6, creatures: [{ ...h, yaw: 1e30 }] })
+  expect(Math.abs(k.save().creatures[0].yaw)).toBeLessThanOrEqual(Math.PI)
+})

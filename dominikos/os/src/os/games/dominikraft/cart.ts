@@ -104,7 +104,7 @@ function free(w: World, b: Body, v: Vec3) {
 }
 
 function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rider: boolean, lamp: boolean) {
-  let { x, y, z, id, shape: s, t } = at
+  const { x, y, z, id, shape: s, t } = at
   const meta = w.meta(x, y, z)
   b.fall = 0; b.grounded = true
   // Velocity along the path; at the middle of a curve the half it moves along counts.
@@ -137,10 +137,15 @@ function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rid
   }
   sv = clamp(sv, MAX)
 
+  advance(w, b, sv, v, lamp)
+}
+
+function advance(w: World, b: Body, sv: number, v?: Vec3, lamp = false) {
+  let { x, y, z, id, shape: s, t } = at
   let left = sv
   for (let guard = 0; left !== 0 && guard < 4; guard++) {
     const goal = t + left
-    const end = goal < 0 ? 0 : goal > 1 ? 1 : -1, to = end < 0 ? goal : end
+    const end = left < 0 && goal <= 1e-9 ? 0 : left > 0 && goal >= 1 - 1e-9 ? 1 : -1, to = end < 0 ? goal : end
     if (crowded(w, b, x, y, z, s, to)) {
       let lo = t, hi = to
       for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (crowded(w, b, x, y, z, s, m)) hi = m; else lo = m }
@@ -148,7 +153,7 @@ function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rid
       break
     }
     if (end < 0) { t = goal; break }
-    const rem = Math.abs(goal - end), j = join(w, x, y, z, s, end)
+    const rem = Math.max(1e-9, Math.abs(goal - end)), j = join(w, x, y, z, s, end)
     if (j) {
       [x, y, z, s, t] = j
       id = w.get(x, y, z)
@@ -163,6 +168,7 @@ function onTrack(w: World, b: Body, v: Vec3, push: { x: number; z: number }, rid
   }
   put(b, x, y, z, s, t)
   if (lamp && id === B.feeling_rail) feel(w, x, y, z, true)
+  if (!v) return
   const [tx, tz] = tangent(s, t, sv)
   v.x = tx * sv + 0; v.z = tz * sv + 0; v.y = rise(s) * sv + 0
 }
@@ -188,13 +194,26 @@ export function roll(w: World, b: Body, v: Vec3, push: { x: number; z: number },
 }
 
 /** Two carts that overlap: push them apart along their offset and trade speed (half is lost), so they never pass. */
-export function bump(a: Body, av: Vec3, b: Body, bv: Vec3) {
+export function bump(a: Body, av: Vec3, b: Body, bv: Vec3, w?: World) {
   let dx = b.x - a.x, dz = b.z - a.z
   const reach = (a.width + b.width) / 2, d = Math.hypot(dx, dz)
   if (Math.abs(a.y - b.y) >= Math.max(a.height, b.height) || d >= reach) return
   if (d < 1e-6) { dx = 1; dz = 0 } else { dx /= d; dz /= d }
   const half = (reach - d) / 2
-  a.x -= dx * half; a.z -= dz * half; b.x += dx * half; b.z += dz * half
+  function shift(o: Body, amount: number) {
+    const x = o.x, z = o.z
+    if (w && locate(w, o)) {
+      const { shape: s, t } = at
+      const p = dot(s, 0, dx, dz) * amount, q = dot(s, 1, dx, dz) * amount
+      advance(w, o, mid(t) ? q >= p ? Math.max(0, q) : -Math.max(0, p) : t > .5 ? q : -p)
+    } else if (w) move(w, o, { x: dx * amount, y: 0, z: dz * amount })
+    else { o.x += dx * amount; o.z += dz * amount }
+    return (o.x - x) * dx + (o.z - z) * dz
+  }
+  const first = shift(a, -half)
+  const rest = 2 * half + first
+  const gap = rest - shift(b, rest)
+  if (gap > 1e-6) shift(a, -gap)
   const va = av.x * dx + av.z * dz, vb = bv.x * dx + bv.z * dz
   if (va <= vb) return
   const e = 0.5, na = ((1 - e) * va + (1 + e) * vb) / 2, nb = ((1 + e) * va + (1 - e) * vb) / 2

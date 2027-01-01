@@ -143,7 +143,7 @@ export function board(p: Person, id: number) {
     return true
   }
   if (!src!.take?.(id)) return false
-  p.mounted({ id, kind: m.kind as Ride['kind'], coat: m.coat, hp: m.hp, ...m.horse && { horse: { ...m.horse, charge: 0, rode: 0 } } }, m, m.yaw)
+  p.mounted({ id, kind: m.kind as Ride['kind'], coat: m.coat, hp: m.hp, ...m.horse && { horse: { ...m.horse, charge: 0, rode: 0 } } }, m, m.yaw, m.rolling)
   return true
 }
 

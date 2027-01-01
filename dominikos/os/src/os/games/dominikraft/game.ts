@@ -31,7 +31,7 @@ import { blocked, body } from './core/physics'
 import type { HorseKind } from './horse'
 
 /** A mount somebody may sit on: where it is and what it is. */
-export interface Mount { id:number; kind:string; coat:string; x:number; y:number; z:number; yaw:number; hp:number; horse?:HorseKind }
+export interface Mount { id:number; kind:string; coat:string; x:number; y:number; z:number; yaw:number; hp:number; rolling?:Vec3; horse?:HorseKind }
 /** What riding needs to know about the creatures. The host has the creatures; the friend reads its scene. */
 export interface Mounts {
   aim(eye:Vec3,dir:Vec3,reach:number):{id:number;distance?:number}|null|undefined
@@ -314,8 +314,12 @@ export class Game {
     }
     if (this.entities.all.length || this.entities.floats.size) this.entities.tick()
     this.creatures?.tick(false,raining)
-    // A chest cart that broke closes its window for everybody who had it open.
-    for (const p of this.people.values()) if (p.data.bag.cart!==undefined && !this.creatures?.isChest?.(p.data.bag.cart)) p.life.action({kind:'close'})
+    for (const p of this.people.values()) {
+      const id=p.data.bag.cart
+      if (id===undefined) continue
+      const k=this.creatures?.chestOf?.(id),eye=p.eye()
+      if (!k || !w.loaded(Math.floor(k.x),Math.floor(k.z)) || Math.hypot(eye.x-k.x,eye.y-k.y-.4,eye.z-k.z)>6) p.life.action({kind:'close'})
+    }
     this.frames=undefined
     if (!this.info.building && (this.info.version??1)>=2 && this.creatures?.countNear && this.creatures.spawn) {
       const daylight=Math.max(0,Math.min(1,.45+Math.sin(((.18+w.time/24000)%1)*Math.PI*2)*2.7))

@@ -215,6 +215,9 @@ export class Friend extends Link {
         return true
       case 'state': {
         if (m.tick<=this.tickAt || m.ack<this.ack || m.ack>this.n || (!m.motion && !this.motion)) return false
+        // The cart rolls even on a host step with no new input.
+        if (m.tick===this.tickAt+1 && m.ack===this.ack && this.motion?.ride?.kind==='cart' && p.ride?.id===this.motion.ride.id)
+          p.step(undefined,false,false,true)
         const first=!this.motion
         this.tickAt=m.tick
         this.ack=m.ack

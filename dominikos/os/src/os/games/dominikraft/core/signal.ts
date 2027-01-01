@@ -23,7 +23,7 @@
 //  it, never dust. A torch goes out while the block it hangs on is charged.
 import { B, BLOCKS, FACING, OPAQUE, SOLID, farmMeta, kind } from './blocks'
 import { index, type Reader } from './chunk'
-import { DRIVE_REACH, FEEL_TICKS, lineNext, isRail, lineSides, railMeta, railShape } from './rails'
+import { DRIVE_REACH, FEEL_TICKS, lineNext, isRail, meet, railMeta, railShape } from './rails'
 
 export interface Hooks {
   /** Somebody (stone plate) or something (wooden plate) stands on this plate. */
@@ -251,12 +251,10 @@ export function changedAt(w:Wire,x:number,y:number,z:number,id:number,old:number
 }
 /** Wakes the driving rails on the lines through x,y,z, as far as power can travel. */
 function wakeLine(w:Wire,x:number,y:number,z:number) {
-  for (let d=0;d<4;d++) along(w,x,y,z,d,(a,b,c)=>w.wake(a,b,c))
-}
-/** Calls f on each straight rail up to DRIVE_REACH along side d of x,y,z, until f says yes. */
-function along(w:Wire,x:number,y:number,z:number,d:number,f:(x:number,y:number,z:number)=>unknown) {
-  let at:[number,number,number]|null=[x,y,z]
-  for (let i=0;i<DRIVE_REACH && (at=lineNext(w,at[0],at[1],at[2],d));i++) if (f(...at)) return
+  for (let d=0;d<4;d++) {
+    let at:[number,number,number]|null=[x,y,z]
+    for (let i=0;i<DRIVE_REACH && (at=lineNext(w,...at,d));i++) w.wake(...at)
+  }
 }
 /** Meta a saved or sent cell may have: a byte nobody knows becomes the plain one. */
 export const cellMeta=(id:number,m:number)=>signalMeta(id,farmMeta(id,m))
@@ -365,7 +363,17 @@ function drive(w:Wire,x:number,y:number,z:number,m:number) {
   let cost=1
   const fed=powered(w,x,y,z)
   let on=fed
-  if (!fed) for (const side of lineSides(railShape(B.driving_rail,m))) if (!on) along(w,x,y,z,side,(a,b,c)=>(cost++,on=powered(w,a,b,c)))
+  for (let end=0;end<2 && !on;end++) {
+    let a=x,b=y,c=z,s=railShape(B.driving_rail,m),e=end
+    for (let i=0;i<DRIVE_REACH;i++) {
+      const j=meet(w,a,b,c,s,e,true)
+      if (!j || w.get(j[0],j[1],j[2])!==B.driving_rail) break
+      ;[a,b,c,s,e]=j
+      e=1-e
+      cost++
+      if (powered(w,a,b,c)) { on=true; break }
+    }
+  }
   const next=(m&7)|(on ? 8 : 0)|(fed ? 16 : 0)
   if (next!==m) w.set(x,y,z,B.driving_rail,next)
   return cost

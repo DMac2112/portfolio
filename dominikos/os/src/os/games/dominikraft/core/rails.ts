@@ -28,6 +28,7 @@ export function railShape(id: number, meta: number) {
 }
 /** The meta a rail may have: strange bits become the plain value. */
 export function railMeta(id: number, meta: number) {
+  if (isStraightRail(id) && (meta & 7) > 5) return 0
   const s = railShape(id, meta)
   if (id === B.driving_rail) return s | (meta & 24)
   return id === B.feeling_rail ? s | (meta & 8) : s
@@ -135,14 +136,12 @@ export function lay(w: Grid, x: number, y: number, z: number, id: number, facing
   return { meta: shape, turns }
 }
 
-/** From x,y,z one step along side d, the straight rail there that carries on the same line, or null. */
+/** From x,y,z one step along side d, the driving rail there that carries on the same line, or null. */
 export function lineNext(w: Grid, x: number, y: number, z: number, d: number): [number, number, number] | null {
   const [dx, dz] = SIDE[d], back = opposite(d)
   for (const ty of [y, y + 1, y - 1]) {
     const id = w.get(x + dx, ty, z + dz)
-    if (isStraightRail(id) && ENDS[railShape(id, w.meta(x + dx, ty, z + dz))].includes(back + (ty < y ? 4 : 0))) return [x + dx, ty, z + dz]
+    if (id === B.driving_rail && ENDS[railShape(id, w.meta(x + dx, ty, z + dz))].includes(back + (ty < y ? 4 : 0))) return [x + dx, ty, z + dz]
   }
   return null
 }
-/** The two sides a straight rail's line runs along. */
-export const lineSides = (shape: number): [number, number] => [ENDS[shape][0] & 3, ENDS[shape][1] & 3]

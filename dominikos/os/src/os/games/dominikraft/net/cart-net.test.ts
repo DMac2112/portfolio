@@ -227,7 +227,10 @@ it('a friend gets into a cart rolling at .3 a step: one smoothed snap at most, t
     }
     expect(seen).toBe(true)
     for (let i = 0; i < 20; i++) step()
+    // Compare the same step after the host has played every input in flight.
     line.advance(1200)
+    for (let i = 0; i < 12 && friend.unconfirmed; i++) { host.tick(); line.advance(1200) }
+    expect(friend.unconfirmed).toBe(0)
     expect(fp.ride?.id).toBe(hp.ride?.id)
     expect(fp.player.x).toBeCloseTo(hp.player.x, 4)
     expect(fp.player.z).toBeCloseTo(hp.player.z, 4)
@@ -244,4 +247,21 @@ it('a friend gets into a cart rolling at .3 a step: one smoothed snap at most, t
     expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
     if (delay === 0) expect(hp.ride?.kind).toBe('cart')
   }
+})
+
+it('bag regression: an impossible cart reference becomes an ordinary bag', () => {
+  const { host } = pair(track(5), 80)
+  const { data, state } = host.person!
+  const msg = { seq: 1, kind: 'bagState' as const, bag: { ...data.bag, cart: 0 }, open: true, slots: state.slots, counts: state.counts }
+  expect((decode(encode(msg)) as typeof msg).bag.cart).toBeUndefined()
+})
+
+it('losing the connection while riding leaves one free cart', () => {
+  const { g, line, host } = pair(track(5), 80)
+  const p = host.person!
+  p.mounted({ id: 42, kind: 'cart', coat: 'default', hp: 3 }, { x: 4.5, y: TOP, z: 4.5 }, 1)
+  line.cut()
+  expect(cartsIn(g)).toBe(1)
+  expect(g.creatures!.save().creatures.filter(c => c.id === 42)).toHaveLength(1)
+  expect(g.characters.guest.ride).toBeUndefined()
 })

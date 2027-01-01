@@ -205,3 +205,44 @@ describe('the chest cart', () => {
     expect(p.data.bag.pack[0].id).toBe(0)
   })
 })
+
+describe('chest cart regressions', () => {
+  it('closes for the local player when out of reach', () => {
+    const g = table(), h = put(g), p = me(g)
+    use(g, h.id)
+    expect(p.life.open).toBe(true)
+    p.player.x += 8
+    run(g, {})
+    expect(p.life.open).toBe(false)
+  })
+  it('cannot open a moving chest while riding', () => {
+    const g = table(), h = put(g), p = me(g)
+    p.mounted({ id: 42, kind: 'cart', coat: 'default', hp: 3 }, { x: 8.5, y: TOP, z: 10.5 }, 0)
+    run(g, {}, 12)
+    use(g, h.id)
+    expect(p.life.open).toBe(false)
+  })
+  it('raw chest stacks cannot carry illegal wear to a friend', () => {
+    const g = table(), h = put(g)
+    h.slots![0] = stack(I.apple, 1, 99999)
+    const k = table({ time: 0, creatures: { v: 1, nextId: 6, creatures: [h] } })
+    expect(chests(k)[0].slots![0].wear).toBe(0)
+  })
+})
+
+it('a blast breaks both open carts once and preserves the cursor through reload', () => {
+  const g = table(), a = put(g), b = put(g, 10.5), p = me(g)
+  inCart(g, a.id)[0] = stack(I.apple, 7)
+  inCart(g, b.id)[0] = stack(I.bread, 4)
+  use(g, a.id)
+  p.life.action({ kind: 'click', index: BOX })
+  expect(p.data.bag.cursor.count).toBe(7)
+  const snap = JSON.parse(JSON.stringify(g.snapshot()))
+  const k = table(cleanCommon(snap.world), { host: cleanCharacter(snap.people.host) })
+  expect(tally(k)).toEqual(tally(g))
+  g.explode({ x: 9.5, y: 5.5, z: 8.5 }, 3)
+  run(g, {})
+  expect(chests(g)).toHaveLength(0)
+  expect(p.life.open).toBe(false)
+  for (const [id, n] of [[I.apple, 7], [I.bread, 4], [I.cart, 2], [I.chest, 2]]) expect(tally(g).get(id)).toBe(n)
+})

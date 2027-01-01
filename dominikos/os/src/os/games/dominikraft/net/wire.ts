@@ -544,6 +544,7 @@ function canonical(s: string, n: number) {
   )
 }
 function validBag(b: Bag) {
+  if (b.cart !== undefined && (!b.cart || b.cart >= 1e9 || b.chest?.length !== 27 || b.station !== undefined || b.kiln)) delete b.cart
   return (
     b.pack.length === 36 &&
     b.armour.length === 4 &&

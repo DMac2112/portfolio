@@ -249,3 +249,39 @@ describe('feeling rail', () => {
     expect(w.meta(8, 4, 8) & 8).toBe(0)
   })
 })
+
+describe('driving line regressions', () => {
+  it('an idle feeling rail cannot carry power across a break', () => {
+    const w = flat()
+    w.set(0, 4, 8, B.lever, 10)
+    for (let x = 1; x <= 6; x++) w.set(x, 4, 8, x === 3 ? B.feeling_rail : B.driving_rail, 1)
+    run(w, 20)
+    expect(w.meta(4, 4, 8) & 8).toBe(0)
+  })
+  it('a flat rail does not feed a disconnected track one block higher', () => {
+    const w = flat()
+    w.set(1, 4, 8, B.driving_rail, 1)
+    w.set(2, 4, 8, B.stone)
+    w.set(2, 5, 8, B.driving_rail, 1)
+    w.set(3, 4, 8, B.stone)
+    w.set(3, 5, 8, B.lever, 10)
+    run(w, 20)
+    expect(w.meta(2, 5, 8) & 8).toBe(8)
+    expect(w.meta(1, 4, 8) & 8).toBe(0)
+    w.set(1, 4, 8, B.driving_rail, 2)
+    run(w, 20)
+    expect(w.meta(1, 4, 8) & 8).toBe(8)
+  })
+})
+
+it('invalid rail shapes cannot switch on a signal', () => {
+  for (const id of [B.rail, B.driving_rail, B.feeling_rail]) expect(cellMeta(id, 255)).toBe(0)
+})
+
+it('rejects both halves of a slab and farmland as supports', () => {
+  const w = flat()
+  for (const [id, meta] of [[B.oak_slab, 0], [B.oak_slab, 4], [B.farmland, 0]]) {
+    w.set(9, 3, 9, id, meta)
+    expect(place(w, me, { x: 9, y: 3, z: 9, face: 3, distance: 2, normal: { x: 0, y: 1, z: 0 }, point: { x: 9.5, y: 4, z: 9.5 } }, B.rail, 0, false)).toBe(false)
+  }
+})

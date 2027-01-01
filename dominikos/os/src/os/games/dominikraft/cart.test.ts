@@ -344,3 +344,25 @@ describe('speed', () => {
     expect(best).toBeLessThan(1)
   })
 })
+
+describe('track boundary regressions', () => {
+  it('stays aboard when a full step lands exactly on the missing piece', () => {
+    const w = flat()
+    row(w, 6, 8, 8)
+    const b = cart(8.6, TOP, 8.5)
+    roll(w, b, { x: .5, y: 0, z: 0 }, still, false)
+    expect(onRail(w, b)).toBe(true)
+  })
+})
+
+it('edge regression: a full step ending at a join carries on into the curve', () => {
+  const w = flat()
+  row(w, 6, 8, 8)
+  rail(w, 9, FLOOR, 8, 7)
+  const b = cart(8.6, TOP, 8.5), v = { x: .5, y: 0, z: 0 }
+  roll(w, b, v, still, false)
+  expect(b.x).toBeGreaterThanOrEqual(9)
+  expect(v.x).toBe(MAX)
+  run(w, b, v, 2)
+  expect(b.z).toBeGreaterThan(8.5)
+})

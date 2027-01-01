@@ -28,7 +28,7 @@ import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
 import { facing, glide } from '../ride'
 import { bump, roll } from '../cart'
-import { ITEMS, slots, type Stack } from '../core/items'
+import { ITEMS, slots, wearLimit, type Stack } from '../core/items'
 import { FEED, GOLDEN_FOOD, HORSE_IDS, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
@@ -176,8 +176,8 @@ function cleanSlots(v: unknown): Stack[] {
   return slots(27).map((out, i) => {
     const { id, count, wear } = (a[i] ?? {}) as Stack
     const item = Number.isInteger(id) && id ? ITEMS[id] : undefined
-    const n = Math.floor(count)
-    return item && n >= 1 ? { id, count: Math.min(n, item.stack), wear: Math.max(Math.floor(wear), 0) || 0 } : out
+    const n = Number.isFinite(count) ? Math.floor(count) : 0
+    return item && n >= 1 ? { id, count: Math.min(n, item.stack), wear: Number.isInteger(wear) && wear > 0 && wear < wearLimit(id) ? wear : 0 } : out
   })
 }
 
@@ -517,6 +517,7 @@ export class Creatures {
       swapUses: swapUses(opts?.swapUses),
       horse,
     }
+    if ((kind === 'cart' || kind === 'chest_cart') && !(Math.abs(e.yaw) <= PI)) e.yaw = 0
     if (kind === 'chest_cart') e.slots = cleanSlots(opts?.slots)
     this.entities.push(e)
     this.byId.set(e.id, e)
@@ -663,6 +664,7 @@ export class Creatures {
     if (!e || e.dying || !(e.spec.role === 'object' || e.horse && !e.baby)) return null
     const h = e.horse
     return { id, kind: e.kind, coat: e.coat, x: e.body.x, y: e.body.y, z: e.body.z, yaw: e.yaw, hp: e.hp,
+      ...e.kind === 'cart' && { rolling: { ...e.vel } },
       ...h && { horse: { spd: h.spd, jmp: h.jmp, max: h.max, temper: h.temper, tame: e.tame, saddle: h.saddle } } }
   }
   /** A rider takes the mount out of the list, so nobody else can. */
@@ -1108,17 +1110,17 @@ export class Creatures {
       if (e.kind === 'horse') this.rng = this.horseRng
       try { this.tickEntity(e, world, target, daylight, day, raining, capybaras, cats, lovers, shamblers) } finally { this.rng = keep }
     }
-    if (carts.length) this.meetCarts(carts)
+    if (carts.length) this.meetCarts(carts, world)
   }
 
   /** Two carts that overlap trade speed and never pass; the animal in a cart goes where the cart goes. */
-  private meetCarts(carts: Entity[]): void {
+  private meetCarts(carts: Entity[], world: World): void {
     for (let i = 0; i < carts.length; i++) {
       const a = carts[i]
       if (!a.loaded || a.dying) continue
       for (let j = i + 1; j < carts.length; j++) {
         const b = carts[j]
-        if (b.loaded && !b.dying && Math.abs(a.body.x - b.body.x) < 1 && Math.abs(a.body.z - b.body.z) < 1) bump(a.body, a.vel, b.body, b.vel)
+        if (b.loaded && !b.dying && Math.abs(a.body.x - b.body.x) < 1 && Math.abs(a.body.z - b.body.z) < 1) bump(a.body, a.vel, b.body, b.vel, world)
       }
     }
     for (const c of carts) {

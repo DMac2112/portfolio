@@ -45,7 +45,7 @@ export class Use {
     // A chest cart opens like a chest, from the host's own places; the friend only waits for the window.
     if (c.place && !creative && !c.sneak && !this.charge && target!==undefined && (g.game.mounts??g.creatures)?.isChest?.(target)) {
       const k=predict?undefined:g.creatures?.chestOf?.(target)
-      if (k && !this.delay) { life.cart(target,k.slots,{x:k.x,y:k.y,z:k.z}); this.delay=4 }
+      if (!g.ride && k && !this.delay) { life.cart(target,k.slots,{x:k.x,y:k.y,z:k.z}); this.delay=4 }
       return true
     }
     // Only the geometry is speculative. Stations, tools, food and projectiles

@@ -379,7 +379,8 @@ export function cleanCommon(v: unknown): Common {
         }
       }
       // A passenger that is not right is no error: the cart is simply empty.
-      if (kind === 'cart' && typeof get(s, 'rider') === 'number') a.rider = integer(get(s, 'rider'), 1, MAX, 1)
+      const rider = get(s, 'rider')
+      if (kind === 'cart' && typeof rider === 'number' && Number.isInteger(rider) && rider > 0 && rider < MAX && rider !== id) a.rider = rider
       if (kind === 'chest_cart') a.slots = stacks(get(s, 'slots'), 27)
       if (present(s, 'home')) a.home = vec(get(s, 'home'))
       if (present(s, 'door')) a.door = vec(get(s, 'door'))

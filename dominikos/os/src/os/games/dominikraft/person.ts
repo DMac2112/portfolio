@@ -231,14 +231,14 @@ export class Person {
       sky:ch?ch.sky[ci]:15,block:ch?ch.light[ci]:0,above:0,...r.horse?.saddle && {saddle:true}}
   }
   /** Sit down on a mount at `at`: the body takes its size, the mount is part of the rider from here on. */
-  mounted(r:Ride,at:Vec3,yaw:number) {
+  mounted(r:Ride,at:Vec3,yaw:number,rolling?:Vec3) {
     this.ride=r
-    Object.assign(this.player,{x:at.x,y:at.y,z:at.z,width:MOUNTS[r.kind].width,height:MOUNTS[r.kind].height,grounded:false,fall:0})
+    Object.assign(this.player,{x:at.x,y:at.y,z:at.z,width:MOUNTS[r.kind].width,height:MOUNTS[r.kind].height,grounded:!!rolling,fall:0})
     this.state.position={x:at.x,y:at.y,z:at.z}
     this.state.flying=false
     this.sneak=false
-    this.velocity={x:0,y:0,z:0}
-    this.walkVelocity={x:0,z:0}
+    this.velocity=rolling ?? {x:0,y:0,z:0}
+    this.walkVelocity={x:this.velocity.x,z:this.velocity.z}
     this.life.impulse={x:0,z:0}
     this.bodyYaw=yaw
     this.walkSpeed=0
