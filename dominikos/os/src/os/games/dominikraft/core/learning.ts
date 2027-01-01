@@ -1,6 +1,7 @@
 import { B } from './blocks'
 import { I, assign, stack, take, type Stack } from './items'
 import { POWERS, canCarry, cleanPowers, kindsOf } from './powers'
+import { hash, random } from './noise'
 import { initialExperience, type ExperienceState } from './experience'
 
 /** What one offer gives: a level to have, and the powers it writes on the thing. Its price follows from its place. */
@@ -19,20 +20,10 @@ export function shelvesAround(get:(x:number,y:number,z:number)=>number,x:number,
   return Math.min(MAX_SHELVES,n)
 }
 
-function seeded(a:number,b:number,c:number) {
-  let s=(a^Math.imul(b+1,0x9e3779b1)^Math.imul(c+7,0x85ebca6b))>>>0
-  return (n:number)=>{
-    s=(s+0x6d2b79f5)>>>0
-    let t=s
-    t=Math.imul(t^t>>>15,t|1)
-    t^=t+Math.imul(t^t>>>7,t|61)
-    return Math.floor(((t^t>>>14)>>>0)/4294967296*(n+1))
-  }
-}
 /** Three offers for this thing, worked out only from the person's seed, the thing and the shelves. */
 export function offersFor(seed:number,id:number,shelves:number):Offer[] {
   if (!canCarry(id)) return []
-  const k=Math.max(0,Math.min(MAX_SHELVES,Math.floor(shelves))),r=seeded(seed,id,k)
+  const k=Math.max(0,Math.min(MAX_SHELVES,Math.floor(shelves))),next=random(hash(seed,id,k)),r=(n:number)=>Math.floor(next()*(n+1))
   const base=1+r(7)+(k>>1)+r(k)
   const levels=[Math.max(1,Math.floor(base/3)),Math.floor(base*2/3)+1,Math.max(base,k*2)].map(l=>Math.min(MAX_OFFER_LEVEL,l))
   const fits=POWERS.filter(p=>p.on&kindsOf(id))
@@ -52,7 +43,7 @@ export const priceOf=(offer:number)=>offer+1
 /** The thing in the bench takes offers only with no powers yet. */
 export function deskOffers(b:Desk,seed:number) {
   const t=b.bench?.[0]
-  return t?.id && t.count===1 && !t.powers ? offersFor(seed,t.id,b.shelves??0) : []
+  return b.desk===B.learning_table && t?.id && t.count===1 && !t.powers ? offersFor(seed,t.id,b.shelves??0) : []
 }
 /** Take offer `n`: the host works the offers out again and reads nothing from the friend. Returns whether it happened. */
 export function learn(b:Desk,xp:ExperienceState,n:number) {
@@ -61,7 +52,9 @@ export function learn(b:Desk,xp:ExperienceState,n:number) {
   if (!offer || ore.id!==I.blue_stone || ore.powers || ore.count<price || xp.level<Math.max(offer.level,price)) return false
   assign(thing,stack(thing.id,1,thing.wear,[...offer.powers]))
   take(ore,price)
-  // A new seed, so the same offers do not come back; the level spent leaves the points of the level below.
-  Object.assign(xp,initialExperience({level:xp.level-price,points:xp.points,seed:(Math.imul(xp.seed,1664525)+1013904223+n)>>>0}))
+  // A new seed, so the same offers do not come back.
+  pay(xp,price,hash(xp.seed,n,9))
   return true
 }
+/** Levels go down by `n`; the points of the level below stay. */
+export const pay=(xp:ExperienceState,n:number,seed=xp.seed)=>{ Object.assign(xp,initialExperience({level:xp.level-n,points:xp.points,seed})) }

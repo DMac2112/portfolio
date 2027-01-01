@@ -2740,3 +2740,9 @@ Object.assign(PAINTERS, {
     c.rect(0, 0, 16, 2, [92, 52, 32]).rect(0, 14, 16, 2, [92, 52, 32])
   },
 })
+
+// The anvil: stone grain under a dark iron wash.
+PAINTERS.anvil = (c: Canvas16) => {
+  paintStoneBase(c, 71)
+  c.rect(0, 0, 16, 16, [60, 66, 76], 150)
+}

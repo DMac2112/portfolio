@@ -54,7 +54,7 @@ export class Use {
     if (predict) {
       if (!c.place) { this.charge=0; return false }
       if (s.id===I.fishing_rod || s.id===I.empty_map) return true
-      if (!this.delay && h && (c.sneak || creative || ![B.chest,B.dispenser,B.furnace,B.crafting_table,B.learning_table,B.bed].includes(id)) &&
+      if (!this.delay && h && (c.sneak || creative || ![B.chest,B.dispenser,B.furnace,B.crafting_table,B.learning_table,B.anvil,B.bed].includes(id)) &&
           (c.sneak || creative || id!==B.cake || g.data.body.food<20)) {
         const control=!c.sneak && (clicks(id) || toggles(id))
         const changed=place(g.world,g.player,h,s.id,c.yaw,c.sneak,c.pitch)
@@ -145,7 +145,7 @@ export class Use {
         this.delay=4
         return true
       }
-      if (!creative && [B.crafting_table,B.furnace,B.chest,B.dispenser,B.learning_table].includes(id)) {
+      if (!creative && [B.crafting_table,B.furnace,B.chest,B.dispenser,B.learning_table,B.anvil].includes(id)) {
         life.station(id,h)
         this.delay=4
         return true

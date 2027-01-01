@@ -20,9 +20,8 @@ export function initialExperience(saved?: Partial<ExperienceState>): ExperienceS
   const level = Math.max(0, Math.floor(saved?.level ?? 0))
   const cap = xpForLevel(level)
   const points = Math.max(0, Math.min(cap - 1, Math.floor(saved?.points ?? 0)))
-  const n = saved?.seed
-  const seed = typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : freshSeed()
-  return { level, points, seed }
+  const n = saved?.seed ?? -1
+  return { level, points, seed: Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : freshSeed() }
 }
 
 /** Points needed to advance from `level` to `level + 1`. */

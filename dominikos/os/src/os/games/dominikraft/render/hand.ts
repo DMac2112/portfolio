@@ -100,7 +100,7 @@ export function paintFenceIcon(id: number): Uint8ClampedArray {
 // Meta zero treads span X. Rotate their Y/Z offsets with the whole item in the shader.
 export function itemParts(id:number,r:number,depth:number,put:(size:V,crop:V)=>void) {
   const shape=BLOCKS[blockOf(id)]?.shape
-  if (shape!=='slab' && shape!=='stairs' && shape!=='carpet' && shape!=='cake' && shape!=='desk') return put([r,r,depth],[0,0,0])
+  if (shape!=='slab' && shape!=='stairs' && shape!=='carpet' && shape!=='cake' && shape!=='desk' && shape!=='anvil') return put([r,r,depth],[0,0,0])
   const b=boxes(blockOf(id),0)
   for (let i=0;i<b.length;i+=6) {
     const center=(a:number)=>(b[i+a]+b[i+a+3]-16)*r/32

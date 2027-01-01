@@ -133,6 +133,7 @@ add('driving_rail',8,'g g/gsg/gdg',{g:'gold_ingot',d:'spark_dust'})
 add('feeling_rail',4,'i i/ipi/idi',{i:'iron_ingot',p:'stone_plate',d:'spark_dust'})
 // Piece 5: blue dye round a cobblestone makes two blue stones; the learning table wants a bookshelf.
 add('blue_stone',2,'dcd',{d:'blue_dye',c:'cobblestone'})
+add('anvil',1,'iii/ i /iii',{i:'iron_ingot'})
 add('learning_table',1,'ppp/dkd/ccc',{p:'paper',d:'diamond',k:'bookshelf',c:'cobblestone'})
 
 function fits(r:Recipe,grid:Stack[],size:number) {

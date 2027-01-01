@@ -588,7 +588,7 @@ function validBag(b: Bag) {
     (!b.station || canonical(b.station, 3)) &&
     (!b.chest || b.chest.length === 27 || b.chest.length === 9) &&
     (!b.kiln || b.kiln.slots.length === 3) &&
-    (!b.bench || (b.bench.length === 2 && b.desk === B.learning_table))
+    (!b.bench || (b.bench.length === 2 && (b.desk === B.learning_table || b.desk === B.anvil)))
   )
 }
 const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; horse?: unknown }) =>

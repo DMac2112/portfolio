@@ -5,7 +5,7 @@ import { I, ITEMS, assign, slots, stack, store, take, wear, type Stack } from '.
 import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
-import { deskOffers, learn, shelvesAround } from './core/learning'
+import { deskOffers, learn, pay, shelvesAround } from './core/learning'
 import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
 import { damage, defence, hazards, onHay, vitals } from './core/vitals'
 import { body } from './core/physics'
@@ -79,7 +79,7 @@ export class Life {
       b.chest=box?d.chests[k]:d.chests[k].slice(0,9)
       this.g.game.effect({kind:'chest',id},at)
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
-    else if (id===B.learning_table) {
+    else if (id===B.learning_table || id===B.anvil) {
       const w=this.g.world
       b.grid=slots(4)
       b.bench=slots(2)
@@ -115,7 +115,12 @@ export class Life {
     else if (this.open || a.kind==='close') {
       const kilnOut=d.bag.kiln?{...d.bag.kiln.slots[2]}:null
       const kilnRef=d.bag.kiln
-      act(d.bag,a,s=>this.toss(s))
+      // The anvil asks its levels of the host's own count and is paid once, after the things were taken.
+      const cost=act(d.bag,a,s=>this.toss(s),g.info.building?1/0:d.xp.level)
+      if (cost) {
+        if (!g.info.building) pay(d.xp,cost)
+        this.tire()
+      }
       if (kilnOut && kilnOut.id && kilnRef && a.kind!=='close') {
         const after=kilnRef.slots[2]
         const rem=after.id===kilnOut.id?after.count:0
@@ -129,6 +134,13 @@ export class Life {
     }
     if (d.bag.bench) d.bag.offers=deskOffers(d.bag,d.xp.seed)
     this.sync()
+  }
+  /** Every joining wears the anvil: now and then a crack, and after the last one it breaks, closing every window at it. */
+  tire() {
+    const g=this.g,[x,y,z]=g.data.bag.station!.split(',').map(Number),m=g.world.meta(x,y,z)
+    if (g.world.get(x,y,z)!==B.anvil || Math.random()>.125) return
+    if (m<2) g.world.set(x,y,z,B.anvil,m+1)
+    else g.game.breakBlock({x,y,z},0)
   }
   toss(s:Stack) {
     const {x,y,z}=this.g.aim()

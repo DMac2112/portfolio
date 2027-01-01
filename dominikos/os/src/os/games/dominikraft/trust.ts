@@ -166,9 +166,9 @@ function bag(v: unknown) {
   if (present(o, 'chest')) out.chest = stacks(get(o, 'chest'), Array.isArray(get(o, 'chest')) && (get(o, 'chest') as unknown[]).length === 9 ? 9 : 27)
   if (present(o, 'kiln')) out.kiln = kiln(get(o, 'kiln'))
   // The learning table's two places. Offers are never kept: the host works them out again.
-  if (present(o, 'bench') && get(o, 'desk') === B.learning_table) {
+  if (present(o, 'bench') && [B.learning_table, B.anvil].includes(get(o, 'desk') as number)) {
     out.bench = stacks(get(o, 'bench'), 2)
-    out.desk = B.learning_table
+    out.desk = get(o, 'desk') as number
     out.shelves = present(o, 'shelves') ? integer(get(o, 'shelves'), 0, 15) : 0
   }
   return out

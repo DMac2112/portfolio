@@ -1,7 +1,9 @@
 import { I, ITEMS, assign, copy, same, slots, stack, store, take, transfer, type Stack } from './items'
 import { match, plan, recipes, type Recipe } from './recipes'
 import { smelt, type Furnace } from './furnace'
+import { B } from './blocks'
 import { canCarry } from './powers'
+import { joinable, joined } from './anvil'
 import type { Offer } from './learning'
 
 export interface Bag {
@@ -29,14 +31,14 @@ export function cell(b:Bag,i:number):Stack|undefined {
   if (i<ARM) return b.pack[i]
   if (i<GRID) return b.armour[i-ARM]
   if (i<RESULT) return b.grid[i-GRID]
-  if (i===RESULT) return match(b.grid)?.result
+  if (i===RESULT) return b.desk===B.anvil?joined(b.bench)?.result:match(b.grid)?.result
   return (b.chest??b.kiln?.slots??b.bench)?.[i-BOX]
 }
 function accepts(b:Bag,i:number,id:number) {
   if (!id) return true
   if (i>=ARM && i<GRID) return ITEMS[id].slot===i-ARM
   if (i===RESULT) return false
-  if (b.bench && i>=BOX) return i===BOX?canCarry(id):id===I.blue_stone
+  if (b.bench && i>=BOX) return b.desk===B.anvil?joinable(id):i===BOX?canCarry(id):id===I.blue_stone
   if (b.kiln && i>=BOX) return i===BOX?!!smelt(id):i===BOX+1 && !!ITEMS[id].fuel
   return true
 }
@@ -44,8 +46,9 @@ function destinations(b:Bag,s:Stack,i:number) {
   if (i>=ARM) return b.pack
   if (b.chest) return b.chest
   if (b.bench) {
-    if (canCarry(s.id)) return [b.bench[0]]
-    if (s.id===I.blue_stone) return [b.bench[1]]
+    if (b.desk===B.anvil) { if (joinable(s.id)) return b.bench }
+    else if (canCarry(s.id)) return [b.bench[0]]
+    else if (s.id===I.blue_stone) return [b.bench[1]]
   }
   if (b.kiln) {
     const dst:Stack[]=[]
@@ -57,9 +60,12 @@ function destinations(b:Bag,s:Stack,i:number) {
   if (slot>=0 && !b.armour[slot].id) return [b.armour[slot]]
   return i<9?b.pack.slice(9):b.pack.slice(0,9)
 }
-function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
-  const initial=match(b.grid)
-  if (!initial) return
+/** Click on the result cell. Gives the levels the anvil asks for once the inputs were used (the caller pays them), else 0. */
+function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void,level:number) {
+  const anvil=b.desk===B.anvil,initial=anvil?joined(b.bench):match(b.grid)
+  const cost=initial&&'cost' in initial?initial.cost:0
+  if (!initial || cost>level) return 0
+  let done=0
   do {
     const out=copy(initial.result)
     if (a.kind==='drop') drop(out)
@@ -71,12 +77,14 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
       if (space<out.count) break
       store(out,into)
     }
-    for (const t of b.grid) {
+    for (const t of anvil?b.bench!:b.grid) {
       const milk=t.id===I.milk_bucket
       take(t)
       if (milk) assign(t,stack(I.bucket))
     }
-  } while (a.kind==='shift' && initial===match(b.grid))
+    done=cost
+  } while (a.kind==='shift' && !anvil && initial===match(b.grid))
+  return done
 }
 
 export function planFill(b:Bag,r:Recipe) {
@@ -91,7 +99,7 @@ export function planFill(b:Bag,r:Recipe) {
   }
   return {pack,grid:result.grid}
 }
-export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
+export function act(b:Bag,a:Action,drop:(s:Stack)=>void,level=1/0):number|void {
   const hand=b.cursor
   if (a.kind==='close') {
     for (const s of [hand,...b.grid,...b.bench??[]]) {
@@ -128,7 +136,7 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   }
   if (!('index' in a)) return
   const i=a.index
-  if (i===RESULT) return craft(b,a,drop)
+  if (i===RESULT) return craft(b,a,drop,level)
   const s=cell(b,i)
   if (!s) return
   if (a.kind==='drop') { if (s.id) drop(take(s,a.right?s.count:1)); return }

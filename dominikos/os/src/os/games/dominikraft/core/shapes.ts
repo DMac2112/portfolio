@@ -53,6 +53,8 @@ function build(id:number,m:number) {
     case 'carpet': return Uint8Array.of(0,0,0,16,1,16)
     // Desk 12 high, and the open book on it.
     case 'desk': return Uint8Array.of(0,0,0,16,12,16, 3,12,3,13,13,13)
+    // Foot, narrow waist, wide flat top.
+    case 'anvil': return Uint8Array.of(2,0,3,14,3,13, 5,3,5,11,8,11, 0,8,3,16,14,13)
     case 'pot': return Uint8Array.of(5,0,5,11,6,11)
     case 'gate': {
       // Facing 0,2 spans east-west, 1,3 north-south. Open leaves swing toward the facing side.

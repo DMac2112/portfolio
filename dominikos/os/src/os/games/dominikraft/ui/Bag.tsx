@@ -5,6 +5,7 @@ import { I, ITEMS, type Stack } from '../core/items'
 import { B } from '../core/blocks'
 import { describe, words } from '../core/powers'
 import { priceOf } from '../core/learning'
+import { joined } from '../core/anvil'
 import { recipes } from '../core/recipes'
 import type { Hud } from '../session'
 import { Bar, BlockIcon, Shine, Wear } from './Blocks'
@@ -97,8 +98,9 @@ export function Inventory({b,send,done,touch,level=0}:{b:Bag;send:Send;done:()=>
   const [hover,setHover]=useState<number>(),[one,setOne]=useState(false)
   const ref=useRef<HTMLDivElement>(null),ghost=useRef<HTMLDivElement>(null)
   const drag=useRef<Gesture>(),last=useRef({at:-2,time:0})
-  const desk=b.desk===B.learning_table && !!b.bench
-  const station=desk?'Learning table':b.chest?b.chest.length===9?'Dispenser':b.cart!==undefined?'Chest cart':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
+  const forge=b.desk===B.anvil,desk=forge || b.desk===B.learning_table
+  const names=forge?['Left','Right']:['Thing','Blue stone'],cost=forge && joined(b.bench)?.cost
+  const station=forge?'Anvil':desk?'Learning table':b.chest?b.chest.length===9?'Dispenser':b.cart!==undefined?'Chest cart':'Chest':b.kiln?'Furnace':b.grid.length===9?'Crafting table':'Bag'
   const selected=hover===undefined?undefined:cell(b,hover)
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -138,7 +140,7 @@ export function Inventory({b,send,done,touch,level=0}:{b:Bag;send:Send;done:()=>
   function slot(i:number) {
     const s=cell(b,i)
     const empty=i>=ARM && i<GRID?['Helmet','Chestplate','Leggings','Boots'][i-ARM]:
-      b.kiln && i>=BOX?['Input','Fuel','Output'][i-BOX]:b.bench && i>=BOX?['Thing','Blue stone'][i-BOX]:i===RESULT?'Result':'Empty'
+      b.kiln && i>=BOX?['Input','Fuel','Output'][i-BOX]:b.bench && i>=BOX?names[i-BOX]:i===RESULT?'Result':'Empty'
     const title=s?.id?[ITEMS[s.id].name,...describe(s)].join('\n'):empty
     return <button key={i} className="dk-cell" data-cell={i} aria-label={title} title={title}
       onFocus={()=>setHover(i)} onClick={e=>{if (!e.detail) send({kind:'click',index:i})}}
@@ -166,7 +168,8 @@ export function Inventory({b,send,done,touch,level=0}:{b:Bag;send:Send;done:()=>
     <div className="dk-bagleft">
     <section className={'dk-bench'+(desk?' dk-learn':'')}>
       {desk?<>
-        <div>{slot(BOX)}<small>Thing</small></div><span>+</span><div>{slot(BOX+1)}<small>Blue stone</small></div>
+        <div>{slot(BOX)}<small>{names[0]}</small></div><span>+</span><div>{slot(BOX+1)}<small>{names[1]}</small></div>
+        {forge && <><span>➜</span><div>{slot(RESULT)}<small className={cost && level<cost?'dk-short':''}>{cost?'Costs '+cost+' level'+(cost>1?'s':''):'Result'}</small></div></>}
       </>:b.chest?b.chest.length===9?grid(BOX,9,3):grid(BOX,27,9):f?<div className="dk-smelt">
         <div>{slot(BOX)}<div className="dk-flame"><i style={{height:100*f.burn/(f.duration||1)+'%'}}/></div>{slot(BOX+1)}</div>
         <div className="dk-progress"><i style={{width:f.cook/2+'%'}}/></div>{slot(BOX+2)}
@@ -175,7 +178,7 @@ export function Inventory({b,send,done,touch,level=0}:{b:Bag;send:Send;done:()=>
         {grid(GRID,b.grid.length,Math.sqrt(b.grid.length))}<span>➜</span>{slot(RESULT)}
       </>}
     </section>
-    {desk && <Offers b={b} level={level} send={send} away={()=>setHover(undefined)}/>}
+    {desk && !forge && <Offers b={b} level={level} send={send} away={()=>setHover(undefined)}/>}
     </div>
     <div className="dk-bagright">
     <div className="dk-pack">{grid(9,27,9)}</div>

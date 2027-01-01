@@ -102,6 +102,7 @@
 .dk-learn { min-height:0; align-items:flex-start }
 .dk-learn>div { display:grid; justify-items:center; gap:3px }
 .dk-learn small,.dk-offers :is(small,p) { margin:0; font-size:13px; color:var(--frost) }
+.dk-learn small.dk-short { background:#703123; padding:0 5px; color:var(--frost) }
 .dk-offers { display:grid; gap:5px; width:100%; align-content:start }
 .dk-offers button { display:grid; gap:1px; text-align:left; min-height:42px; padding:4px 10px 6px }
 .dk-offers button>span:first-child { font-size:13px; color:var(--sun) }
