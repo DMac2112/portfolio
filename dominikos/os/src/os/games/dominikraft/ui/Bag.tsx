@@ -75,14 +75,14 @@ function Book({b,send,close}:{b:Bag;send:Send;close:()=>void}) {
 /** The three things the learning table offers: the level, the blue stone and the first power in plain words. */
 function Offers({b,level,send,away}:{b:Bag;level:number;send:Send;away:()=>void}) {
   const [thing,stone]=b.bench!,list=b.offers??[]
-  const hint=!thing.id?'Put something to teach in the first place and blue stone in the second.':
-    thing.powers?'It has its powers already.':!list.length?'This cannot be taught.':''
+  const hint=!thing.id?'Put a thing and blue stone in the two places.':
+    thing.powers?'It has powers already.':!list.length?'This cannot be taught.':''
   return <div className="dk-offers">
     <small>Bookshelves {b.shelves??0}</small>
     {hint?<p>{hint}</p>:list.map((o,i)=>{
       const price=priceOf(i),need=Math.max(o.level,price)
       const ready=stone.id===I.blue_stone && stone.count>=price && level>=need
-      return <button key={i} type="button" disabled={!ready} onFocus={away} onClick={()=>send({kind:'learn',offer:i})}>
+      return <button key={i} disabled={!ready} onFocus={away} onClick={()=>send({kind:'learn',offer:i})}>
         <span>Level {need} · {price} blue stone</span>
         <span>{words(o.powers[0])}{o.powers.length>1?' and '+(o.powers.length-1)+' more':''}</span>
       </button>

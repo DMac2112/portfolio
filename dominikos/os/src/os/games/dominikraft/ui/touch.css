@@ -128,6 +128,8 @@
 .dk .dk-playlink:active { box-shadow:inset 0 5px #19253c55 }
 .dk .dk-playlink:focus-visible { outline:3px solid var(--sun); outline-offset:1px }
 @container (orientation:landscape) and (max-height:520px) {
+  .dk-touchui .dk-split .dk-learn { flex-wrap:nowrap; gap:calc(var(--cell)*.1) }
+  .dk-learn>:nth-child(5) small { width:calc(var(--cell)*1.5) }
   .dk-touchui .dk-split .dk-offers { gap:3px }
   .dk-touchui .dk-split .dk-offers button { min-height:34px; padding:2px 8px 4px }
   .dk-touchui .dk-split .dk-offers button>span:last-child { font-size:13px; line-height:1.15 }
