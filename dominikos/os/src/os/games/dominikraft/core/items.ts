@@ -56,6 +56,8 @@ for (const [k,key,name] of [[0,'cart','Cart'],[1,'chest_cart','Chest cart']] as 
   register(447+k,key,name)
   ITEMS[447+k].stack=1
 }
+// Piece 5: blue stone, id 449. Append only.
+register(449,'blue_stone','Blue stone')
 /** Wear a stack may carry: a tool's uses, or for a map its number 0..63. */
 export const wearLimit=(id:number)=>id===I.map?64:ITEMS[id]?.uses??0
 /** Crop kind (meta bits 4-7 of block 105) each plantable item grows into. */

@@ -5,6 +5,7 @@ import { I, ITEMS, assign, slots, stack, store, take, wear, type Stack } from '.
 import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
+import { deskOffers, learn, shelvesAround } from './core/learning'
 import { deathDropXp, furnaceXp, initialExperience, xpProgress } from './core/experience'
 import { damage, defence, hazards, onHay, vitals } from './core/vitals'
 import { body } from './core/physics'
@@ -78,7 +79,14 @@ export class Life {
       b.chest=box?d.chests[k]:d.chests[k].slice(0,9)
       this.g.game.effect({kind:'chest',id},at)
     } else if (id===B.furnace) b.kiln=d.kilns[k]??=furnace()
-    else b.grid=slots(9)
+    else if (id===B.learning_table) {
+      const w=this.g.world
+      b.grid=slots(4)
+      b.bench=slots(2)
+      b.desk=id
+      b.shelves=shelvesAround((x,y,z)=>w.get(x,y,z),at.x,at.y,at.z)
+      b.offers=[]
+    } else b.grid=slots(9)
     this.open=true
   }
   /** Open a chest cart: the window holds the cart's own places. */
@@ -100,6 +108,9 @@ export class Life {
       g.velocity={x:0,y:0,z:0}
       this.impulse={x:0,z:0}
       g.creatures?.clear(p)
+    } else if (a.kind==='learn') {
+      // The host works the offers out again; nothing but the place of the offer is read from the message.
+      if (this.open && learn(d.bag,d.xp,a.offer)) g.effect({kind:'pickup',id:0})
     } else if (a.kind==='open' && !d.body.death) this.open=true
     else if (this.open || a.kind==='close') {
       const kilnOut=d.bag.kiln?{...d.bag.kiln.slots[2]}:null
@@ -116,6 +127,7 @@ export class Life {
       }
       if (a.kind==='close') this.open=false
     }
+    if (d.bag.bench) d.bag.offers=deskOffers(d.bag,d.xp.seed)
     this.sync()
   }
   toss(s:Stack) {
@@ -142,7 +154,7 @@ export class Life {
       g.velocity.y=.34
     }
     if (v.death) {
-      for (const s of [...b.pack,...b.armour,...b.grid,b.cursor]) if (s.id)
+      for (const s of [...b.pack,...b.armour,...b.grid,...b.bench??[],b.cursor]) if (s.id)
         g.entities.drop(take(s,s.count),{x:p.x,y:p.y+.5,z:p.z})
       const dropXp=deathDropXp(g.data.xp.level)
       if (dropXp>0) g.spawnXp(dropXp,{x:p.x,y:p.y+.5,z:p.z})

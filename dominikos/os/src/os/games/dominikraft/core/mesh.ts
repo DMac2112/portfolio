@@ -240,6 +240,7 @@ function block(p:number,origin:number) {
     const plane=parts[j+(f>>1)+(f&1 ? 3 : 0)], u=us[f], v=vs[f]
     if (cake) skin=f===0 && meta[p] ? TILE.cake_inner : -1
     else if (shape==='lever') skin=j ? TILE.oak_planks : TILE.cobblestone
+    else if (shape==='desk' && j) skin=f===3 ? TILE.learning_book_top : TILE.learning_book_side
     let mask:Uint8Array|undefined, touch=plane
     if (plane===(f&1 ? 16 : 0)) {
       const q=p+offset[f], n=ids[q]

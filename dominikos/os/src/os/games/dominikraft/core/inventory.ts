@@ -1,10 +1,14 @@
 import { I, ITEMS, assign, copy, same, slots, stack, store, take, transfer, type Stack } from './items'
 import { match, plan, recipes, type Recipe } from './recipes'
 import { smelt, type Furnace } from './furnace'
+import { canCarry } from './powers'
+import type { Offer } from './learning'
 
 export interface Bag {
   pack:Stack[]; armour:Stack[]; cursor:Stack; grid:Stack[]
   station?:string; cart?:number; chest?:Stack[]; kiln?:Furnace
+  /** The learning table: the thing and the blue stone, the block it is, the shelves counted when it opened, the offers shown. */
+  bench?:Stack[]; desk?:number; shelves?:number; offers?:Offer[]
 }
 export function bag(ids:number[]=[],counts:number[]=[]):Bag {
   const pack=slots(36)
@@ -14,6 +18,7 @@ export function bag(ids:number[]=[],counts:number[]=[]):Bag {
 export type Action =
   | {kind:'open'|'close'|'respawn'}
   | {kind:'fill'; recipe:number}
+  | {kind:'learn'; offer:number}
   | {kind:'spread'; indices:number[]; right:boolean}
   | {kind:'click'|'shift'|'gather'|'drop'|'swap'; index:number; right?:boolean; hot?:number}
 
@@ -25,18 +30,23 @@ export function cell(b:Bag,i:number):Stack|undefined {
   if (i<GRID) return b.armour[i-ARM]
   if (i<RESULT) return b.grid[i-GRID]
   if (i===RESULT) return match(b.grid)?.result
-  return (b.chest??b.kiln?.slots)?.[i-BOX]
+  return (b.chest??b.kiln?.slots??b.bench)?.[i-BOX]
 }
 function accepts(b:Bag,i:number,id:number) {
   if (!id) return true
   if (i>=ARM && i<GRID) return ITEMS[id].slot===i-ARM
   if (i===RESULT) return false
+  if (b.bench && i>=BOX) return i===BOX?canCarry(id):id===I.blue_stone
   if (b.kiln && i>=BOX) return i===BOX?!!smelt(id):i===BOX+1 && !!ITEMS[id].fuel
   return true
 }
 function destinations(b:Bag,s:Stack,i:number) {
   if (i>=ARM) return b.pack
   if (b.chest) return b.chest
+  if (b.bench) {
+    if (canCarry(s.id)) return [b.bench[0]]
+    if (s.id===I.blue_stone) return [b.bench[1]]
+  }
   if (b.kiln) {
     const dst:Stack[]=[]
     if (smelt(s.id)) dst.push(b.kiln.slots[0])
@@ -70,7 +80,7 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
 }
 
 export function planFill(b:Bag,r:Recipe) {
-  if (!r || b.chest || b.kiln) return
+  if (!r || b.chest || b.kiln || b.bench) return
   const size=Math.sqrt(b.grid.length)
   const result=plan(r,[...b.pack,...b.grid],size)
   if (!result) return
@@ -84,11 +94,15 @@ export function planFill(b:Bag,r:Recipe) {
 export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   const hand=b.cursor
   if (a.kind==='close') {
-    for (const s of [hand,...b.grid]) {
+    for (const s of [hand,...b.grid,...b.bench??[]]) {
       store(s,b.pack)
       if (s.id) drop(take(s,s.count))
     }
     b.grid=slots(4)
+    delete b.bench
+    delete b.desk
+    delete b.shelves
+    delete b.offers
     delete b.station
     delete b.cart
     delete b.chest
@@ -130,7 +144,7 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   }
   if (a.kind==='gather') {
     if (!hand.id) transfer(s,hand)
-    if (hand.id) for (const t of [...b.pack,...b.grid,...b.chest??[],...b.kiln?.slots??[]])
+    if (hand.id) for (const t of [...b.pack,...b.grid,...b.chest??[],...b.kiln?.slots??[],...b.bench??[]])
       if (t.id===hand.id) transfer(t,hand)
     return
   }

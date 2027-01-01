@@ -282,7 +282,7 @@ export class Game {
   breakBlock(at:Vec3,held:number,blast=false,source?:string,tool?:Stack) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
     if (!w.loaded(x,z)) return
-    if (id===B.chest || id===B.dispenser || id===B.furnace || id===B.crafting_table) spill(this,at)
+    if (id===B.chest || id===B.dispenser || id===B.furnace || id===B.crafting_table || id===B.learning_table) spill(this,at)
     if (!this.info.building) {
       for (const t of loot(id,m,held,Math.random,blast,tool)) this.entities.drop(t,center(at))
       if (!blast && harvest(id,held)) {

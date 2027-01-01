@@ -155,7 +155,7 @@ it.each([1,2])('opens v%i as Guest without losing shared or personal data',async
   expect(await opened.areas.read(k)).toEqual(changedChunk)
   const restored=new Game(opened.info,life.spawn,opened.world,undefined,opened.areas.keys,opened.people)
   const p=restored.join('local','Guest')
-  expect(p.data).toEqual(life)
+  expect(p.data).toEqual({...life,xp:{...life.xp,seed:expect.any(Number)}})
   expect(restored.things.chests).toEqual(chests)
   expect(p.player).toMatchObject(personal.position)
   expect(restored.world.time).toBe(time)

@@ -1,3 +1,4 @@
+import { B } from './core/blocks'
 import { ITEMS, wearLimit, type Stack } from './core/items'
 import { MAX_POWERS, cleanPowers } from './core/powers'
 import { decodeChunks } from './core/save'
@@ -164,6 +165,12 @@ function bag(v: unknown) {
   if (typeof station === 'string' && address(station)) out.station = station
   if (present(o, 'chest')) out.chest = stacks(get(o, 'chest'), Array.isArray(get(o, 'chest')) && (get(o, 'chest') as unknown[]).length === 9 ? 9 : 27)
   if (present(o, 'kiln')) out.kiln = kiln(get(o, 'kiln'))
+  // The learning table's two places. Offers are never kept: the host works them out again.
+  if (present(o, 'bench') && get(o, 'desk') === B.learning_table) {
+    out.bench = stacks(get(o, 'bench'), 2)
+    out.desk = B.learning_table
+    out.shelves = present(o, 'shelves') ? integer(get(o, 'shelves'), 0, 15) : 0
+  }
   return out
 }
 export function cleanCharacter(v: unknown): Character {
@@ -233,6 +240,7 @@ export function cleanCharacter(v: unknown): Character {
       xp: initialExperience({
         level: integer(get(x, 'level'), 0, 10000),
         points: integer(get(x, 'points'), 0, MAX),
+        seed: present(x, 'seed') ? integer(get(x, 'seed'), 0, 4294967295) : undefined,
       }),
       body: {
         health: num(get(b, 'health'), 0, 20, 20),

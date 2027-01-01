@@ -208,13 +208,13 @@ describe('A. Experience', () => {
     const oldSnap = structuredClone(snap)
     delete (oldSnap.people.guest.survival as { xp?: unknown }).xp
     const migrated = solo(info, spawn, oldSnap)
-    expect(migrated.data.xp).toEqual({ level: 0, points: 0 })
+    expect(migrated.data.xp).toMatchObject({ level: 0, points: 0 })
 
     // Death drops min(100, 7 * level) as orbs and resets bar to zero
     const beforeLevel = g.data.xp.level
     g.entities.all.length = 0
     g.hurt(100, 'Fell.')
-    expect(g.data.xp).toEqual({ level: 0, points: 0 })
+    expect(g.data.xp).toMatchObject({ level: 0, points: 0 })
     const dropped = g.entities.all.filter((e) => e.kind === 'orb').reduce((s, e) => s + (e.xp ?? 0), 0)
     expect(dropped).toBe(Math.min(100, beforeLevel * 7))
 

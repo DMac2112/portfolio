@@ -67,7 +67,7 @@ export const BlockIcon=memo(function BlockIcon({id}:{id:number}) {
       c.setTransform(1.375,-.6875,0,1.5,24+1.375*offset,y+11+.6875*depth)
       side(1,.32,depth)
     }
-    prism(16,shape==='slab' || shape==='stairs' || shape==='cake'?8:shape==='bed'?9:shape==='carpet'?2:16,0)
+    prism(16,shape==='slab' || shape==='stairs' || shape==='cake'?8:shape==='desk'?12:shape==='bed'?9:shape==='carpet'?2:16,0)
     if (shape==='stairs') prism(8,8,8)
   },[id,frame])
   return <canvas aria-hidden="true" ref={ref} width={48} height={48}/>

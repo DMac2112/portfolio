@@ -2712,3 +2712,31 @@ export function paintTile(name: string): Uint8ClampedArray {
   }
   return buf.slice()
 }
+
+// The learning table: a low oak desk, a blue leather top, and an open book with lines of writing.
+const DESK_BLUE: RGB[] = [[34, 50, 92], [48, 70, 124], [66, 94, 156]]
+Object.assign(PAINTERS, {
+  learning_table_side: (c: Canvas16) => {
+    paintPlanks(c, PAL.oak, 613)
+    c.rect(0, 4, 16, 2, PAL.oak[3]).hline(0, 6, 16, shiftRgb(PAL.oak[0], -30))
+    c.rect(3, 8, 10, 6, PAL.oak[0]).rect(4, 9, 8, 4, PAL.oak[1]).rect(7, 10, 2, 2, [214, 182, 96])
+  },
+  learning_table_top: (c: Canvas16) => {
+    paintPlanks(c, PAL.oak, 617)
+    for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) c.set(x, y, shiftRgb(DESK_BLUE[1], (hash2(x, y, 5) - .5) * 12))
+    c.rect(2, 2, 12, 1, DESK_BLUE[2]).rect(2, 13, 12, 1, DESK_BLUE[0])
+  },
+  // The book is 10 by 10 on the desk, from x and z 3 to 12: two pages round a spine.
+  learning_book_top: (c: Canvas16) => {
+    c.fill(DESK_BLUE[1])
+    c.rect(3, 3, 10, 10, [92, 52, 32]).rect(4, 4, 4, 8, [240, 230, 198]).rect(8, 4, 4, 8, [232, 220, 184])
+    c.vline(8, 3, 10, [92, 52, 32])
+    for (const y of [5, 7, 9]) c.hline(5, y, 2, [120, 100, 80]).hline(9, y, 2, [120, 100, 80])
+    c.hline(5, 10, 2, [70, 110, 190]).set(10, 5, [70, 110, 190])
+  },
+  learning_book_side: (c: Canvas16) => {
+    c.fill([238, 228, 194])
+    for (let y = 0; y < SIZE; y += 2) c.hline(0, y, 16, [214, 200, 160])
+    c.rect(0, 0, 16, 2, [92, 52, 32]).rect(0, 14, 16, 2, [92, 52, 32])
+  },
+})

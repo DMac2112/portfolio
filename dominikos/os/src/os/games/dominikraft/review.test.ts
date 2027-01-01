@@ -91,7 +91,7 @@ describe('Review 1: Saves', () => {
       loadVillage(g.world, v, 0)
       g.game.creatures = wildlife(g.game, 6, { v: 1, nextId: 1, creatures: [] })
       for (let i = 0; i < 40; i++) g.tick(neutral())
-      expect(g.data.xp).toEqual({ level: 0, points: 0 })
+      expect(g.data.xp).toMatchObject({ level: 0, points: 0 })
       expect(g.game.creatures.views().filter((c) => c.kind === 'villager').length).toBe(0)
       const c = g.world.chunks.get(key(v.cx >> 4, v.cz >> 4))!
       const ref = generateChunk(seed, v.cx >> 4, v.cz >> 4, 1)
@@ -341,7 +341,7 @@ describe('Review 2: Experience', () => {
     g.game.breakBlock({ x: 10, y: 4, z: 8 }, I.iron_pickaxe)
     expect(g.entities.all.filter((e) => e.kind === 'orb').length).toBe(0)
     g.collectXp(50)
-    expect(g.data.xp).toEqual({ level: 0, points: 0 })
+    expect(g.data.xp).toMatchObject({ level: 0, points: 0 })
     g.entities.all.push({
       kind: 'orb',
       s: stack(),
@@ -353,13 +353,13 @@ describe('Review 2: Experience', () => {
       xp: 10,
     })
     g.entities.tick()
-    expect(g.data.xp).toEqual({ level: 0, points: 0 })
+    expect(g.data.xp).toMatchObject({ level: 0, points: 0 })
     expect(deathDropXp(100)).toBe(100)
     expect(oreXp(B.iron_ore)).toBe(0)
     expect(furnaceXp(I.iron_ingot, 0)).toBe(0)
     const s = initialExperience()
     addXp(s, 0)
-    expect(s).toEqual({ level: 0, points: 0 })
+    expect(s).toMatchObject({ level: 0, points: 0 })
     expect(ORB_MAX_AGE).toBe(6000)
   })
 })

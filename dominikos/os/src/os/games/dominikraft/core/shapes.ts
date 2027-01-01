@@ -51,6 +51,8 @@ function build(id:number,m:number) {
     case 'picture': return side(FACING[m&3]^1,1)
     case 'cake': return Uint8Array.of(1+2*Math.min(m,6),0,1,15,8,15)
     case 'carpet': return Uint8Array.of(0,0,0,16,1,16)
+    // Desk 12 high, and the open book on it.
+    case 'desk': return Uint8Array.of(0,0,0,16,12,16, 3,12,3,13,13,13)
     case 'pot': return Uint8Array.of(5,0,5,11,6,11)
     case 'gate': {
       // Facing 0,2 spans east-west, 1,3 north-south. Open leaves swing toward the facing side.

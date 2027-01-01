@@ -9,7 +9,7 @@ import type { ExperienceState } from '../core/experience'
 import type { CreatureView } from '../creatures/types'
 import type { Sprite } from '../entities'
 import { decodeChunks } from '../core/save'
-import { BLOCKS } from '../core/blocks'
+import { B, BLOCKS } from '../core/blocks'
 import { NOTE_VOICES } from '../core/notes'
 import { cellMeta } from '../core/signal'
 import { I, ITEMS, wearLimit, type Stack } from '../core/items'
@@ -291,6 +291,10 @@ const bag = obj({
   cart: opt(u32),
   chest: opt(stacks(54)),
   kiln: opt(kiln),
+  bench: opt(stacks(2)),
+  desk: opt(u16),
+  shelves: opt(u8),
+  offers: opt(list(obj({ level: u8, powers: list(u8, 4) }), 3)),
 })
 const vitals = obj({
   health: int(2, 0, 20, 1000),
@@ -306,7 +310,7 @@ const vitals = obj({
   death: text,
   sleep: int(1, 0, 40),
 })
-const xp = obj({ level: u32, points: u32 })
+const xp = obj({ level: u32, points: u32, seed: opt(u32) })
 const mount = { id: u32, kind: short, coat: short }
 const horseView = obj({ spd: int(1, SPEED[0], SPEED[1]), jmp: int(1, JUMP[0], JUMP[1]), max: int(1, HEALTH[0], HEALTH[1]),
   temper: int(1, 0, TAME_AT), hp: int(1, 0, HEALTH[1]) })
@@ -354,6 +358,7 @@ const action = choice({
       obj({ index: int(2, -1, 76), right: opt(bool), hot: opt(int(1, 0, 8)) }),
     ]),
   ),
+  learn: obj({ offer: int(1, 0, 2) }),
 })
 const axis = int(2, -1, 1, 10000)
 const controls = obj({
@@ -582,7 +587,8 @@ function validBag(b: Bag) {
     [4, 9].includes(b.grid.length) &&
     (!b.station || canonical(b.station, 3)) &&
     (!b.chest || b.chest.length === 27 || b.chest.length === 9) &&
-    (!b.kiln || b.kiln.slots.length === 3)
+    (!b.kiln || b.kiln.slots.length === 3) &&
+    (!b.bench || (b.bench.length === 2 && b.desk === B.learning_table))
   )
 }
 const goodMount = (r?: { id: number; kind: string; coat: string; hp?: number; horse?: unknown }) =>

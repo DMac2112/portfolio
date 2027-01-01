@@ -53,6 +53,7 @@ export const TRADE_OFFERS: Record<VillagerTrade, readonly SwapOffer[]> = {
     { give: 'oak_planks', giveCount: 6, get: 'bookshelf', getCount: 1 },
     { give: 'coal', giveCount: 3, get: 'torch', getCount: 8 },
     { give: 'coal', giveCount: 10, get: 'lamp', getCount: 1 },
+    { give: 'paper', giveCount: 20, get: 'blue_stone', getCount: 1 },
   ],
   shepherd: [
     { give: 'string', giveCount: 3, get: 'white_wool', getCount: 1 },

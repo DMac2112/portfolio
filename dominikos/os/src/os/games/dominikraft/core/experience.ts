@@ -4,6 +4,8 @@ import { ITEMS } from './items'
 export interface ExperienceState {
   level: number
   points: number
+  /** Makes what the learning table offers; changes when an offer is taken. A u32. */
+  seed: number
 }
 
 export const ORB_MAGNET_RANGE = 7
@@ -11,11 +13,16 @@ export const ORB_PICKUP_RANGE = 1.15
 export const ORB_MERGE_RANGE = 1.6
 export const ORB_MAX_AGE = 6000 // 5 minutes at 20 ticks/s
 
+// Not Math.random: a test that fixes it would see its later draws move.
+const freshSeed = () => globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ?? Date.now() >>> 0
+
 export function initialExperience(saved?: Partial<ExperienceState>): ExperienceState {
   const level = Math.max(0, Math.floor(saved?.level ?? 0))
   const cap = xpForLevel(level)
   const points = Math.max(0, Math.min(cap - 1, Math.floor(saved?.points ?? 0)))
-  return { level, points }
+  const n = saved?.seed
+  const seed = typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : freshSeed()
+  return { level, points, seed }
 }
 
 /** Points needed to advance from `level` to `level + 1`. */

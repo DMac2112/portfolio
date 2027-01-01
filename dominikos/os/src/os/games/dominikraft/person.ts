@@ -111,7 +111,9 @@ export class Person {
       if (visitor) {
         // Put away as much as fits. Keep excess with the returning guest.
         const b=this.data.bag
-        for (const s of [b.cursor,...b.grid]) store(s,b.pack)
+        for (const s of [b.cursor,...b.grid,...b.bench??[]]) store(s,b.pack)
+        for (const s of b.bench??[]) store(s,b.grid)
+        delete b.bench; delete b.desk; delete b.shelves; delete b.offers
         if (!b.grid.some(s=>s.id)) b.grid.length=4
         this.life.open=!!b.cursor.id || b.grid.some(s=>s.id)
         this.life.sync()
@@ -193,9 +195,9 @@ export class Person {
     if (this.ride) saved.ride={...this.ride,...this.ride.horse && {horse:{...this.ride.horse}}}
     else delete saved.ride
     if (!this.info.building) {
-      // The station lives in the world. Only the cursor and crafting grid travel with the character.
-      const {pack,armour,cursor,grid}=this.data.bag
-      saved.survival={...this.data,bag:{pack,armour,cursor,grid}}
+      // The station lives in the world. Only the cursor, crafting grid and learning bench travel with the character.
+      const {pack,armour,cursor,grid,bench,desk,shelves}=this.data.bag
+      saved.survival={...this.data,bag:{pack,armour,cursor,grid,...bench && {bench,desk,shelves}}}
     }
     return saved
   }

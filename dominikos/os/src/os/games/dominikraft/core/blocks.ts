@@ -2,7 +2,7 @@ import { CROPS, FAMILIES, kind } from './families'
 export { kind, kindMeta } from './families'
 export type Shape = 'cube' | 'cross' | 'liquid' | 'torch' | 'slab' | 'stairs' | 'door' |
   'ladder' | 'trapdoor' | 'farmland' | 'bed' | 'layer' | 'fence' | 'gate' | 'pane' | 'lantern' | 'pot' | 'carpet' | 'picture' | 'cake' |
-  'dust' | 'lever' | 'button' | 'plate' | 'repeater' | 'piston' | 'head' | 'rail'
+  'dust' | 'lever' | 'button' | 'plate' | 'repeater' | 'piston' | 'head' | 'rail' | 'desk'
 export type Tint = 'none' | 'grass' | 'leaves' | 'water'
 export type Tool = 'hand' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears'
 export type Sound = 'stone' | 'wood' | 'grass' | 'gravel' | 'sand' | 'glass' | 'cloth' | 'snow' | 'liquid'
@@ -206,6 +206,10 @@ tile('dispenser_front_vertical')
 // Rails, blocks 123-125. Meta layouts are in core/rails.ts.
 for (const k of ['rail', 'driving_rail', 'feeling_rail']) define(k, .7, 'stone','pickaxe', { shape: 'rail', solid: false })
 for (const t of ['rail_curved','driving_rail_on','feeling_rail_on']) tile(t)
+// Piece 5: the learning table, block 126. A low desk with an open book on it; meta means nothing.
+define('learning_table', 3, 'wood','pickaxe', { shape: 'desk', opaque: false, absorption: 0 }, 'learning_table_side','learning_table_top','oak_planks')
+tile('learning_book_top')
+tile('learning_book_side')
 
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
 export const FAMILY = new Uint8Array(BLOCKS.length)
@@ -227,6 +231,7 @@ export const CROP_TILE = Uint8Array.from({ length: 256 }, (_, m) => {
 export function farmMeta(id:number,m:number) {
   if (id===B.crops) return kind(m)<CROPS.length ? m&~8 : 0
   if (id===B.cake) return m<=6 ? m : 0
+  if (id===B.learning_table) return 0
   return id===B.hay ? 0 : m
 }
 
