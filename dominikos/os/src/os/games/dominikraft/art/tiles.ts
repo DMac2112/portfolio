@@ -1,4 +1,4 @@
-import { TILES } from '../core/blocks'
+import { repeaters, TILES } from '../core/blocks'
 import {
   BYTES,
   Canvas16,
@@ -2552,13 +2552,19 @@ function paintSparkBlock(c: Canvas16): void {
 function paintSmoothStone(c: Canvas16): void {
   c.fill(PAL.stone[2]).softNoise(707, 4).bevel(0, 0, 16, 16, 10, -14)
 }
-function paintRepeater(c: Canvas16, on: number): void {
+function paintRepeater(c: Canvas16, m: number): void {
+  const on=m>>4
   paintSmoothStone(c)
   c.rect(6, 1, 4, 14, PAL.stone[0]).bevel(6, 1, 4, 14, -8, 10)
   const a = EMBER[on][on ? 1 : 2]
   for (let i = 0; i < 4; i++) c.hline(7 - i, 3 + i, 2 + 2 * i, a)
   c.rect(7, 8, 2, 4, a)
-  for (const y of [13, 14]) c.hline(7, y, 2, EMBER[on][0])
+  for (let i=0;i<=((m>>2)&3);i++) c.rect(1+i*4,11,2,2,EMBER[on][0])
+  const pixels=new Uint32Array(c.data.buffer)
+  for(let n=m&3;n;n--) {
+    const src=pixels.slice()
+    for(let i=0;i<256;i++) pixels[i]=src[(15-i%16)*16+(i>>4)]
+  }
 }
 function paintSparkLamp(c: Canvas16, on: number): void {
   const frame: RGB = [92, 58, 42], pane: RGB[] = on ? [[255, 214, 120], [255, 240, 190]] : [[78, 38, 36], [96, 48, 44]]
@@ -2589,8 +2595,6 @@ function paintNoteBlock(c: Canvas16): void {
 }
 function paintPistonSide(c: Canvas16): void {
   paintStoneBase(c, 811)
-  c.rect(0, 0, 16, 4, PAL.oak[1]).hline(0, 0, 16, PAL.oak[3]).hline(0, 3, 16, PAL.oak[0])
-  for (const x of [3, 8, 13]) c.vline(x, 1, 2, PAL.oak[2])
   c.hline(0, 4, 16, PAL.stone[0]).hline(0, 11, 16, PAL.stone[0])
   for (const x of [3, 12]) c.set(x, 8, PAL.stone[3])
 }
@@ -2649,8 +2653,7 @@ Object.assign(PAINTERS, {
   spark_torch_off: (c: Canvas16) => paintSparkTorch(c, 0),
   spark_block: paintSparkBlock,
   smooth_stone: paintSmoothStone,
-  repeater: (c: Canvas16) => paintRepeater(c, 0),
-  repeater_on: (c: Canvas16) => paintRepeater(c, 1),
+
   spark_lamp: (c: Canvas16) => paintSparkLamp(c, 0),
   spark_lamp_lit: (c: Canvas16) => paintSparkLamp(c, 1),
   iron_door_lower: (c: Canvas16) => paintIronDoor(c, false),
@@ -2741,8 +2744,17 @@ Object.assign(PAINTERS, {
   },
 })
 
-// The anvil: stone grain under a dark iron wash.
-PAINTERS.anvil = (c: Canvas16) => {
-  paintStoneBase(c, 71)
-  c.rect(0, 0, 16, 16, [60, 66, 76], 150)
+repeaters.forEach((tile,m)=>{ PAINTERS[TILES[tile]]=c=>paintRepeater(c,m) })
+
+PAINTERS.anvil = c => {
+  c.fill([60,66,76]).softNoise(71,9).bevel(0,0,16,16,25,-25)
+  for(const x of [2,12]) c.rect(x,4,2,2,SPARKDARK).set(x,4,IRONGREY[0])
 }
+;['anvil_top','anvil_chip','anvil_crack'].forEach((name,stage)=>{
+  PAINTERS[name]=c=>{
+    c.fill([113,120,132]).softNoise(72,10).bevel(0,3,16,10,38,-28)
+    for(const i of [4,7,9]) c.hline(i,11-i%5,3,IRONGREY[0])
+    if(stage) c.rect(3,3,3,2,SPARKDARK).rect(4,5,1,1,SPARKDARK).rect(10,11,2,2,SPARKDARK)
+    if(stage===2) [4,5,6,6,8,7,9,10].forEach((x,i)=>c.hline(x,i+4,3,SPARKDARK))
+  }
+})

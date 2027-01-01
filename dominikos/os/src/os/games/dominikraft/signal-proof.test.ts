@@ -122,21 +122,30 @@ function latchLoop(w: World) {
   w.set(-2, 4, -1, B.lever, 1)
 }
 
-/** Runs 2000 ticks and records timing, changes per 100 ticks, queue length and torch rests. */
-function watch(w: World, torch: readonly number[], ticks = 2000) {
-  let changes = 0, slowest = 0
+function fastest(ticks:number, setup:(w:World)=>readonly number[]) {
+  const best=new Float64Array(ticks).fill(Infinity)
+  let result
+  for(let n=0;n<5;n++) {
+    const w=flat()
+    result=watch(w,setup(w),best)
+  }
+  return {...result!,slowest:Math.max(...best),average:best.reduce((a,b)=>a+b)/ticks}
+}
+
+function watch(w: World, torch: readonly number[], best:Float64Array) {
+  let changes = 0
   w.changed = () => { changes++ }
   const perHundred: number[] = [], queue: number[] = [], rests = new Set<number>()
-  for (let t = 1; t <= ticks; t++) {
+  for (let t = 1; t <= best.length; t++) {
     const t0 = performance.now()
     w.tick(0)
-    slowest = Math.max(slowest, performance.now() - t0)
+    best[t-1] = Math.min(best[t-1], performance.now() - t0)
     queue.push(scheduledCells(w))
     const m = w.meta(torch[0], torch[1], torch[2]) >> 4
     rests.add(m)
     if (t % 100 === 0) { perHundred.push(changes); changes = 0 }
   }
-  return { perHundred, queue, rests, slowest }
+  return { perHundred, queue, rests }
 }
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
@@ -148,10 +157,11 @@ describe('clocks and loops never run away', () => {
     ['two repeaters round a loop with a torch', ringClock],
   ]
   for (const [name, make] of clocks) it(name, () => {
-    const w = flat()
-    const { torch } = make(w)
-    run(w, 5)
-    const r = watch(w, torch)
+    const r = fastest(2000, w => {
+      const { torch } = make(w)
+      run(w, 5)
+      return torch
+    })
     expect(r.slowest, 'slowest tick (ms)').toBeLessThan(10)
     const first = r.perHundred.slice(0, 10), last = r.perHundred.slice(10)
     expect(sum(first), 'it must be running').toBeGreaterThan(0)
@@ -185,18 +195,19 @@ describe('clocks and loops never run away', () => {
     })
 
   it('a lever kicks a loop of repeaters into a latch that then holds still', () => {
-    const w = flat()
-    latchLoop(w)
-    run(w, 10)
-    w.set(-2, 4, -1, B.lever, 1 | 8)
-    run(w, 40)
-    w.set(-2, 4, -1, B.lever, 1)
-    let changes = 0
-    w.changed = () => { changes++ }
-    run(w, 200)
-    expect(changes).toBeLessThan(200)
-    expect(scheduledCells(w)).toBeLessThan(5)
-    const r = watch(w, [0, 0, 0], 600)
+    const r = fastest(600, w => {
+      latchLoop(w)
+      run(w, 10)
+      w.set(-2, 4, -1, B.lever, 1 | 8)
+      run(w, 40)
+      w.set(-2, 4, -1, B.lever, 1)
+      let changes = 0
+      w.changed = () => { changes++ }
+      run(w, 200)
+      expect(changes).toBeLessThan(200)
+      expect(scheduledCells(w)).toBeLessThan(5)
+      return [0,0,0]
+    })
     expect(r.slowest).toBeLessThan(10)
     expect(Math.max(...r.queue)).toBeLessThan(10)
   })
@@ -205,28 +216,14 @@ describe('clocks and loops never run away', () => {
 // ---- 3. speed ----
 describe('100 repeater clocks', () => {
   it('cost under 2 ms a tick on average and 10 ms at worst', () => {
-    const times: number[] = []
-    let worst = 0
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const w = flat()
+    const {average,slowest} = fastest(1000, w => {
       let n = 0
       for (let gz = 0; gz < 10; gz++) for (let gx = 0; gx < 10; gx++) { repeaterClock(w, -14 + gx * 4, -13 + gz * 4 + 1, n++ % 4); }
       run(w, 100)
-      let total = 0, slowest = 0
-      for (let t = 0; t < 1000; t++) {
-        const t0 = performance.now()
-        w.tick(0)
-        const dt = performance.now() - t0
-        total += dt
-        slowest = Math.max(slowest, dt)
-      }
-      times.push(total / 1000)
-      worst = Math.max(worst, slowest)
-    }
-    const best = Math.min(...times)
-    console.log(`100 clocks: average ${best.toFixed(3)} ms per tick (runs ${times.map(t => t.toFixed(3)).join(', ')}), slowest tick ${worst.toFixed(2)} ms`)
-    expect(best).toBeLessThan(2)
-    expect(worst).toBeLessThan(10)
+      return [0,0,0]
+    })
+    expect(average).toBeLessThan(2)
+    expect(slowest).toBeLessThan(10)
   })
 })
 

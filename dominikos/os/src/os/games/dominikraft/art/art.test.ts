@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { TILES } from '../core/blocks'
+import { B, TILES, faceTile } from '../core/blocks'
 import {
   TILE_NAMES,
   GREY_TILES,
@@ -698,4 +698,24 @@ describe('spark, door, piston and dispenser tiles', () => {
     for (const n of ['spark_dust', 'spark_dust_on', 'lever', 'spark_torch', 'spark_torch_off']) expect(CUTOUT_TILES.has(n), n).toBe(true)
     for (const n of names.slice(5, 7)) expect(CUTOUT_TILES.has(n), n).toBe(false)
   })
+})
+
+it('shows fresh, chipped and cracked iron above the dark sides',()=>{
+  const side=paintTile('anvil')
+  const tops=['anvil_top','anvil_chip','anvil_crack'].map(paintTile)
+  expect(new Set(side.filter((_,i)=>i%4===0)).size).toBeGreaterThan(6)
+  expect(new Set(tops.map(bufKey)).size).toBe(3)
+  for(const t of tops) expect(t.reduce((a,b)=>a+b)).toBeGreaterThan(side.reduce((a,b)=>a+b))
+})
+
+it('points the copper arrow along the output and marks one dot per delay step',()=>{
+  for (const power of [0,16]) for(let d=0;d<4;d++) for(let delay=0;delay<4;delay++) {
+    const pixels=paintTile(TILES[faceTile(B.repeater,power|delay<<2|d,3)])
+    const red=(x:number,y:number)=>{
+      for(let i=0;i<d;i++) [x,y]=[15-y,x]
+      return pixels[(y*16+x)*4]
+    }
+    expect(red(5,6)).toBe(power?244:132)
+    expect([1,5,9,13].filter(x=>red(x,11)===(power?206:70))).toHaveLength(delay+1)
+  }
 })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { B, BLOCKS, TILE } from './blocks'
+import { B, BLOCKS, TILE, faceTile } from './blocks'
 import { Chunk, index } from './chunk'
 import { meshChunk } from './mesh'
 import { body, move, physicsTick } from './physics'
@@ -235,4 +235,22 @@ it('dust meshes in the lit tile only when it has strength, and the repeater post
   expect(tiles().has(TILE.spark_dust_on)).toBe(false)
   expect(tiles().has(TILE.spark_dust)).toBe(true)
   expect(boxes(B.repeater,0)[14]).not.toBe(boxes(B.repeater,12)[14])
+})
+
+it('puts the working face on the output alone',()=>{
+  for(let d=0;d<6;d++) for(const [id,bits,tile] of [
+    [B.piston,0,TILE.piston_top],[B.sticky_piston,0,TILE.piston_top_sticky],
+    [B.piston,8,TILE.piston_inner],[B.sticky_piston,8,TILE.piston_inner],
+    [B.piston_head,0,TILE.piston_top],[B.piston_head,8,TILE.piston_top_sticky],
+    [B.dispenser,0,d===2||d===3?TILE.dispenser_front_vertical:TILE.dispenser_front],
+  ]) expect([0,1,2,3,4,5].filter(f=>faceTile(id,d|bits,f)===tile)).toEqual([d])
+})
+it('each repeater top encodes direction, delay and power',()=>{
+  expect(new Set(Array.from({length:32},(_,m)=>faceTile(B.repeater,m,3))).size).toBe(32)
+})
+it('only the upper iron face shows damage',()=>{
+  for(const m of [0,1,2,255]) {
+    expect(faceTile(B.anvil,m,3)).toBe([TILE.anvil_top,TILE.anvil_chip,TILE.anvil_crack][m]??TILE.anvil_top)
+    expect(faceTile(B.anvil,m,1)).toBe(TILE.anvil)
+  }
 })

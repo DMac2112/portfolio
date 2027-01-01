@@ -1,5 +1,5 @@
 import { HOLD_LIFT, playerHandPose, type CameraMode } from '../camera'
-import { CreatureRenderer, LineRenderer, buildLine, interpolateView, rodTip, HELD_ASIDE } from './creatures'
+import { railHeight, CreatureRenderer, LineRenderer, buildLine, interpolateView, rodTip, HELD_ASIDE } from './creatures'
 import type { CreatureView } from '../creatures/types'
 import { CLOCK_FRAMES, COMPASS_FRAMES, ITEM_NAMES, clockKey, compassKey, paintItem } from '../art/icons'
 import { paintFlame, paintHeart, paintOrb } from '../art/effects'
@@ -429,7 +429,10 @@ export class Renderer {
           gl.bindVertexArray(null)
           this.animals??=new CreatureRenderer(gl)
           this.animals.draw(list,prevList,frame.mix??1,
-            {eye,yaw,pitch,fov:frame.fov,aspect},{...frame,rain:rainAmt,flash:flashAmt})
+            {eye,yaw,pitch,fov:frame.fov,aspect}, {...frame,rain:rainAmt,flash:flashAmt,track:(x,y,z)=>{
+              const section=this.sections.get(key(Math.floor(x/16),Math.floor(z/16)))
+              return section && railHeight(section.mesh.cutout,x,y,z)
+            }})
           gl.useProgram(this.shader)
           gl.enable(gl.CULL_FACE)
         }

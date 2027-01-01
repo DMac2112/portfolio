@@ -116,7 +116,7 @@ export class Life {
       const kilnOut=d.bag.kiln?{...d.bag.kiln.slots[2]}:null
       const kilnRef=d.bag.kiln
       // The anvil asks its levels of the host's own count and is paid once, after the things were taken.
-      const cost=act(d.bag,a,s=>this.toss(s),g.info.building?1/0:d.xp.level)
+      const cost=act(d.bag,a,s=>a.kind==='close' && d.bag.desk?g.entities.drop(s,g.player):this.toss(s),g.info.building?1/0:d.xp.level)
       if (cost) {
         if (!g.info.building) pay(d.xp,cost)
         this.tire()

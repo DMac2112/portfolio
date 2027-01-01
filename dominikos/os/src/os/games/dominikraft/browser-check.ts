@@ -134,3 +134,42 @@ export async function checkGame(building=true) {
     await write(info.id)
   }
 }
+
+// checkWorkshop() leaves a fixed scene on screen. Click it to close.
+export async function checkWorkshop() {
+  const {Chunk,index}=await import('./core/chunk')
+  const {B}=await import('./core/blocks')
+  const {meshChunk}=await import('./core/mesh')
+  const c=new Chunk(0,0)
+  c.sky.fill(15)
+  c.ids.fill(B.stone,0,256*4)
+  const put=(x:number,y:number,z:number,id:number,m=0)=>{
+    c.ids[index(x,y,z)]=id
+    c.meta[index(x,y,z)]=m
+  }
+  const creatures:import('./creatures/types').CreatureView[]=[]
+  for(let i=0;i<3;i++) {
+    const x=4+i*3
+    put(x-1,4,6,B.rail,1)
+    put(x,4,6,B.rail,2)
+    put(x+1,4,6,B.stone)
+    put(x+1,5,6,B.rail,1)
+    const cart={id:x,kind:i===1?'chest_cart':'cart',coat:'default',baby:false,tame:false,sitting:false,sheared:false,
+      x:x+.5,y:4.5625,z:6.5,yaw:Math.PI/2,headYaw:0,headPitch:0,walk:0,speed:0,hurt:0,death:0,fuse:0,pose:0,sky:15,block:0} as const
+    creatures.push(cart)
+    if(i!==1) creatures.push({...cart,id:x+1,kind:i?'cow':'player',seated:true,y:cart.y+(i ? .15 : .3)})
+    put(6+i,4,8,B.anvil,i)
+  }
+  for(let d=0;d<4;d++) put(6+d,4,10,B.repeater,16+d*5)
+  put(4,4,8,B.piston,5)
+  put(10,4,8,B.dispenser,5)
+  const canvas=document.body.appendChild(document.createElement('canvas'))
+  canvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647'
+  const draw=new Renderer(canvas)
+  canvas.onclick=()=>{draw.dispose();canvas.remove()}
+  draw.setChunk(0,0,meshChunk(c))
+  draw.draw({creatures,eye:{x:7.5,y:9,z:14},yaw:0,pitch:-.65,time:0,day:.25,fov:57,distance:2,
+    underwater:false,hit:null,target:0,meta:0,cracks:0,held:0,swing:0})
+  const gl=canvas.getContext('webgl2')!
+  if(gl.getError()!==gl.NO_ERROR) throw new Error('Workshop drawing failed')
+}

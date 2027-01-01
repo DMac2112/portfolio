@@ -213,6 +213,11 @@ tile('learning_book_side')
 // Piece 5: the anvil, block 127. Meta: damage stage 0..2; anything else reads as 0.
 define('anvil', 5, 'stone','pickaxe', { shape: 'anvil', opaque: false, minLevel: 1 }, 'anvil')
 
+tile('anvil_top')
+tile('anvil_chip')
+tile('anvil_crack')
+export const repeaters=Array.from({length:32},(_,i)=>tile(i===0?'repeater':i===16?'repeater_on':'repeater_'+i))
+
 /** 1 for a family block id. Kind k of family id has its tile at FAMILY_TILE[id*16+k] (kinds past the list: kind 0). */
 export const FAMILY = new Uint8Array(BLOCKS.length)
 export const FAMILY_TILE = new Uint8Array(BLOCKS.length * 16)
@@ -262,7 +267,8 @@ export function faceTile(id: number, meta: number, f: number, snowy = false) {
   if (id === B.grass && (f >> 1) !== 1 && snowy) return TILE.snowy_grass_side
   if (id === B.spark_lamp) return meta & 1 ? TILE.spark_lamp_lit : t[0]
   if (id === B.spark_torch) return meta & 8 ? TILE.spark_torch_off : t[0]
-  if (id === B.repeater) return f === 3 ? (meta & 16 ? TILE.repeater_on : t[3]) : t[0]
+  if (id === B.anvil && f === 3) return TILE.anvil_top + farmMeta(id,meta)
+  if (id === B.repeater) return f === 3 ? repeaters[meta&31] : t[0]
   if (id === B.piston || id === B.sticky_piston) {
     if (f === (meta & 7)) return meta & 8 ? TILE.piston_inner : t[4]
     return f === ((meta & 7) ^ 1) ? TILE.piston_bottom : TILE.piston_side

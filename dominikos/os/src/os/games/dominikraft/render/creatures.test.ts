@@ -1,3 +1,6 @@
+import { Chunk, index } from '../core/chunk'
+import { meshChunk } from '../core/mesh'
+import { B } from '../core/blocks'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -5,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BOX_FACES, COAT_VARIANTS, CREATURE_MODELS, CREATURE_NAMES, paintSkin, type CreatureName } from '../art/skins'
 import type { CreatureView } from '../creatures/types'
 import {
+  railHeight,
   buildCreatureParts,
   buildSkinAtlas,
   CreatureRenderer,
@@ -416,4 +420,41 @@ describe('2D player portrait (drawPortrait)', () => {
       expect(re.test(content), `forbidden word in ${file}`).toBe(false)
     }
   })
+})
+
+it('rests both axles on the mesh, including each end of a climb',()=>{
+  for(const [m,x,z] of [[2,1,0],[3,-1,0],[4,0,-1],[5,0,1]]) {
+    const c=new Chunk(0,0)
+    for(const n of [-1,0,1]) {
+      const i=index(5+n*x,n===1?6:5,5+n*z)
+      c.ids[i]=B.rail
+      c.meta[i]=n?Math.abs(x):m
+    }
+    const a=meshChunk(c).cutout
+    const path=(t:number)=>5+1/16+Math.min(1,Math.max(0,t+.5))
+    const height=(p:number,y:number,q:number)=>railHeight(a,p,y,q)
+    for(const sign of [-1,1]) for(const t of [-1,-.5,-.4,0,.4,.5,1]) {
+      const pos={x:5.5+x*t,y:path(t),z:5.5+z*t}
+      const yaw=Math.atan2(sign*x,-sign*z)
+      for(const kind of ['cart','chest_cart'] as const) {
+        const parts=buildCreatureParts(makeView(kind,{...pos,yaw}),pos,0,height)
+        for(const {part,matrix:r} of parts) if(part.startsWith('wheel')) {
+          const s=(r[12]-.5*r[4]-5.5)*x+(r[14]-.5*r[6]-5.5)*z
+          expect(r[13]-.5*r[5]).toBeCloseTo(path(s),2)
+        }
+      }
+      for(const kind of ['player','cow'] as const) {
+        const v=makeView(kind,{...pos,y:pos.y+(kind==='cow' ? .15 : .3),seated:true,yaw:0})
+        const r=buildCreatureParts(v,v,0,height).find(p=>p.part==='head')!.matrix
+        if(!t) {
+          expect((r[4]*x+r[6]*z)/r[5]).toBeCloseTo(-1)
+          const flat=buildCreatureParts(v).find(p=>p.part==='head')!.matrix
+          const forward=(flat[12]-pos.x)*x+(flat[14]-pos.z)*z
+          expect(r[13]-pos.y).toBeCloseTo((forward+flat[13]-pos.y)/Math.SQRT2)
+        }
+      }
+      const air={...pos,y:pos.y+2}
+      expect(buildCreatureParts(makeView('cart',{...air,yaw}),air,0,height)[0].matrix[9]).toBe(0)
+    }
+  }
 })

@@ -317,7 +317,11 @@ export class Game {
     if (this.entities.all.length || this.entities.floats.size) this.entities.tick()
     this.creatures?.tick(false,raining)
     for (const p of this.people.values()) {
-      const id=p.data.bag.cart
+      const {cart:id,desk,station}=p.data.bag
+      if (desk && station) {
+        const [x,y,z]=station.split(',').map(Number),eye=p.eye()
+        if (w.get(x,y,z)!==desk || Math.hypot(eye.x-x-.5,eye.y-y-.5,eye.z-z-.5)>6) p.life.action({kind:'close'})
+      }
       if (id===undefined) continue
       const k=this.creatures?.chestOf?.(id),eye=p.eye()
       if (!k || !w.loaded(Math.floor(k.x),Math.floor(k.z)) || Math.hypot(eye.x-k.x,eye.y-k.y-.4,eye.z-k.z)>6) p.life.action({kind:'close'})

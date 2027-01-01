@@ -112,7 +112,10 @@ export class Person {
         // Put away as much as fits. Keep excess with the returning guest.
         const b=this.data.bag
         for (const s of [b.cursor,...b.grid,...b.bench??[]]) store(s,b.pack)
-        for (const s of b.bench??[]) store(s,b.grid)
+        for (const s of b.bench??[]) {
+          store(s,b.grid)
+          if (s.id) this.entities.drop(take(s,s.count),this.player)
+        }
         delete b.bench; delete b.desk; delete b.shelves; delete b.offers
         if (!b.grid.some(s=>s.id)) b.grid.length=4
         this.life.open=!!b.cursor.id || b.grid.some(s=>s.id)

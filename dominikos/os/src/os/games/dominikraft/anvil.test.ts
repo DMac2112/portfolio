@@ -266,3 +266,40 @@ describe('the anvil wears and breaks', () => {
     vi.restoreAllMocks()
   })
 })
+
+for (const desk of [B.anvil,B.learning_table]) {
+  it.each(['close','walk','death','reload','friend','friend full grid','break','blast'])('full bag at '+desk+' preserves both inputs once on %s', event => {
+    const g=room(), game=g.game
+    g.world.set(at.x,at.y,at.z,desk)
+    let p=event.startsWith('friend')?game.join('v','Visitor',undefined,true):g
+    p.data.bag.pack=p.data.bag.pack.map(()=>stack(B.stone,64))
+    p.life.station(desk,at)
+    if(event==='friend full grid') p.data.bag.grid=p.data.bag.grid.map(()=>stack(B.stone,64))
+    const inputs=[sword(7),desk===B.anvil?sword(13):stack(I.blue_stone,6)]
+    p.data.bag.bench=inputs.map(s=>({...s}))
+    if (event==='close') p.life.action({kind:'close'})
+    if (event==='walk') { p.player.x=20; game.tick({}) }
+    if (event==='death') p.hurt(100,'fall')
+    if (event==='reload') p=solo(game.info,g.player,JSON.parse(JSON.stringify(game.snapshot())))
+    if (event.startsWith('friend')) {
+      game.leave('v')
+      p=game.join('v','Visitor',undefined,true)
+    }
+    if (event==='break') game.breakBlock(at,0)
+    if (event==='blast') { p.data.body.safe=10; game.explode({x:8.5,y:5.5,z:8.5}) }
+    const b=p.data.bag
+    expect(b.bench).toBeUndefined()
+    if(event==='close'||event==='friend full grid') {
+      const dropped=p.entities.all.filter(e=>inputs.some(s=>s.id===e.s.id))
+      expect(dropped).toHaveLength(2)
+      for(const e of dropped) expect(e.p.y).toBe(p.player.y)
+    }
+    const check=()=>{
+      const all=[...b.pack,...b.grid,b.cursor,...p.entities.all.map(e=>e.s)]
+      for (const s of inputs) expect(all.filter(t=>t.id===s.id && t.wear===s.wear).reduce((n,t)=>n+t.count,0)).toBe(s.count)
+    }
+    check()
+    p.life.action({kind:'close'})
+    check()
+  })
+}

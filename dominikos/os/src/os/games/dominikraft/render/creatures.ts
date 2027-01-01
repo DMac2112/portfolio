@@ -11,7 +11,8 @@ import {
 } from '../art/skins'
 import { HOLD_LIFT, playerHandPose } from '../camera'
 import { SHADOW_DROP } from '../core/physics'
-import type { Vec3 } from '../core/chunk'
+import { TILE } from '../core/blocks'
+import { index, type Vec3 } from '../core/chunk'
 import type { CreatureView } from '../creatures/types'
 import { lineFragment, lineVertex } from './shaders'
 import { buildProgram } from './program'
@@ -25,7 +26,62 @@ export interface CreatureCamera {
   aspect?: number
 }
 
+type Track = (x:number,y:number,z:number)=>number|undefined
+const tracks=new WeakMap<Uint32Array,Map<number,number>>()
+
+// The first triangle has corners SW, SE, NE. Index only chunks a cart visits.
+export function railHeight(a:Uint32Array,x:number,y:number,z:number) {
+  let rails=tracks.get(a)
+  if (!rails) {
+    tracks.set(a,rails=new Map())
+    for(let i=0;i<a.length;i+=12) {
+      const t=a[i+1]&255
+      if(t>=TILE.rail && t<=TILE.feeling_rail_on) {
+        const h=Math.min(a[i]>>18&4095,a[i+4]>>18&4095)
+        rails.set(index(a[i]>>4,h>>4,(a[i]>>13)-1),i)
+      }
+    }
+  }
+  const u=Math.floor(x),v=Math.floor(z)
+  for(let j=Math.floor(y+.4);j>=y-1.4;j--) {
+    const i=rails.get(index(u,j,v))
+    if(i===undefined) continue
+    const h=a[i+2]>>18&4095
+    const b=(h+(1-x+u)*((a[i]>>18&4095)-h)+(1-z+v)*((a[i+4]>>18&4095)-h))/16
+    if(Math.abs(b-y)<.4) return b
+  }
+}
+
+// Rotate the whole model around the cart floor, including a rider looking sideways.
+function lean(m:Float32Array,v:CreatureView,track:Track) {
+  const seat=v.seated ? (v.kind==='player' ? .3 : .15) : 0
+  const {x,z}=v,y=v.y-seat,h=track(x,y,z)
+  if(h===undefined || Math.abs(h-y)>.12) return
+  for(const axis of [0,2]) {
+    const sample=(d:number)=>track(axis?x:x+d,h,axis?z+d:z)??h
+    let r=.25, a=sample(-r), b=sample(r)
+    if(a===b) continue
+    // Project the quarter-block axle spacing onto the horizontal at a join.
+    for(let i=0;i<5;i++) {
+      r=.25/Math.hypot(1,(b-a)/(2*r))
+      const left=sample(-r),right=sample(r)
+      if(left===a && right===b) break
+      a=left; b=right
+    }
+    const angle=Math.atan2(b-a,2*r),s=sin(angle),c=cos(angle)
+    for(let i=0;i<12;i+=4) {
+      const q=m[i+axis],t=m[i+1]
+      m[i+axis]=q*c-t*s
+      m[i+1]=q*s+t*c
+    }
+    m[12+axis]-=seat*s
+    m[13]+=(a+b)/2-y+seat*(c-1)
+    return
+  }
+}
+
 export interface CreatureEnvironment {
+  track?:Track
   day: number
   distance: number
   underwater: boolean
@@ -323,6 +379,7 @@ export function buildCreatureParts(
   view: CreatureView,
   relOrigin: Vec3 = { x: view.x, y: view.y, z: view.z },
   time = 0,
+  track?:Track,
 ): PartInstance[] {
   const kind = view.kind
   const baseBoxes = getModel(kind)
@@ -348,6 +405,7 @@ export function buildCreatureParts(
   }
 
   makeCreatureWorldMatrix(view, relOrigin.x, relOrigin.y, relOrigin.z, tmpWorld)
+  if (track && (view.seated || kind==='cart' || kind==='chest_cart')) lean(tmpWorld,view,track)
   const out: PartInstance[] = []
 
   for (let i = 0; i < boxes.length; i++) {
@@ -1122,7 +1180,9 @@ export class CreatureRenderer {
       const relZ = view.z - eye.z
       if (relX * relX + relY * relY + relZ * relZ > maxDistSq) continue
 
-      const parts = buildCreatureParts(view, { x: relX, y: relY, z: relZ }, time)
+      const track = !raw.seated || now.some(c => c.kind === 'cart' &&
+        Math.abs(c.x-raw.x)<.01 && Math.abs(c.z-raw.z)<.01) ? environment.track : undefined
+      const parts = buildCreatureParts(view, { x: relX, y: relY, z: relZ }, time, track)
       for (let p = 0; p < parts.length; p++) {
         if (boxCount >= MAX_BOX_INSTANCES) break
         const part = parts[p]
