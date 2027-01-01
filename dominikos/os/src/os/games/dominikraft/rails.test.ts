@@ -41,12 +41,12 @@ describe('ids and items', () => {
     const ids = blockList().map(t => t.id)
     for (const id of [B.rail, B.driving_rail, B.feeling_rail]) expect(ids).toContain(id)
   })
-  it('craft: 12 rails, 6 driving rails, 6 feeling rails', () => {
+  it('craft: 12 rails, 8 driving rails, 4 feeling rails', () => {
     const grid = (rows: string[], key: Record<string, number>) => rows.join('').split('').map(c => c === ' ' ? stack() : stack(key[c]))
     const i = I.iron_ingot, g = I.gold_ingot
     expect(match(grid(['i i', 'isi', 'i i'], { i, s: I.stick }))?.result).toEqual(stack(I.rail, 12))
-    expect(match(grid(['g g', 'gsg', 'gdg'], { g, s: I.stick, d: I.spark_dust }))?.result).toEqual(stack(I.driving_rail, 6))
-    expect(match(grid(['i i', 'ipi', 'idi'], { i, p: I.stone_plate, d: I.spark_dust }))?.result).toEqual(stack(I.feeling_rail, 6))
+    expect(match(grid(['g g', 'gsg', 'gdg'], { g, s: I.stick, d: I.spark_dust }))?.result).toEqual(stack(I.driving_rail, 8))
+    expect(match(grid(['i i', 'ipi', 'idi'], { i, p: I.stone_plate, d: I.spark_dust }))?.result).toEqual(stack(I.feeling_rail, 4))
   })
 })
 

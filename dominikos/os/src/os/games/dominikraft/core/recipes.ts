@@ -129,8 +129,8 @@ add('dispenser',1,'ccc/cbc/cdc',{c:'cobblestone',b:'bow',d:'spark_dust'})
 add('rail',12,'i i/isi/i i',{i:'iron_ingot'})
 add('cart',1,'i i/iri',{i:'iron_ingot',r:'rail'})
 mix('chest_cart',1,'cart','chest')
-add('driving_rail',6,'g g/gsg/gdg',{g:'gold_ingot',d:'spark_dust'})
-add('feeling_rail',6,'i i/ipi/idi',{i:'iron_ingot',p:'stone_plate',d:'spark_dust'})
+add('driving_rail',8,'g g/gsg/gdg',{g:'gold_ingot',d:'spark_dust'})
+add('feeling_rail',4,'i i/ipi/idi',{i:'iron_ingot',p:'stone_plate',d:'spark_dust'})
 
 function fits(r:Recipe,grid:Stack[],size:number) {
   if (r.width>size || r.height>size) return false
