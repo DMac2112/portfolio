@@ -2626,7 +2626,8 @@ const rail = (bar: RGB, curved = false, plate?: RGB) => (c: Canvas16): void => {
     // The bars are arcs 6 and 12 away from the south-east corner; the sleepers fan out from it.
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy)
-      if ((d + 1.1) % 6 < 2.2 && d < 16) c.set(x, y, bar)
+      if (d < 3.5 || d > 14.5) continue
+      if ((d + 1.1) % 6 < 2.2) c.set(x, y, bar)
       else if (Math.atan2(dy, dx) * 2.55 % 1 > -.3) c.set(x, y, wood)
     }
     return
