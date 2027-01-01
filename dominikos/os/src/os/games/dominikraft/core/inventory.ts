@@ -1,4 +1,4 @@
-import { I, ITEMS, slots, stack, store, take, transfer, type Stack } from './items'
+import { I, ITEMS, assign, copy, same, slots, stack, store, take, transfer, type Stack } from './items'
 import { match, plan, recipes, type Recipe } from './recipes'
 import { smelt, type Furnace } from './furnace'
 
@@ -51,20 +51,20 @@ function craft(b:Bag,a:Extract<Action,{index:number}>,drop:(s:Stack)=>void) {
   const initial=match(b.grid)
   if (!initial) return
   do {
-    const out={...initial.result}
+    const out=copy(initial.result)
     if (a.kind==='drop') drop(out)
     else {
       const target=a.kind==='swap'?b.pack[a.hot!]:b.cursor
       if (a.kind!=='shift' && !target) break
       const into=a.kind==='shift'?b.pack:[target]
-      const space=into.reduce((n,t)=>n+(!t.id || t.id===out.id && t.wear===out.wear?ITEMS[out.id].stack-t.count:0),0)
+      const space=into.reduce((n,t)=>n+(!t.id || same(t,out)?ITEMS[out.id].stack-t.count:0),0)
       if (space<out.count) break
       store(out,into)
     }
     for (const t of b.grid) {
       const milk=t.id===I.milk_bucket
       take(t)
-      if (milk) Object.assign(t,stack(I.bucket))
+      if (milk) assign(t,stack(I.bucket))
     }
   } while (a.kind==='shift' && initial===match(b.grid))
 }
@@ -105,7 +105,7 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   if (a.kind==='spread') {
     const valid=[...new Set(a.indices)].filter(i=>{
       const s=cell(b,i)
-      return s && s!==hand && accepts(b,i,hand.id) && (!s.id || s.id===hand.id && s.wear===hand.wear && s.count<ITEMS[s.id].stack)
+      return s && s!==hand && accepts(b,i,hand.id) && (!s.id || same(s,hand) && s.count<ITEMS[s.id].stack)
     }).slice(0,hand.count)
     if (!valid.length) return
     const n=a.right?1:Math.floor(hand.count/valid.length)
@@ -122,9 +122,9 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   if (a.kind==='swap') {
     const t=b.pack[a.hot!]
     if (t && accepts(b,i,t.id)) {
-      const old={...t}
-      Object.assign(t,s)
-      Object.assign(s,old)
+      const old=copy(t)
+      assign(t,s)
+      assign(s,old)
     }
     return
   }
@@ -137,11 +137,11 @@ export function act(b:Bag,a:Action,drop:(s:Stack)=>void) {
   if (!hand.id) transfer(s,hand,a.right?Math.ceil(s.count/2):s.count)
   else if (b.kiln && i===BOX+2) transfer(s,hand,a.right?1:s.count)
   else if (accepts(b,i,hand.id)) {
-    if (!s.id || hand.id===s.id && s.wear===hand.wear) transfer(hand,s,a.right?1:hand.count)
+    if (!s.id || same(hand,s)) transfer(hand,s,a.right?1:hand.count)
     else {
-      const old={...hand}
-      Object.assign(hand,s)
-      Object.assign(s,old)
+      const old=copy(hand)
+      assign(hand,s)
+      assign(s,old)
     }
   }
 }

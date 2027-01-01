@@ -1,5 +1,5 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
-import { I, ITEMS, stack, store, take, wear } from './core/items'
+import { I, ITEMS, assign, stack, store, take, wear } from './core/items'
 import { DX, DY, DZ, randomTick } from './core/simulation'
 import { launch, park } from './ride'
 import { center } from './entities'
@@ -24,7 +24,7 @@ export function dispense(g:Game,x:number,y:number,z:number,face:number) {
   const toss=()=>g.entities.drop(take(s),{x:c.x-dir.x*.3,y:c.y-dir.y*.3,z:c.z-dir.z*.3},out(.22))
   /** The place now holds `to` in the stead of one of what it held. */
   const turn=(to:number)=>{
-    if (s.count===1) return void Object.assign(s,stack(to))
+    if (s.count===1) return void assign(s,stack(to))
     take(s)
     const rest=stack(to)
     store(rest,places)

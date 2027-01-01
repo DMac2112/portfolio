@@ -1,7 +1,7 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import type { Vec3 } from './core/chunk'
 import { act, type Bag, type Action } from './core/inventory'
-import { I, ITEMS, slots, stack, store, take, wear, type Stack } from './core/items'
+import { I, ITEMS, assign, slots, stack, store, take, wear, type Stack } from './core/items'
 import { fire, furnace, type Furnace } from './core/furnace'
 import { DUNGEON_CHEST_FLAG, dungeonChestLoot } from './core/dungeon'
 import { VILLAGE_CHEST_FLAG, villageChestLoot } from './core/village'
@@ -22,7 +22,7 @@ export function status(d:Person['data'],underwater=false) {
   return {underwater,health:Math.ceil(b.health),food:b.food,air:Math.ceil(Math.max(0,b.breath)/30),
     armour:defence(d.bag.armour),hurt:b.safe,death:b.death,sleep:b.sleep,fire:b.fire>0,
     level:d.xp.level,xpProgress:xpProgress(d.xp),
-    wear:d.bag.pack.slice(0,9).map(s=>s.wear)}
+    wear:d.bag.pack.slice(0,9).map(s=>s.wear),shine:d.bag.pack.slice(0,9).map(s=>!!s.powers)}
 }
 
 export class Life {
@@ -129,7 +129,7 @@ export class Life {
   replace(s:Stack,id:number) {
     if (this.g.info.building) return
     take(s)
-    if (!s.id) Object.assign(s,stack(id))
+    if (!s.id) assign(s,stack(id))
     else this.give(stack(id))
   }
   hurt(amount:number,cause:string,from?:Vec3,physical=true) {

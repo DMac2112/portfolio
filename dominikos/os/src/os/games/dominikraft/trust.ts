@@ -1,4 +1,5 @@
 import { ITEMS, wearLimit, type Stack } from './core/items'
+import { MAX_POWERS, cleanPowers } from './core/powers'
 import { decodeChunks } from './core/save'
 import { MAX_MAPS, blank, pack, readText, type SavedMap } from './core/maps'
 import { MILESTONES } from './core/milestones'
@@ -80,11 +81,13 @@ export function cleanStack(v: unknown): Stack {
   if (typeof id !== 'number' || !Number.isInteger(id)) return { id: 0, count: 0, wear: 0 }
   const item = ITEMS[id]
   if (!id || !item) return { id: 0, count: 0, wear: 0 }
-  return {
+  const out: Stack = {
     id,
     count: integer(get(o, 'count'), 1, item.stack, 1),
     wear: integer(get(o, 'wear'), 0, Math.max(0, wearLimit(id) - 1)),
   }
+  const powers = cleanPowers(id, list(get(o, 'powers'), MAX_POWERS * 4))
+  return powers ? { ...out, powers } : out
 }
 // Stream stores exactly one modified chunk per map key. Bound the raw
 // payload before decodeChunks allocates the chunk's light and block arrays.

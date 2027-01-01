@@ -1,4 +1,4 @@
-import { I, ITEMS, slots, stack, take, transfer } from './items'
+import { I, ITEMS, assign, slots, stack, take, transfer } from './items'
 
 const outputs:Record<string,string>={
   iron_ore:'iron_ingot',gold_ore:'gold_ingot',coal_ore:'coal',diamond_ore:'diamond',
@@ -16,7 +16,7 @@ export function fire(f:Furnace) {
   if (!id || out.id && out.id!==id || out.count>=ITEMS[id].stack) { f.cook=0; return }
   if (!f.burn && ITEMS[fuel.id].fuel) {
     f.burn=f.duration=20*ITEMS[fuel.id].fuel
-    if (take(fuel).id===I.lava_bucket) Object.assign(fuel,stack(I.bucket))
+    if (take(fuel).id===I.lava_bucket) assign(fuel,stack(I.bucket))
   }
   if (!f.burn) f.cook=Math.max(0,f.cook-2)
   else if (++f.cook===200) { take(input); transfer(stack(id),out); f.cook=0 }

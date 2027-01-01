@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, type PointerEvent } from 'react
 import { ITEMS } from '../core/items'
 import type { Input } from '../input'
 import type { Hud } from '../session'
-import { BlockIcon, Glyph, Wear } from './Blocks'
+import { BlockIcon, Glyph, Shine, Wear } from './Blocks'
 import { Pad, type Cell } from './holds'
 import { sideButton } from './phone'
 import './touch.css'
@@ -93,7 +93,7 @@ export function TouchBar({hud,select,more,drop}:{hud:Hud;select:(i:number)=>void
         timer.current=setTimeout(()=>{ hold(-1); drop(i) },HOLD_MS)
       }} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop} onContextMenu={e=>e.preventDefault()}>
       {hud.status && <Glyph name={i===hud.selected?'selected_slot':'slot'}/>}
-      <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
+      <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/><Shine on={hud.status?.shine[i]}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
       {held===i && <svg className="dk-ring dk-ring-auto" viewBox="0 0 40 40" aria-hidden>
         <circle className="dk-track" cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="1"/></svg>}
     </button>)}

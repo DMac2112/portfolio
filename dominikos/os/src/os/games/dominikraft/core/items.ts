@@ -105,22 +105,38 @@ for (const a of ITEMS) if (a) {
     /(_sapling|stick|bowl)$/.test(k)?5:k.endsWith('_wool')?5:0
 }
 
-export interface Stack { id:number; count:number; wear:number }
-export const stack=(id=0,count=id?1:0,wear=0):Stack=>({id,count,wear})
+/** `powers`: entries of power*4+strength (powers.ts). Absent means none; never an empty array. */
+export interface Stack { id:number; count:number; wear:number; powers?:number[] }
+export const stack=(id=0,count=id?1:0,wear=0,powers?:number[]):Stack=>
+  powers?.length ? {id,count,wear,powers} : {id,count,wear}
 export const slots=(n:number)=>Array.from({length:n},()=>stack())
+export function samePowers(a?:readonly number[],b?:readonly number[]) {
+  if (!a?.length) return !b?.length
+  return a.length===b?.length && a.every(x=>b.includes(x))
+}
+/** Whether two stacks may merge: same thing, same wear, same powers. Every merge asks this. */
+export const same=(a:Stack,b:Stack)=>a.id===b.id && a.wear===b.wear && samePowers(a.powers,b.powers)
+/** Overwrite `dst` with `src`, leaving none of dst's old powers behind. */
+export function assign(dst:Stack,src:Stack) {
+  dst.id=src.id; dst.count=src.count; dst.wear=src.wear
+  if (src.powers?.length) dst.powers=src.powers
+  else delete dst.powers
+  return dst
+}
+export const copy=(s:Stack)=>stack(s.id,s.count,s.wear,s.powers && [...s.powers])
 export function take(s:Stack,n=1) {
-  const part=stack(s.id,Math.max(0,Math.min(n,s.count)),s.wear)
+  const part=stack(s.id,Math.max(0,Math.min(n,s.count)),s.wear,s.powers && [...s.powers])
   s.count-=part.count
-  if (!s.count) Object.assign(s,stack())
+  if (!s.count) assign(s,stack())
   return part
 }
 export function wear(s:Stack,n=1) {
   if (ITEMS[s.id].uses && (s.wear+=n)>=ITEMS[s.id].uses) take(s)
 }
 export function transfer(src:Stack,dst:Stack,n=src.count) {
-  if (!src.id || dst===src || (dst.id && (dst.id!==src.id || dst.wear!==src.wear))) return 0
+  if (!src.id || dst===src || (dst.id && !same(dst,src))) return 0
   const moved=take(src,Math.min(n,ITEMS[src.id].stack-dst.count))
-  if (moved.count) Object.assign(dst,moved,{count:dst.count+moved.count})
+  if (moved.count) assign(dst,{...moved,count:dst.count+moved.count})
   return moved.count
 }
 export function store(src:Stack,into:Stack[]) {

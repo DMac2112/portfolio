@@ -78,7 +78,7 @@ export function Bar({hud,select}:{hud:Hud;select:(i:number)=>void}) {
     {hud.slots.map((id,i)=><button key={i} type="button" aria-pressed={i===hud.selected}
       aria-label={`Slot ${i+1}, ${id?ITEMS[id].name:'empty'}`} title={ITEMS[id]?.name} onClick={()=>select(i)}>
       {hud.status && <Glyph name={i===hud.selected?'selected_slot':'slot'}/>}
-      <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
+      <BlockIcon id={id}/><Wear id={id} wear={hud.status?.wear[i]??0}/><Shine on={hud.status?.shine[i]}/>{hud.counts[i]>1 && <b>{hud.counts[i]}</b>}
     </button>)}
   </div>
 }
@@ -88,6 +88,9 @@ export function Wear({id,wear}:{id:number;wear:number}) {
   const remaining=1-wear/ITEMS[id].uses
   return <i className="dk-wear"><i style={{width:remaining*100+'%',background:'hsl('+remaining*110+' 88% 55%)'}}/></i>
 }
+
+/** A slow light band over a thing that carries powers. CSS only. */
+export const Shine=({on}:{on?:boolean})=>on?<em className="dk-shine" aria-hidden="true"/>:null
 
 export const Glyph=memo(function Glyph({name}:{name:string}) {
   const ref=useRef<HTMLCanvasElement>(null)

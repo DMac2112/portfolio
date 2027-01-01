@@ -13,6 +13,7 @@ import { BLOCKS } from '../core/blocks'
 import { NOTE_VOICES } from '../core/notes'
 import { cellMeta } from '../core/signal'
 import { I, ITEMS, wearLimit, type Stack } from '../core/items'
+import { MAX_POWERS, cleanPowers } from '../core/powers'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/names'
@@ -239,7 +240,37 @@ const item: Schema = {
     return id
   },
 }
-const stackFields = obj({ id: item, count: int(1, 0, 64), wear: u16 })
+// Bit 7 of the count byte says powers follow (a length byte, then one byte each), so an ordinary stack costs nothing extra.
+const HAS_POWERS = 128
+const stackFields: Schema = {
+  write(w, s) {
+    const powers: number[] | undefined = s?.powers
+    if (powers !== undefined && (!Array.isArray(powers) || !powers.length || powers.length > MAX_POWERS)) fail()
+    item.write(w, s.id)
+    int(1, 0, 64).write(w, s.count)
+    w.a[w.a.length - 1] |= powers ? HAS_POWERS : 0
+    u16.write(w, s.wear)
+    if (powers) {
+      u8.write(w, powers.length)
+      for (const v of powers) u8.write(w, v)
+    }
+  },
+  read(r) {
+    const id = item.read(r),
+      first = r.byte(),
+      count = first & ~HAS_POWERS
+    if (count > 64) fail()
+    const out: Stack = { id, count, wear: u16.read(r) }
+    if (first & HAS_POWERS) {
+      const raw = [],
+        n = u8.read(r)
+      for (let i = 0; i < n; i++) raw.push(u8.read(r))
+      const powers = cleanPowers(id, raw)
+      if (powers) out.powers = powers
+    }
+    return out
+  },
+}
 function checkedStack(s: Stack) {
   const item = ITEMS[s.id]
   if (!item || !!s.id !== !!s.count || s.count > item.stack || s.wear >= (wearLimit(s.id) || 1)) fail()

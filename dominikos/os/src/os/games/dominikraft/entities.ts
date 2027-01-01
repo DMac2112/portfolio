@@ -1,7 +1,7 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import { confine } from './core/wall'
 import { body, move, type Body } from './core/physics'
-import { stack, store, transfer, wear, I, ITEMS, type Stack } from './core/items'
+import { copy, stack, store, transfer, wear, I, ITEMS, type Stack } from './core/items'
 import { ORB_MAGNET_RANGE, ORB_MAX_AGE, ORB_MERGE_RANGE, ORB_PICKUP_RANGE, orbSize, splitOrbs } from './core/experience'
 import type { Vec3 } from './core/chunk'
 import { raycast } from './core/ray'
@@ -43,7 +43,7 @@ export class Entities {
   /** `for` names who it is thrown to: it flies to that person, not the nearest one. */
   drop(s:Stack,at:Vec3,velocity?:Vec3,delay=velocity?40:10,to?:string) {
     if (!s.id) return
-    this.all.push({kind:'item',s:{...s},p:this.at(at,.24),v:velocity??scatter(),age:0,delay,owner:0,shooter:to})
+    this.all.push({kind:'item',s:copy(s),p:this.at(at,.24),v:velocity??scatter(),age:0,delay,owner:0,shooter:to})
   }
   private wait() { return FLOAT.wait[0]+Math.floor(Math.random()*(FLOAT.wait[1]-FLOAT.wait[0]+1)) }
   cast(who:Person) {

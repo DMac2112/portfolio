@@ -1,5 +1,5 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
-import { CROP_OF, I, ITEMS, stack, take, type Stack } from './core/items'
+import { CROP_OF, I, ITEMS, assign, copy, stack, take, type Stack } from './core/items'
 import { FEED } from './horse'
 import { board, launch, park, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
@@ -180,8 +180,8 @@ export class Use {
     }
     if (a.slot>=0 && !creative) {
       const old=b.armour[a.slot]
-      b.armour[a.slot]={...s}
-      Object.assign(s,old)
+      b.armour[a.slot]=copy(s)
+      assign(s,old)
       this.delay=6
     } else if (s.id>=I.oak_boat && s.id<=I.spruce_boat) {
       const hit=raycast(g.world,v.eye,g.reach(),creative?5:4.5,true)

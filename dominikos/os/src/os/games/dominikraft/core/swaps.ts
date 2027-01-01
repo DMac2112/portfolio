@@ -69,7 +69,7 @@ export function isVillagerTrade(s: string): s is VillagerTrade {
 export function countInPack(pack: readonly Stack[], itemId: number): number {
   let n = 0
   for (let i = 0; i < pack.length; i++) {
-    if (pack[i].id === itemId) n += pack[i].count
+    if (pack[i].id === itemId && !pack[i].powers) n += pack[i].count
   }
   return n
 }
@@ -97,7 +97,7 @@ export function performSwap(
   const getId = I[offer.get]
   let need = offer.giveCount
   for (let i = 0; i < pack.length && need > 0; i++) {
-    if (pack[i].id !== giveId) continue
+    if (pack[i].id !== giveId || pack[i].powers) continue
     const taken = take(pack[i], need)
     need -= taken.count
   }

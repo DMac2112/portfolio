@@ -28,7 +28,8 @@ import type { CreatureHooks, CreatureView, PlayerInfo } from './types'
 import type { Mount } from '../game'
 import { facing, glide } from '../ride'
 import { bump, roll } from '../cart'
-import { ITEMS, slots, wearLimit, type Stack } from '../core/items'
+import { ITEMS, assign, slots, stack, wearLimit, type Stack } from '../core/items'
+import { cleanPowers } from '../core/powers'
 import { FEED, GOLDEN_FOOD, HORSE_IDS, TAME_AT, foalOf, rollHorse, type SavedHorse } from '../horse'
 
 export type { CreatureHooks, CreatureView, PlayerInfo } from './types'
@@ -174,10 +175,12 @@ interface Entity {
 function cleanSlots(v: unknown): Stack[] {
   const a = Array.isArray(v) ? v : []
   return slots(27).map((out, i) => {
-    const { id, count, wear } = (a[i] ?? {}) as Stack
+    const { id, count, wear, powers } = (a[i] ?? {}) as Stack
     const item = Number.isInteger(id) && id ? ITEMS[id] : undefined
     const n = Number.isFinite(count) ? Math.floor(count) : 0
-    return item && n >= 1 ? { id, count: Math.min(n, item.stack), wear: Number.isInteger(wear) && wear > 0 && wear < wearLimit(id) ? wear : 0 } : out
+    return item && n >= 1
+      ? stack(id, Math.min(n, item.stack), Number.isInteger(wear) && wear > 0 && wear < wearLimit(id) ? wear : 0, cleanPowers(id, powers))
+      : out
   })
 }
 
@@ -2483,8 +2486,8 @@ export class Creatures {
       this.hooks.drop('chest', 1, pos)
       // Emptied where it stands, so a window still holding the array finds nothing left to take.
       for (const s of e.slots) {
-        if (s.id && s.count > 0) this.hooks.drop(ITEMS[s.id].key, s.count, pos, s.wear)
-        s.id = 0; s.count = 0; s.wear = 0
+        if (s.id && s.count > 0) this.hooks.drop(ITEMS[s.id].key, s.count, pos, s.wear, s.powers)
+        assign(s, stack())
       }
       return
     }

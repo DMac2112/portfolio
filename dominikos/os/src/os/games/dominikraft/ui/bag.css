@@ -88,3 +88,13 @@
 .dk-bar canvas:first-child:not(:last-of-type) { position:absolute; inset:0 }
 .dk-bar canvas+canvas { position:relative }
 .dk-ghost.dk-left span { left:auto; right:75% }
+.dk-shine {
+  position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(115deg,transparent 42%,#ffffff55 50%,transparent 58%) 0 0/300% 100%;
+  animation:dk-shine 3.2s ease-in-out infinite;
+}
+@keyframes dk-shine { from { background-position:100% 0 } to { background-position:-100% 0 } }
+.dk-ghost small { display:block; color:#cfe4ff; font-size:.8em }
+@media (prefers-reduced-motion:reduce) {
+  .dk-shine { animation:none; background-position:50% 0 }
+}

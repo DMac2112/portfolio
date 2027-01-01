@@ -383,7 +383,7 @@ export class Session {
       fov:title ? 68 : this.options.angle*zoom,distance:this.radius,
       time:this.time,day:title ? .115 : v.day,underwater:!title && (mode?v.cameraUnderwater:v.underwater),
       hit:title ? null : v.hit,target:v.target,meta:v.meta,cracks:v.cracks,
-      held,hand:this.hand,home:v.home,map,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
+      held,shine:!title && !!latest.status?.shine[input.slot],hand:this.hand,home:v.home,map,glow:[mix(old.glow[0],v.glow[0]),mix(old.glow[1],v.glow[1])],swing:this.swing,
     })
     if (this.debug) {
       this.frames++

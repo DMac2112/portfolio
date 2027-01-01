@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { renderPortraitPixels } from '../render/portrait'
 import { ARM, BOX, CURSOR, GRID, RESULT, cell, planFill, type Action, type Bag } from '../core/inventory'
 import { I, ITEMS, type Stack } from '../core/items'
+import { describe } from '../core/powers'
 import { recipes } from '../core/recipes'
 import type { Hud } from '../session'
-import { Bar, BlockIcon, Wear } from './Blocks'
+import { Bar, BlockIcon, Shine, Wear } from './Blocks'
 import { findPieces } from './catalogue'
 import './bag.css'
 
@@ -69,7 +70,7 @@ function Book({b,send,close}:{b:Bag;send:Send;close:()=>void}) {
   </aside>
 }
 function Contents({s}:{s:Stack}) {
-  return <><BlockIcon id={s.id}/><Wear {...s}/>{s.count>1 && <b>{s.count}</b>}</>
+  return <><BlockIcon id={s.id}/><Wear {...s}/><Shine on={!!s.powers}/>{s.count>1 && <b>{s.count}</b>}</>
 }
 interface Gesture { at:number; start:number; right:boolean; shift:boolean; indices:number[] }
 export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;touch:boolean}) {
@@ -118,7 +119,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
     const s=cell(b,i)
     const empty=i>=ARM && i<GRID?['Helmet','Chestplate','Leggings','Boots'][i-ARM]:
       b.kiln && i>=BOX?['Input','Fuel','Output'][i-BOX]:i===RESULT?'Result':'Empty'
-    const title=s?.id?ITEMS[s.id].name:empty
+    const title=s?.id?[ITEMS[s.id].name,...describe(s)].join('\n'):empty
     return <button key={i} className="dk-cell" data-cell={i} aria-label={title} title={title}
       onFocus={()=>setHover(i)} onClick={e=>{if (!e.detail) send({kind:'click',index:i})}}
       onPointerDown={e=>{
@@ -164,7 +165,7 @@ export function Inventory({b,send,done,touch}:{b:Bag;send:Send;done:()=>void;tou
     </footer>}
     </div>
     {!touch && !book && <div ref={ghost} className="dk-carry dk-ghost">
-      {b.cursor.id?<Contents s={b.cursor}/>:selected?.id?<span>{ITEMS[selected.id].name}</span>:null}
+      {b.cursor.id?<Contents s={b.cursor}/>:selected?.id?<span>{ITEMS[selected.id].name}{describe(selected).map(l=><small key={l}>{l}</small>)}</span>:null}
     </div>}
     {book && <Book b={b} send={send} close={()=>setBook(false)}/>}
   </div>

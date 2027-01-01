@@ -13,7 +13,7 @@ import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
 import { boxes } from './core/shapes'
-import { I, ITEMS, itemFor, stack, store, take, wear, type Stack } from './core/items'
+import { I, ITEMS, assign, itemFor, stack, store, take, wear, type Stack } from './core/items'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
 import { destroy } from './building'
@@ -159,7 +159,7 @@ export class Person {
     if (n<0) { this.notice('This world has all the maps it can hold.'); return }
     const made=stack(I.map,1,n)
     take(s)
-    if (!s.id) Object.assign(s,made)
+    if (!s.id) assign(s,made)
     else this.life.give(made)
   }
   /** Asleep at night and still waiting: somebody else in this world is up. */

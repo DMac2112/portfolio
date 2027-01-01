@@ -44,6 +44,8 @@ export interface Frame {
   meta: number
   cracks: number
   held: number
+  /** The thing in the hand carries powers. */
+  shine?: boolean
   swing: number
   hand?: Hand
   /** Where the world begins: the compass in a hand points there. */
@@ -584,6 +586,7 @@ export class Renderer {
     gl.uniform2f(u.lens, LENS/aspect, LENS)
     gl.uniform2f(u.glow, ...(frame.glow ?? [1, 0]))
     frame.hand.draw(aspect, (at, turn, size, skin, crop) => {
+      gl.uniform1f(u.shine, skin < 0 && frame.shine ? 1 : 0)
       if (skin < 0) this.material(frame.hand!.held)
       else {
         gl.uniform1iv(u.faces, Array(6).fill(ICON+HAND0+skin))

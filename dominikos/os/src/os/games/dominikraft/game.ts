@@ -270,8 +270,8 @@ export class Game {
     return this.frames=views
   }
 
-  drop(item:string|number,count:number,at:Vec3,wear=0) {
-    this.entities.drop(stack(typeof item==='string'?I[item]:item,count,wear),at)
+  drop(item:string|number,count:number,at:Vec3,wear=0,powers?:number[]) {
+    this.entities.drop(stack(typeof item==='string'?I[item]:item,count,wear,powers),at)
   }
   spawnXp(amount:number,at:Vec3) {
     if (!this.info.building && amount>0) this.entities.orb(amount,at)

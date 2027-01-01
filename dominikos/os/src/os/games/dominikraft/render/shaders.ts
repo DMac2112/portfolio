@@ -1,5 +1,8 @@
 import { TILE } from '../core/blocks'
 
+/** The glint over a held thing that carries powers: turns per second, half width of the band, brightness. */
+export const SHINE = { speed: .35, width: .12, gain: .5 }
+
 // Keep the same camera and light for the landscape, selection and fragments.
 const header = `#version 300 es
 precision highp float;
@@ -123,6 +126,7 @@ uniform highp sampler2DArray tiles;
 uniform highp sampler2DArray icons;
 uniform vec3 sunDir;
 uniform int fracture;
+uniform float shine; // 1 while the thing in the hand carries powers
 out vec4 color;
 
 float hash(vec2 p){
@@ -200,6 +204,7 @@ void main() {
   if(pass==CUTOUT) texel.a=1.;
   float fog=pass==HAND ? 0. : smoothstep(reach*(submerged?.06:mix(.53,.35,rain)),reach,length(relative));
   color=vec4(mix(texel.rgb*light,skyColor(normalize(relative)),fog),texel.a);
+  if(pass==HAND && shine>0.) color.rgb+=shine*${SHINE.gain}*smoothstep(${SHINE.width},0.,abs(fract(uv.x+uv.y-time*${SHINE.speed})-.5))*vec3(.6,.66,.8);
 }
 `
 
