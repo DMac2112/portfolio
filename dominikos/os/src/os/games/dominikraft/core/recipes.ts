@@ -160,7 +160,7 @@ export function plan(r:Recipe,bag:Stack[],size:number) {
   if (r.width>size || r.height>size) return
   const grid=slots(size*size), rest=bag.map(s=>({...s}))
   for (const [i,choices] of r.cells.entries()) if (choices[0]) {
-    const s=rest.find(t=>choices.includes(t.id))
+    const s=rest.find(t=>!t.powers && choices.includes(t.id))
     if (!s) return
     grid[Math.floor(i/r.width)*size+i%r.width]=take(s)
   }

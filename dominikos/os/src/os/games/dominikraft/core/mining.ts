@@ -23,8 +23,8 @@ export function loot(id:number,meta:number,held:number,rng=Math.random,blast=fal
   if (!tool?.powers || blast || !harvest(id,held)) return out
   if (strength(tool,P.whole) && wholeKey(BLOCKS[id].key)) return [stack(itemFor(id,meta))]
   const plenty=strength(tool,P.plenty)
-  const own=itemFor(id,meta)
-  if (plenty) for (const s of out) if (s.id!==own) s.count*=1+Math.max(0,Math.floor(rng()*(plenty+2))-1)
+  if (plenty && (id===B.gravel || BLOCKS[id].key.endsWith('_ore')))
+    for (const s of out) if (s.id!==id) s.count*=1+Math.max(0,Math.floor(rng()*(plenty+2))-1)
   return out
 }
 function drops(id:number,meta:number,held:number,rng:()=>number,blast:boolean):Stack[] {

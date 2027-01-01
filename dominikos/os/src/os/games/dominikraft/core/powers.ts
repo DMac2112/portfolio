@@ -64,9 +64,9 @@ export const tideBonus=(k:number)=>.025*k
 export function cleanPowers(id:number,raw:unknown):number[]|undefined {
   if (!Array.isArray(raw)) return
   const kinds=kindsOf(id),out:number[]=[]
-  for (let i=0;i<raw.length && out.length<MAX_POWERS;i++) {
+  for (let i=0;i<raw.length && i<MAX_POWERS*4 && out.length<MAX_POWERS;i++) {
     const v=raw[i]
-    if (typeof v!=='number' || !Number.isInteger(v) || v<0) continue
+    if (typeof v!=='number' || !Number.isInteger(v) || v<0 || v>=POWERS.length*4) continue
     const p=POWERS[v>>2],level=v&3
     if (!p || !level || !(p.on&kinds)) continue
     if (out.some(o=>o>>2===p.id || p.excludes.includes(o>>2))) continue

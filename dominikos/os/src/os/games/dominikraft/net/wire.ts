@@ -14,6 +14,7 @@ import { NOTE_VOICES } from '../core/notes'
 import { cellMeta } from '../core/signal'
 import { I, ITEMS, wearLimit, type Stack } from '../core/items'
 import { MAX_POWERS, cleanPowers } from '../core/powers'
+import { MAX_OFFER_LEVEL } from '../core/learning'
 import { recipes } from '../core/recipes'
 import { CREATURE_SPECS, isLiveCreature } from '../creatures/spec'
 import { CREATURE_NAMES } from '../art/names'
@@ -282,7 +283,14 @@ const stack: Schema = {
 }
 const stacks = (n: number) => list(stack, n)
 const kiln = obj({ slots: stacks(3), burn: u32, duration: u32, cook: u32, recipe: item })
-const bag = obj({
+const offerPowers: Schema = {
+  write: list(u8, MAX_POWERS).write,
+  read(r) {
+    const bytes = r.bytes(u16.read(r))
+    return bytes.length <= MAX_POWERS ? Array.from(bytes) : []
+  },
+}
+const bagFields = obj({
   pack: stacks(36),
   armour: stacks(4),
   cursor: stack,
@@ -294,8 +302,25 @@ const bag = obj({
   bench: opt(stacks(2)),
   desk: opt(u16),
   shelves: opt(u8),
-  offers: opt(list(obj({ level: u8, powers: list(u8, 4) }), 3)),
+  offers: opt(list(obj({ level: u8, powers: offerPowers }), 3)),
 })
+const bag: Schema = {
+  write: bagFields.write,
+  read(r) {
+    const b: Bag = bagFields.read(r)
+    if (!b.bench) delete b.desk
+    if (b.offers?.length) {
+      const item = b.bench?.[0]
+      // An offer's position sets its price. Never move a later one up.
+      if (b.desk !== B.learning_table || !item || item.powers || b.offers.some(o => {
+        const powers = cleanPowers(item.id, o.powers)
+        return !o.level || o.level > MAX_OFFER_LEVEL || !powers ||
+          powers.length !== o.powers.length || powers.some((v, i) => v !== o.powers[i])
+      })) b.offers = []
+    }
+    return b
+  },
+}
 const vitals = obj({
   health: int(2, 0, 20, 1000),
   food: int(1, 0, 20),
@@ -378,10 +403,17 @@ const controls = obj({
   equip: opt(item),
   point: opt(obj({ yaw: angle, pitch: angle })),
 })
+// Replaying several inputs must stay within the reconciliation tolerance.
+const origin = 2097152, motionPosition = int(7, 0, 2 * origin - 1, 2 ** 30)
+const coordinate: Schema = {
+  write: (w, v) => motionPosition.write(w, typeof v === 'number' ? v + origin : fail()),
+  read: r => motionPosition.read(r) - origin,
+}
 const motion = obj(
   Object.fromEntries([
-    ...['x', 'y', 'z'].map((k) => [k, int(6, -2097152, 2097151, 10000000)]),
-    ...['vy', 'wx', 'wz', 'ix', 'iz', 'cracks'].map((k) => [k, int(4, -128, 128, 10000000)]),
+    ...['x', 'y', 'z'].map((k) => [k, coordinate]),
+    ...['vy', 'wx', 'wz', 'ix', 'iz'].map((k) => [k, int(5, -128, 128, 1e9)]),
+    ['cracks', int(4, -128, 128, 1e7)],
     ...['fall', 'bob', 'walkDist', 'walkSpeed', 'stride'].map((k) => [k, pos]),
     ['bodyYaw', angle],
     ...['delay', 'attack', 'swing', 'useDelay'].map((k) => [k, u8]),
@@ -708,7 +740,7 @@ function validate(m: Message) {
   }
 }
 const kinds = Object.keys(schemas)
-const FORMAT = 2
+const FORMAT = 3
 export function encode(m: Message): Uint8Array {
   validate(m)
   const w = new Writer(),

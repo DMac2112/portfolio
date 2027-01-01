@@ -84,6 +84,14 @@ describe('the learning table, its stone and shelves', () => {
 })
 
 describe('what is offered', () => {
+  it('death loses levels without rerolling untaken offers', () => {
+    const g = room()
+    rich(g, 9)
+    open(g)
+    put(g, sword(), 2)
+    g.hurt(100, 'You fell.')
+    expect(g.data.xp).toEqual({ level: 0, points: 0, seed: 12345 })
+  })
   it('stays the same until one is taken, then changes', () => {
     const g = room(4)
     open(g)
@@ -285,6 +293,23 @@ describe('older saves and the wire', () => {
     expect(p.data.bag.bench).toBeUndefined()
     expect(count(p as never, I.iron_sword)).toBe(1)
     expect(count(p as never, I.blue_stone)).toBe(2)
+  })
+  it('clears impossible offers without losing the bench or shifting prices', () => {
+    const g = room()
+    open(g)
+    put(g, sword(), 2)
+    const bag = g.data.bag
+    bag.offers![1].powers = [255]
+    const read = () => decode(encode({ kind: 'bagState', seq: 1, bag, open: true, slots: Array(9).fill(0), counts: Array(9).fill(0) }))
+    expect(read()).toMatchObject({ bag: { bench: bag.bench, offers: [] } })
+  })
+  it('an incomplete table message falls back to the bag', () => {
+    const g = room()
+    open(g)
+    delete g.data.bag.bench
+    const m = decode(encode({ kind: 'bagState', seq: 1, bag: g.data.bag, open: true, slots: Array(9).fill(0), counts: Array(9).fill(0) }))
+    expect(m?.kind === 'bagState' && m.bag.desk).toBeUndefined()
+    expect(m?.kind).toBe('bagState')
   })
   it('sends the bench and the offers over the wire', () => {
     const g = room(4)

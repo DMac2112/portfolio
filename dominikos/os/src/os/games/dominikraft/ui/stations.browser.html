@@ -1,0 +1,41 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station reachability</title>
+<div id="screen" class="dk dk-touchui"><div class="dk-screen dk-bag"></div></div>
+<pre id="report"></pre>
+<script type="module">
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import './game.css'
+import { Inventory } from './Bag'
+import './touch.css'
+import { B } from '../core/blocks'
+import { bag } from '../core/inventory'
+import { I, stack } from '../core/items'
+import { P } from '../core/powers'
+
+const screen = document.querySelector('#screen')
+const report = document.querySelector('#report')
+const root = createRoot(screen.firstElementChild)
+for (const [width, height] of [[320,568],[568,320],[390,844],[844,390]]) {
+  Object.assign(screen.style, { width: width+'px', height: height+'px' })
+  for (const desk of [B.learning_table, B.anvil]) {
+    const b = bag(), forge = desk === B.anvil
+    b.desk = desk
+    b.bench = [stack(I.iron_boots,1,12),forge ? stack(I.iron_boots) : stack(I.blue_stone,3)]
+    if (!forge) b.offers = [1,2,3].map(k => ({level:k*10,powers:[P.feather*4+k,P.guard*4+k]}))
+    flushSync(() => root.render(createElement(Inventory,{b,level:30,touch:true,send(){},done(){}})))
+    const buttons = screen.querySelectorAll('button')
+    const missing = []
+    for (const button of buttons) {
+      button.scrollIntoView({block:'center',inline:'nearest'})
+      const rect = button.getBoundingClientRect()
+      if (!button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)))
+        missing.push(button.dataset.cell ?? button.textContent)
+    }
+    const ok = buttons.length === (forge ? 43 : 45) && !missing.length
+    report.textContent += [ok?'PASS':'FAIL',width,height,forge?'Anvil':'Learning',buttons.length,...missing].join(' ')+'\n'
+  }
+}
+</script>

@@ -100,9 +100,7 @@ function proof(seed:number, held:number[], mine:number, make: () => Chunk = floo
     if (hostChunk.ids[k] === B.wool) wool.add(hostChunk.meta[k] >> 4)
   }
   console.log('proof steps corrections', corrections.length, 'max', Math.max(0, ...corrections), 'kinds seen', [...kinds].join(','))
-  // Walking leaves rounding of about 1e-7 between the friend's sums and the host's, and no more.
-  if (kit?.walk) expect(Math.max(0, ...corrections)).toBeLessThan(1e-5)
-  else expect(corrections.length).toBe(0)
+  expect(corrections.length).toBe(0)
   expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
   const a = g.world.chunks.get('0,0')!, b = friend.game!.world.chunks.get('0,0')!
   expect(Buffer.from(a.ids).equals(b.ids) && Buffer.from(a.meta).equals(b.meta)).toBe(true)

@@ -1,6 +1,6 @@
 import { B } from './core/blocks'
 import { ITEMS, wearLimit, type Stack } from './core/items'
-import { MAX_POWERS, cleanPowers } from './core/powers'
+import { MAX_POWERS, cleanPowers, tautFactor, emberArrowSeconds } from './core/powers'
 import { decodeChunks } from './core/save'
 import { MAX_MAPS, blank, pack, readText, type SavedMap } from './core/maps'
 import { MILESTONES } from './core/milestones'
@@ -331,6 +331,12 @@ export function cleanCommon(v: unknown): Common {
         age: num(get(e, 'age'), 0, MAX),
         delay: num(get(e, 'delay'), 0, MAX),
         owner: integer(get(e, 'owner'), -1, MAX),
+      }
+      if (kind === 'arrow' && !result.owner) {
+        const taut = get(e, 'taut'), burn = get(e, 'burn')
+        if (typeof taut === 'number' && [1, 2, 3].some(k => tautFactor(k) === taut)) result.taut = taut
+        if (burn === emberArrowSeconds(1) || burn === emberArrowSeconds(2)) result.burn = burn
+        if (bool(get(e, 'free'))) result.free = true
       }
       if (present(e, 'shooter')) result.shooter = text(get(e, 'shooter'), 128)
       if (present(e, 'stuck')) result.stuck = vec(get(e, 'stuck'))

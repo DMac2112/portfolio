@@ -277,16 +277,17 @@ export class Game {
   spawnXp(amount:number,at:Vec3) {
     if (!this.info.building && amount>0) this.entities.orb(amount,at)
   }
-  shoot(from:Vec3,velocity:Vec3,by=0,shooter?:string,bow?:Stack) { this.entities.shoot(from,velocity,by,shooter,bow) }
+  shoot(from:Vec3,velocity:Vec3,by=0,shooter?:string,bow?:Stack) { return this.entities.shoot(from,velocity,by,shooter,bow) }
   explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
   breakBlock(at:Vec3,held:number,blast=false,source?:string,tool?:Stack) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
     if (!w.loaded(x,z)) return
     if (id===B.chest || id===B.dispenser || id===B.furnace || id===B.crafting_table || id===B.learning_table || id===B.anvil) spill(this,at)
     if (!this.info.building) {
-      for (const t of loot(id,m,held,Math.random,blast,tool)) this.entities.drop(t,center(at))
+      const drops=loot(id,m,held,Math.random,blast,tool)
+      for (const t of drops) this.entities.drop(t,center(at))
       if (!blast && harvest(id,held)) {
-        const pts=id===B.cage?cageBreakXp():oreXp(id)
+        const pts=id===B.cage?cageBreakXp():drops[0]?.id===id?0:oreXp(id)
         if (pts>0) this.spawnXp(pts,center(at))
       }
       const above=w.get(x,y+1,z)

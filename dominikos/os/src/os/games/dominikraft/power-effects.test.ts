@@ -8,6 +8,7 @@ import { World } from './core/world'
 import { body } from './core/physics'
 import { damage, hazards, vitals } from './core/vitals'
 import { Creatures, type SavedCreature } from './creatures'
+import { cleanCommon } from './trust'
 import { catchOf } from './entities'
 import { neutral, type Controls } from './game'
 import { solo } from './solo.test-helper'
@@ -104,6 +105,18 @@ describe('Sturdy', () => {
 
 describe('Plenty and Whole', () => {
   const pick = (...p: [number, number][]) => with_(I.iron_pickaxe, ...p)
+  it('Plenty leaves placed contents and dirt alone', () => {
+    for (const id of [B.flower_pot, B.grass, B.farmland])
+      expect(loot(id, 1, I.iron_pickaxe, seq(.99), false, pick([P.plenty, 3]))).toEqual(loot(id, 1, I.iron_pickaxe, seq(.99)))
+  })
+  it('Whole cannot earn experience repeatedly from the same ore', () => {
+    const { game } = flat(), pos = { x: 8, y: 5, z: 8 }
+    for (const tool of [pick([P.whole, 1]), stack(I.iron_pickaxe)]) {
+      game.world.set(8, 5, 8, B.diamond_ore)
+      game.breakBlock(pos, tool.id, false, undefined, tool)
+      expect(game.entities.all.some(e => e.kind === 'orb')).toBe(!tool.powers)
+    }
+  })
   it('Plenty multiplies what an ore gives, never what a block gives as itself', () => {
     const base = loot(B.coal_ore, 0, I.iron_pickaxe, seq(.5))
     expect(base).toEqual([stack(I.coal)])
@@ -147,6 +160,9 @@ describe('blades', () => {
     t.tick({ mine: true })
     return calls[0]
   }
+  it('Ember on a bow cannot burn by punching', () => {
+    expect(arena(with_(I.bow, [P.ember, 2]))[5]).toBeUndefined()
+  })
   it('Keen adds 0.75 a strength to the damage and nothing else', () => {
     const plain = arena(stack(I.iron_sword))
     for (const k of [1, 2, 3]) {
@@ -211,6 +227,27 @@ describe('bows', () => {
     expect(shot(with_(I.bow, [P.ember, 2]))[5]).toEqual({ burn: 6 })
     expect(shot(with_(I.bow, [P.ember, 2]))[1]).toBe(shot(stack(I.bow))[1])
     expect(shot(stack(I.bow))[5]).toBeUndefined()
+  })
+  it('keeps only real arrow effects through a world save', () => {
+    const { game } = flat()
+    game.shoot({ x: 8, y: 7, z: 8 }, { x: 0, y: 0, z: 1 }, 0, 'guest', with_(I.bow, [P.taut, 3], [P.ember, 2]))
+    const saved = JSON.parse(JSON.stringify(game.snapshot().world))
+    saved.things.entities.push({ ...saved.things.entities[0], taut: 100, burn: 99 })
+    const [real, bad] = cleanCommon(saved).things!.entities
+    expect(real).toMatchObject({ taut: tautFactor(3), burn: 6 })
+    expect([bad.taut, bad.burn]).toEqual([undefined, undefined])
+  })
+  it('only a spent arrow can be picked up after a shot into the floor', () => {
+    for (const keep of [false, true]) {
+      const t = flat(), pack = t.g.data.bag.pack
+      pack[0] = keep ? with_(I.bow, [P.thrift, 3]) : stack(I.bow)
+      pack[1] = stack(I.arrow, 10)
+      for (let i = 0; i < 25; i++) t.tick({ place: true, pitch: -1.56 })
+      t.tick()
+      expect(pack[1].count).toBe(keep ? 10 : 9)
+      for (let i = 0; i < 15; i++) t.tick()
+      expect(pack[1].count).toBe(10)
+    }
   })
   it('Thrift keeps the arrow with chance strength/(strength+1) and only then', () => {
     expect(thriftKeeps(3)).toBe(.75)

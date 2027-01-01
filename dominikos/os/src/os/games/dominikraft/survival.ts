@@ -170,7 +170,7 @@ export class Life {
         g.entities.drop(take(s,s.count),{x:p.x,y:p.y+.5,z:p.z})
       const dropXp=deathDropXp(g.data.xp.level)
       if (dropXp>0) g.spawnXp(dropXp,{x:p.x,y:p.y+.5,z:p.z})
-      g.data.xp=initialExperience()
+      g.data.xp=initialExperience({seed:g.data.xp.seed})
       g.milestones?.onDeath()
       g.use.cancel()
       g.closeSwap()

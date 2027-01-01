@@ -4,6 +4,7 @@ import { Chunk } from './core/chunk'
 import { encodeChunks } from './core/save'
 import { BOX, act, bag, type Action } from './core/inventory'
 import { I, assign, slots, stack, store, take, transfer, same, type Stack } from './core/items'
+import { plan, recipes } from './core/recipes'
 import { random } from './core/noise'
 import { P, POWERS, cleanPowers, describe as words, strength } from './core/powers'
 import { performSwap, TRADE_OFFERS } from './core/swaps'
@@ -36,6 +37,10 @@ describe('the power table', () => {
 })
 
 describe('cleanPowers', () => {
+  it('does not wrap oversized numbers into powers or scan past the save limit', () => {
+    expect(cleanPowers(I.iron_pickaxe, [2 ** 32 + swift2])).toBeUndefined()
+    expect(cleanPowers(I.iron_pickaxe, [...Array(16).fill(0), swift2])).toBeUndefined()
+  })
   it('keeps what fits and cuts the rest', () => {
     expect(cleanPowers(I.iron_pickaxe, [swift2, sturdy1])).toEqual([swift2, sturdy1])
     expect(cleanPowers(I.iron_pickaxe, [99 * 4 + 1])).toBeUndefined()
@@ -164,6 +169,15 @@ describe('the bag', () => {
     click(b, BOX)
     expect(b.cursor).toEqual(axe([swift2], 7))
     expect(b.chest[0]).not.toHaveProperty('powers')
+  })
+  it('recipe fill never selects a powered bow for the dispenser', () => {
+    const recipe = recipes.find(r => r.result.id === B.dispenser)!
+    const held = stack(I.bow, 1, 4, [sturdy1])
+    const pack = [held, stack(I.cobblestone, 7), stack(I.spark_dust), stack(I.bow)]
+    const filled = plan(recipe, pack, 3)!
+    expect(filled.grid[4]).toEqual(stack(I.bow))
+    expect(filled.rest[0]).toEqual(held)
+    expect(plan(recipe, pack.slice(0, 3), 3)).toBeUndefined()
   })
   it('a furnace slot keeps and clears them', () => {
     const b = bag()

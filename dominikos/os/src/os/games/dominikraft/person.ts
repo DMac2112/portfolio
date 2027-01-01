@@ -124,7 +124,7 @@ export class Person {
   effect(e:Effect) { this.game.send(this.id,e) }
   sound(e:Effect) { this.game.effect(e,e.at??this.player,this.id) }
   spawnXp(amount:number,at:Vec3) { this.game.spawnXp(amount,at) }
-  shoot(from:Vec3,velocity:Vec3,by=0,_shooter?:string,bow?:Stack) { this.game.shoot(from,velocity,by,this.id,bow) }
+  shoot(from:Vec3,velocity:Vec3,by=0,_shooter?:string,bow?:Stack) { return this.game.shoot(from,velocity,by,this.id,bow) }
   notice(text:string) { this.text=text; this.timer=40 }
   dayNumber() { return Math.floor(0.18 + this.world.time / 24000) }
   openSwap(entityId:number) {
@@ -550,7 +550,7 @@ export class Person {
     if (this.use.run(c,v,s,target?.id,predict,feedback)) { this.cracks=0; return }
     if (target && this.creatures && (c.mine || c.point && c.place)) {
       if (!this.attack) {
-        const keen=strength(s,P.keen),shove=strength(s,P.shove),ember=strength(s,P.ember)
+        const keen=strength(s,P.keen),shove=strength(s,P.shove),ember=ITEMS[s.id].tool==='sword'?strength(s,P.ember):0
         this.creatures?.hit(target.id,ITEMS[s.id].damage+keenDamage(keen),v.eye,true,this.id,
           shove||ember?{knock:shoveKnock(shove),burn:ember&&emberBladeSeconds(ember)}:undefined)
         if (!building) {

@@ -14,7 +14,7 @@ import type { Person } from './person'
 export interface Entity {
   kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; shooter?:string; stuck?:Vec3; origin?:Vec3; xp?:number
   /** An arrow from a bow with powers: damage multiplier and seconds of burning it brings. */
-  taut?:number; burn?:number
+  taut?:number; burn?:number; free?:boolean
 }
 export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'|'float'; yaw:number; pitch:number; age:number; of?:number }
 
@@ -145,9 +145,11 @@ export class Entities {
   }
   shoot(from:Vec3,v:Vec3,owner=0,shooter?:string,bow?:Stack) {
     const taut=bow&&strength(bow,P.taut),ember=bow&&strength(bow,P.ember)
-    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,shooter,origin:{...from},
-      ...taut&&{taut:tautFactor(taut)},...ember&&{burn:emberArrowSeconds(ember)}})
+    const shot:Entity={kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,shooter,origin:{...from},
+      ...taut&&{taut:tautFactor(taut)},...ember&&{burn:emberArrowSeconds(ember)}}
+    this.all.push(shot)
     this.g.effect({kind:'bow',id:0},from)
+    return shot
   }
   explode(at:Vec3,power:number,byFizzler=false) {
     const g=this.g,w=g.world
@@ -177,7 +179,7 @@ export class Entities {
     if (e.stuck) {
       const {x,y,z}=e.stuck
       if (!SOLID[g.world.get(x,y,z)]) { delete e.stuck; v.x=v.z=0; v.y=-.05 }
-      else if (!owner && e.age>8) {
+      else if (!owner && !e.free && e.age>8) {
         const person=this.nearest(p)
         if (person && distance(p,{...person.player,y:person.player.y+.8})<1.6) store(e.s,person.data.bag.pack)
       }

@@ -69,9 +69,10 @@ export class Use {
         const arrow=b.pack.find(t=>t.id===I.arrow)
         if (creative || arrow) {
           const t=Math.min(1,this.charge/20),speed=t*t+2*t,d=g.aim()
-          g.shoot(v.eye,{x:d.x*speed,y:d.y*speed,z:d.z*speed},0,undefined,s)
+          const shot=g.shoot(v.eye,{x:d.x*speed,y:d.y*speed,z:d.z*speed},0,undefined,s)
           const thrift=strength(s,P.thrift)
-          if (arrow && !creative && !(thrift && Math.random()<thriftKeeps(thrift))) take(arrow)
+          if (creative || thrift && Math.random()<thriftKeeps(thrift)) shot.free=true
+          else if (arrow) take(arrow)
           life.spend(s)
         }
       }
