@@ -48,7 +48,7 @@ export const guardCut=(k:number)=>Math.min(.56,.035*k)
 export const tautFactor=(k:number)=>1+.3*k
 export const thriftKeeps=(k:number)=>k/(k+1)
 export const featherFactor=(k:number)=>1-.18*k
-export const finsFactor=(k:number)=>1+k/3
+export const finsFactor=(k:number)=>1+k/10
 export const keenDamage=(k:number)=>.75*k
 export const shoveKnock=(k:number)=>.45*k
 export const emberBladeSeconds=(k:number)=>3*k

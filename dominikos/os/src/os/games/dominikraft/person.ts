@@ -34,7 +34,7 @@ export function bodyId(id:string):number {
   return -1000-((h>>>0)%0x3fffffff)
 }
 
-const SPRINT = 5.61 // blocks a second: land sprint, also the most Fins can reach
+const SPRINT = 5.61 // blocks a second
 export class Person {
   readonly player:Body
   readonly state:Character
@@ -422,7 +422,7 @@ export class Person {
     let speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? SPRINT : 4.32
     if (p.water && !s.flying) {
       const fins = strength(this.data.bag.armour[3], P.fins)
-      if (fins) speed = Math.max(speed, Math.min(speed * finsFactor(fins), SPRINT))
+      if (fins) speed *= finsFactor(fins)
     }
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)

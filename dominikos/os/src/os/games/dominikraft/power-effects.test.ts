@@ -300,15 +300,12 @@ describe('Fins', () => {
     const p = t.game.people.get('guest')!.player
     return { d: Math.abs(p.z - z0), water: p.water }
   }
-  it('swims faster by a third a strength, no faster than a land sprint', () => {
-    const plain = run(stack(I.iron_boots), true, { sneak: true }), fins = (k: number) => run(with_(I.iron_boots, [P.fins, k]), true, { sneak: true })
-    expect(plain.water).toBe(true)
-    for (const k of [1, 2, 3]) expect(fins(k).d / plain.d).toBeCloseTo(finsFactor(k), 1)
-    const walk = run(stack(I.iron_boots), true, {}).d, quick = run(with_(I.iron_boots, [P.fins, 3]), true, {}).d
-    expect(quick).toBeGreaterThan(walk)
-    const land = run(stack(I.iron_boots), false, { sprint: true }).d
-    expect(quick).toBeLessThanOrEqual(land + 1e-6)
-    expect(run(with_(I.iron_boots, [P.fins, 3]), true, { sprint: true }).d).toBeCloseTo(run(stack(I.iron_boots), true, { sprint: true }).d)
+  it('moves a tenth faster a strength in water, walking, sneaking and sprinting', () => {
+    for (const c of [{}, { sneak: true }, { sprint: true }]) {
+      const plain = run(stack(I.iron_boots), true, c)
+      expect(plain.water).toBe(true)
+      for (const k of [1, 2, 3]) expect(run(with_(I.iron_boots, [P.fins, k]), true, c).d / plain.d).toBeCloseTo(finsFactor(k), 1)
+    }
   })
   it('does nothing on land', () => {
     for (const c of [{}, { sprint: true }, { sneak: true }])
