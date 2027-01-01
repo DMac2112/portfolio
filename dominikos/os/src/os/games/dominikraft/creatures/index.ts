@@ -174,12 +174,10 @@ interface Entity {
 function cleanSlots(v: unknown): Stack[] {
   const a = Array.isArray(v) ? v : []
   return slots(27).map((out, i) => {
-    const s = a[i]
-    const id = s && typeof s === 'object' ? (s as Stack).id : 0
-    const item = typeof id === 'number' && Number.isInteger(id) && id ? ITEMS[id] : undefined
-    if (!item) return out
-    const n = Math.floor((s as Stack).count), w = Math.floor((s as Stack).wear)
-    return n >= 1 ? { id, count: Math.min(n, item.stack), wear: w >= 0 ? w : 0 } : out
+    const { id, count, wear } = (a[i] ?? {}) as Stack
+    const item = Number.isInteger(id) && id ? ITEMS[id] : undefined
+    const n = Math.floor(count)
+    return item && n >= 1 ? { id, count: Math.min(n, item.stack), wear: Math.max(Math.floor(wear), 0) || 0 } : out
   })
 }
 

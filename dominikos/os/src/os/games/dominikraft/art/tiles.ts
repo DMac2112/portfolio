@@ -2619,43 +2619,29 @@ function paintDispenser(c: Canvas16, vertical: boolean): void {
   for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) c.set(x, y, vertical ? PAL.stone[3] : EMBCOPPER)
 }
 // Rails: two bars on sleepers, the straight picture running north-south and the curve joining south and east.
-const RAIL_IRON: readonly RGB[] = [[190, 194, 204], [140, 144, 154], [82, 86, 96]]
-const RAIL_GOLD_OFF: readonly RGB[] = [[214, 176, 84], [166, 130, 56], [104, 78, 36]]
-const RAIL_GOLD_ON: readonly RGB[] = [[255, 238, 150], [244, 190, 70], [190, 120, 40]]
-const SLEEPER: readonly RGB[] = [[146, 106, 62], [112, 78, 44], [74, 50, 30]]
-function paintRail(c: Canvas16, bars: readonly RGB[], curved: boolean): void {
-  c.clear()
+// A small plate between the bars marks the feeling rail: grey when idle, warm when on.
+const rail = (bar: RGB, curved = false, plate?: RGB) => (c: Canvas16): void => {
+  const wood = PAL.oak[1]
   if (curved) {
-    // Sleepers fan out from the corner the curve turns around; the bars are arcs 6 and 12 away from it.
-    for (const deg of [10, 32, 58, 80]) {
-      const a = deg * Math.PI / 180
-      for (let r = 2.5; r <= 14.5; r += .4) for (const [ox, oy] of [[0, 0], [Math.sin(a), -Math.cos(a)]]) {
-        const x = Math.floor(16 - r * Math.cos(a) + ox * .6), y = Math.floor(16 - r * Math.sin(a) + oy * .6)
-        if (x >= 0 && y >= 0 && x < SIZE && y < SIZE) c.set(x, y, SLEEPER[(r * 2 | 0) % 5 === 0 ? 2 : 1])
-      }
-    }
+    // The bars are arcs 6 and 12 away from the south-east corner; the sleepers fan out from it.
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      const d = Math.hypot(x + .5 - 16, y + .5 - 16)
-      for (const r of [6, 12]) if (Math.abs(d - r) < 1.1) c.set(x, y, bars[(x + y) % 3 === 0 ? 0 : 1])
+      const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy)
+      if ((d + 1.1) % 6 < 2.2 && d < 16) c.set(x, y, bar)
+      else if (Math.atan2(dy, dx) * 2.55 % 1 > -.3) c.set(x, y, wood)
     }
     return
   }
-  for (const y of [1, 5, 9, 13]) c.rect(2, y, 12, 2, SLEEPER[1]).hline(2, y, 12, SLEEPER[0]).hline(2, y + 1, 12, SLEEPER[2])
-  for (const x of [4, 10]) c.rect(x, 0, 2, SIZE, bars[1]).vline(x, 0, SIZE, bars[0]).vline(x + 1, 0, SIZE, bars[2])
-}
-function paintFeelingRail(c: Canvas16, on: number): void {
-  paintRail(c, RAIL_IRON, false)
-  // A small plate between the bars: raised when idle, pressed and warm when on.
-  c.rect(6, 5, 4, 6, on ? EMBER[1][1] : PAL.stone[1]).rect(7, 6, 2, 4, on ? EMBER[1][2] : PAL.stone[0])
-  c.hline(6, 10, 4, on ? EMBER[1][0] : PAL.stone[3])
+  for (const y of [1, 5, 9, 13]) c.rect(2, y, 12, 2, wood)
+  for (const x of [4, 10]) c.rect(x, 0, 2, SIZE, bar)
+  if (plate) c.rect(6, 5, 4, 6, plate)
 }
 Object.assign(PAINTERS, {
-  rail: (c: Canvas16) => paintRail(c, RAIL_IRON, false),
-  rail_curved: (c: Canvas16) => paintRail(c, RAIL_IRON, true),
-  driving_rail: (c: Canvas16) => paintRail(c, RAIL_GOLD_OFF, false),
-  driving_rail_on: (c: Canvas16) => paintRail(c, RAIL_GOLD_ON, false),
-  feeling_rail: (c: Canvas16) => paintFeelingRail(c, 0),
-  feeling_rail_on: (c: Canvas16) => paintFeelingRail(c, 1),
+  rail: rail(IRON[2]),
+  rail_curved: rail(IRON[2], true),
+  driving_rail: rail(PAL.material.gold[2]),
+  driving_rail_on: rail(PAL.material.gold[3]),
+  feeling_rail: rail(IRON[2], false, PAL.stone[1]),
+  feeling_rail_on: rail(IRON[2], false, EMBER[1][1]),
   spark_dust: (c: Canvas16) => paintSparkDust(c, 0),
   spark_dust_on: (c: Canvas16) => paintSparkDust(c, 1),
   lever: paintLever,

@@ -1714,8 +1714,8 @@ function extraSprites() {
   })
   // Iron tub with its rim on top and two wheels; the chest cart has a chest in it.
   const cartIcon = (chest: boolean): { rows: SpriteRows; legend: Legend } => ({
-    rows: pad(['', '', '', chest ? '....kkkkkkkk' : '', chest ? '....kbbbbbbbk' : '', chest ? '..kkkbbbbbbbkkk' : '..kkkkkkkkkkkkkk', '.k4444444444443k', '.k3e33333e333332k', '.k2222222222222k', '.k1111111111111k', '..kkkkkkkkkkkk', '..kwwk....kwwk', '..kwwk....kwwk']),
-    legend: { k: PAL.material.iron[0], '1': PAL.material.iron[0], '2': [100, 108, 118], '3': PAL.material.iron[1], '4': PAL.material.iron[2], e: PAL.material.iron[3], w: [52, 56, 64], b: PAL.oak[2] },
+    rows: pad(['', '', '', chest ? '....kkkkkkkk' : '', chest ? '..kkkbbbbbbbkkk' : '..kkkkkkkkkkkkkk', '.k4444444444443k', '.k3333333333332k', '.kkkkkkkkkkkkkkk', '..kkkkkkkkkkkk', '..kkkk....kkkk']),
+    legend: { k: PAL.material.iron[0], '3': PAL.material.iron[1], '4': PAL.material.iron[2], b: PAL.oak[2] },
   })
   const SADDLE = pad(['', '', '', '..kk........kk..', '.k33k......k33k.', '.k3222kkkk2233k.', '.k322222222221k.', '.kk1111111111kk.', '..kkkkkkkkkkkk..', '...k22k..k22k...', '...k21k..k21k...', '..kiiiiik.kkk...', '..ki...ik.......', '..kiiiiik.......', '...kkkkk........'])
   const SHEET = (inner: readonly string[]): SpriteRows => pad(['', '', '..kkkkkkkkkkkk..', '..kcccccccccck..', ...inner.map(r => `..kc${r}ck..`), '..kcccccccccck..', '..kkkkkkkkkkkk..'])
