@@ -110,6 +110,11 @@ export interface Stack { id:number; count:number; wear:number; powers?:number[] 
 export const stack=(id=0,count=id?1:0,wear=0,powers?:number[]):Stack=>
   powers?.length ? {id,count,wear,powers} : {id,count,wear}
 export const slots=(n:number)=>Array.from({length:n},()=>stack())
+/** Strength 1..3 of one power on a stack, 0 when it has none. Allocates nothing. */
+export function strength(s:Stack,power:number) {
+  if (s.powers) for (const v of s.powers) if (v>>2===power) return v&3
+  return 0
+}
 export function samePowers(a?:readonly number[],b?:readonly number[]) {
   if (!a?.length) return !b?.length
   return a.length===b?.length && a.every(x=>b.includes(x))
@@ -130,8 +135,18 @@ export function take(s:Stack,n=1) {
   if (!s.count) assign(s,stack())
   return part
 }
+const STURDY=1 // the id of Sturdy in powers.ts
+/** Sturdy: each point of wear lands with chance 1.2/(strength+1.2). */
 export function wear(s:Stack,n=1) {
-  if (ITEMS[s.id].uses && (s.wear+=n)>=ITEMS[s.id].uses) take(s)
+  const uses=ITEMS[s.id].uses
+  if (!uses) return
+  const k=strength(s,STURDY)
+  if (k) {
+    let kept=0
+    for (let i=0;i<n;i++) if (Math.random()*(k+1.2)<1.2) kept++
+    n=kept
+  }
+  if ((s.wear+=n)>=uses) take(s)
 }
 export function transfer(src:Stack,dst:Stack,n=src.count) {
   if (!src.id || dst===src || (dst.id && !same(dst,src))) return 0

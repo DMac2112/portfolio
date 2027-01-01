@@ -158,7 +158,7 @@ export class Life {
     const g=this.g,{body:v}=g.data,w=g.world
     v.exhaustion+=travel*(g.player.water?.01:sprint?.1:0)+(jumped?sprint?.2:.05:0)
     if (fall>3 && onHay(w,g.player)) g.milestones?.onHay(fall)
-    hazards(w,g.player,v,underwater,fall,(n,c)=>this.hurt(n,c,undefined,false))
+    hazards(w,g.player,v,underwater,fall,(n,c)=>this.hurt(n,c,undefined,false),g.data.bag.armour)
     if (v.sleep && (v.sleep!==20 || (.18+w.time/24000)%1<.5)) v.sleep--
   }
   eat(s:Stack) {

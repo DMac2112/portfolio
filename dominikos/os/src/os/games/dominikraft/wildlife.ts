@@ -28,8 +28,8 @@ export function wildlife(g:Game,radius:number,saved:unknown=g.savedCreatures):Cr
   return {
     someBody:(test,mountsOnly)=>animals.someBody(test,mountsOnly),
     aim:(eye,dir,reach)=>animals.aim(eye,dir,reach),
-    hit:(id,amount,from,fromPlayer=true,shooter)=>{
-      const hit=animals.hit(id,amount,from,0.45,fromPlayer)
+    hit:(id,amount,from,fromPlayer=true,shooter,extra)=>{
+      const hit=animals.hit(id,amount,from,0.45+(extra?.knock??0),fromPlayer,extra?.burn??0)
       if (hit && fromPlayer) g.people.get(shooter ?? '')?.effect({kind:'slash',id:0})
       return hit
     },

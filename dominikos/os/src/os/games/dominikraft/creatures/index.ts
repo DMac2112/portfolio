@@ -726,10 +726,13 @@ export class Creatures {
     return aimAt(this.entities.filter((e) => !e.dying).map((e) => ({ id: e.id, ...e.body })), origin, dir, reach)
   }
 
-  hit(id: number, damage: number, from: Vec3, knock = 0.45, fromPlayer = true): boolean {
+  /** `burn`: seconds the creature is set alight for, when the blow lands. */
+  hit(id: number, damage: number, from: Vec3, knock = 0.45, fromPlayer = true, burn = 0): boolean {
     const e = this.byId.get(id)
     if (!e || e.dying || e.invulnTicks > 0 || damage <= 0) return false
-    return this.damageEntity(e, damage, from, knock, fromPlayer)
+    const hit = this.damageEntity(e, damage, from, knock, fromPlayer)
+    if (hit && burn > 0 && !e.dying) e.fireTicks = Math.max(e.fireTicks, Math.round(burn * 20))
+    return hit
   }
 
   private damageEntity(

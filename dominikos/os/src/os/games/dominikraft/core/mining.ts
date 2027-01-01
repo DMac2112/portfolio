@@ -1,17 +1,33 @@
 import { B, BLOCKS, FAMILY, POT_PLANTS, kind } from './blocks'
-import { I, ITEMS, itemFor, stack } from './items'
+import { I, ITEMS, itemFor, stack, strength, type Stack } from './items'
+import { P, swiftFactor } from './powers'
 
 export function harvest(id:number,held:number) {
   const b=BLOCKS[id],t=ITEMS[held]
   return !b.minLevel || b.tool===t.tool && t.level>=b.minLevel
 }
-export function ticks(id:number,held:number,air=false,water=false) {
+/** `swift` is the strength of Swift on the tool in hand; it only counts when the tool suits the block. */
+export function ticks(id:number,held:number,air=false,water=false,swift=0) {
   const b=BLOCKS[id],t=ITEMS[held]
   if (b.hardness<0) return Infinity
-  const speed=t.tool!==b.tool?1:t.tool==='shears' && (b.key==='wool'||b.key.endsWith('_wool'))?5:t.speed
+  let speed=t.tool!==b.tool?1:t.tool==='shears' && (b.key==='wool'||b.key.endsWith('_wool'))?5:t.speed
+  if (swift && t.tool===b.tool) speed*=swiftFactor(swift)
   return Math.max(1,Math.ceil(b.hardness*(harvest(id,held)?30:100)/speed*(air?5:1)*(water?5:1)))
 }
-export function loot(id:number,meta:number,held:number,rng=Math.random,blast=false) {
+/** Blocks Whole gives back as themselves: the ones that otherwise drop something else or nothing. */
+const wholeKey=(key:string)=>WHOLE.has(key) || key.endsWith('_ore') || key.endsWith('_leaves')
+const WHOLE=new Set(['stone','grass','farmland','glass','glass_pane','coloured_glass','coloured_pane','ice','bookshelf'])
+/** `tool` is the stack in hand when it can carry powers: Whole and Plenty. */
+export function loot(id:number,meta:number,held:number,rng=Math.random,blast=false,tool?:Stack) {
+  const out=drops(id,meta,held,rng,blast)
+  if (!tool?.powers || blast || !harvest(id,held)) return out
+  if (strength(tool,P.whole) && wholeKey(BLOCKS[id].key)) return [stack(itemFor(id,meta))]
+  const plenty=strength(tool,P.plenty)
+  const own=itemFor(id,meta)
+  if (plenty) for (const s of out) if (s.id!==own) s.count*=1+Math.max(0,Math.floor(rng()*(plenty+2))-1)
+  return out
+}
+function drops(id:number,meta:number,held:number,rng:()=>number,blast:boolean):Stack[] {
   const b=BLOCKS[id]
   if (!blast && !harvest(id,held)) return []
   if (FAMILY[id]) return b.drop?[stack(itemFor(id,meta))]:[]

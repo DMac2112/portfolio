@@ -1,7 +1,8 @@
 import { B, BLOCKS, SOLID } from './core/blocks'
 import { confine } from './core/wall'
 import { body, move, type Body } from './core/physics'
-import { copy, stack, store, transfer, wear, I, ITEMS, type Stack } from './core/items'
+import { copy, stack, store, strength, transfer, wear, I, ITEMS, type Stack } from './core/items'
+import { P, baitTicks, emberArrowSeconds, tautFactor, tideBonus } from './core/powers'
 import { ORB_MAGNET_RANGE, ORB_MAX_AGE, ORB_MERGE_RANGE, ORB_PICKUP_RANGE, orbSize, splitOrbs } from './core/experience'
 import type { Vec3 } from './core/chunk'
 import { raycast } from './core/ray'
@@ -12,23 +13,25 @@ import type { Person } from './person'
 
 export interface Entity {
   kind:'item'|'arrow'|'fuse'|'orb'; s:Stack; p:Body; v:Vec3; age:number; delay:number; owner:number; shooter?:string; stuck?:Vec3; origin?:Vec3; xp?:number
+  /** An arrow from a bow with powers: damage multiplier and seconds of burning it brings. */
+  taut?:number; burn?:number
 }
 export interface Sprite extends Vec3 { id:number; kind:Entity['kind']|'flame'|'float'; yaw:number; pitch:number; age:number; of?:number }
 
 /** Fishing numbers, in ticks (20 a second) and blocks. */
 export const FLOAT={wait:[100,600],rain:.75,window:20,dip:.28,speed:.85,reach:32,xp:[1,3],substeps:2}
 const JUNK=[I.stick,I.bone,I.string,I.leather,I.bowl],GOOD=[I.iron_ingot,I.golden_apple,I.bow,I.diamond]
-/** What the line brings up: 55% silverfin, 25% mudgill, 15% junk, 5% good. */
-export function catchOf(r:()=>number):Stack {
+/** What the line brings up: 55% silverfin, 25% mudgill, 15% junk, 5% good. Tidegift moves 2.5 points a strength from junk to good. */
+export function catchOf(r:()=>number,tide=0):Stack {
   const x=r()
   if (x<.55) return stack(I.silverfin)
   if (x<.8) return stack(I.mudgill)
-  if (x<.95) return stack(JUNK[Math.floor(r()*JUNK.length)])
+  if (x<.95-tideBonus(tide)) return stack(JUNK[Math.floor(r()*JUNK.length)])
   const i=Math.floor(r()*GOOD.length)
   return GOOD[i]===I.bow ? stack(I.bow,1,Math.floor(r()*ITEMS[I.bow].uses*.75)) : stack(GOOD[i])
 }
 /** A float is kept per person and never saved: it is gone when the world is. */
-export interface Float { p:Vec3; v:Vec3; slot:number; state:'fly'|'water'|'ground'; wait:number; bite:number; age:number }
+export interface Float { p:Vec3; v:Vec3; slot:number; state:'fly'|'water'|'ground'; wait:number; bite:number; age:number; bait?:number }
 const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 export const center=({x,y,z}:Vec3)=>({x:x+.5,y:y+.5,z:z+.5})
 const scatter=()=>({x:Math.random()*.22-.11,y:.2,z:Math.random()*.22-.11})
@@ -45,11 +48,15 @@ export class Entities {
     if (!s.id) return
     this.all.push({kind:'item',s:copy(s),p:this.at(at,.24),v:velocity??scatter(),age:0,delay,owner:0,shooter:to})
   }
-  private wait() { return FLOAT.wait[0]+Math.floor(Math.random()*(FLOAT.wait[1]-FLOAT.wait[0]+1)) }
-  cast(who:Person) {
+  /** Ticks to the next bite; Bait takes 4 seconds a strength off, never below one second. */
+  private wait(f:Float) {
+    const w=FLOAT.wait[0]+Math.floor(Math.random()*(FLOAT.wait[1]-FLOAT.wait[0]+1))
+    return f.bait?Math.max(20,w-baitTicks(f.bait)):w
+  }
+  cast(who:Person,rod?:Stack) {
     const d=who.reach(),e=who.eye(),v=FLOAT.speed
     this.floats.set(who.id,{p:{x:e.x+d.x*.4,y:e.y+d.y*.4,z:e.z+d.z*.4},v:{x:d.x*v,y:d.y*v+.1,z:d.z*v},
-      slot:who.state.selected,state:'fly',wait:0,bite:0,age:0})
+      slot:who.state.selected,state:'fly',wait:0,bite:0,age:0,bait:rod&&strength(rod,P.bait)||0})
   }
   private afloat(p:Vec3) {
     const w=this.g.world,x=Math.floor(p.x),y=Math.floor(p.y-.05),z=Math.floor(p.z)
@@ -67,7 +74,7 @@ export class Entities {
     const g=this.g,building=g.info.building
     if (f.bite && f.state==='water' && this.afloat(f.p) && distance(f.p,who.player)<=FLOAT.reach) {
       // Ten ticks of flight: straight across at a tenth of the way a tick, up enough to cancel the fall.
-      const c=catchOf(Math.random),dy=who.player.y+.9-f.p.y
+      const c=catchOf(Math.random,strength(rod,P.tidegift)),dy=who.player.y+.9-f.p.y
       this.drop(c,f.p,{x:(who.player.x-f.p.x)/10,y:dy/10+.22,z:(who.player.z-f.p.z)/10},10,who.id)
       g.spawnXp(FLOAT.xp[0]+Math.floor(Math.random()*(FLOAT.xp[1]-FLOAT.xp[0]+1)),f.p)
       g.effect({kind:'splash',id:B.water,at:{x:f.p.x-.5,y:f.p.y-.5,z:f.p.z-.5}},f.p)
@@ -81,7 +88,7 @@ export class Entities {
     f.age++
     if (f.state==='water') {
       if (!this.afloat(p)) { f.state='fly'; f.bite=0; v.x=v.y=v.z=0; return }
-      if (f.bite) { if (!--f.bite) f.wait=this.wait() }
+      if (f.bite) { if (!--f.bite) f.wait=this.wait(f) }
       else if ((f.wait-=raining?1/FLOAT.rain:1)<=0) {
         f.bite=FLOAT.window
         g.effect({kind:'splash',id:B.water,at:{x:p.x-.5,y:p.y-.5,z:p.z-.5}},p)
@@ -96,7 +103,7 @@ export class Entities {
         if (id===B.water) {
           p.x=x; p.z=z; p.y=fy+.5
           if (!this.afloat(p)) return false
-          f.state='water'; f.wait=this.wait(); v.x=v.y=v.z=0
+          f.state='water'; f.wait=this.wait(f); v.x=v.y=v.z=0
           g.effect({kind:'splash',id:B.water,at:{x:p.x-.5,y:p.y-.5,z:p.z-.5}},p)
         } else if (SOLID[id]) { f.state='ground'; v.x=v.y=v.z=0 }
         else { p.x=x; p.y=y; p.z=z }
@@ -136,8 +143,10 @@ export class Entities {
       delay:chain?10+Math.floor(Math.random()*20):80,owner:0})
     this.g.effect({kind:'fuse',id:B.tnt},at)
   }
-  shoot(from:Vec3,v:Vec3,owner=0,shooter?:string) {
-    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,shooter,origin:{...from}})
+  shoot(from:Vec3,v:Vec3,owner=0,shooter?:string,bow?:Stack) {
+    const taut=bow&&strength(bow,P.taut),ember=bow&&strength(bow,P.ember)
+    this.all.push({kind:'arrow',s:stack(I.arrow),p:this.at(from,.06),v,age:0,delay:8,owner,shooter,origin:{...from},
+      ...taut&&{taut:tautFactor(taut)},...ember&&{burn:emberArrowSeconds(ember)}})
     this.g.effect({kind:'bow',id:0},from)
   }
   explode(at:Vec3,power:number,byFizzler=false) {
@@ -180,7 +189,7 @@ export class Entities {
     const hit=raycast(g.world,p,d,speed,false,true),range=hit?.distance??speed
     const target=g.creatures?.aim(p,d,range)
     if (target && target.id!==owner) {
-      g.creatures?.hit(target.id,Math.ceil(speed*2),p,!owner,e.shooter)
+      g.creatures?.hit(target.id,Math.ceil(speed*2)*(e.taut??1),p,!owner,e.shooter,e.burn?{burn:e.burn}:undefined)
       if (!owner && e.origin) {
         const dt=target.distance??0
         g.people.get(e.shooter ?? '')?.milestones?.onBowHit(distance({x:p.x+d.x*dt,y:p.y+d.y*dt,z:p.z+d.z*dt},e.origin))
@@ -199,7 +208,7 @@ export class Entities {
         }
       }
       if (victim) {
-        victim.hurt(Math.ceil(speed*2),'An arrow struck you.',p)
+        victim.hurt(Math.ceil(speed*2)*(e.taut??1),'An arrow struck you.',p)
         e.s=stack()
         return
       }

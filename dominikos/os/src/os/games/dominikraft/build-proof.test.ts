@@ -12,7 +12,8 @@ import { Pipe } from './net/pipe'
 import { v2Fixture } from './v2-fixture'
 import { fileName, pack, unpack } from './worldfile'
 import { blockList } from './ui/catalogue'
-import { I, ITEMS } from './core/items'
+import { I, ITEMS, stack } from './core/items'
+import { P } from './core/powers'
 import { FAMILIES } from './core/families'
 import { recipes } from './core/recipes'
 
@@ -37,8 +38,11 @@ function floor() {
   c.ids.fill(B.stone, 0, 256 * 5)
   return c
 }
-function pair(make: () => Chunk = floor, y = 5) {
-  const g = new Game({ id: '', name: 'test', seed: 782, building: true, updated: 1700000000000 }, { x: 8.5, y, z: 8.5 })
+/** A survival game: the friend's person holds a Swift 3 + Sturdy 3 pickaxe and wears Fins 3 + Feather 3 boots; `walk` makes it move about. */
+interface Kit { held: number[]; walk?: boolean }
+const at = (power: number, level: number) => power * 4 + level
+function pair(make: () => Chunk = floor, y = 5, kit?: Kit) {
+  const g = new Game({ id: '', name: 'test', seed: 782, building: !kit, updated: 1700000000000 }, { x: 8.5, y, z: 8.5 })
   g.world.attach(make())
   g.join('a', 'Host')
   g.join('known', 'Guest'); g.leave('known')
@@ -50,16 +54,25 @@ function pair(make: () => Chunk = floor, y = 5) {
   line.advance(1000)
   expect(friend.ready).toBe(true)
   friend.game!.world.attach(make())
+  if (kit) {
+    const bagOf = host.person!.data.bag
+    kit.held.forEach((id, i) => {
+      bagOf.pack[i] = id === I.iron_pickaxe ? stack(id, 1, 0, [at(P.swift, 3), at(P.sturdy, 3)]) : stack(id, 64)
+    })
+    bagOf.armour[3] = stack(I.iron_boots, 1, 0, [at(P.fins, 3), at(P.feather, 3)])
+    for (let i = 0; i < 12; i++) { host.tick({ a: neutral() }); line.advance() } // the friend hears what it holds before it moves
+  }
   line.advance(500)
   return { g, line, host, friend, corrections }
 }
 
-function proof(seed:number, held:number[], mine:number, make: () => Chunk = floor, y = 5) {
-  const { g, line, host, friend, corrections } = pair(make, y)
+function proof(seed:number, held:number[], mine:number, make: () => Chunk = floor, y = 5, kit?: Kit) {
+  const { g, line, host, friend, corrections } = pair(make, y, kit)
   const rnd = random(seed)
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]
   let equip = held[0], pitch = -1.2, yaw = 0
   const seen = new Set<number>()
+  let swam = 0
   for (let i = 0; i < 2000; i++) {
     if (i % 10 === 0) {
       equip = pick(held)
@@ -68,10 +81,13 @@ function proof(seed:number, held:number[], mine:number, make: () => Chunk = floo
     }
     const r = rnd()
     const c: Partial<Controls> = { yaw, pitch, equip, selected: 0, place: r < .7, mine: r > mine, sneak: rnd() < .08 }
+    if (kit) Object.assign(c, { equip: 0, selected: kit.held.indexOf(equip) })
+    if (kit?.walk) Object.assign(c, { place: false, mine: false, forward: rnd() < .6 ? 1 : 0, sprint: rnd() < .3, jump: rnd() < .1 })
     friend.tick({ ...neutral(), ...c })
     line.advance(0)
     host.tick({ a: neutral() })
     line.advance()
+    if (host.person!.player.water) swam++
     if (i % 3 === 0) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) for (let y = 5; y < 9; y++) seen.add(g.world.get(x, y, z))
   }
   for (let i = 0; i < 24; i++) { host.tick(); line.advance() }
@@ -83,12 +99,14 @@ function proof(seed:number, held:number[], mine:number, make: () => Chunk = floo
     if (hostChunk.ids[k] === B.coloured_glass) glass.add(hostChunk.meta[k] >> 4)
     if (hostChunk.ids[k] === B.wool) wool.add(hostChunk.meta[k] >> 4)
   }
-  console.log('proof steps corrections', corrections.length, 'kinds seen', [...kinds].join(','))
-  expect(corrections.length).toBe(0)
+  console.log('proof steps corrections', corrections.length, 'max', Math.max(0, ...corrections), 'kinds seen', [...kinds].join(','))
+  // Walking leaves rounding of about 1e-7 between the friend's sums and the host's, and no more.
+  if (kit?.walk) expect(Math.max(0, ...corrections)).toBeLessThan(1e-5)
+  else expect(corrections.length).toBe(0)
   expect([host.wrong, friend.wrong, friend.unconfirmed]).toEqual([0, 0, 0])
   const a = g.world.chunks.get('0,0')!, b = friend.game!.world.chunks.get('0,0')!
   expect(Buffer.from(a.ids).equals(b.ids) && Buffer.from(a.meta).equals(b.meta)).toBe(true)
-  return Object.assign(seen, { glass, wool, shapes: kinds.size })
+  return Object.assign(seen, { glass, wool, swam, shapes: kinds.size })
 }
 
 it.each([7, 5150, 31337])('the friend predicts 2000 random steps (seed %i) with the new blocks without a correction', seed => {
@@ -201,3 +219,19 @@ it('the friend predicts 2000 random steps with signal parts',()=>{
     B.spark_torch,B.spark_lamp,B.iron_door,B.iron_trapdoor,B.note_block,B.dispenser,B.stone],.96)
   expect([...seen].filter(id=>id>=B.spark_dust).length).toBeGreaterThan(5)
 },60000)
+
+/** A floor with a pool two blocks deep, so Fins has water to work in. */
+function pool() {
+  const c = floor()
+  for (let z = 3; z < 13; z++) for (let x = 3; x < 13; x++) { c.ids[index(x, 5, z)] = B.water; c.ids[index(x, 6, z)] = B.water }
+  return c
+}
+const KIT = [I.iron_pickaxe, B.stone, B.oak_planks, B.glass, B.dirt]
+it.each([7, 5150, 31337])('the friend digs and builds with a Swift 3 + Sturdy 3 pickaxe in hand and Fins 3 + Feather 3 boots worn (seed %i) without a correction', seed => {
+  const seen = proof(seed, KIT, .93, floor, 5, { held: KIT })
+  expect(seen.size).toBeGreaterThan(2)
+}, 60000)
+it.each([5150, 31337, 20])('the friend swims and walks in a pool with Fins 3 and predicts what the host does (seed %i)', seed => {
+  const seen = proof(seed, KIT, .93, pool, 5, { held: KIT, walk: true })
+  expect(seen.swam).toBeGreaterThan(500)
+}, 60000)

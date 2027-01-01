@@ -13,7 +13,8 @@ import { raycast } from './core/ray'
 import { confine } from './core/wall'
 import { cageKind, dungeonsNear } from './core/dungeon'
 import { boxes } from './core/shapes'
-import { I, ITEMS, assign, itemFor, stack, store, take, wear, type Stack } from './core/items'
+import { I, ITEMS, assign, itemFor, stack, store, strength, take, wear, type Stack } from './core/items'
+import { P, emberBladeSeconds, finsFactor, keenDamage, shoveKnock } from './core/powers'
 import { addXp, initialExperience } from './core/experience'
 import { TRADE_OFFERS, countInPack, performSwap } from './core/swaps'
 import { destroy } from './building'
@@ -33,6 +34,7 @@ export function bodyId(id:string):number {
   return -1000-((h>>>0)%0x3fffffff)
 }
 
+const SPRINT = 5.61 // blocks a second: land sprint, also the most Fins can reach
 export class Person {
   readonly player:Body
   readonly state:Character
@@ -120,7 +122,7 @@ export class Person {
   effect(e:Effect) { this.game.send(this.id,e) }
   sound(e:Effect) { this.game.effect(e,e.at??this.player,this.id) }
   spawnXp(amount:number,at:Vec3) { this.game.spawnXp(amount,at) }
-  shoot(from:Vec3,velocity:Vec3,by=0) { this.game.shoot(from,velocity,by,this.id) }
+  shoot(from:Vec3,velocity:Vec3,by=0,_shooter?:string,bow?:Stack) { this.game.shoot(from,velocity,by,this.id,bow) }
   notice(text:string) { this.text=text; this.timer=40 }
   dayNumber() { return Math.floor(0.18 + this.world.time / 24000) }
   openSwap(entityId:number) {
@@ -417,7 +419,11 @@ export class Person {
   private walk(c:Controls) {
     const p = this.player, s = this.state, v = this.velocity, w = this.world, vital=this.data.body
     this.sprint = c.sprint && !this.sneak && c.forward > 0 && vital.food>=6
-    const speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? 5.61 : 4.32
+    let speed = s.flying ? 10.9 : this.sneak ? 1.3 : this.sprint ? SPRINT : 4.32
+    if (p.water && !s.flying) {
+      const fins = strength(this.data.bag.armour[3], P.fins)
+      if (fins) speed = Math.max(speed, Math.min(speed * finsFactor(fins), SPRINT))
+    }
     const scale = speed*STEP/Math.max(1,Math.hypot(c.forward,c.right))
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
     const targetX=(sin*c.forward+cos*c.right)*scale
@@ -542,7 +548,9 @@ export class Person {
     if (this.use.run(c,v,s,target?.id,predict,feedback)) { this.cracks=0; return }
     if (target && this.creatures && (c.mine || c.point && c.place)) {
       if (!this.attack) {
-        this.creatures?.hit(target.id,ITEMS[s.id].damage,v.eye,true,this.id)
+        const keen=strength(s,P.keen),shove=strength(s,P.shove),ember=strength(s,P.ember)
+        this.creatures?.hit(target.id,ITEMS[s.id].damage+keenDamage(keen),v.eye,true,this.id,
+          shove||ember?{knock:shoveKnock(shove),burn:ember&&emberBladeSeconds(ember)}:undefined)
         if (!building) {
           const tool=ITEMS[s.id].tool
           if (tool!=='hand') wear(s,tool==='sword'?1:2)
@@ -557,7 +565,7 @@ export class Person {
     if (key!==this.cracking) { this.cracks=0; this.cracking=key }
     if (this.delay) this.delay--
     if (!h || !id || this.delay || !c.mine) return
-    this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater)
+    this.cracks+=building?1:1/ticks(id,s.id,!this.player.grounded,v.underwater,strength(s,P.swift))
     if (this.cracks>=1-1e-8) {
       if (predict) {
         const item=itemFor(id,this.world.meta(h.x,h.y,h.z))
@@ -566,7 +574,7 @@ export class Person {
       }
       else {
         const m=this.world.meta(h.x,h.y,h.z)
-        this.game.breakBlock(h,s.id,false,this.id)
+        this.game.breakBlock(h,s.id,false,this.id,s)
         if (id===B.crops && (m&7)===7 && kind(m)<3) this.milestones?.onHarvest()
       }
       if (!building && !predict) {

@@ -45,7 +45,8 @@ export interface Creatures extends Mounts {
   someBody?(test:(body:Body)=>boolean,mountsOnly?:boolean):boolean
   moor?(saved:SavedCreature):boolean
   chestOf?(id:number):{slots:Stack[];x:number;y:number;z:number}|undefined
-  hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string):void
+  /** `extra`: more knockback and seconds of burning that come with the blow. */
+  hit(id:number,amount:number,from:Vec3,fromPlayer?:boolean,shooter?:string,extra?:{knock?:number;burn?:number}):void
   use(id:number,key:string):{used:boolean;consume?:boolean;gives?:string;villager?:SwapView}
   blast(at:Vec3,power:number):void
   tick(sneaking:boolean,raining?:boolean):void
@@ -276,14 +277,14 @@ export class Game {
   spawnXp(amount:number,at:Vec3) {
     if (!this.info.building && amount>0) this.entities.orb(amount,at)
   }
-  shoot(from:Vec3,velocity:Vec3,by=0,shooter?:string) { this.entities.shoot(from,velocity,by,shooter) }
+  shoot(from:Vec3,velocity:Vec3,by=0,shooter?:string,bow?:Stack) { this.entities.shoot(from,velocity,by,shooter,bow) }
   explode(at:Vec3,power=4,byFizzler=false) { this.entities.explode(at,power,byFizzler) }
-  breakBlock(at:Vec3,held:number,blast=false,source?:string) {
+  breakBlock(at:Vec3,held:number,blast=false,source?:string,tool?:Stack) {
     const w=this.world,{x,y,z}=at,id=w.get(x,y,z),m=w.meta(x,y,z)
     if (!w.loaded(x,z)) return
     if (id===B.chest || id===B.dispenser || id===B.furnace || id===B.crafting_table) spill(this,at)
     if (!this.info.building) {
-      for (const t of loot(id,m,held,Math.random,blast)) this.entities.drop(t,center(at))
+      for (const t of loot(id,m,held,Math.random,blast,tool)) this.entities.drop(t,center(at))
       if (!blast && harvest(id,held)) {
         const pts=id===B.cage?cageBreakXp():oreXp(id)
         if (pts>0) this.spawnXp(pts,center(at))

@@ -1,5 +1,6 @@
 import { B, BLOCKS, POT_PLANTS, isDoor } from './core/blocks'
-import { CROP_OF, I, ITEMS, assign, copy, stack, take, type Stack } from './core/items'
+import { CROP_OF, I, ITEMS, assign, copy, stack, strength, take, type Stack } from './core/items'
+import { P, thriftKeeps } from './core/powers'
 import { FEED } from './horse'
 import { board, launch, park, RIDE_DELAY } from './ride'
 import { raycast, type Hit } from './core/ray'
@@ -68,8 +69,9 @@ export class Use {
         const arrow=b.pack.find(t=>t.id===I.arrow)
         if (creative || arrow) {
           const t=Math.min(1,this.charge/20),speed=t*t+2*t,d=g.aim()
-          g.shoot(v.eye,{x:d.x*speed,y:d.y*speed,z:d.z*speed})
-          if (arrow && !creative) take(arrow)
+          g.shoot(v.eye,{x:d.x*speed,y:d.y*speed,z:d.z*speed},0,undefined,s)
+          const thrift=strength(s,P.thrift)
+          if (arrow && !creative && !(thrift && Math.random()<thriftKeeps(thrift))) take(arrow)
           life.spend(s)
         }
       }
@@ -85,7 +87,7 @@ export class Use {
       // One press, one action: holding the button does not throw and pull in again.
       if (!this.cast) {
         this.cast=true
-        if (!g.entities.pull(g,s)) g.entities.cast(g)
+        if (!g.entities.pull(g,s)) g.entities.cast(g,s)
         this.delay=6
       }
       return true

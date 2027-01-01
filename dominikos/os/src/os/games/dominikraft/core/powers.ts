@@ -1,4 +1,4 @@
-import { ITEMS, samePowers, type Stack } from './items'
+import { ITEMS, samePowers, strength, type Stack } from './items'
 
 // Powers a thing can carry. Ids are saved: append only, never reorder.
 /** What a thing is, as a bit set, so a power can name every kind it fits. */
@@ -40,12 +40,21 @@ export function kindsOf(id:number) {
 export const canCarry=(id:number)=>kindsOf(id)!==0
 const NONE:readonly number[]=[]
 export const powersOf=(s:Stack):readonly number[]=>s.powers??NONE
-/** Strength 1..3 of one power on a stack, 0 when it has none. */
-export function strength(s:Stack,power:number) {
-  if (s.powers) for (const v of s.powers) if (v>>2===power) return v&3
-  return 0
-}
-export { samePowers }
+export { samePowers, strength }
+
+/** What each power does, as numbers for a strength k. Every place that applies a power reads it from here. */
+export const swiftFactor=(k:number)=>1+.3*k*(k+1)
+export const guardCut=(k:number)=>Math.min(.56,.035*k)
+export const tautFactor=(k:number)=>1+.3*k
+export const thriftKeeps=(k:number)=>k/(k+1)
+export const featherFactor=(k:number)=>1-.18*k
+export const finsFactor=(k:number)=>1+k/3
+export const keenDamage=(k:number)=>.75*k
+export const shoveKnock=(k:number)=>.45*k
+export const emberBladeSeconds=(k:number)=>3*k
+export const emberArrowSeconds=(k:number)=>4+2*(k-1)
+export const baitTicks=(k:number)=>k*80
+export const tideBonus=(k:number)=>.025*k
 
 /**
  * Cuts anything impossible from a saved or received list and keeps the rest: unknown powers, powers this thing cannot carry,
